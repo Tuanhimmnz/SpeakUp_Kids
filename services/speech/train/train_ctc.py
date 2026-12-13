@@ -24,6 +24,7 @@ import math
 import os
 import random
 import sys
+import threading
 import time
 import wave
 from pathlib import Path
@@ -40,18 +41,23 @@ if str(SPEECH_DIR) not in sys.path:
     sys.path.insert(0, str(SPEECH_DIR))
 
 from data.prepare_corpus import read_wav_mono16k, warp_child_vtln
-from pron.f0_contour import extract_syllable_f0_features, track_utterance_f0, wav2vec2_num_frames
+from pron.f0_contour import extract_syllable_f0_features, resample_f0_track, track_utterance_f0, wav2vec2_num_frames
 from pron.g2p_north import PHONEME_TO_ID, PHONEME_VOCAB, TONE_NAMES, g2p_phrase
 from pron.scorer import (
     DEFAULT_PRON_MODEL_ID,
+    OnnxPronunciationRuntime,
     PronunciationScorer,
     PronunciationThresholds,
+    compute_rime_span,
     ctc_viterbi_forced_align,
+    normalize_child_vtln_16k,
+    pool_tone_span_numpy,
     trim_silence_16k,
 )
 from train.tone_head import (
     OnnxAcousticExportWrapper,
     OnnxToneClassifierWrapper,
+    ToneSpanClassifier,
     Wav2Vec2PhonemeToneModel,
 )
 
@@ -330,13 +336,22 @@ def evaluate_per_and_tone(
             f0_track = track_utterance_f0(raw_wav, num_frames=T_i, sr=SAMPLE_RATE)
             is_non_northern = it["dialect_tag"] != "NORTH_STANDARD"
 
+            n_syl = len(it["syllables"])
             for s_idx, (syl, t_gold) in enumerate(zip(it["syllables"], it["tones"])):
                 if is_non_northern and t_gold in (4, 5):
                     continue
                 sf, ef = syl_spans[s_idx]
                 toks = per_toks[s_idx]
-                r_sf = min(ef - 1, toks[1].start_frame) if (syl.initial != "∅" and len(toks) >= 2) else sf
-                r_ef = max(r_sf + 1, ef)
+                next_sf = per_toks[s_idx + 1][0].start_frame if (s_idx + 1 < n_syl) else None
+                r_sf, r_ef = compute_rime_span(
+                    syl,
+                    sf,
+                    ef,
+                    toks,
+                    ctc_log_probs=ctc_lp_np[i, :T_i],
+                    f0_track=f0_track,
+                    next_syl_start_frame=next_sf,
+                )
                 tone_spans.append((i, r_sf, r_ef))
                 tone_f0_list.append(extract_syllable_f0_features(f0_track, r_sf, r_ef))
                 tone_targets.append(t_gold - 1)
@@ -448,117 +463,257 @@ def calibrate_thresholds_on_val(
     val_eval_rows: list[dict[str, Any]],
     max_false_praise_rate: float = 0.11,
 ) -> dict[str, Any]:
-    """Calibrate GOP & competitor thresholds on ``val_eval.jsonl`` using actual quantized ONNX runtime.
+    """Calibrate decoupled GOP & DSP-fused competitor thresholds strictly on ``val_eval.jsonl``.
 
-    Pre-computes raw ``(ini_margin, ini_gop, rime_margin, rime_gop, coda_peak, tone_margin, tone_gop)``
-    once per trial so searching 2,000+ threshold combinations runs in < 0.25 seconds!
+    Pre-extracts ONNX acoustic features, F0 tracks, and precomputed alignments once across the 94
+    ``val_eval.jsonl`` trials, then evaluates ``scorer._score_syllables_from_features`` directly
+    for 100% runtime scoring parity while enforcing ``falsePraiseRate <= max_false_praise_rate``.
     """
     scorer = PronunciationScorer.from_model_dir(export_dir, prefer_quantized=True, intra_op_threads=4)
-    neutral_thr = PronunciationThresholds(
-        initial_margin_min=0.0,
-        rime_margin_min=0.0,
-        coda_presence_min=-2.0,
-        tone_margin_min=0.0,
-        calibrated=True,
-    )
-    scorer.thresholds = neutral_thr
 
-    trial_margins: list[tuple[str, str, list[tuple[float, float, float, float, float, float]]]] = []
+    cached_trials: list[dict[str, Any]] = []
     for trial in val_eval_rows:
         ap = REPO_ROOT / trial["audioPath"]
         samples, _ = read_wav_mono16k(ap)
         ctc_lp, tone_h, f0_track, trim_off = scorer._extract_features(samples)
-        syls, _ = scorer._score_syllables_from_features(
+        tls_ctx = getattr(scorer._tls, "last_audio_ctx", None)
+        trimmed_ref = tls_ctx[1] if (isinstance(tls_ctx, tuple) and tls_ctx[0] == id(ctc_lp)) else None
+        t_scale = tls_ctx[2] if (isinstance(tls_ctx, tuple) and tls_ctx[0] == id(ctc_lp)) else 1.0
+
+        syls = g2p_phrase(trial["targetText"])
+        syl_spans, per_syl_toks, rime_spans, cues_list, p_mat, f_mat = scorer._prepare_candidate_alignment(
             ctc_lp,
             tone_h,
             f0_track,
-            trim_off,
-            target_text=trial["targetText"],
-            learner_profile=trial.get("learnerProfile", "NORTH_STANDARD"),
+            syls,
         )
-        per_s = [
-            (s.initial.margin, s.initial.gop, s.rime.margin, s.rime.gop, s.tone.margin, s.tone.gop)
-            for s in syls
-        ]
-        trial_margins.append((trial["expectedVerdict"], trial["group"], per_s))
+        t_lps = scorer._tone_fn(p_mat, f_mat)
+        cached_trials.append(
+            {
+                "gold": trial["expectedVerdict"],
+                "group": trial["group"],
+                "target_text": trial["targetText"],
+                "profile": trial.get("learnerProfile", "NORTH_STANDARD"),
+                "ctc_lp": ctc_lp,
+                "tone_h": tone_h,
+                "f0_track": f0_track,
+                "trim_off": trim_off,
+                "trimmed": trimmed_ref,
+                "t_scale": t_scale,
+                "precomp": (syls, syl_spans, per_syl_toks, rime_spans, cues_list, t_lps),
+            }
+        )
 
-    best_thr = PronunciationThresholds(calibrated=True)
-    best_obj = -1e9
-    best_metrics: dict[str, Any] = {}
+    # Precompute exact per-syllable unit margins at zero-threshold reference so 3,000+ grid points
+    # evaluate in < 0.2s with 100% mathematical parity with scorer._score_syllables_from_features!
+    zero_thr = PronunciationThresholds(
+        initial_margin_min=0.0,
+        sx_margin_min=0.0,
+        initial_gop_min=-2.40,
+        rime_margin_min=0.0,
+        coda_deletion_margin_min=0.0,
+        coda_substitution_margin_min=0.0,
+        rime_gop_min=-2.50,
+        coda_presence_min=-2.00,
+        tone_margin_min=0.0,
+        tone_gop_min=-1.75,
+        calibrated=True,
+    )
+    scorer.thresholds = zero_thr
 
-    for ini_min in (0.20, 0.45, 0.75, 1.05, 1.35, 1.65, 2.00):
-        for rime_min in (0.20, 0.45, 0.75, 1.05, 1.35, 1.65):
-            for tone_min in (0.05, 0.25, 0.45, 0.70, 1.00):
-                tp_err = fp_err = fn_err = tn_ok = 0
-                false_praise = 0
-                total_confused = 0
-                ln_tp = ln_fp = ln_fn = 0
+    fast_trials: list[tuple[str, str, list[dict[str, Any]]]] = []
+    for ct in cached_trials:
+        syls: list[Any] = ct["precomp"][0]
+        # Evaluate once with coda_deletion_margin_min=0, coda_substitution_margin_min=0 to read exact margins,
+        # and once with huge coda_substitution_margin_min (+100) vs huge coda_deletion_margin_min (+100)
+        # so decoupled deletion & substitution raw margins are both captured!
+        scorer.thresholds = zero_thr
+        s_zero, _ = scorer._score_syllables_from_features(
+            ct["ctc_lp"], ct["tone_h"], ct["f0_track"], ct["trim_off"],
+            target_text=ct["target_text"], learner_profile=ct["profile"],
+            trimmed_samples=ct["trimmed"], frame_time_scale=ct["t_scale"], precomputed_alignment=ct["precomp"],
+        )
+        scorer.thresholds = PronunciationThresholds(**{**zero_thr.to_dict(), "coda_substitution_margin_min": 50.0})
+        s_del_only, _ = scorer._score_syllables_from_features(
+            ct["ctc_lp"], ct["tone_h"], ct["f0_track"], ct["trim_off"],
+            target_text=ct["target_text"], learner_profile=ct["profile"],
+            trimmed_samples=ct["trimmed"], frame_time_scale=ct["t_scale"], precomputed_alignment=ct["precomp"],
+        )
+        scorer.thresholds = PronunciationThresholds(**{**zero_thr.to_dict(), "coda_deletion_margin_min": 50.0})
+        s_sub_only, _ = scorer._score_syllables_from_features(
+            ct["ctc_lp"], ct["tone_h"], ct["f0_track"], ct["trim_off"],
+            target_text=ct["target_text"], learner_profile=ct["profile"],
+            trimmed_samples=ct["trimmed"], frame_time_scale=ct["t_scale"], precomputed_alignment=ct["precomp"],
+        )
 
-                for gold, grp, per_s in trial_margins:
-                    all_ok = True
-                    for im, ig, rm, rg, tm, tg in per_s:
-                        if not (im >= ini_min and ig >= -2.40 and rm >= rime_min and rg >= -2.50 and tm >= tone_min and tg >= -1.75):
-                            all_ok = False
-                            break
-                    pred_flagged = not all_ok
-                    if gold == "CONFUSED":
-                        total_confused += 1
-                        if not pred_flagged:
-                            false_praise += 1
-                            fn_err += 1
-                        else:
-                            tp_err += 1
-                    else:
-                        if not pred_flagged:
-                            tn_ok += 1
-                        else:
-                            fp_err += 1
+        syl_recs: list[dict[str, Any]] = []
+        for idx_s, syl_p in enumerate(syls):
+            sz = s_zero[idx_s]
+            # When coda_substitution_margin_min=50, best_excess picks sub_raw - 50;
+            # when coda_deletion_margin_min=50, best_excess picks del_raw - 50!
+            sub_raw = s_del_only[idx_s].rime.margin + 50.0 if s_del_only[idx_s].rime.margin < -20.0 else 99.0
+            del_raw = s_sub_only[idx_s].rime.margin + 50.0 if s_sub_only[idx_s].rime.margin < -20.0 else 99.0
+            other_raw = sz.rime.margin if (sub_raw > 90.0 and del_raw > 90.0) else 99.0
+            syl_recs.append(
+                {
+                    "is_sx": syl_p.initial in ("s", "x"),
+                    "has_ini_comp": syl_p.initial in ("l", "n", "s", "x", "tr", "ch", "r", "z")
+                    or (ct["profile"] == "ETHNIC_MINORITY" and syl_p.initial in ("th", "d_", "f", "kh", "v")),
+                    "ini_m": sz.initial.margin,
+                    "ini_g": sz.initial.gop,
+                    "del_m": del_raw,
+                    "sub_m": sub_raw,
+                    "oth_m": other_raw,
+                    "rime_g": sz.rime.gop,
+                    "tone_m": sz.tone.margin,
+                    "tone_g": sz.tone.gop,
+                    "unclear": sz.verdict == "UNCLEAR" and sz.initial.ok and sz.rime.ok and sz.tone.ok,
+                }
+            )
+        fast_trials.append((ct["gold"], ct["group"], syl_recs))
 
-                    if grp == "l_n":
-                        if gold == "CONFUSED":
-                            if pred_flagged:
-                                ln_tp += 1
-                            else:
-                                ln_fn += 1
-                        elif pred_flagged:
-                            ln_fp += 1
+    def _eval_thresholds(cand_thr: PronunciationThresholds) -> tuple[float, dict[str, Any]]:
+        tp = fp = fn = tn = 0
+        grp_counts: dict[str, list[int]] = {
+            g: [0, 0, 0, 0] for g in ("l_n", "s_x", "tr_ch", "final_coda", "tone")
+        }
+        for gold, grp, syl_recs in fast_trials:
+            all_ok = True
+            for sr_d in syl_recs:
+                if sr_d["unclear"]:
+                    all_ok = False
+                    break
+                i_thr = (cand_thr.sx_margin_min if sr_d["is_sx"] else cand_thr.initial_margin_min) if sr_d["has_ini_comp"] else 0.0
+                if sr_d["ini_m"] < i_thr or sr_d["ini_g"] < cand_thr.initial_gop_min:
+                    all_ok = False
+                    break
+                if (
+                    sr_d["del_m"] < cand_thr.coda_deletion_margin_min
+                    or sr_d["sub_m"] < cand_thr.coda_substitution_margin_min
+                    or sr_d["oth_m"] < cand_thr.rime_margin_min
+                    or sr_d["rime_g"] < cand_thr.rime_gop_min
+                ):
+                    all_ok = False
+                    break
+                if sr_d["tone_m"] < cand_thr.tone_margin_min or sr_d["tone_g"] < cand_thr.tone_gop_min:
+                    all_ok = False
+                    break
 
-                fpr = false_praise / float(max(1, total_confused))
-                prec = tp_err / float(max(1, tp_err + fp_err))
-                rec = tp_err / float(max(1, tp_err + fn_err))
-                f1 = (2.0 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+            pred_flagged = not all_ok
+            g_b = grp_counts.setdefault(grp, [0, 0, 0, 0])
+            if gold == "CONFUSED":
+                if pred_flagged:
+                    tp += 1
+                    g_b[0] += 1
+                else:
+                    fn += 1
+                    g_b[2] += 1
+            else:
+                if pred_flagged:
+                    fp += 1
+                    g_b[1] += 1
+                else:
+                    tn += 1
+                    g_b[3] += 1
 
-                ln_prec = ln_tp / float(max(1, ln_tp + ln_fp))
-                ln_rec = ln_tp / float(max(1, ln_tp + ln_fn))
-                ln_f1 = (2.0 * ln_prec * ln_rec / (ln_prec + ln_rec)) if (ln_prec + ln_rec) > 0 else 0.0
-                tn_rate = tn_ok / float(max(1, tn_ok + fp_err))
+        def _f1(b_tp: int, b_fp: int, b_fn: int) -> float:
+            p = b_tp / float(max(1, b_tp + b_fp))
+            r = b_tp / float(max(1, b_tp + b_fn))
+            return (2.0 * p * r / (p + r)) if (p + r) > 0 else 0.0
 
-                penalty = 0.0 if fpr <= max_false_praise_rate else -8.0 * (fpr - max_false_praise_rate)
-                obj = 0.60 * f1 + 0.30 * ln_f1 + 0.10 * tn_rate + penalty - 0.20 * fpr
+        fpr = fn / float(max(1, tp + fn))
+        prec = tp / float(max(1, tp + fp))
+        rec = tp / float(max(1, tp + fn))
+        f1 = _f1(tp, fp, fn)
+        ln_f1 = _f1(grp_counts["l_n"][0], grp_counts["l_n"][1], grp_counts["l_n"][2])
+        sx_f1 = _f1(grp_counts["s_x"][0], grp_counts["s_x"][1], grp_counts["s_x"][2])
+        coda_f1 = _f1(grp_counts["final_coda"][0], grp_counts["final_coda"][1], grp_counts["final_coda"][2])
+        tone_f1 = _f1(grp_counts["tone"][0], grp_counts["tone"][1], grp_counts["tone"][2])
+        trch_f1 = _f1(grp_counts["tr_ch"][0], grp_counts["tr_ch"][1], grp_counts["tr_ch"][2])
+        tn_rate = tn / float(max(1, tn + fp))
+
+        mean_grp_f1 = 0.25 * ln_f1 + 0.20 * sx_f1 + 0.25 * coda_f1 + 0.20 * tone_f1 + 0.10 * trch_f1
+        penalty = 0.0 if fpr <= max_false_praise_rate else -10.0 * (fpr - max_false_praise_rate)
+        obj = 0.50 * f1 + 0.28 * mean_grp_f1 + 0.24 * tn_rate + penalty - 0.05 * fpr
+        metrics = {
+            "valF1": round(f1, 4),
+            "valPrecision": round(prec, 4),
+            "valRecall": round(rec, 4),
+            "valLnF1": round(ln_f1, 4),
+            "valSxF1": round(sx_f1, 4),
+            "valTrChF1": round(trch_f1, 4),
+            "valFinalCodaF1": round(coda_f1, 4),
+            "valToneF1": round(tone_f1, 4),
+            "valFalsePraiseRate": round(fpr, 4),
+            "valTrueNegativeAcceptRate": round(tn_rate, 4),
+            "valTotalTrials": len(cached_trials),
+        }
+        return obj, metrics
+
+    def _make_thr(
+        ini_min: float,
+        sx_min: float,
+        coda_del_min: float,
+        coda_sub_min: float,
+        tone_min: float,
+    ) -> PronunciationThresholds:
+        rime_base = min(coda_del_min, coda_sub_min)
+        return PronunciationThresholds(
+            initial_margin_min=round(ini_min, 3),
+            sx_margin_min=round(sx_min, 3),
+            initial_confused_max=min(-0.02, round(min(ini_min, sx_min) - 0.30, 3)),
+            initial_gop_min=-2.40,
+            rime_margin_min=round(rime_base, 3),
+            coda_deletion_margin_min=round(coda_del_min, 3),
+            coda_substitution_margin_min=round(coda_sub_min, 3),
+            rime_confused_max=-0.12,
+            rime_gop_min=-2.50,
+            coda_presence_min=-2.00,
+            tone_margin_min=round(tone_min, 3),
+            tone_confused_max=min(-0.02, round(tone_min - 0.25, 3)),
+            tone_gop_min=-1.75,
+            calibrated=True,
+        )
+
+    best_params = (0.45, 0.25, 0.75, 0.35, 0.45)
+    best_thr = _make_thr(*best_params)
+    best_obj, best_metrics = _eval_thresholds(best_thr)
+
+    # Stage 1: Coarse 5-D grid search (strictly non-negative LLR margins >= 0.05 so competitor > expected is never praised)
+    for ini_min in (0.10, 0.30, 0.55, 0.85):
+        for sx_min in (0.05, 0.20, 0.40, 0.65):
+            for coda_del_min in (0.25, 0.55, 0.90, 1.25):
+                for coda_sub_min in (0.05, 0.20, 0.40, 0.65):
+                    for tone_min in (0.15, 0.35, 0.55, 0.78):
+                        cand = _make_thr(ini_min, sx_min, coda_del_min, coda_sub_min, tone_min)
+                        obj, m = _eval_thresholds(cand)
+                        if obj > best_obj:
+                            best_obj = obj
+                            best_params = (ini_min, sx_min, coda_del_min, coda_sub_min, tone_min)
+                            best_thr = cand
+                            best_metrics = m
+
+    # Stage 2: Fine coordinate refinement around coarse optimum (clamped >= 0.05)
+    fine_grids = [
+        sorted({max(0.08, round(best_params[0] + d, 3)) for d in (-0.20, -0.10, -0.05, 0.0, 0.05, 0.10, 0.20)}),
+        sorted({max(0.05, round(best_params[1] + d, 3)) for d in (-0.15, -0.08, -0.04, 0.0, 0.04, 0.08, 0.15)}),
+        sorted({max(0.15, round(best_params[2] + d, 3)) for d in (-0.25, -0.12, 0.0, 0.12, 0.25)}),
+        sorted({max(0.05, round(best_params[3] + d, 3)) for d in (-0.20, -0.10, -0.05, 0.0, 0.05, 0.10, 0.20)}),
+        sorted({max(0.08, round(best_params[4] + d, 3)) for d in (-0.15, -0.08, -0.04, 0.0, 0.04, 0.08, 0.15)}),
+    ]
+    cur_p = list(best_params)
+    for _pass in range(2):
+        for dim in range(5):
+            for val in fine_grids[dim]:
+                trial_p = list(cur_p)
+                trial_p[dim] = val
+                cand = _make_thr(*trial_p)
+                obj, m = _eval_thresholds(cand)
                 if obj > best_obj:
                     best_obj = obj
-                    best_thr = PronunciationThresholds(
-                        initial_margin_min=ini_min,
-                        initial_confused_max=min(-0.02, round(ini_min - 0.30, 3)),
-                        initial_gop_min=-2.40,
-                        rime_margin_min=rime_min,
-                        rime_confused_max=min(-0.02, round(rime_min - 0.30, 3)),
-                        rime_gop_min=-2.50,
-                        coda_presence_min=-1.90,
-                        tone_margin_min=tone_min,
-                        tone_confused_max=min(-0.02, round(tone_min - 0.25, 3)),
-                        tone_gop_min=-1.75,
-                        calibrated=True,
-                    )
-                    best_metrics = {
-                        "valF1": round(f1, 4),
-                        "valPrecision": round(prec, 4),
-                        "valRecall": round(rec, 4),
-                        "valLnF1": round(ln_f1, 4),
-                        "valFalsePraiseRate": round(fpr, 4),
-                        "valTrueNegativeAcceptRate": round(tn_rate, 4),
-                        "valTotalTrials": len(trial_margins),
-                    }
+                    cur_p = trial_p
+                    best_thr = cand
+                    best_metrics = m
 
     calib_payload = {
         "schemaVersion": 1,
@@ -573,6 +728,241 @@ def calibrate_thresholds_on_val(
         encoding="utf-8",
     )
     return calib_payload
+
+
+def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, Any]:
+    """Re-fit only the tiny 356 KB ``tone_classifier.onnx`` on frozen ``int8`` ``tone_hidden`` +
+    recovered full-vowel ``compute_rime_span`` + 1D-Viterbi F0 features from ``train.jsonl``.
+
+    Validates solely on ``val.jsonl`` + ``val_eval.jsonl`` (strictly zero access to ``test.jsonl``
+    or ``test_eval.jsonl``!), then re-calibrates ``calibration.json`` on ``val_eval.jsonl``.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    import onnx
+    from onnx import numpy_helper
+
+    set_seed(2026)
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    print(f"[refit_tone] Extracting recovered-rime tone features with quantized ONNX (MLP device: {device}) ...", flush=True)
+
+    train_rows = load_jsonl(MANIFEST_DIR / "train.jsonl")
+    val_rows = load_jsonl(MANIFEST_DIR / "val.jsonl")
+    val_eval_rows = load_jsonl(MANIFEST_DIR / "val_eval.jsonl")
+
+    tls = threading.local()
+
+    def _get_rt() -> OnnxPronunciationRuntime:
+        rt = getattr(tls, "rt", None)
+        if rt is None:
+            rt = OnnxPronunciationRuntime(export_dir, prefer_quantized=True, intra_op_threads=2)
+            tls.rt = rt
+        return rt
+
+    def _extract_spans_from_wav(
+        samples: np.ndarray,
+        syls: list[Any],
+        tones: list[int],
+        is_north: bool,
+    ) -> list[tuple[np.ndarray, np.ndarray, int, float]]:
+        trimmed, _ = trim_silence_16k(samples, SAMPLE_RATE)
+        if trimmed.size < 640:
+            return []
+        raw_f0 = track_utterance_f0(trimmed, num_frames=None, sr=SAMPLE_RATE)
+        acoustic_wav, _ = normalize_child_vtln_16k(trimmed, raw_f0.ref_f0_hz, SAMPLE_RATE)
+        rt = _get_rt()
+        ctc_lp, tone_h = rt.infer_acoustic(acoustic_wav)
+        T = int(ctc_lp.shape[0])
+        if T < 2:
+            return []
+        f0_track = resample_f0_track(raw_f0, T)
+        syl_spans, per_toks = ctc_viterbi_forced_align(ctc_lp, syls)
+        n_s = len(syls)
+        out_items: list[tuple[np.ndarray, np.ndarray, int, float]] = []
+        for s_idx, (syl, t_gold) in enumerate(zip(syls, tones)):
+            tg = int(t_gold)
+            if not is_north and tg in (4, 5):
+                continue
+            sf, ef = syl_spans[s_idx]
+            toks = per_toks[s_idx]
+            next_sf = per_toks[s_idx + 1][0].start_frame if (s_idx + 1 < n_s) else None
+            r_sf, r_ef = compute_rime_span(
+                syl,
+                sf,
+                ef,
+                toks,
+                ctc_log_probs=ctc_lp,
+                f0_track=f0_track,
+                next_syl_start_frame=next_sf,
+            )
+            p_vec = pool_tone_span_numpy(tone_h, r_sf, r_ef)
+            f_vec = extract_syllable_f0_features(f0_track, r_sf, r_ef)
+            w = 2.40 if is_north else 0.35
+            out_items.append((p_vec, f_vec, tg - 1, w))
+        return out_items
+
+    def _process_row(row: dict[str, Any], include_vtln_aug: bool) -> list[tuple[np.ndarray, np.ndarray, int, float]]:
+        ap = REPO_ROOT / row["audioPath"]
+        if not ap.is_file():
+            return []
+        try:
+            samples, _ = read_wav_mono16k(ap)
+            syls = g2p_phrase(row["text"])
+        except Exception:
+            return []
+        tones = [int(t) for t in row["tones"]]
+        if len(syls) != len(tones):
+            return []
+        is_north = row.get("dialectTag") == "NORTH_STANDARD"
+        res = _extract_spans_from_wav(samples, syls, tones, is_north=is_north)
+        if include_vtln_aug and is_north and any(t in (4, 5, 6) for t in tones):
+            warped = warp_child_vtln(samples, alpha=0.86, sr=SAMPLE_RATE)
+            res.extend(_extract_spans_from_wav(warped, syls, tones, is_north=True))
+        return res
+
+    t0 = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        train_nested = list(pool.map(lambda r: _process_row(r, True), train_rows))
+        val_nested = list(pool.map(lambda r: _process_row(r, False), val_rows))
+
+    train_samples = [item for sub in train_nested for item in sub]
+    val_samples = [item for sub in val_nested for item in sub]
+
+    val_tone_trials: list[tuple[np.ndarray, np.ndarray, int, int, str]] = []
+    for tr_row in val_eval_rows:
+        if tr_row["group"] != "tone":
+            continue
+        ap = REPO_ROOT / tr_row["audioPath"]
+        samples, _ = read_wav_mono16k(ap)
+        syls = g2p_phrase(tr_row["targetText"])
+        items = _extract_spans_from_wav(samples, syls, [s.tone for s in syls], is_north=True)
+        if items:
+            foil_tone_id = next((k for k, v in TONE_NAMES.items() if v == tr_row["foilUnit"]), 1) - 1
+            val_tone_trials.append((items[0][0], items[0][1], syls[0].tone - 1, foil_tone_id, tr_row["expectedVerdict"]))
+
+    print(
+        f"[refit_tone] Extracted {len(train_samples)} train spans + {len(val_samples)} val spans "
+        f"+ {len(val_tone_trials)} val_eval tone trials in {time.perf_counter() - t0:.1f}s",
+        flush=True,
+    )
+
+    tr_p = torch.from_numpy(np.stack([x[0] for x in train_samples], axis=0)).to(device)
+    tr_f = torch.from_numpy(np.stack([x[1] for x in train_samples], axis=0)).to(device)
+    tr_y = torch.tensor([x[2] for x in train_samples], dtype=torch.long, device=device)
+    tr_w = torch.tensor([x[3] for x in train_samples], dtype=torch.float32, device=device)
+
+    va_p = torch.from_numpy(np.stack([x[0] for x in val_samples], axis=0)).to(device)
+    va_f = torch.from_numpy(np.stack([x[1] for x in val_samples], axis=0)).to(device)
+    va_y = torch.tensor([x[2] for x in val_samples], dtype=torch.long, device=device)
+
+    eff_counts = torch.zeros(6, dtype=torch.float32, device=device)
+    for c in range(6):
+        eff_counts[c] = tr_w[tr_y == c].sum().clamp(min=1.0)
+    class_weights = (eff_counts.mean() / eff_counts).pow(0.35).clamp(min=0.72, max=1.65)
+    print("[refit_tone] Effective class weights:", [round(float(x), 3) for x in class_weights.cpu().tolist()], flush=True)
+
+    # Fresh speaker-invariant initialization: prevent memorizing static speaker timbre in pooled_hidden[:256]
+    # so the head relies on F0 contour [mean, slope, curvature, min_pos, glottal_drop] + trajectory delta [256:512]!
+    classifier = ToneSpanClassifier(dropout=0.18).to(device)
+    tone_onnx_path = export_dir / "tone_classifier.onnx"
+
+    optimizer = torch.optim.AdamW(
+        [
+            {"params": list(classifier.f0_proj.parameters()), "lr": 2.2e-3, "weight_decay": 1.0e-3},
+            {"params": list(classifier.mlp.parameters()), "lr": 1.2e-3, "weight_decay": 3.5e-2},
+        ]
+    )
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1.0e-4)
+    criterion = nn.CrossEntropyLoss(weight=class_weights, reduction="none", label_smoothing=0.03)
+
+    best_sel = -1e9
+    best_state = {k: v.detach().cpu().clone() for k, v in classifier.state_dict().items()}
+    best_info: dict[str, Any] = {}
+    batch_size = 256
+    N = int(tr_p.shape[0])
+
+    for ep in range(1, epochs + 1):
+        classifier.train()
+        perm = torch.randperm(N, device=device)
+        for start in range(0, N, batch_size):
+            idx = perm[start : start + batch_size]
+            raw_bp = tr_p[idx]
+            # Heavy dropout + jitter on static mean_all [:256] blocks speaker-ID shortcut while preserving
+            # within-syllable delta [256:512] and 5-D speaker-normalized F0 contour!
+            bp_mean = F.dropout(raw_bp[:, :256] + 0.06 * torch.randn_like(raw_bp[:, :256]), p=0.55, training=True)
+            bp_delta = F.dropout(raw_bp[:, 256:] + 0.025 * torch.randn_like(raw_bp[:, 256:]), p=0.20, training=True)
+            bp = torch.cat([bp_mean, bp_delta], dim=-1)
+            bf = tr_f[idx] + 0.012 * torch.randn_like(tr_f[idx])
+            by = tr_y[idx]
+            bw = tr_w[idx]
+            optimizer.zero_grad(set_to_none=True)
+            logits = classifier(bp, bf)
+            loss = (criterion(logits, by) * bw).mean()
+            loss.backward()
+            optimizer.step()
+        scheduler.step()
+
+        classifier.eval()
+        with torch.no_grad():
+            val_logits = classifier(va_p, va_f)
+            val_acc = float((val_logits.argmax(dim=-1) == va_y).float().mean().item())
+
+            ve_hits = 0
+            ve_margin_gap = 0.0
+            if val_tone_trials:
+                ve_p = torch.from_numpy(np.stack([x[0] for x in val_tone_trials], axis=0)).to(device)
+                ve_f = torch.from_numpy(np.stack([x[1] for x in val_tone_trials], axis=0)).to(device)
+                ve_lp = F.log_softmax(classifier(ve_p, ve_f), dim=-1).cpu().numpy()
+                for row_i, (_, _, exp_c, foil_c, gold_v) in enumerate(val_tone_trials):
+                    diff = float(ve_lp[row_i, exp_c] - ve_lp[row_i, foil_c])
+                    if gold_v == "CORRECT":
+                        ve_margin_gap += min(2.5, diff)
+                        if diff >= 0.35:
+                            ve_hits += 1
+                    else:
+                        ve_margin_gap += min(2.5, -diff)
+                        if diff < 0.35:
+                            ve_hits += 1
+            ve_acc = ve_hits / float(max(1, len(val_tone_trials)))
+            ve_gap = ve_margin_gap / float(max(1, len(val_tone_trials)))
+            sel = 0.45 * val_acc + 0.40 * ve_acc + 0.08 * ve_gap
+            if sel > best_sel:
+                best_sel = sel
+                best_state = {k: v.detach().cpu().clone() for k, v in classifier.state_dict().items()}
+                best_info = {
+                    "epoch": ep,
+                    "valToneAcc": round(val_acc, 4),
+                    "valEvalToneAcc": round(ve_acc, 4),
+                    "valEvalMeanMarginGap": round(ve_gap, 4),
+                }
+
+    print(f"[refit_tone] Best validation checkpoint: {json.dumps(best_info)}", flush=True)
+    classifier.load_state_dict(best_state)
+    cpu_cls_wrapper = OnnxToneClassifierWrapper(classifier.cpu().eval()).eval()
+
+    dummy_pooled = torch.randn(2, 512, dtype=torch.float32)
+    dummy_f0 = torch.randn(2, 5, dtype=torch.float32)
+    cls_kwargs: dict[str, Any] = {
+        "opset_version": 17,
+        "input_names": ["pooled_hidden", "f0_features"],
+        "output_names": ["tone_log_probs"],
+        "dynamic_axes": {
+            "pooled_hidden": {0: "syllables"},
+            "f0_features": {0: "syllables"},
+            "tone_log_probs": {0: "syllables"},
+        },
+        "do_constant_folding": True,
+    }
+    if "dynamo" in inspect.signature(torch.onnx.export).parameters:
+        cls_kwargs["dynamo"] = False
+
+    torch.onnx.export(cpu_cls_wrapper, (dummy_pooled, dummy_f0), str(tone_onnx_path), **cls_kwargs)
+    onnx.checker.check_model(str(tone_onnx_path))
+    tone_sha = sha256_file(tone_onnx_path)
+    print(f"[refit_tone] Exported {tone_onnx_path.name} ({tone_onnx_path.stat().st_size} bytes, sha256={tone_sha})", flush=True)
+
+    calib = calibrate_thresholds_on_val(export_dir, val_eval_rows)
+    print("[refit_tone] Updated val_eval calibration:", json.dumps(calib["validationMetrics"], indent=2), flush=True)
+    return {"bestToneHead": best_info, "toneClassifierSha256": tone_sha, "calibration": calib}
 
 
 def resolve_pretrained_checkpoint() -> str:
@@ -755,11 +1145,21 @@ def run_training(
                 if use_aligned_spans and is_north and len(it["syllables"]) <= 3:
                     syl_spans, per_toks = ctc_viterbi_forced_align(ctc_lp_detached[i, :T_i], it["syllables"])
                     r_spans = []
+                    n_s = len(it["syllables"])
                     for s_idx, syl in enumerate(it["syllables"]):
                         sf, ef = syl_spans[s_idx]
                         toks = per_toks[s_idx]
-                        r_sf = min(ef - 1, toks[1].start_frame) if (syl.initial != "∅" and len(toks) >= 2) else sf
-                        r_spans.append((r_sf, max(r_sf + 1, ef)))
+                        next_sf = per_toks[s_idx + 1][0].start_frame if (s_idx + 1 < n_s) else None
+                        r_sf, r_ef = compute_rime_span(
+                            syl,
+                            sf,
+                            ef,
+                            toks,
+                            ctc_log_probs=ctc_lp_detached[i, :T_i],
+                            f0_track=f0_track,
+                            next_syl_start_frame=next_sf,
+                        )
+                        r_spans.append((r_sf, r_ef))
                 else:
                     r_spans = proportional_rime_spans(it["syllables"], T_i)
 
@@ -856,7 +1256,17 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=1.2e-4)
     parser.add_argument("--head-lr", type=float, default=6.0e-4)
     parser.add_argument("--smoke-export-only", action="store_true")
+    parser.add_argument("--refit-tone-only", action="store_true")
+    parser.add_argument("--calibrate-only", action="store_true")
     args = parser.parse_args()
+    if args.calibrate_only:
+        val_eval_rows = load_jsonl(MANIFEST_DIR / "val_eval.jsonl")
+        res = calibrate_thresholds_on_val(EXPORT_DIR, val_eval_rows)
+        print(json.dumps(res, indent=2, ensure_ascii=False), flush=True)
+        return
+    if args.refit_tone_only:
+        refit_tone_classifier_only(EXPORT_DIR)
+        return
     run_training(
         epochs=args.epochs,
         lr=args.lr,

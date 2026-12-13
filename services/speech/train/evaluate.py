@@ -44,12 +44,15 @@ if str(SPEECH_DIR) not in sys.path:
     sys.path.insert(0, str(SPEECH_DIR))
 
 from engine import PINNED_MODELS, SpeechEngine, SpeechPolicy
-from pron.f0_contour import extract_syllable_f0_features, track_utterance_f0
-from pron.g2p_north import PHONEME_VOCAB, TONE_NAMES, g2p_phrase, normalize_vietnamese_text
+from pron.f0_contour import extract_syllable_f0_features, extract_syllable_tone_cues, resample_f0_track, track_utterance_f0
+from pron.g2p_north import CHECKED_CODAS, PHONEME_VOCAB, TONE_NAMES, g2p_phrase, normalize_vietnamese_text
 from pron.scorer import (
     DEFAULT_PRON_MODEL_ID,
     PronunciationScorer,
+    _apply_northern_tone_cues_fusion,
+    compute_rime_span,
     ctc_viterbi_forced_align,
+    normalize_child_vtln_16k,
     pool_tone_span_numpy,
     trim_silence_16k,
 )
@@ -165,8 +168,11 @@ def evaluate_heldout_per_and_tone(
         trimmed, _ = trim_silence_16k(samples, SAMPLE_RATE)
         if trimmed.size < 640:
             continue
-        ctc_lp, tone_h = scorer._acoustic_fn(trimmed)
+        raw_f0 = track_utterance_f0(trimmed, num_frames=None, sr=SAMPLE_RATE)
+        acoustic_wav, _ = normalize_child_vtln_16k(trimmed, raw_f0.ref_f0_hz, SAMPLE_RATE)
+        ctc_lp, tone_h = scorer._acoustic_fn(acoustic_wav)
         T = int(ctc_lp.shape[0])
+        f0_track = resample_f0_track(raw_f0, T)
         pred_seq = ctc_greedy_decode(ctc_lp, blank_id=0)
         ref_seq = [int(x) for x in row["ctcIds"]]
         total_edits += levenshtein_distance(pred_seq, ref_seq)
@@ -176,26 +182,39 @@ def evaluate_heldout_per_and_tone(
         if len(syls) != len(row["tones"]):
             continue
         syl_spans, per_toks = ctc_viterbi_forced_align(ctc_lp, syls)
-        f0_track = track_utterance_f0(trimmed, num_frames=T, sr=SAMPLE_RATE)
         is_multi_region = row.get("dialectTag") == "MULTI_REGION_HUMAN"
+        n_syl = len(syls)
 
         pooled_list: list[np.ndarray] = []
         f0_list: list[np.ndarray] = []
+        cues_eval: list[tuple[Any, bool]] = []
         gold_tones: list[int] = []
         for s_idx, (syl, t_gold) in enumerate(zip(syls, row["tones"])):
             if is_multi_region and int(t_gold) in (4, 5):
                 continue
             sf, ef = syl_spans[s_idx]
             toks = per_toks[s_idx]
-            r_sf = min(ef - 1, toks[1].start_frame) if (syl.initial != "∅" and len(toks) >= 2) else sf
-            r_ef = max(r_sf + 1, ef)
+            next_sf = per_toks[s_idx + 1][0].start_frame if (s_idx + 1 < n_syl) else None
+            r_sf, r_ef = compute_rime_span(
+                syl,
+                sf,
+                ef,
+                toks,
+                ctc_log_probs=ctc_lp,
+                f0_track=f0_track,
+                next_syl_start_frame=next_sf,
+            )
             pooled_list.append(pool_tone_span_numpy(tone_h, r_sf, r_ef))
             f0_list.append(extract_syllable_f0_features(f0_track, r_sf, r_ef))
+            cues_eval.append((extract_syllable_tone_cues(f0_track, r_sf, r_ef), syl.coda in CHECKED_CODAS))
             gold_tones.append(int(t_gold))
 
         if pooled_list:
-            t_lp = scorer._tone_fn(np.stack(pooled_list, axis=0), np.stack(f0_list, axis=0))
-            preds = (np.argmax(t_lp, axis=-1) + 1).tolist()
+            raw_t_lp = scorer._tone_fn(np.stack(pooled_list, axis=0), np.stack(f0_list, axis=0))
+            preds = [
+                int(np.argmax(_apply_northern_tone_cues_fusion(raw_t_lp[k], cues_eval[k][0], cues_eval[k][1]))) + 1
+                for k in range(len(pooled_list))
+            ]
             for p_t, g_t in zip(preds, gold_tones):
                 tone_total += 1
                 per_tone_hits[g_t][1] += 1
@@ -435,6 +454,8 @@ def write_models_registry(
                     "northernToneAccuracy": eval_bundle["perAndTone"]["toneAccuracy"],
                     "overallMispronunciationF1": eval_bundle["mispronunciation"]["pronModel"]["overall"]["f1"],
                     "lnMinimalPairF1": eval_bundle["mispronunciation"]["pronModel"]["byGroup"]["l_n"]["f1"],
+                    "sxMinimalPairF1": eval_bundle["mispronunciation"]["pronModel"]["byGroup"]["s_x"]["f1"],
+                    "trChMinimalPairF1": eval_bundle["mispronunciation"]["pronModel"]["byGroup"]["tr_ch"]["f1"],
                     "finalCodaF1": eval_bundle["mispronunciation"]["pronModel"]["byGroup"]["final_coda"]["f1"],
                     "toneMinimalPairF1": eval_bundle["mispronunciation"]["pronModel"]["byGroup"]["tone"]["f1"],
                     "falsePraiseRate": eval_bundle["mispronunciation"]["pronModel"]["overall"]["falsePraiseRate"],
@@ -481,6 +502,7 @@ def render_eval_v2_markdown(
     fp32_sha = sha256_file(MODEL_DIR / "wav2vec2_phoneme_tone.onnx")
     int8_sha = sha256_file(MODEL_DIR / "wav2vec2_phoneme_tone.int8.onnx")
     tone_sha = sha256_file(MODEL_DIR / "tone_classifier.onnx")
+    calib_sha = sha256_file(MODEL_DIR / "calibration.json")
     int8_mb = (MODEL_DIR / "wav2vec2_phoneme_tone.int8.onnx").stat().st_size / (1024 * 1024)
     title_label = (
         "Báo cáo Đánh giá Thực nghiệm Tổng kết (`eval-final`)"
@@ -501,7 +523,7 @@ def render_eval_v2_markdown(
         "- **Bộ phân tích G2P Bắc Bộ tự thân (`services/speech/pron/g2p_north.py`)**: Chuẩn hóa `NFC`, tách mọi âm tiết tiếng Việt thành `(initial, ortho_initial, medial, nucleus, coda, rime, tone, ctc_tokens)` trên bảng từ vựng cố định **`48` âm vị Bắc Bộ (`PHONEME_VOCAB`)** (tách riêng 10 âm cuối không bật hơi `-m, -n, -ng, -nh, -p, -t, -c, -ch, -w, -j` để không xung đột biên âm tiết khi căn chỉnh Viterbi), đạt `228/228` ca kiểm thử đơn vị và `0` lỗi phân tích trên `14.636` câu ngữ liệu thực.",
         f"- **Kiến trúc mạng hợp nhất (`services/speech/train/tone_head.py`)**: Khởi tạo từ `nguyenvulebinh/wav2vec2-base-vietnamese-250h` (`12` tầng Transformer, bước khung `20 ms`), gắn đồng thời **Đầu CTC 48 Âm vị** và **Đầu Thanh điệu Bắc Bộ 6 Lớp (`NorthernToneHead`)** kết hợp vector gộp hai nửa âm tiết `[mean_all, second_half - first_half]` (`512-D`, bắt hiện tượng nghẹn thanh hầu *creaky voice* của thanh `ngã`/`nặng`) với **5 đặc trưng đường nét F0 chuẩn hóa theo người nói** `[mean, slope, curvature, min_pos, glottal_drop]`.",
         f"- **Xuất ONNX & Lượng tử hóa Động `int8` (`{int8_mb:.1f} MB`)**: Lượng tử hóa `MatMul/Gemm` sang `QUInt8` trong khi giữ `fp32` cho 7 tầng CNN trích xuất dạng sóng 1D, chạy thuần trên `.venv` qua `onnxruntime` + `numpy` (**`0` phụ thuộc `torch`**).",
-        "- **Phương pháp luận chấm điểm GOP & Tỷ số Hợp lý Đối thủ (`Forced-Alignment GOP + Competitor LLR`)**: Căn chỉnh cưỡng bức Viterbi trên ma trận hậu nghiệm CTC để tách biên từng âm vị `(initial, rime, tone)`, tính điểm `GOP` kết hợp biên độ chênh lệch log-likelihood (`margin`) so với âm vị/thanh điệu dễ nhầm lẫn tương ứng theo hồ sơ người học (`NORTH_STANDARD` vs `ETHNIC_MINORITY`), và kiểm định ghép cặp McNemar trực tiếp với baseline `PhoWhisper` trên cùng tập kiểm thử đóng băng.",
+        "- **Phương pháp luận chấm điểm GOP & Tỷ số Hợp lý Đối thủ Kết hợp DSP (`Forced-Alignment GOP + DSP-Fused Competitor LLR`)**: Căn chỉnh cưỡng bức Viterbi vector hóa trên NumPy (hỗ trợ hấp thụ từ đệm tiền tố/hậu tố và khôi phục trọn vẹn khoảng nguyên âm hữu thanh qua các khung `<pad>` CTC), chuẩn hóa thanh đạo trẻ em mù mục tiêu (`Target-Blind Child-VTLN`, `ref_f0_hz >= 255 Hz -> 232 Hz`), theo dõi đường nét F0 liên tục bằng quy hoạch động `1D-Viterbi + lọc trung vị 3 điểm`, kết hợp đặc trưng DSP vật lý (`SBER 4.3–7.8 kHz / 1.7–3.9 kHz` cho `s / x`, độ dốc tắt năng lượng âm tắc `-p/-t/-c`, tỷ số cộng hưởng mũi `180–480 Hz` cho `-m/-n/-ng`, dịch chuyển trọng tâm phổ & `LPC-8 F2` trước điểm khép âm cuối, cùng đặc trưng thanh hầu Bắc Bộ `late_rise_st / mid_creak_jitter / final_glottal_cutoff`), và tối ưu hóa phiên `ONNX Runtime` (`ORT_SEQUENTIAL`, tắt `allow_spinning`, gộp lô `tone_session`).",
         "",
         "## 2. Dữ liệu Huấn luyện, Kiểm chứng Không Rò rỉ & Lịch sử Hội tụ GPU (`RTX 3060`)",
         "",
@@ -591,6 +613,7 @@ def render_eval_v2_markdown(
             "- `wav2vec2_phoneme_tone.int8.onnx`: `" + int8_sha + "`",
             "- `wav2vec2_phoneme_tone.onnx`: `" + fp32_sha + "`",
             "- `tone_classifier.onnx`: `" + tone_sha + "`",
+            "- `calibration.json`: `" + calib_sha + "`",
             "- Danh bạ đăng ký mô hình: [registry.json](../../models/registry.json)",
             "",
             "## 5. Giới hạn Phương pháp luận, Minh bạch Đạo đức & Hướng Phát triển Tương lai",

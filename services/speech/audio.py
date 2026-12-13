@@ -26,10 +26,11 @@ _FLOAT_SAMPLE_FORMATS = frozenset({"flt", "fltp", "dbl", "dblp"})
 
 
 class InvalidAudioError(ValueError):
-    """Payload is not decodable audio. Never a child mistake; mapped to HTTP 422."""
+    """Payload is not decodable audio (or exceeds hard duration cap). Mapped to HTTP 422."""
 
-    def __init__(self):
-        super().__init__("INVALID_AUDIO")
+    def __init__(self, code: str = "INVALID_AUDIO"):
+        super().__init__(code)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -138,7 +139,23 @@ def _try_decode_pcm16k_wav_fast(payload: bytes) -> Optional[DecodedAudio]:
     data_view = memoryview(payload)[data_start : data_start + kept_frames * frame_bytes]
     pcm = np.frombuffer(data_view, dtype="<i2").astype(np.float32) / np.float32(32768.0)
     if channels == 2:
-        samples = ((pcm[0::2] + pcm[1::2]) * np.float32(0.5)).astype(np.float32, copy=False)
+        left = pcm[0::2]
+        right = pcm[1::2]
+        downmixed = ((left + right) * np.float32(0.5)).astype(np.float32, copy=False)
+        if left.size > 0:
+            l64 = left.astype(np.float64)
+            r64 = right.astype(np.float64)
+            d64 = downmixed.astype(np.float64)
+            rms_l = float(np.sqrt(np.dot(l64, l64) / l64.size))
+            rms_r = float(np.sqrt(np.dot(r64, r64) / r64.size))
+            rms_sum = float(np.sqrt(np.dot(d64, d64) / d64.size))
+            max_lr = max(rms_l, rms_r)
+            if max_lr > 0.0 and rms_sum < 0.25 * max_lr:
+                samples = (left if rms_l >= rms_r else right).astype(np.float32, copy=True)
+            else:
+                samples = downmixed
+        else:
+            samples = downmixed
     else:
         samples = pcm
 
@@ -168,24 +185,50 @@ def _decode_audio_pyav_fallback(payload: bytes) -> DecodedAudio:
             stream = next((stream for stream in container.streams if stream.type == "audio"), None)
             if stream is None or stream.codec_context is None or stream.codec_context.codec is None:
                 raise InvalidAudioError()
+            in_channels = getattr(stream.codec_context, "channels", None)
             _validate_rate_and_channels(
                 getattr(stream.codec_context, "sample_rate", None),
-                getattr(stream.codec_context, "channels", None),
+                in_channels,
             )
-            resampler = av.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
+            preserve_stereo = in_channels == 2
+            resampler = av.AudioResampler(
+                format="s16",
+                layout="stereo" if preserve_stereo else "mono",
+                rate=SAMPLE_RATE,
+            )
             chunks: list[np.ndarray] = []
+            chunks_l: list[np.ndarray] = []
+            chunks_r: list[np.ndarray] = []
             buffered_samples = 0
             decoded_samples = 0
 
             def take(converted) -> bool:
                 nonlocal buffered_samples, decoded_samples
-                raw = converted.to_ndarray().reshape(-1)
-                decoded_samples += raw.size
-                remaining_cap = MAX_BUFFERED_SAMPLES - buffered_samples
-                if remaining_cap > 0 and raw.size > 0:
-                    kept = raw[:remaining_cap].astype(np.float32) / 32768.0
-                    chunks.append(kept)
-                    buffered_samples += kept.size
+                arr = converted.to_ndarray()
+                if preserve_stereo:
+                    if arr.ndim == 2 and arr.shape[0] == 2:
+                        raw_l = arr[0].reshape(-1)
+                        raw_r = arr[1].reshape(-1)
+                    else:
+                        flat = arr.reshape(-1)
+                        raw_l = flat[0::2]
+                        raw_r = flat[1::2]
+                    n_frames = min(raw_l.size, raw_r.size)
+                    decoded_samples += n_frames
+                    remaining_cap = MAX_BUFFERED_SAMPLES - buffered_samples
+                    if remaining_cap > 0 and n_frames > 0:
+                        keep_n = min(remaining_cap, n_frames)
+                        chunks_l.append(raw_l[:keep_n].astype(np.float32) / 32768.0)
+                        chunks_r.append(raw_r[:keep_n].astype(np.float32) / 32768.0)
+                        buffered_samples += keep_n
+                else:
+                    raw = arr.reshape(-1)
+                    decoded_samples += raw.size
+                    remaining_cap = MAX_BUFFERED_SAMPLES - buffered_samples
+                    if remaining_cap > 0 and raw.size > 0:
+                        kept = raw[:remaining_cap].astype(np.float32) / 32768.0
+                        chunks.append(kept)
+                        buffered_samples += kept.size
                 return decoded_samples <= MAX_DECODED_SAMPLES and buffered_samples < MAX_BUFFERED_SAMPLES
 
             within_bound = True
@@ -216,7 +259,26 @@ def _decode_audio_pyav_fallback(payload: bytes) -> DecodedAudio:
                     raise InvalidAudioError()
             if decoded_samples == 0:
                 raise InvalidAudioError()
-            samples = np.concatenate(chunks) if chunks else np.empty(0, dtype=np.float32)
+            if preserve_stereo:
+                if chunks_l:
+                    left = np.concatenate(chunks_l)
+                    right = np.concatenate(chunks_r)
+                    downmixed = ((left + right) * np.float32(0.5)).astype(np.float32, copy=False)
+                    l64 = left.astype(np.float64)
+                    r64 = right.astype(np.float64)
+                    d64 = downmixed.astype(np.float64)
+                    rms_l = float(np.sqrt(np.mean(l64 * l64)))
+                    rms_r = float(np.sqrt(np.mean(r64 * r64)))
+                    rms_sum = float(np.sqrt(np.mean(d64 * d64)))
+                    max_lr = max(rms_l, rms_r)
+                    if max_lr > 0.0 and rms_sum < 0.25 * max_lr:
+                        samples = (left if rms_l >= rms_r else right).astype(np.float32, copy=True)
+                    else:
+                        samples = downmixed
+                else:
+                    samples = np.empty(0, dtype=np.float32)
+            else:
+                samples = np.concatenate(chunks) if chunks else np.empty(0, dtype=np.float32)
             if samples.size and not np.all(np.isfinite(samples)):
                 raise InvalidAudioError()
     except InvalidAudioError:

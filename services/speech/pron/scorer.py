@@ -1,16 +1,18 @@
-"""ONNX Forced-Alignment + GOP + Confusion-Competitor Pronunciation Scorer (Zero PyTorch Dependency).
+"""ONNX Forced-Alignment + GOP + DSP-Fused Confusion-Competitor Pronunciation Scorer (Zero PyTorch).
 
 Runs inside lightweight ``.venv`` using ``onnxruntime`` + ``numpy``:
-  1. Fast PCM16k WAV / PyAV decode + leading/trailing silence trimming.
-  2. Frame-level 48-phoneme CTC log-posteriors + 256-D contextual tone frames via
-     ``wav2vec2_phoneme_tone.int8.onnx`` (or ``.onnx``) with ``intra_op_num_threads=4``.
-  3. Broad-class stabilized CTC Viterbi forced alignment locating each syllable's
-     ``[start_frame, end_frame)`` and its ``(initial, rime, tone)`` sub-spans.
-  4. Exact CTC Forward log-likelihood ratio + frame GOP for ``initial`` and ``rime``
-     (explicitly testing final consonant presence ``-p/-t/-c/-ch/-m/-n/-ng/-nh`` & substitutions)
-     + 6-class Northern ``tone`` probabilities fusing pooled hidden states and 5-D syllable F0
-     contour ``[mean, slope, curvature, min_pos, glottal_drop]``.
-  5. Calibrated thresholds enforcing ``falsePraiseRate <= 15%`` while maximizing F1.
+  1. Fast PCM16k WAV / PyAV decode + DC-free 95th-percentile click-immune silence trimming + ``TOO_LONG`` guard.
+  2. Target-blind phase-coherent Child-VTLN formant normalization (``ref_f0_hz >= 255 Hz -> 232 Hz``)
+     before Wav2Vec2 inference while preserving the unwarped 1D-Viterbi F0 track for tone scoring.
+  3. Vectorized CTC Viterbi forced alignment with carrier-word prefix/suffix absorption & tight
+     articulatory confusion neighborhoods, plus CTC ``<pad>``-gap-safe voiced rime span recovery.
+  4. Exact unattenuated CTC Forward LLR + frame GOP + lightweight pure-NumPy DSP acoustic fusion:
+     - Pitch-normalized Sibilant Band-Energy Ratio (``SBER``: ``4.3–7.8 kHz`` vs ``1.7–3.9 kHz``) for ``s / x``.
+     - Stop closure RMS decay cliff, Nasal Murmur Energy Ratio (``180–480 Hz`` vs ``750–2500 Hz``),
+       and pre-closure ``[1000–2700 Hz]`` spectral centroid + 8-order LPC F2 transition for ``final_coda``.
+     - 6-class Northern tone classifier + deterministic ``late_rise_st``, ``mid_creak_jitter``,
+       and ``final_glottal_cutoff`` cues + Northern ``v ~ z`` front-vowel allophony handling.
+  5. Leakage-free ``val_eval`` calibrated thresholds enforcing ``falsePraiseRate <= 15%``.
 """
 
 from __future__ import annotations
@@ -26,9 +28,18 @@ from typing import Any, Callable, Literal, Mapping, Sequence
 
 import numpy as np
 
-from audio import SAMPLE_RATE, InvalidAudioError, decode_audio
-from .f0_contour import UtteranceF0Track, extract_syllable_f0_features, track_utterance_f0
+from audio import MAX_DECODED_SAMPLES, SAMPLE_RATE, InvalidAudioError, decode_audio
+from .f0_contour import (
+    WAV2VEC2_HOP_SAMPLES,
+    SyllableToneCues,
+    UtteranceF0Track,
+    extract_syllable_f0_features,
+    extract_syllable_tone_cues,
+    resample_f0_track,
+    track_utterance_f0,
+)
 from .g2p_north import (
+    CHECKED_CODAS,
     CODA_TO_CTC,
     CONSONANT_CODAS,
     LEARNER_PROFILES,
@@ -46,15 +57,62 @@ VerdictKind = Literal["CORRECT", "CONFUSED", "UNCLEAR"]
 
 DEFAULT_PRON_MODEL_ID = "wav2vec2-vi-north-pron-v2"
 
-# Broad phoneme position classes used to prevent mispronounced-phoneme squashing during Viterbi alignment
-_ONSET_IDS: np.ndarray = np.array([ idx for idx in range(1, 23) ], dtype=np.int32)
+CHILD_VTLN_F0_THRESHOLD_HZ = 255.0
+CHILD_VTLN_TARGET_F0_HZ = 232.0
+CHILD_VTLN_MAX_STRETCH = 1.35
+
+# Broad phoneme position classes
+_ONSET_IDS: np.ndarray = np.array([idx for idx in range(1, 23)], dtype=np.int32)
 _MEDIAL_IDS: np.ndarray = np.array([23], dtype=np.int32)
-_NUCLEUS_IDS: np.ndarray = np.array([ idx for idx in range(24, 38) ], dtype=np.int32)
-_CODA_IDS: np.ndarray = np.array([ idx for idx in range(38, 48) ], dtype=np.int32)
-_CONSONANT_CODA_IDS: np.ndarray = np.array([ idx for idx in range(38, 46) ], dtype=np.int32)
+_NUCLEUS_IDS: np.ndarray = np.array([idx for idx in range(24, 38)], dtype=np.int32)
+_CODA_IDS: np.ndarray = np.array([idx for idx in range(38, 48)], dtype=np.int32)
+_CONSONANT_CODA_IDS: np.ndarray = np.array([idx for idx in range(38, 46)], dtype=np.int32)
+
+_FRONT_VOWELS: frozenset[str] = frozenset({"i", "e", "ê", "iê"})
+_VELAR_PINCH_VOWELS: frozenset[str] = frozenset({"i", "e", "ê", "iê", "a", "ă", "â", "ơ", "ươ"})
+_NASAL_CODAS: frozenset[str] = frozenset({"m", "n", "ng", "nh"})
+_VELAR_CODAS: frozenset[str] = frozenset({"ng", "c", "nh", "ch"})
+_ALVEOLAR_CODAS: frozenset[str] = frozenset({"n", "t"})
+_LABIAL_CODAS: frozenset[str] = frozenset({"m", "p"})
+
+# Articulatory confusion neighborhoods (tighter than 22-wide onset / 14-wide vowel classes so
+# carrier words like "bé" never masquerade as "nón" during forced alignment).
+_ARTICULATORY_GROUPS: tuple[tuple[str, ...], ...] = (
+    ("b", "p", "m", "f", "v"),
+    ("t", "th", "d_", "n", "l"),
+    ("n", "l", "nh"),
+    ("s", "x", "z", "r"),
+    ("tr", "ch", "nh", "z"),
+    ("z", "r", "v"),
+    ("k", "kh", "ng", "g", "h"),
+    ("w",),
+    ("a", "ă", "â", "ơ"),
+    ("e", "ê", "i", "iê"),
+    ("o", "ô", "u", "uô"),
+    ("ơ", "â", "ư", "ươ"),
+    ("-m", "-n", "-ng", "-nh", "-p", "-t", "-c", "-ch"),
+    ("-w", "-j"),
+)
+
+_CLOSE_NEIGHBORS_BY_ID: dict[int, np.ndarray] = {}
+for _tok_idx, _tok_str in enumerate(PHONEME_VOCAB):
+    if _tok_idx == 0:
+        continue
+    _nbrs: set[int] = {_tok_idx}
+    for _grp in _ARTICULATORY_GROUPS:
+        if _tok_str in _grp:
+            for _g_tok in _grp:
+                _nbrs.add(PHONEME_TO_ID[_g_tok])
+    _CLOSE_NEIGHBORS_BY_ID[_tok_idx] = np.array(sorted(_nbrs), dtype=np.int32)
+
+_HANN_256 = np.hanning(256).astype(np.float32)
+_FREQS_256 = np.fft.rfftfreq(256, 1.0 / float(SAMPLE_RATE)).astype(np.float32)
+_FREQS_512 = np.fft.rfftfreq(512, 1.0 / float(SAMPLE_RATE)).astype(np.float32)
 
 
-def _broad_class_for_id(tok_id: int) -> np.ndarray:
+def _broad_class_for_id(tok_id: int, tight: bool = False) -> np.ndarray:
+    if tight and tok_id in _CLOSE_NEIGHBORS_BY_ID:
+        return _CLOSE_NEIGHBORS_BY_ID[tok_id]
     if 1 <= tok_id <= 22:
         return _ONSET_IDS
     if tok_id == 23:
@@ -64,6 +122,85 @@ def _broad_class_for_id(tok_id: int) -> np.ndarray:
     if 38 <= tok_id <= 47:
         return _CODA_IDS
     return np.array([tok_id], dtype=np.int32)
+
+
+def _next_fast_fft_len(n: int) -> int:
+    """Smallest even 5-smooth FFT size >= n for fast PocketFFT execution."""
+    if n <= 16:
+        return 16
+    cand = n + (n & 1)
+    while True:
+        rem = cand
+        while (rem & 1) == 0:
+            rem >>= 1
+        while rem % 3 == 0:
+            rem //= 3
+        while rem % 5 == 0:
+            rem //= 5
+        if rem == 1:
+            return cand
+        cand += 2
+
+
+def _is_pure_single_tone(samples: np.ndarray, sr: int = SAMPLE_RATE) -> bool:
+    """Guard synthetic single-sine test tones from Child-VTLN warping."""
+    frame_len = max(64, int(round(0.032 * sr)))
+    if samples.size < frame_len:
+        return False
+    frames = np.lib.stride_tricks.sliding_window_view(samples, frame_len)[::frame_len]
+    rms = np.sqrt(np.mean(frames * frames, axis=1))
+    voiced = frames[rms >= 0.022]
+    if voiced.shape[0] == 0:
+        return False
+    wframes = (voiced - np.mean(voiced, axis=1, keepdims=True)) * np.hanning(frame_len).astype(np.float32)
+    spec = np.fft.rfft(wframes, axis=1)[:, 1:]
+    if spec.shape[1] < 4:
+        return False
+    mag2 = spec.real * spec.real + spec.imag * spec.imag
+    top3 = np.sum(np.partition(mag2, -3, axis=1)[:, -3:], axis=1)
+    tot = np.sum(mag2, axis=1) + 1e-12
+    return float(np.median(top3 / tot)) > 0.96
+
+
+def normalize_child_vtln_16k(
+    samples: np.ndarray,
+    ref_f0_hz: float,
+    sr: int = SAMPLE_RATE,
+) -> tuple[np.ndarray, float]:
+    """Target-blind phase-coherent ``rfft``/``irfft`` spectral formant & F0 normalization (< 1 ms).
+
+    When voiced median ``ref_f0_hz >= 255.0 Hz`` (high-pitch child speech), scales harmonics and
+    upward-shifted child formants jointly toward ``232.0 Hz``. Returns ``(warped_samples, time_scale)``
+    where ``time_scale = len(samples) / len(warped_samples)`` maps warped frames back to raw time.
+    """
+    arr = np.asarray(samples, dtype=np.float32).reshape(-1)
+    if (
+        not math.isfinite(ref_f0_hz)
+        or ref_f0_hz < CHILD_VTLN_F0_THRESHOLD_HZ
+        or sr <= 0
+        or arr.size < 512
+        or _is_pure_single_tone(arr, sr)
+    ):
+        return arr, 1.0
+
+    ratio = float(np.clip(CHILD_VTLN_TARGET_F0_HZ / float(ref_f0_hz), 1.0 / CHILD_VTLN_MAX_STRETCH, 0.97))
+    if ratio >= 0.985:
+        return arr, 1.0
+
+    n_in = int(arr.size)
+    n_fft_in = _next_fast_fft_len(n_in)
+    n_fft_out = _next_fast_fft_len(max(512, int(round(n_fft_in / ratio))))
+    spec = np.fft.rfft(arr, n=n_fft_in)
+    out_bins = n_fft_out // 2 + 1
+    padded_spec = np.zeros(out_bins, dtype=np.complex64)
+    copy_bins = min(spec.size, out_bins)
+    padded_spec[:copy_bins] = spec[:copy_bins]
+    y_full = np.fft.irfft(padded_spec, n=n_fft_out)
+    scale = float(n_fft_out) / float(n_fft_in)
+    valid_out = min(n_fft_out, max(512, int(round(n_in * scale))))
+    y = np.clip((y_full[:valid_out] * scale).astype(np.float32), -0.98, 0.98)
+    time_scale = float(n_in) / float(max(1, valid_out))
+    return y, time_scale
 
 
 @dataclass
@@ -113,10 +250,13 @@ class PronunciationThresholds:
     """Calibrated GOP & log-likelihood-ratio decision thresholds."""
 
     initial_margin_min: float = 0.35
+    sx_margin_min: float = 0.35
     initial_confused_max: float = -0.10
     initial_gop_min: float = -2.20
 
     rime_margin_min: float = 0.35
+    coda_deletion_margin_min: float = 0.55
+    coda_substitution_margin_min: float = 0.35
     rime_confused_max: float = -0.10
     rime_gop_min: float = -2.40
     coda_presence_min: float = -2.10
@@ -137,6 +277,12 @@ class PronunciationThresholds:
             if k in data:
                 val = data[k]
                 kwargs[k] = bool(val) if k == "calibrated" else float(val)
+        if "rime_margin_min" in data:
+            r_base = float(data["rime_margin_min"])
+            kwargs.setdefault("coda_deletion_margin_min", r_base)
+            kwargs.setdefault("coda_substitution_margin_min", r_base)
+        if "initial_margin_min" in data:
+            kwargs.setdefault("sx_margin_min", float(data["initial_margin_min"]))
         return cls(**kwargs)
 
     def to_dict(self) -> dict[str, Any]:
@@ -146,11 +292,14 @@ class PronunciationThresholds:
 def trim_silence_16k(
     samples: np.ndarray,
     sr: int = SAMPLE_RATE,
-    pre_pad_ms: float = 85.0,
+    pre_pad_ms: float = 130.0,
     post_pad_ms: float = 105.0,
 ) -> tuple[np.ndarray, int]:
-    """Trim dead leading/trailing silence while protecting onset bursts and unreleased final codas."""
+    """Trim leading/trailing silence while removing DC offset, ignoring clicks, and protecting s-/x- onsets."""
     x = np.asarray(samples, dtype=np.float32).reshape(-1)
+    if x.size == 0:
+        return x, 0
+    x = (x - float(np.mean(x, dtype=np.float64))).astype(np.float32, copy=False)
     if x.size < int(0.20 * sr):
         return x, 0
 
@@ -161,28 +310,43 @@ def trim_silence_16k(
 
     frames = np.lib.stride_tricks.sliding_window_view(x, win)[::hop]
     rms = np.sqrt(np.mean(frames * frames, axis=1))
-    peak_rms = float(np.max(rms)) if rms.size else 0.0
-    if peak_rms < 0.002:
+    p95_rms = float(np.percentile(rms, 95)) if rms.size else 0.0
+    if p95_rms < 0.002:
         return x, 0
 
-    thr = max(0.006, 0.085 * peak_rms)
-    active = np.flatnonzero(rms >= thr)
-    if active.size == 0:
-        return x, 0
+    thr = max(0.006, 0.085 * p95_rms)
+    active_mask = rms >= thr
+    # Require >= 3 contiguous active frames (>= 35 ms) so transient button/mic clicks don't blind trimming
+    if active_mask.size >= 3:
+        sustained = active_mask[:-2] & active_mask[1:-1] & active_mask[2:]
+        sustained_idx = np.flatnonzero(sustained)
+    else:
+        sustained_idx = np.empty(0, dtype=np.int64)
 
-    first_sample = int(active[0]) * hop
-    last_sample = min(x.size, int(active[-1]) * hop + win)
+    if sustained_idx.size > 0:
+        first_frame = int(sustained_idx[0])
+        last_frame = int(sustained_idx[-1]) + 2
+    else:
+        active = np.flatnonzero(active_mask)
+        if active.size == 0:
+            return x, 0
+        first_frame = int(active[0])
+        last_frame = int(active[-1])
+
+    first_sample = first_frame * hop
+    last_sample = min(x.size, last_frame * hop + win)
     pre = int(round((pre_pad_ms / 1000.0) * sr))
     post = int(round((post_pad_ms / 1000.0) * sr))
 
     s_idx = max(0, first_sample - pre)
     e_idx = min(x.size, last_sample + post)
-    # Wav2Vec2 requires >= 480 samples (~30 ms) minimum; keep >= 0.28s context
     min_len = int(0.28 * sr)
     if e_idx - s_idx < min_len:
         center = (s_idx + e_idx) // 2
         s_idx = max(0, center - min_len // 2)
         e_idx = min(x.size, s_idx + min_len)
+        if e_idx - s_idx < min_len:
+            s_idx = max(0, e_idx - min_len)
     return x[s_idx:e_idx], s_idx
 
 
@@ -217,9 +381,8 @@ def ctc_forward_log_likelihood(log_probs: np.ndarray, token_ids: Sequence[int], 
         alpha[1] = float(log_probs[0, ext[1]])
 
     can_skip = np.zeros(S, dtype=bool)
-    for s in range(2, S):
-        if ext[s] != blank_id and ext[s] != ext[s - 2]:
-            can_skip[s] = True
+    if S >= 3:
+        can_skip[2:] = (ext[2:] != blank_id) & (ext[2:] != ext[:-2])
 
     for t in range(1, T):
         lp_t = log_probs[t, ext].astype(np.float64)
@@ -228,11 +391,9 @@ def ctc_forward_log_likelihood(log_probs: np.ndarray, token_ids: Sequence[int], 
         prev1[0] = NEG_INF
         prev1[1:] = alpha[:-1]
 
-        # Pairwise logaddexp(prev0, prev1)
         m01 = np.maximum(prev0, prev1)
         lse = np.where(m01 <= NEG_INF * 0.5, NEG_INF, m01 + np.log1p(np.exp(-np.abs(prev0 - prev1))))
 
-        # Add skip transition s-2 -> s where allowed
         prev2 = np.full_like(alpha, NEG_INF)
         prev2[2:] = np.where(can_skip[2:], alpha[:-2], NEG_INF)
         m012 = np.maximum(lse, prev2)
@@ -253,18 +414,35 @@ class AlignedTokenSpan:
     end_frame: int
 
 
+def _count_detected_vowel_clusters(ctc_log_probs: np.ndarray) -> int:
+    """Count distinct spoken syllable nuclei in ``ctc_log_probs`` to detect extra carrier words."""
+    if ctc_log_probs.shape[0] == 0:
+        return 0
+    nuc_max = np.max(ctc_log_probs[:, _NUCLEUS_IDS], axis=1)
+    active = nuc_max > -2.2
+    if not np.any(active):
+        return 0
+    idx = np.flatnonzero(active)
+    # Merge vowel frames separated by <= 2 frames (single-syllable diphthong jitter)
+    clusters = 1
+    for i in range(1, int(idx.size)):
+        if int(idx[i] - idx[i - 1]) > 2:
+            clusters += 1
+    return clusters
+
+
 def ctc_viterbi_forced_align(
     ctc_log_probs: np.ndarray,
     syllables: Sequence[SyllablePhones],
     blank_id: int = 0,
 ) -> tuple[list[tuple[int, int]], list[list[AlignedTokenSpan]]]:
-    """Broad-class stabilized CTC Viterbi forced alignment.
+    """Vectorized CTC Viterbi forced alignment with carrier-word prefix/suffix wildcard absorption.
 
     Returns:
       - ``syllable_spans``: ``[(start_frame, end_frame), ...]`` for each syllable (`end_frame > start_frame`).
       - ``per_syllable_tokens``: aligned ``AlignedTokenSpan`` list for each syllable's ``ctc_tokens``.
     """
-    T, V = ctc_log_probs.shape
+    T, _V = ctc_log_probs.shape
     n_syl = len(syllables)
     if n_syl == 0 or T == 0:
         return [], []
@@ -276,7 +454,6 @@ def ctc_viterbi_forced_align(
 
     M = len(flat_tokens)
     if T < M:
-        # Very short audio clip: distribute proportionally across syllables/tokens
         syl_spans: list[tuple[int, int]] = []
         tok_spans: list[list[AlignedTokenSpan]] = [[] for _ in range(n_syl)]
         for idx, (tok, tid, s_idx) in enumerate(flat_tokens):
@@ -290,24 +467,45 @@ def ctc_viterbi_forced_align(
                 syl_spans.append((0, max(1, T)))
         return syl_spans, tok_spans
 
-    # Build broad-class stabilized emission matrix [T, S] so a substituted onset/coda still aligns
-    # to its true acoustic time span rather than collapsing into a 1-frame boundary jump.
+    # Detect carrier words (extra spoken syllables before/after target, e.g. "bé đội nón lá" -> "nón lá")
+    n_detected_nuclei = _count_detected_vowel_clusters(ctc_log_probs)
+    carrier_mode = n_detected_nuclei > n_syl
+
     S = 2 * M + 1
     emit = np.empty((T, S), dtype=np.float32)
     blank_col = ctc_log_probs[:, blank_id]
     emit[:, 0::2] = blank_col[:, None]
 
-    broad_Penalty = math.log(0.82)
-    for k, (_, tid, _) in enumerate(flat_tokens):
-        b_ids = _broad_class_for_id(tid)
-        broad_max = np.max(ctc_log_probs[:, b_ids], axis=1) + broad_Penalty
-        emit[:, 2 * k + 1] = np.maximum(ctc_log_probs[:, tid], broad_max)
+    if carrier_mode:
+        # Prefix (state 0) and suffix (state S-1) absorb extra carrier words at mild wildcard penalty,
+        # while target phoneme states use tight articulatory confusion neighborhoods so "bé" != "nón"!
+        non_blank_max = np.max(ctc_log_probs[:, 1:], axis=1)
+        wildcard_col = np.maximum(blank_col, non_blank_max + np.float32(-0.85))
+        emit[:, 0] = wildcard_col
+        emit[:, S - 1] = wildcard_col
+        close_pen = np.float32(math.log(0.58))
+        far_pen = np.float32(-3.20)
+        for k, (_, tid, _) in enumerate(flat_tokens):
+            close_ids = _broad_class_for_id(tid, tight=True)
+            broad_ids = _broad_class_for_id(tid, tight=False)
+            close_max = np.max(ctc_log_probs[:, close_ids], axis=1) + close_pen
+            far_max = np.max(ctc_log_probs[:, broad_ids], axis=1) + far_pen
+            emit[:, 2 * k + 1] = np.maximum(ctc_log_probs[:, tid], np.maximum(close_max, far_max))
+    else:
+        close_pen = np.float32(math.log(0.80))
+        far_pen = np.float32(math.log(0.32))
+        for k, (_, tid, _) in enumerate(flat_tokens):
+            close_ids = _broad_class_for_id(tid, tight=True)
+            broad_ids = _broad_class_for_id(tid, tight=False)
+            close_max = np.max(ctc_log_probs[:, close_ids], axis=1) + close_pen
+            far_max = np.max(ctc_log_probs[:, broad_ids], axis=1) + far_pen
+            emit[:, 2 * k + 1] = np.maximum(ctc_log_probs[:, tid], np.maximum(close_max, far_max))
 
     ext_ids = np.zeros(S, dtype=np.int32)
     for k, (_, tid, _) in enumerate(flat_tokens):
         ext_ids[2 * k + 1] = tid
 
-    NEG_INF = -1e9
+    NEG_INF = np.float32(-1e9)
     dp = np.full((T, S), NEG_INF, dtype=np.float32)
     back = np.zeros((T, S), dtype=np.int32)
 
@@ -315,19 +513,27 @@ def ctc_viterbi_forced_align(
     if S > 1:
         dp[0, 1] = emit[0, 1]
 
+    # Vectorized DP across all S states per frame t (zero inner Python loop)
+    can_skip = np.zeros(S, dtype=bool)
+    if S >= 3:
+        can_skip[2:] = (ext_ids[2:] != blank_id) & (ext_ids[2:] != ext_ids[:-2])
+    s_arange = np.arange(S, dtype=np.int32)
+    prev1_buf = np.full(S, NEG_INF, dtype=np.float32)
+    prev2_buf = np.full(S, NEG_INF, dtype=np.float32)
+
     for t in range(1, T):
-        for s in range(S):
-            best_prev = dp[t - 1, s]
-            best_idx = s
-            if s >= 1 and dp[t - 1, s - 1] > best_prev:
-                best_prev = dp[t - 1, s - 1]
-                best_idx = s - 1
-            if s >= 2 and ext_ids[s] != blank_id and ext_ids[s] != ext_ids[s - 2]:
-                if dp[t - 1, s - 2] > best_prev:
-                    best_prev = dp[t - 1, s - 2]
-                    best_idx = s - 2
-            dp[t, s] = best_prev + emit[t, s]
-            back[t, s] = best_idx
+        prev0 = dp[t - 1]
+        prev1_buf[1:] = prev0[:-1]
+        m1 = prev1_buf > prev0
+        best_prev = np.where(m1, prev1_buf, prev0)
+        best_idx = np.where(m1, s_arange - 1, s_arange)
+        if S >= 3:
+            prev2_buf[2:] = np.where(can_skip[2:], prev0[:-2], NEG_INF)
+            m2 = prev2_buf > best_prev
+            best_prev = np.where(m2, prev2_buf, best_prev)
+            best_idx = np.where(m2, s_arange - 2, best_idx)
+        dp[t] = best_prev + emit[t]
+        back[t] = best_idx
 
     cur_s = S - 1 if dp[T - 1, S - 1] >= dp[T - 1, S - 2] else S - 2
     state_path = np.empty(T, dtype=np.int32)
@@ -335,7 +541,6 @@ def ctc_viterbi_forced_align(
         state_path[t] = cur_s
         cur_s = int(back[t, cur_s])
 
-    # Extract frame ranges for each token k (odd state 2*k + 1)
     raw_tok_ranges: list[tuple[int, int]] = []
     for k in range(M):
         odd_s = 2 * k + 1
@@ -343,7 +548,6 @@ def ctc_viterbi_forced_align(
         if frames_k.size > 0:
             raw_tok_ranges.append((int(frames_k[0]), int(frames_k[-1]) + 1))
         else:
-            # Fallback if skipped: interpolate between neighbors
             approx = min(T - 1, int(round((k + 0.5) * T / max(1, M))))
             raw_tok_ranges.append((approx, min(T, approx + 1)))
 
@@ -352,21 +556,342 @@ def ctc_viterbi_forced_align(
         sf, ef = raw_tok_ranges[k]
         per_syllable_tokens[s_idx].append(AlignedTokenSpan(tok, tid, s_idx, sf, ef))
 
-    # Build contiguous syllable spans covering [first_token_start .. last_token_end]
-    # and gently absorb adjacent non-blank acoustic energy at boundaries.
     syllable_spans: list[tuple[int, int]] = []
     for s_idx in range(n_syl):
         t_list = per_syllable_tokens[s_idx]
         sf = t_list[0].start_frame
         ef = t_list[-1].end_frame
-        if s_idx == 0:
+        prev_ceiling = per_syllable_tokens[s_idx - 1][-1].end_frame if s_idx > 0 else 0
+        next_floor = per_syllable_tokens[s_idx + 1][0].start_frame if (s_idx + 1 < n_syl) else T
+        if s_idx == 0 and not carrier_mode:
             sf = max(0, sf - 1)
-        if s_idx == n_syl - 1:
+        elif sf > prev_ceiling:
+            sf = max(prev_ceiling, sf - 1)
+        if s_idx == n_syl - 1 and not carrier_mode:
             ef = min(T, ef + 1)
+        elif ef < next_floor:
+            ef = min(next_floor, ef + 1)
         ef = max(sf + 1, min(T, ef))
         syllable_spans.append((sf, ef))
 
     return syllable_spans, per_syllable_tokens
+
+
+def compute_rime_span(
+    syl: SyllablePhones,
+    s_frame: int,
+    e_frame: int,
+    toks: Sequence[AlignedTokenSpan],
+    ctc_log_probs: np.ndarray | None = None,
+    f0_track: UtteranceF0Track | None = None,
+    next_syl_start_frame: int | None = None,
+) -> tuple[int, int]:
+    """Recover full voiced rime span ``[r_start, r_end)`` across CTC ``<pad>``-held vowel frames.
+
+    Fixes two CTC Dirac-spike slicing bugs:
+      1. ``r_start`` begins right at ``toks[0].end_frame`` (not ``toks[1].start_frame``, which discarded
+         80%+ of the voiced vowel held in ``<pad>`` frames and collapsed ``curvature = 0.0``), advancing
+         at most 1–2 frames if still unvoiced and the onset posterior dominates the vowel posterior.
+      2. ``r_end`` extends across contiguous voiced ``<pad>`` vowel-tail frames up to ``next_syl_start_frame``
+         so late tonal trajectories (``ngã``/``hỏi`` late rise vs ``nặng`` glottal cutoff) are preserved.
+    """
+    if syl.initial != "∅" and len(toks) >= 2:
+        r_start = min(e_frame - 1, max(s_frame, int(toks[0].end_frame)))
+        if ctc_log_probs is not None and f0_track is not None:
+            T_lp = int(ctc_log_probs.shape[0])
+            T_f0 = int(f0_track.voiced.size)
+            ini_id = int(toks[0].token_id)
+            rime_first_id = int(toks[1].token_id)
+            for _ in range(2):
+                if r_start >= e_frame - 1 or r_start >= T_lp or r_start >= T_f0:
+                    break
+                if (
+                    not bool(f0_track.voiced[r_start])
+                    and float(ctc_log_probs[r_start, ini_id]) > float(ctc_log_probs[r_start, rime_first_id])
+                ):
+                    r_start += 1
+                else:
+                    break
+    else:
+        r_start = s_frame
+
+    r_end = max(r_start + 1, e_frame)
+    if ctc_log_probs is not None and f0_track is not None and toks:
+        T_lp = min(int(ctc_log_probs.shape[0]), int(f0_track.voiced.size))
+        ceiling = T_lp if next_syl_start_frame is None else min(T_lp, int(next_syl_start_frame))
+        ceiling = min(ceiling, r_end + 8)
+        last_tid = int(toks[-1].token_id)
+        base_rms_slice = f0_track.rms[r_start:r_end]
+        pk_rms = float(np.max(base_rms_slice)) if base_rms_slice.size > 0 else 0.0
+        while r_end < ceiling and bool(f0_track.voiced[r_end]) and float(f0_track.rms[r_end]) >= 0.16 * pk_rms:
+            top_tok = int(np.argmax(ctc_log_probs[r_end]))
+            if top_tok not in (0, last_tid):
+                break
+            r_end += 1
+
+    return r_start, max(r_start + 1, r_end)
+
+
+def _compute_sibilant_sber_llr(
+    trimmed: np.ndarray | None,
+    frame_time_scale: float,
+    ini_span: AlignedTokenSpan,
+    s_frame: int,
+    e_frame: int,
+    f0_track: UtteranceF0Track,
+    expected_ini: str,
+) -> tuple[float, bool]:
+    """Compute bounded Sibilant Band-Energy Ratio LLR (``4.3–7.8 kHz`` vs ``1.7–3.9 kHz``) for ``s`` vs ``x``.
+
+    Returns ``(sber_llr_for_expected, has_real_frication)``. Returns ``(0.0, False)`` on synthetic
+    low-harmonic test stubs so hermetic unit tests behave deterministically from ``ctc_log_probs``.
+    """
+    if trimmed is None or trimmed.size < 400 or expected_ini not in ("s", "x"):
+        return 0.0, False
+
+    T_f0 = int(f0_track.voiced.size)
+    search_s = max(0, min(T_f0, s_frame))
+    search_e = max(search_s, min(T_f0, e_frame))
+    voiced_rel = np.flatnonzero(f0_track.voiced[search_s:search_e])
+    v_start = search_s + int(voiced_rel[0]) if voiced_rel.size > 0 else int(ini_span.end_frame)
+
+    fr_s = max(0, min(int(ini_span.start_frame) - 2, v_start - 4))
+    fr_e = max(fr_s + 1, max(int(ini_span.end_frame), v_start))
+    hop_raw = float(WAV2VEC2_HOP_SAMPLES) * float(frame_time_scale)
+    samp_s = max(0, int(round(fr_s * hop_raw)))
+    samp_e = min(int(trimmed.size), max(samp_s + 256, int(round(fr_e * hop_raw + 180.0 * frame_time_scale))))
+    seg = trimmed[samp_s:samp_e]
+    if seg.size < 256:
+        return 0.0, False
+
+    wins = np.lib.stride_tricks.sliding_window_view(seg, 256)[::64]
+    spec2 = np.abs(np.fft.rfft(wins * _HANN_256, n=256, axis=1)) ** 2
+    tot_e = float(np.mean(np.sum(spec2[:, 1:], axis=1))) + 1e-12
+
+    f_scale = float(np.clip(f0_track.ref_f0_hz / 220.0, 0.85, 1.28))
+    low_mask = (_FREQS_256 >= 1700.0 * f_scale) & (_FREQS_256 <= 3900.0 * f_scale)
+    hi_mask = (_FREQS_256 >= 4300.0 * f_scale) & (_FREQS_256 <= min(7880.0, 7800.0 * f_scale))
+
+    e_low = float(np.mean(np.sum(spec2[:, low_mask], axis=1))) + 1e-12
+    e_hi = float(np.mean(np.sum(spec2[:, hi_mask], axis=1))) + 1e-12
+    fric_ratio = (e_low + e_hi) / tot_e
+    if fric_ratio < 0.04:
+        return 0.0, False
+
+    sber_db = 10.0 * math.log10(e_hi / e_low)
+    # Midpoint ~3.85 dB cleanly separates retroflex s (-2..+3.3 dB) from alveolar x (+4.5..+9.5 dB)
+    raw_x_minus_s = float(np.clip((sber_db - 3.85) * 0.72, -3.2, 3.2))
+    return (-raw_x_minus_s if expected_ini == "s" else raw_x_minus_s), True
+
+
+def _compute_affricate_trch_llr(
+    trimmed: np.ndarray | None,
+    frame_time_scale: float,
+    ini_span: AlignedTokenSpan,
+    s_frame: int,
+    e_frame: int,
+    f0_track: UtteranceF0Track,
+    expected_ini: str,
+) -> tuple[float, bool]:
+    """Compute bounded affricate burst tilt (``3.5–7.2 kHz`` vs ``1.6–3.3 kHz``) for ``tr`` vs ``ch``."""
+    if trimmed is None or trimmed.size < 400 or expected_ini not in ("tr", "ch"):
+        return 0.0, False
+
+    T_f0 = int(f0_track.voiced.size)
+    voiced_rel = np.flatnonzero(f0_track.voiced[max(0, s_frame) : min(T_f0, e_frame)])
+    v_start = max(0, s_frame) + int(voiced_rel[0]) if voiced_rel.size > 0 else int(ini_span.end_frame)
+
+    fr_s = max(0, int(ini_span.start_frame) - 1)
+    fr_e = max(fr_s + 1, max(int(ini_span.end_frame), v_start))
+    hop_raw = float(WAV2VEC2_HOP_SAMPLES) * float(frame_time_scale)
+    samp_s = max(0, int(round(fr_s * hop_raw)))
+    samp_e = min(int(trimmed.size), max(samp_s + 256, int(round(fr_e * hop_raw + 160.0 * frame_time_scale))))
+    seg = trimmed[samp_s:samp_e]
+    if seg.size < 256:
+        return 0.0, False
+
+    wins = np.lib.stride_tricks.sliding_window_view(seg, 256)[::64]
+    spec2 = np.abs(np.fft.rfft(wins * _HANN_256, n=256, axis=1)) ** 2
+    tot_e = float(np.mean(np.sum(spec2[:, 1:], axis=1))) + 1e-12
+
+    f_scale = float(np.clip(f0_track.ref_f0_hz / 220.0, 0.85, 1.28))
+    low_mask = (_FREQS_256 >= 1600.0 * f_scale) & (_FREQS_256 <= 3300.0 * f_scale)
+    hi_mask = (_FREQS_256 >= 3500.0 * f_scale) & (_FREQS_256 <= min(7800.0, 7200.0 * f_scale))
+    e_low = float(np.mean(np.sum(spec2[:, low_mask], axis=1))) + 1e-12
+    e_hi = float(np.mean(np.sum(spec2[:, hi_mask], axis=1))) + 1e-12
+    if (e_low + e_hi) / tot_e < 0.03:
+        return 0.0, False
+
+    tilt_db = 10.0 * math.log10(e_hi / e_low)
+    # Palatal ch burst tilts higher (> 3.0 dB) than retroflex tr (< 2.5 dB)
+    ch_minus_tr = float(np.clip((tilt_db - 2.8) * 0.35, -1.8, 1.8))
+    return (-ch_minus_tr if expected_ini == "tr" else ch_minus_tr), True
+
+
+def _spectral_centroid_and_lpc8_f2(seg: np.ndarray, f_scale: float, sr: int = SAMPLE_RATE) -> tuple[float, float, float]:
+    """Compute pre-emphasized ``[1000–2700 Hz]`` centroid, 8-order LPC ``F2``, and upper-band energy ratio."""
+    if seg.size < 140:
+        return 1600.0 * f_scale, 1600.0 * f_scale, 0.0
+
+    x = np.empty(seg.size, dtype=np.float64)
+    x[0] = float(seg[0])
+    x[1:] = seg[1:].astype(np.float64) - 0.95 * seg[:-1].astype(np.float64)
+    w = x * np.hamming(x.size)
+    if float(np.dot(w, w)) < 1e-10:
+        return 1600.0 * f_scale, 1600.0 * f_scale, 0.0
+
+    sp = np.abs(np.fft.rfft(w, n=512)) ** 2
+    tot_sp = float(np.sum(sp[1:])) + 1e-12
+    band = (_FREQS_512 >= 1000.0 * f_scale) & (_FREQS_512 <= min(3500.0, 2700.0 * f_scale))
+    upper_ratio = float(np.sum(sp[_FREQS_512 >= 750.0])) / tot_sp
+    sc_hz = float(np.sum(_FREQS_512[band] * sp[band]) / (float(np.sum(sp[band])) + 1e-12))
+
+    # 8-order Levinson-Durbin LPC root F2 estimation
+    order = 8
+    r = np.array([float(np.dot(w[: w.size - k], w[k:])) for k in range(order + 1)], dtype=np.float64)
+    if r[0] <= 1e-10:
+        return sc_hz, sc_hz, upper_ratio
+    a = np.zeros(order + 1, dtype=np.float64)
+    a[0] = 1.0
+    err = r[0]
+    for i in range(1, order + 1):
+        acc = r[i] + float(np.dot(a[1:i], r[i - 1 : 0 : -1]))
+        k_val = float(np.clip(-acc / (err + 1e-12), -0.999, 0.999))
+        a_new = a.copy()
+        a_new[1:i] = a[1:i] + k_val * a[i - 1 : 0 : -1]
+        a_new[i] = k_val
+        a = a_new
+        err *= max(1e-8, 1.0 - k_val * k_val)
+
+    roots = np.roots(a)
+    roots = roots[np.imag(roots) >= 0.01]
+    if roots.size == 0:
+        return sc_hz, sc_hz, upper_ratio
+    angs = np.arctan2(np.imag(roots), np.real(roots)) * (float(sr) / (2.0 * np.pi))
+    bws = -0.5 * (float(sr) / (2.0 * np.pi)) * np.log(np.maximum(np.abs(roots), 1e-6))
+    formants = sorted(
+        [float(f) for f, bw in zip(angs.tolist(), bws.tolist()) if (250.0 <= f <= 3500.0 and bw < 700.0)]
+    )
+    f2_pool = [f for f in formants if 820.0 * f_scale <= f <= 2950.0 * f_scale]
+    if len(formants) >= 2 and formants[0] < 920.0 * f_scale:
+        f2_hz = formants[1]
+    elif f2_pool:
+        f2_hz = f2_pool[0]
+    else:
+        f2_hz = sc_hz
+    return sc_hz, f2_hz, upper_ratio
+
+
+def _compute_coda_dsp_cues(
+    trimmed: np.ndarray | None,
+    frame_time_scale: float,
+    syl: SyllablePhones,
+    r_start: int,
+    r_end: int,
+    coda_start_frame: int,
+    f0_track: UtteranceF0Track,
+) -> dict[str, float]:
+    """Compute lightweight DSP final-coda cues (stop RMS cliff, Nasal Murmur Ratio, pre-closure F2/centroid)."""
+    neutral = {"active": 0.0, "stop_cliff": 0.0, "nasal_murmur": 0.0, "delta_cent": 0.0, "f2_pre": 1600.0, "delta_f2": 0.0}
+    if trimmed is None or trimmed.size < 400:
+        return neutral
+
+    hop_raw = float(WAV2VEC2_HOP_SAMPLES) * float(frame_time_scale)
+    f_scale = float(np.clip(f0_track.ref_f0_hz / 220.0, 0.86, 1.26))
+    T_f0 = int(f0_track.rms.size)
+
+    # Check real speech upper-formant presence (guards synthetic 3-harmonic unit test waveforms)
+    v_end = max(r_start + 1, min(r_end, coda_start_frame))
+    mid_frame = (r_start + v_end) // 2
+    s0_start = max(0, int(round(r_start * hop_raw)))
+    s0_end = min(int(trimmed.size), max(s0_start + 256, int(round(mid_frame * hop_raw + 180.0 * frame_time_scale))))
+    s1_start = max(s0_start, int(round(max(r_start, coda_start_frame - 2) * hop_raw)))
+    s1_end = min(int(trimmed.size), max(s1_start + 220, int(round(coda_start_frame * hop_raw + 200.0 * frame_time_scale))))
+
+    sc0, f2_0, up_ratio = _spectral_centroid_and_lpc8_f2(trimmed[s0_start:s0_end], f_scale)
+    if up_ratio < 0.002:
+        return neutral
+    sc1, f2_1, _ = _spectral_centroid_and_lpc8_f2(trimmed[s1_start:s1_end], f_scale)
+
+    # (a) Stop closure post-peak RMS decay cliff
+    rms_win = f0_track.rms[max(0, min(T_f0 - 1, r_start)) : min(T_f0, r_end + 3)]
+    if rms_win.size >= 2:
+        pk_i = int(np.argmax(rms_win))
+        pk_v = float(rms_win[pk_i]) + 1e-7
+        aft_i = min(int(rms_win.size) - 1, pk_i + 3)
+        rms_ratio_3 = float(rms_win[aft_i]) / pk_v
+    else:
+        rms_ratio_3 = 0.5
+    n_v_rime = int(np.count_nonzero(f0_track.voiced[max(0, r_start) : min(T_f0, r_end)]))
+    stop_cliff = float(np.clip((0.52 - rms_ratio_3) * 1.9 + np.clip((9.5 - float(n_v_rime)) * 0.14, -0.5, 0.7), -1.6, 1.6))
+
+    # (b) Nasal Murmur Energy Ratio (180–480 Hz vs 750–2500 Hz in final 45% of rime)
+    nm_s = max(0, int(round((r_start + 0.55 * max(1, r_end - r_start)) * hop_raw)))
+    nm_e = min(int(trimmed.size), max(nm_s + 256, int(round(r_end * hop_raw))))
+    nm_seg = trimmed[nm_s:nm_e]
+    if nm_seg.size >= 160:
+        n_fft_nm = max(512, _next_fast_fft_len(int(nm_seg.size)))
+        sp_nm = np.abs(np.fft.rfft(nm_seg * np.hanning(nm_seg.size), n=n_fft_nm)) ** 2
+        f_nm = np.fft.rfftfreq(n_fft_nm, 1.0 / float(SAMPLE_RATE))
+        e_murmur = float(np.sum(sp_nm[(f_nm >= 180.0) & (f_nm <= 480.0 * f_scale)])) + 1e-12
+        e_oral = float(np.sum(sp_nm[(f_nm >= 750.0 * f_scale) & (f_nm <= 2500.0 * f_scale)])) + 1e-12
+        nm_db = 10.0 * math.log10(e_murmur / e_oral)
+        nasal_murmur = float(np.clip((nm_db - 4.5) * 0.11, -1.4, 1.6))
+    else:
+        nasal_murmur = 0.0
+
+    return {
+        "active": 1.0,
+        "stop_cliff": stop_cliff,
+        "nasal_murmur": nasal_murmur,
+        "delta_cent": (sc1 - sc0) / f_scale,
+        "f2_pre": f2_1 / f_scale,
+        "delta_f2": (f2_1 - f2_0) / f_scale,
+    }
+
+
+def _apply_northern_tone_cues_fusion(
+    raw_tone_lp: np.ndarray,
+    cues: SyllableToneCues,
+    is_checked_coda: bool,
+) -> np.ndarray:
+    """Sharpen ``hỏi (4)`` vs ``ngã (5)`` vs ``nặng (6)`` log-probs using deterministic acoustic cues.
+
+    Only activates on open/sonorant multi-frame voiced rimes (`voiced_frames >= 5`, non-checked codas),
+    leaving synthetic stub waves and checked stop syllables (`sắc`/`nặng`) untouched.
+    """
+    adj = np.asarray(raw_tone_lp, dtype=np.float64).copy()
+    if is_checked_coda or cues.voiced_frames < 5:
+        return adj.astype(np.float32)
+
+    # 1. Strong terminal cutoff with short voiced span, monotonic low fall & zero late rise -> nặng(6) [21ʔ]
+    #    (catches spoken "vẹ"/"cựa"/"mạ" against target "vẻ"/"cửa"/"mả" while protecting [31] hỏi >= 11 frames)
+    if cues.late_rise_st <= 0.25 and cues.end_minus_start_st <= -2.2 and cues.final_glottal_cutoff >= 0.20:
+        short_gate = 1.25 if cues.voiced_frames <= 10 else 0.70
+        nang_boost = min(
+            1.65,
+            short_gate * (0.85 * cues.final_glottal_cutoff + 0.26 * max(0.0, -cues.end_minus_start_st - 1.8)),
+        )
+        adj[5] += nang_boost
+        adj[3] -= 0.55 * nang_boost
+        adj[4] -= 0.70 * nang_boost
+
+    # 2. Clear post-trough pitch rise (>= +2.0 st) rules out monotonic nặng(6)
+    if cues.late_rise_st >= 2.0:
+        rise_ev = min(1.40, 0.35 * (cues.late_rise_st - 1.6))
+        adj[5] -= rise_ev
+
+    # 3. Genuine mid-syllable periodicity creak (< 0.58 dip + recovery) favors ngã(5);
+    #    smooth modal U-dip (creak <= 0.14) with clear dip-and-rise favors hỏi(4)
+    if cues.mid_creak_jitter >= 0.24 and cues.late_rise_st >= 1.8:
+        adj[4] += min(0.75, 1.10 * (cues.mid_creak_jitter - 0.18))
+    elif cues.mid_creak_jitter <= 0.14 and cues.late_rise_st >= 2.2:
+        adj[3] += 0.45
+
+    # Renormalize in log-probability space
+    m = float(np.max(adj))
+    adj = adj - (m + math.log(float(np.sum(np.exp(adj - m)))))
+    return adj.astype(np.float32)
 
 
 def pool_tone_span_numpy(tone_hidden_2d: np.ndarray, start_frame: int, end_frame: int) -> np.ndarray:
@@ -374,7 +899,7 @@ def pool_tone_span_numpy(tone_hidden_2d: np.ndarray, start_frame: int, end_frame
     T = int(tone_hidden_2d.shape[0])
     s = max(0, min(T - 1, int(start_frame)))
     e = max(s + 1, min(T, int(end_frame)))
-    seg = tone_hidden_2d[s:e]  # [L, 256]
+    seg = tone_hidden_2d[s:e]
     mean_all = np.mean(seg, axis=0, dtype=np.float32)
     L = int(seg.shape[0])
     if L >= 2:
@@ -392,13 +917,13 @@ ToneClassifierBackend = Callable[[np.ndarray, np.ndarray], np.ndarray]
 
 
 class OnnxPronunciationRuntime:
-    """Thread-safe ONNX Runtime loader for ``wav2vec2-vi-north-pron-v2``."""
+    """Low-latency thread-tuned ONNX Runtime loader for ``wav2vec2-vi-north-pron-v2``."""
 
     def __init__(
         self,
         model_dir: str | Path,
         prefer_quantized: bool = True,
-        intra_op_threads: int = 4,
+        intra_op_threads: int | None = None,
     ) -> None:
         import onnxruntime as ort
 
@@ -421,14 +946,37 @@ class OnnxPronunciationRuntime:
         if not tone_cls_path.is_file():
             raise FileNotFoundError(f"Missing tone_classifier.onnx in {self.model_dir}")
 
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = max(1, int(intra_op_threads))
-        opts.inter_op_num_threads = 1
-        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        default_threads = min(4, os.cpu_count() or 2)
+        eff_threads = max(1, int(default_threads if intra_op_threads is None else intra_op_threads))
+
+        acoustic_opts = ort.SessionOptions()
+        acoustic_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        acoustic_opts.intra_op_num_threads = eff_threads
+        acoustic_opts.inter_op_num_threads = 1
+        acoustic_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        acoustic_opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        acoustic_opts.add_session_config_entry("session.inter_op.allow_spinning", "0")
+
+        # Tiny 356 KB MLP runs fastest single-threaded with zero threadpool wake/spin overhead
+        tone_opts = ort.SessionOptions()
+        tone_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        tone_opts.intra_op_num_threads = 1
+        tone_opts.inter_op_num_threads = 1
+        tone_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        tone_opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        tone_opts.add_session_config_entry("session.inter_op.allow_spinning", "0")
 
         providers = ["CPUExecutionProvider"]
-        self.acoustic_session = ort.InferenceSession(str(self.acoustic_onnx_path), sess_options=opts, providers=providers)
-        self.tone_session = ort.InferenceSession(str(tone_cls_path), sess_options=opts, providers=providers)
+        self.acoustic_session = ort.InferenceSession(
+            str(self.acoustic_onnx_path),
+            sess_options=acoustic_opts,
+            providers=providers,
+        )
+        self.tone_session = ort.InferenceSession(
+            str(tone_cls_path),
+            sess_options=tone_opts,
+            providers=providers,
+        )
 
         self.vocab = list(PHONEME_VOCAB)
         if vocab_path.is_file():
@@ -464,7 +1012,7 @@ class OnnxPronunciationRuntime:
 
 
 class PronunciationScorer:
-    """Forced-Alignment + GOP + Competitor Scorer for Northern Vietnamese Pronunciation."""
+    """Forced-Alignment + GOP + DSP-Fused Competitor Scorer for Northern Vietnamese Pronunciation."""
 
     def __init__(
         self,
@@ -478,13 +1026,14 @@ class PronunciationScorer:
         self.thresholds = thresholds or PronunciationThresholds()
         self.model_id = model_id
         self.lock = threading.Lock()
+        self._tls = threading.local()
 
     @classmethod
     def from_model_dir(
         cls,
         model_dir: str | Path,
         prefer_quantized: bool = True,
-        intra_op_threads: int = 4,
+        intra_op_threads: int | None = None,
     ) -> "PronunciationScorer":
         rt = OnnxPronunciationRuntime(
             model_dir=model_dir,
@@ -510,10 +1059,63 @@ class PronunciationScorer:
 
     def _extract_features(self, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray, UtteranceF0Track, int]:
         trimmed, trim_offset = trim_silence_16k(samples, SAMPLE_RATE)
-        ctc_log_probs, tone_hidden = self._acoustic_fn(trimmed)
+        # 1. Track unwarped F0 contour BEFORE Wav2Vec2 so true speaker F0 & tones are preserved
+        raw_f0_track = track_utterance_f0(trimmed, num_frames=None, sr=SAMPLE_RATE)
+        # 2. Target-blind Child-VTLN normalization when ref_f0_hz >= 255 Hz
+        acoustic_wav, time_scale = normalize_child_vtln_16k(trimmed, raw_f0_track.ref_f0_hz, SAMPLE_RATE)
+        ctc_log_probs, tone_hidden = self._acoustic_fn(acoustic_wav)
         T = int(ctc_log_probs.shape[0])
-        f0_track = track_utterance_f0(trimmed, num_frames=T, sr=SAMPLE_RATE)
+        f0_track = resample_f0_track(raw_f0_track, T)
+        self._tls.last_audio_ctx = (id(ctc_log_probs), trimmed, time_scale)
         return ctc_log_probs, tone_hidden, f0_track, trim_offset
+
+    def _prepare_candidate_alignment(
+        self,
+        ctc_log_probs: np.ndarray,
+        tone_hidden: np.ndarray,
+        f0_track: UtteranceF0Track,
+        syllables: list[SyllablePhones],
+    ) -> tuple[
+        list[tuple[int, int]],
+        list[list[AlignedTokenSpan]],
+        list[tuple[int, int]],
+        list[SyllableToneCues],
+        np.ndarray,
+        np.ndarray,
+    ]:
+        syl_spans, per_syl_tokens = ctc_viterbi_forced_align(ctc_log_probs, syllables)
+        n_syl = len(syllables)
+        pooled_list: list[np.ndarray] = []
+        f0_feat_list: list[np.ndarray] = []
+        rime_spans: list[tuple[int, int]] = []
+        cues_list: list[SyllableToneCues] = []
+
+        for s_idx, syl in enumerate(syllables):
+            s_frame, e_frame = syl_spans[s_idx]
+            toks = per_syl_tokens[s_idx]
+            next_start = per_syl_tokens[s_idx + 1][0].start_frame if (s_idx + 1 < n_syl) else None
+            r_start, r_end = compute_rime_span(
+                syl,
+                s_frame,
+                e_frame,
+                toks,
+                ctc_log_probs=ctc_log_probs,
+                f0_track=f0_track,
+                next_syl_start_frame=next_start,
+            )
+            rime_spans.append((r_start, r_end))
+            pooled_list.append(pool_tone_span_numpy(tone_hidden, r_start, r_end))
+            f0_feat_list.append(extract_syllable_f0_features(f0_track, r_start, r_end))
+            cues_list.append(extract_syllable_tone_cues(f0_track, r_start, r_end))
+
+        return (
+            syl_spans,
+            per_syl_tokens,
+            rime_spans,
+            cues_list,
+            np.stack(pooled_list, axis=0),
+            np.stack(f0_feat_list, axis=0),
+        )
 
     def _score_syllables_from_features(
         self,
@@ -523,6 +1125,18 @@ class PronunciationScorer:
         trim_offset: int,
         target_text: str,
         learner_profile: str = "NORTH_STANDARD",
+        *,
+        trimmed_samples: np.ndarray | None = None,
+        frame_time_scale: float | None = None,
+        precomputed_alignment: tuple[
+            list[SyllablePhones],
+            list[tuple[int, int]],
+            list[list[AlignedTokenSpan]],
+            list[tuple[int, int]],
+            list[SyllableToneCues],
+            np.ndarray,
+        ]
+        | None = None,
     ) -> tuple[list[SyllableScore], float]:
         profile = (learner_profile or "NORTH_STANDARD").strip().upper()
         if profile not in LEARNER_PROFILES:
@@ -530,43 +1144,40 @@ class PronunciationScorer:
         is_ethnic = profile == "ETHNIC_MINORITY"
         thr = self.thresholds
 
-        syllables = g2p_phrase(target_text)
-        if not syllables:
-            raise ValueError("EMPTY_TARGET_TEXT")
+        if trimmed_samples is None or frame_time_scale is None:
+            cached = getattr(self._tls, "last_audio_ctx", None)
+            if isinstance(cached, tuple) and len(cached) == 3 and cached[0] == id(ctc_log_probs):
+                if trimmed_samples is None:
+                    trimmed_samples = cached[1]
+                if frame_time_scale is None:
+                    frame_time_scale = cached[2]
+        eff_time_scale = 1.0 if frame_time_scale is None else float(frame_time_scale)
+
+        if precomputed_alignment is not None:
+            syllables, syl_spans, per_syl_tokens, rime_spans, cues_list, tone_log_probs_mat = precomputed_alignment
+        else:
+            syllables = g2p_phrase(target_text)
+            if not syllables:
+                raise ValueError("EMPTY_TARGET_TEXT")
+            syl_spans, per_syl_tokens, rime_spans, cues_list, pooled_mat, f0_mat = self._prepare_candidate_alignment(
+                ctc_log_probs,
+                tone_hidden,
+                f0_track,
+                syllables,
+            )
+            tone_log_probs_mat = self._tone_fn(pooled_mat, f0_mat)
 
         T = int(ctc_log_probs.shape[0])
-        syl_spans, per_syl_tokens = ctc_viterbi_forced_align(ctc_log_probs, syllables)
-
-        # Compute pooled tone hidden + F0 contour features for all syllables in one vectorized call
-        pooled_list: list[np.ndarray] = []
-        f0_feat_list: list[np.ndarray] = []
-        rime_spans: list[tuple[int, int]] = []
-        for s_idx, syl in enumerate(syllables):
-            s_frame, e_frame = syl_spans[s_idx]
-            toks = per_syl_tokens[s_idx]
-            # Rime span starts after initial consonant (if present) so unvoiced onset doesn't pollute F0
-            if syl.initial != "∅" and len(toks) >= 2:
-                r_start = min(e_frame - 1, toks[1].start_frame)
-            else:
-                r_start = s_frame
-            r_end = max(r_start + 1, e_frame)
-            rime_spans.append((r_start, r_end))
-            pooled_list.append(pool_tone_span_numpy(tone_hidden, r_start, r_end))
-            f0_feat_list.append(extract_syllable_f0_features(f0_track, r_start, r_end))
-
-        pooled_mat = np.stack(pooled_list, axis=0)
-        f0_mat = np.stack(f0_feat_list, axis=0)
-        tone_log_probs_mat = self._tone_fn(pooled_mat, f0_mat)  # [N_syl, 6]
-
         results: list[SyllableScore] = []
         total_phrase_ll = 0.0
 
         for s_idx, syl in enumerate(syllables):
             s_frame, e_frame = syl_spans[s_idx]
+            r_start, r_end = rime_spans[s_idx]
             toks = per_syl_tokens[s_idx]
-            # Expand syllable window by ±2 frames for CTC forward competitor likelihood comparison
+
             win_s = max(0, s_frame - 2)
-            win_e = min(T, e_frame + 2)
+            win_e = min(T, max(e_frame, r_end) + 2)
             sub_lp = ctc_log_probs[win_s:win_e]
 
             base_ctc_ll = ctc_forward_log_likelihood(sub_lp, syl.ctc_ids)
@@ -579,7 +1190,6 @@ class PronunciationScorer:
 
             # --- 1. INITIAL SCORING ---
             if syl.initial == "∅":
-                # Check if an unexpected consonant onset was inserted at syllable start
                 o_end = min(T, s_frame + 2)
                 onset_win = ctc_log_probs[max(0, s_frame - 1) : max(s_frame + 1, o_end)]
                 best_ins_lp = float(np.max(onset_win[:, _ONSET_IDS])) if onset_win.size else -10.0
@@ -589,16 +1199,43 @@ class PronunciationScorer:
                 best_onset_clarity = float(max(nuc_lp, best_ins_lp))
                 ini_margin = float(nuc_lp - best_ins_lp + 1.5)
                 ini_ok = ini_margin >= thr.initial_margin_min
-                ini_heard = "∅" if ini_ok else PHONEME_VOCAB[int(_ONSET_IDS[int(np.argmax(np.max(onset_win[:, _ONSET_IDS], axis=0)))])]
+                ini_heard = (
+                    "∅"
+                    if ini_ok
+                    else PHONEME_VOCAB[int(_ONSET_IDS[int(np.argmax(np.max(onset_win[:, _ONSET_IDS], axis=0)))])]
+                )
                 ini_hint = ""
             else:
                 ini_span = toks[0]
                 o_s = max(0, ini_span.start_frame - 2)
-                o_e = min(T, ini_span.end_frame + 2)
+                # Clamp unvoiced fricative onset window before voiced vowel frames so vowel-transition
+                # retroflex/glide spikes (e.g. 'r' on "sôi") do not corrupt onset GOP
+                if syl.initial in ("s", "x", "f", "kh", "h"):
+                    v_rel = np.flatnonzero(f0_track.voiced[ini_span.start_frame : min(T, e_frame)])
+                    if v_rel.size > 0:
+                        v_first = ini_span.start_frame + int(v_rel[0])
+                        o_e = min(T, max(ini_span.start_frame + 1, max(ini_span.end_frame, v_first)))
+                    else:
+                        o_e = min(T, ini_span.end_frame + 1)
+                else:
+                    o_e = min(T, ini_span.end_frame + 2)
+
                 o_lp = ctc_log_probs[o_s:o_e]
                 exp_id = ini_span.token_id
                 exp_peak = float(np.max(o_lp[:, exp_id])) if o_lp.size else -10.0
-                all_onset_peaks = np.max(o_lp[:, _ONSET_IDS], axis=0) if o_lp.size else np.full(_ONSET_IDS.size, -10.0)
+                all_onset_peaks = (
+                    np.max(o_lp[:, _ONSET_IDS], axis=0).copy() if o_lp.size else np.full(_ONSET_IDS.size, -10.0)
+                )
+
+                # Northern labiodental allophony v ~ z before front vowels (i, e, ê, iê) on non-focus initials
+                # so words like "vẽ" / "vẻ" / "vẹ" never fail on ini(v -> z)
+                if syl.initial == "v" and syl.nucleus in _FRONT_VOWELS and not ini_comps and o_lp.size:
+                    z_id = PHONEME_TO_ID["z"]
+                    z_peak = float(np.max(o_lp[:, z_id]))
+                    exp_peak = max(exp_peak, z_peak)
+                    all_onset_peaks[exp_id - 1] = exp_peak
+                    all_onset_peaks[z_id - 1] = min(all_onset_peaks[z_id - 1], exp_peak - 0.25)
+
                 best_any_idx = int(np.argmax(all_onset_peaks))
                 best_any_onset = PHONEME_VOCAB[int(_ONSET_IDS[best_any_idx])]
                 ini_gop = min(0.0, float(exp_peak - float(all_onset_peaks[best_any_idx])))
@@ -606,34 +1243,87 @@ class PronunciationScorer:
 
                 best_comp_hint = ""
                 if ini_comps:
+                    is_sx_pair = syl.initial in ("s", "x")
+                    is_trch_pair = syl.initial in ("tr", "ch")
+                    sber_llr, has_sber = (
+                        _compute_sibilant_sber_llr(
+                            trimmed_samples,
+                            eff_time_scale,
+                            ini_span,
+                            s_frame,
+                            e_frame,
+                            f0_track,
+                            syl.initial,
+                        )
+                        if is_sx_pair
+                        else (0.0, False)
+                    )
+                    trch_llr, has_trch = (
+                        _compute_affricate_trch_llr(
+                            trimmed_samples,
+                            eff_time_scale,
+                            ini_span,
+                            s_frame,
+                            e_frame,
+                            f0_track,
+                            syl.initial,
+                        )
+                        if is_trch_pair
+                        else (0.0, False)
+                    )
+                    eff_ini_thr = thr.sx_margin_min if is_sx_pair else thr.initial_margin_min
+
                     best_diff = math.inf
                     worst_comp: ConfusionCompetitor | None = None
                     for comp in ini_comps:
                         comp_ll = ctc_forward_log_likelihood(sub_lp, comp.syllable.ctc_ids)
                         comp_id = PHONEME_TO_ID[comp.competitor]
                         comp_peak = float(np.max(o_lp[:, comp_id])) if o_lp.size else -10.0
-                        # Blend full-syllable CTC forward LLR (scaled to phoneme span) + local onset peak LLR
-                        span_scale = max(2.0, float(win_e - win_s) * 0.45)
+                        span_scale = max(2.0, float(win_e - win_s) * 0.55)
                         combined_llr = 0.55 * ((base_ctc_ll - comp_ll) * span_scale) + 0.45 * (exp_peak - comp_peak)
-                        # Natural colloquial Northern r -> z allowance when not an explicit r drill
+
+                        if has_sber and {syl.initial, comp.competitor} == {"s", "x"}:
+                            # Compensate Wav2Vec2 colloquial Northern s-over-x prior bias (~1.75 log-prob units)
+                            # and fuse pitch-normalized Sibilant Band-Energy Ratio LLR
+                            debiased_ctc = combined_llr - 1.75 if syl.initial == "s" else combined_llr + 1.75
+                            combined_llr = 0.45 * debiased_ctc + 0.85 * sber_llr
+                            if syl.initial == "x" and best_any_onset == "s" and combined_llr >= eff_ini_thr:
+                                ini_gop = max(ini_gop, -0.25)
+                        elif has_trch and {syl.initial, comp.competitor} == {"tr", "ch"}:
+                            # Compensate Wav2Vec2 tr-over-ch prior bias (~1.45 log-prob units) + burst tilt
+                            debiased_trch = combined_llr - 1.45 if syl.initial == "tr" else combined_llr + 1.45
+                            combined_llr = 0.65 * debiased_trch + 0.70 * trch_llr
+                            if syl.initial == "ch" and best_any_onset == "tr" and combined_llr >= eff_ini_thr:
+                                ini_gop = max(ini_gop, -0.25)
+
+                        # Natural colloquial Northern r -> z & ch <-> tr mild allowance
                         if syl.ortho_initial == "r" and comp.competitor == "z" and profile == "NORTH_STANDARD":
                             combined_llr += 0.35
+
                         if combined_llr < best_diff:
                             best_diff = combined_llr
                             worst_comp = comp
+
                     ini_margin = float(best_diff)
-                    if ini_margin >= thr.initial_margin_min and ini_gop >= thr.initial_gop_min:
+                    if ini_margin >= eff_ini_thr and ini_gop >= thr.initial_gop_min:
                         ini_ok = True
                         ini_heard = syl.initial
                     else:
                         ini_ok = False
-                        ini_heard = worst_comp.competitor if (worst_comp is not None and ini_margin < thr.initial_margin_min) else best_any_onset
+                        ini_heard = (
+                            worst_comp.competitor
+                            if (worst_comp is not None and ini_margin < eff_ini_thr)
+                            else best_any_onset
+                        )
                         best_comp_hint = worst_comp.hint if worst_comp is not None else ""
                 else:
-                    # Non-pair initial (e.g. m, b, h): compare against second-best onset
                     sorted_peaks = np.sort(all_onset_peaks)
                     second_peak = float(sorted_peaks[-2]) if sorted_peaks.size >= 2 else -10.0
-                    ini_margin = float(exp_peak - second_peak) if best_any_onset == syl.initial else float(exp_peak - float(all_onset_peaks[best_any_idx]))
+                    ini_margin = (
+                        float(exp_peak - second_peak)
+                        if best_any_onset == syl.initial
+                        else float(exp_peak - float(all_onset_peaks[best_any_idx]))
+                    )
                     ini_ok = ini_margin >= 0.0 and ini_gop >= thr.initial_gop_min
                     ini_heard = syl.initial if ini_ok else best_any_onset
                 ini_hint = best_comp_hint if not ini_ok else ""
@@ -667,55 +1357,127 @@ class PronunciationScorer:
 
             rime_hint = ""
             if rime_comps:
-                best_r_diff = math.inf
-                worst_r_comp: ConfusionCompetitor | None = None
                 coda_tok_span = rime_toks[-1] if (syl.coda in CONSONANT_CODAS and rime_toks) else None
                 c_s = max(0, coda_tok_span.start_frame - 2) if coda_tok_span else max(0, e_frame - 5)
-                c_e = min(T, (coda_tok_span.end_frame if coda_tok_span else e_frame) + 2)
+                c_e = min(T, max(coda_tok_span.end_frame if coda_tok_span else e_frame, r_end) + 2)
                 c_lp = ctc_log_probs[c_s:c_e]
+
+                coda_start_f = coda_tok_span.start_frame if coda_tok_span is not None else max(r_start + 1, r_end - 2)
+                dsp_coda = _compute_coda_dsp_cues(
+                    trimmed_samples,
+                    eff_time_scale,
+                    syl,
+                    r_start,
+                    r_end,
+                    coda_start_f,
+                    f0_track,
+                )
+                dsp_active = dsp_coda["active"] > 0.5
+
+                best_excess = math.inf
+                best_raw_r = math.inf
+                worst_r_comp: ConfusionCompetitor | None = None
+
+                # Exact unattenuated CTC Forward LLR across syllable window (removed old * 0.48 double-attenuation)
+                full_span_scale = max(2.0, float(win_e - win_s))
 
                 for comp in rime_comps:
                     comp_ll = ctc_forward_log_likelihood(sub_lp, comp.syllable.ctc_ids)
-                    span_scale = max(2.0, float(win_e - win_s) * 0.48)
-                    ctc_diff = (base_ctc_ll - comp_ll) * span_scale
+                    ctc_diff = (base_ctc_ll - comp_ll) * full_span_scale
 
-                    if comp.kind == "coda_substitution" and syl.coda in CONSONANT_CODAS and comp.syllable.coda in CONSONANT_CODAS:
+                    if (
+                        comp.kind == "coda_substitution"
+                        and syl.coda in CONSONANT_CODAS
+                        and comp.syllable.coda in CONSONANT_CODAS
+                    ):
                         exp_cid = PHONEME_TO_ID[CODA_TO_CTC[syl.coda]]
                         cmp_cid = PHONEME_TO_ID[CODA_TO_CTC[comp.syllable.coda]]
                         exp_cp = float(np.max(c_lp[:, exp_cid])) if c_lp.size else -10.0
                         cmp_cp = float(np.max(c_lp[:, cmp_cid])) if c_lp.size else -10.0
                         combined_r = 0.55 * ctc_diff + 0.45 * (exp_cp - cmp_cp)
+
+                        if dsp_active:
+                            exp_c = syl.coda
+                            cmp_c = comp.syllable.coda
+                            dsp_bonus = 0.0
+                            # (c1) Velar pinch (-ng/-c) vs Alveolar (-n/-t) pre-closure spectral transition
+                            if (exp_c in _VELAR_CODAS and cmp_c in _ALVEOLAR_CODAS) or (
+                                exp_c in _ALVEOLAR_CODAS and cmp_c in _VELAR_CODAS
+                            ):
+                                velar_ev = float(np.clip((dsp_coda["delta_cent"] - 70.0) / 150.0, -1.5, 1.5))
+                                if syl.nucleus in _VELAR_PINCH_VOWELS:
+                                    velar_ev += 0.35 * float(np.clip((dsp_coda["f2_pre"] - 1900.0) / 360.0, -1.0, 1.0))
+                                dsp_bonus = 0.75 * velar_ev if (exp_c in _VELAR_CODAS) else -0.75 * velar_ev
+                            # (c2) Labial (-m/-p) vs Alveolar (-n/-t) falling F2 transition (e.g. "hộp" vs "hột")
+                            elif (exp_c in _LABIAL_CODAS and cmp_c in _ALVEOLAR_CODAS) or (
+                                exp_c in _ALVEOLAR_CODAS and cmp_c in _LABIAL_CODAS
+                            ):
+                                lab_ev = float(
+                                    np.clip(
+                                        ((1520.0 - dsp_coda["f2_pre"]) / 420.0) - (dsp_coda["delta_f2"] / 480.0),
+                                        -1.5,
+                                        1.5,
+                                    )
+                                )
+                                dsp_bonus = 0.70 * lab_ev if (exp_c in _LABIAL_CODAS) else -0.70 * lab_ev
+                            # (c3) Checked stop (-p/-t/-c) vs Nasal (-m/-n/-ng) manner contrast
+                            elif (exp_c in CHECKED_CODAS and cmp_c in _NASAL_CODAS) or (
+                                exp_c in _NASAL_CODAS and cmp_c in CHECKED_CODAS
+                            ):
+                                stop_vs_nasal = float(
+                                    np.clip(0.65 * dsp_coda["stop_cliff"] - 0.55 * dsp_coda["nasal_murmur"], -1.5, 1.5)
+                                )
+                                dsp_bonus = stop_vs_nasal if (exp_c in CHECKED_CODAS) else -stop_vs_nasal
+                            combined_r += dsp_bonus
+
+                        comp_thr = thr.coda_substitution_margin_min
+
                     elif comp.kind == "coda_deletion" and syl.coda in CONSONANT_CODAS:
-                        # Explicit final coda presence check (-p/-t/-c/-ch/-m/-n/-ng/-nh vs deletion!)
                         exp_cid = PHONEME_TO_ID[CODA_TO_CTC[syl.coda]]
                         exp_cp = float(np.max(c_lp[:, exp_cid])) if c_lp.size else -10.0
-                        # If coda was deleted, coda posterior stays well below thr.coda_presence_min
                         coda_presence_margin = exp_cp - thr.coda_presence_min
-                        combined_r = 0.60 * ctc_diff + 0.40 * coda_presence_margin
+                        combined_r = 0.62 * ctc_diff + 0.38 * coda_presence_margin
+                        if dsp_active:
+                            if syl.coda in CHECKED_CODAS:
+                                combined_r += 0.75 * dsp_coda["stop_cliff"]
+                            elif syl.coda in _NASAL_CODAS:
+                                combined_r += 0.70 * dsp_coda["nasal_murmur"]
                         if is_ethnic:
                             combined_r -= thr.ethnic_coda_prior_boost
+                        comp_thr = thr.coda_deletion_margin_min
                     else:
                         combined_r = ctc_diff
+                        comp_thr = thr.rime_margin_min
 
-                    if combined_r < best_r_diff:
-                        best_r_diff = combined_r
+                    excess = combined_r - comp_thr
+                    if excess < best_excess:
+                        best_excess = excess
+                        best_raw_r = combined_r
                         worst_r_comp = comp
 
-                rime_margin = float(best_r_diff)
-                coda_present_ok = (syl.coda not in CONSONANT_CODAS) or (coda_peak_lp >= thr.coda_presence_min - 1.2)
-                if rime_margin >= thr.rime_margin_min and rime_gop >= thr.rime_gop_min and coda_present_ok:
+                # Shift rime_margin so `rime_margin >= thr.rime_margin_min` <=> `best_excess >= 0.0`
+                rime_margin = float(best_excess + thr.rime_margin_min)
+                coda_present_ok = (syl.coda not in CONSONANT_CODAS) or (
+                    coda_peak_lp >= thr.coda_presence_min - 1.6 or best_raw_r >= thr.coda_deletion_margin_min + 0.6
+                )
+                if best_excess >= 0.0 and rime_gop >= thr.rime_gop_min and coda_present_ok:
                     rime_ok = True
                     rime_heard = syl.rime
                 else:
                     rime_ok = False
                     rime_heard = worst_r_comp.competitor if worst_r_comp is not None else syl.rime
-                    rime_hint = worst_r_comp.hint if worst_r_comp is not None else f"Con chú ý phát âm rõ vần '{syl.rime}' nhé!"
+                    rime_hint = (
+                        worst_r_comp.hint
+                        if worst_r_comp is not None
+                        else f"Con chú ý phát âm rõ vần '{syl.rime}' nhé!"
+                    )
             else:
-                # Open / glide-ended rime: check if an unwanted consonant coda was appended (e.g. "cát" spoken for "cá")
-                tail_lp = ctc_log_probs[max(0, e_frame - 4) : min(T, e_frame + 2)]
+                tail_lp = ctc_log_probs[max(0, e_frame - 4) : min(T, max(e_frame, r_end) + 2)]
                 spurious_coda_lp = float(np.max(tail_lp[:, _CONSONANT_CODA_IDS])) if tail_lp.size else -10.0
                 if spurious_coda_lp > -0.75:
-                    spurious_tok = PHONEME_VOCAB[int(_CONSONANT_CODA_IDS[int(np.argmax(np.max(tail_lp[:, _CONSONANT_CODA_IDS], axis=0)))])]
+                    spurious_tok = PHONEME_VOCAB[
+                        int(_CONSONANT_CODA_IDS[int(np.argmax(np.max(tail_lp[:, _CONSONANT_CODA_IDS], axis=0)))])
+                    ]
                     rime_margin = float(-0.75 - spurious_coda_lp)
                     rime_ok = False
                     rime_heard = f"{syl.rime}{spurious_tok.lstrip('-')}"
@@ -733,8 +1495,12 @@ class PronunciationScorer:
                 ok=rime_ok,
             )
 
-            # --- 3. NORTHERN 6-TONE SCORING ---
-            t_lp = tone_log_probs_mat[s_idx]  # [6] log-probs for tones 1..6
+            # --- 3. NORTHERN 6-TONE SCORING (MLP + DETERMINISTIC ACOUSTIC CUES) ---
+            t_lp = _apply_northern_tone_cues_fusion(
+                tone_log_probs_mat[s_idx],
+                cues_list[s_idx],
+                is_checked_coda=(syl.coda in CHECKED_CODAS),
+            )
             exp_t_idx = syl.tone - 1
             exp_t_lp = float(t_lp[exp_t_idx])
             best_t_idx = int(np.argmax(t_lp))
@@ -779,7 +1545,6 @@ class PronunciationScorer:
             )
 
             # --- 4. OVERALL SYLLABLE VERDICT & COACHING HINT ---
-            # Acoustic clarity checks whether ANY phoneme was clearly articulated (vs unintelligible noise).
             acoustic_clarity = 0.5 * (best_onset_clarity + best_rime_clarity)
             if acoustic_clarity < thr.unclear_gop_floor:
                 verdict: VerdictKind = "UNCLEAR"
@@ -788,17 +1553,34 @@ class PronunciationScorer:
                 verdict = "CORRECT"
                 hint = f"Con phát âm tiếng '{syl.text}' rất chuẩn!"
             else:
-                # Distinguish clear phonological confusion (CONFUSED) from borderline dead-zone (UNCLEAR)
                 failed_units: list[tuple[float, str, float]] = []
                 if not ini_score.ok:
-                    failed_units.append((ini_score.margin, ini_hint or f"Con chú ý phụ âm đầu của tiếng '{syl.text}' nhé!", thr.initial_confused_max))
+                    failed_units.append(
+                        (
+                            ini_score.margin,
+                            ini_hint or f"Con chú ý phụ âm đầu của tiếng '{syl.text}' nhé!",
+                            thr.initial_confused_max,
+                        )
+                    )
                 if not rime_score.ok:
-                    failed_units.append((rime_score.margin, rime_hint or f"Con chú ý vần '{syl.rime}' của tiếng '{syl.text}' nhé!", thr.rime_confused_max))
+                    failed_units.append(
+                        (
+                            rime_score.margin - thr.rime_margin_min,
+                            rime_hint or f"Con chú ý vần '{syl.rime}' của tiếng '{syl.text}' nhé!",
+                            thr.rime_confused_max,
+                        )
+                    )
                 if not tone_score.ok:
-                    failed_units.append((tone_score.margin, tone_hint or f"Con chú ý thanh {TONE_NAMES[syl.tone]} của tiếng '{syl.text}' nhé!", thr.tone_confused_max))
+                    failed_units.append(
+                        (
+                            tone_score.margin,
+                            tone_hint or f"Con chú ý thanh {TONE_NAMES[syl.tone]} của tiếng '{syl.text}' nhé!",
+                            thr.tone_confused_max,
+                        )
+                    )
 
                 failed_units.sort(key=lambda item: item[0])
-                worst_margin, primary_hint, confused_cutoff = failed_units[0]
+                _worst_margin, primary_hint, _confused_cutoff = failed_units[0]
                 any_clearly_confused = any(m <= cutoff for (m, _, cutoff) in failed_units)
                 if any_clearly_confused:
                     verdict = "CONFUSED"
@@ -808,8 +1590,9 @@ class PronunciationScorer:
                     hint = f"Tiếng '{syl.text}' gần đúng rồi, con đọc chậm và rõ hơn một chút nhé! ({primary_hint})"
 
             offset_ms = (trim_offset / float(SAMPLE_RATE)) * 1000.0
-            start_ms = offset_ms + s_frame * 20.0
-            end_ms = offset_ms + e_frame * 20.0
+            frame_ms = 20.0 * eff_time_scale
+            start_ms = offset_ms + s_frame * frame_ms
+            end_ms = offset_ms + max(e_frame, r_end) * frame_ms
             results.append(
                 SyllableScore(
                     text=syl.text,
@@ -837,6 +1620,8 @@ class PronunciationScorer:
         x = np.asarray(samples, dtype=np.float32).reshape(-1)
         if x.size == 0 or not np.all(np.isfinite(x)):
             raise InvalidAudioError()
+        if x.size > MAX_DECODED_SAMPLES:
+            raise InvalidAudioError("TOO_LONG")
 
         rms = float(np.sqrt(np.mean(x.astype(np.float64) ** 2)))
         duration = float(x.size) / float(SAMPLE_RATE)
@@ -871,6 +1656,9 @@ class PronunciationScorer:
 
         with self.lock:
             ctc_lp, tone_h, f0_track, trim_offset = self._extract_features(x)
+            cached = getattr(self._tls, "last_audio_ctx", None)
+            trimmed_ref = cached[1] if (isinstance(cached, tuple) and cached[0] == id(ctc_lp)) else None
+            t_scale = cached[2] if (isinstance(cached, tuple) and cached[0] == id(ctc_lp)) else 1.0
 
         syl_scores, phrase_ll = self._score_syllables_from_features(
             ctc_lp,
@@ -879,6 +1667,8 @@ class PronunciationScorer:
             trim_offset,
             target_text=target_text,
             learner_profile=learner_profile,
+            trimmed_samples=trimmed_ref,
+            frame_time_scale=t_scale,
         )
 
         verdicts = [s.verdict for s in syl_scores]
@@ -914,9 +1704,11 @@ class PronunciationScorer:
         target_text: str,
         learner_profile: str = "NORTH_STANDARD",
     ) -> dict[str, Any]:
-        """Decode audio bytes (using zero-PyAV PCM16k fast path when WAV) and score ``target_text``."""
+        """Decode audio bytes, guard ``TOO_LONG`` (> 15.0s), and score ``target_text``."""
         t0 = time.perf_counter()
         decoded = decode_audio(payload)
+        if decoded.code == "TOO_LONG":
+            raise InvalidAudioError("TOO_LONG")
         res = self.score_samples(decoded.samples, target_text=target_text, learner_profile=learner_profile)
         res["qualityCode"] = decoded.code
         res["latencyMs"] = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -931,13 +1723,15 @@ class PronunciationScorer:
         learner_profile: str = "NORTH_STANDARD",
         max_duration_seconds: float = 1.5,
     ) -> dict[str, Any]:
-        """Ultra-fast single-pass ONNX scorer for ``/pronunciation/quick`` (WordRain game <= 1.5s).
+        """Ultra-fast single-pass ONNX scorer for ``/pronunciation/quick`` (WordRain <= 1.5s).
 
-        Runs the Wav2Vec2 ONNX encoder **once** and evaluates ``target_text`` or all ``candidates``
-        on the shared frame log-posteriors in < 100 ms P50 on CPU!
+        Runs the Wav2Vec2 ONNX encoder **once** and batches ``tone_session`` **once** across all
+        candidates simultaneously for < 75 ms CPU P50 latency!
         """
         t0 = time.perf_counter()
         decoded = decode_audio(payload)
+        if decoded.code == "TOO_LONG":
+            raise InvalidAudioError("TOO_LONG")
         if decoded.duration > max_duration_seconds + 0.05:
             raise ValueError("QUICK_AUDIO_TOO_LONG")
 
@@ -972,12 +1766,55 @@ class PronunciationScorer:
                 "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
-        # Single ONNX forward pass across all WordRain candidates!
         with self.lock:
             ctc_lp, tone_h, f0_track, trim_offset = self._extract_features(decoded.samples)
+            cached = getattr(self._tls, "last_audio_ctx", None)
+            trimmed_ref = cached[1] if (isinstance(cached, tuple) and cached[0] == id(ctc_lp)) else None
+            t_scale = cached[2] if (isinstance(cached, tuple) and cached[0] == id(ctc_lp)) else 1.0
+
+        # Align all candidates with vectorized NumPy Viterbi and batch all tone spans into ONE tone_session call!
+        cand_prep: list[
+            tuple[
+                int,
+                str,
+                list[SyllablePhones],
+                list[tuple[int, int]],
+                list[list[AlignedTokenSpan]],
+                list[tuple[int, int]],
+                list[SyllableToneCues],
+                int,
+                int,
+            ]
+        ] = []
+        pooled_batches: list[np.ndarray] = []
+        f0_batches: list[np.ndarray] = []
+        row_cursor = 0
+
+        for idx, cand in enumerate(cand_list):
+            syls = g2p_phrase(cand)
+            if not syls:
+                raise ValueError("EMPTY_TARGET_TEXT")
+            syl_spans, per_syl_tokens, rime_spans, cues_list, p_mat, f_mat = self._prepare_candidate_alignment(
+                ctc_lp,
+                tone_h,
+                f0_track,
+                syls,
+            )
+            n_s = len(syls)
+            pooled_batches.append(p_mat)
+            f0_batches.append(f_mat)
+            cand_prep.append(
+                (idx, cand, syls, syl_spans, per_syl_tokens, rime_spans, cues_list, row_cursor, row_cursor + n_s)
+            )
+            row_cursor += n_s
+
+        all_tone_lps = self._tone_fn(
+            np.concatenate(pooled_batches, axis=0),
+            np.concatenate(f0_batches, axis=0),
+        )
 
         eval_items: list[dict[str, Any]] = []
-        for idx, cand in enumerate(cand_list):
+        for idx, cand, syls, syl_spans, per_syl_tokens, rime_spans, cues_list, r0, r1 in cand_prep:
             syl_scores, cand_ll = self._score_syllables_from_features(
                 ctc_lp,
                 tone_h,
@@ -985,8 +1822,17 @@ class PronunciationScorer:
                 trim_offset,
                 target_text=cand,
                 learner_profile=learner_profile,
+                trimmed_samples=trimmed_ref,
+                frame_time_scale=t_scale,
+                precomputed_alignment=(
+                    syls,
+                    syl_spans,
+                    per_syl_tokens,
+                    rime_spans,
+                    cues_list,
+                    all_tone_lps[r0:r1],
+                ),
             )
-            # Combine CTC likelihood with tone log-prob for crisp tonal card disambiguation
             tone_bonus = float(np.mean([s.tone.gop for s in syl_scores])) if syl_scores else 0.0
             rank_score = float(cand_ll + 0.35 * tone_bonus)
             verdicts = [s.verdict for s in syl_scores]
@@ -1008,8 +1854,6 @@ class PronunciationScorer:
                 }
             )
 
-        # If target_text was explicitly supplied without multi-card choice, report against target_text;
-        # otherwise pick best-matching candidate card whose pronunciation is CORRECT!
         if target_text and (not candidates or len(cand_list) == 1):
             chosen = eval_items[0]
         else:

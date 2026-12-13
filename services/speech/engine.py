@@ -611,9 +611,9 @@ class SpeechPipeline:
         normalized = unicodedata.normalize("NFC", joined).strip()
         return segments, language_probability, normalized
 
-    def transcribe(self, payload: bytes):
+    def transcribe(self, payload: bytes | DecodedAudio):
         decode_started = self._clock()
-        audio = decode_audio(payload)
+        audio = payload if isinstance(payload, DecodedAudio) else decode_audio(payload)
         decode_ms = round(max(0.0, (self._clock() - decode_started) * 1000), 3)
         if not self.lock.acquire(blocking=False):
             raise ModelBusyError()

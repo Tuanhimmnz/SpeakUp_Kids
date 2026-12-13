@@ -1,5 +1,9 @@
 # Báo cáo Đánh giá Thực nghiệm Thế hệ 2 (`eval-v2`): Mô hình Âm vị & Thanh điệu Bắc Bộ `wav2vec2-vi-north-pron-v2` (ONNX `int8`) Đối sánh Trực tiếp `PhoWhisper`
 
+> [!IMPORTANT]
+> **Hồ sơ lưu trữ mốc cơ sở ban đầu `v1.0.0` (Initial `v1.0.0` Baseline Checkpoint — Trước Hiệu Chuẩn Wave 1)**: Tài liệu này lưu giữ kết quả đánh giá mốc cơ sở `v1.0.0` ban đầu trước đợt nâng cấp và tái hiệu chuẩn **Wave 1** (hợp nhất đặc trưng DSP vật lý âm xát/âm cuối, theo dõi quỹ đạo `1D-Viterbi F0` liên tục, chuẩn hóa thanh đạo mù mục tiêu `Child-VTLN` và tối ưu hóa phiên `ONNX Runtime`).
+> Để tra cứu **bộ số liệu sản xuất `v1.1.0` đang vận hành chính thức** cùng mã băm **`SHA-256` hiện hành** (khớp [registry.json](../../models/registry.json): **`overall F1 = 0.8759`**, `l_n F1 = 1.0000`, `s_x F1 = 0.8571`, `tr_ch F1 = 1.0000`, `final_coda F1 = 0.8421`, `tone F1 = 0.8163`, `child_vtln F1 = 0.8889`, `PER = 9.95%`, `Tone Acc = 91.21%`, `falsePraiseRate = 4.76%`, McNemar `33 : 3`, `tone_classifier.onnx` `8190cd7ad825461103c8d33069179bae04f8f460a522cb826fc850f3b4dde42d`, `calibration.json` `76fc43927a11d28cc3455ed19016c29c200ba6e48197ef9e8988df38fef7aced`, độ trễ CPU **`P50 = 29.11 / 44.23 ms`** cho `/score` và `/quick`), vui lòng xem trực tiếp tại **[eval-final.md](eval-final.md)**.
+
 ## 1. Tóm tắt Kiến trúc & Đột phá Kỹ thuật
 
 Thế hệ 1 (`PhoWhisper` `CTranslate2 int8`) là mô hình chuyển giọng nói thành văn bản (*seq2seq autoregressive ASR*) có tích hợp mô hình ngôn ngữ nội tại ở bộ giải mã, dẫn đến hai hạn chế cố hữu khi chấm phát âm trẻ em:

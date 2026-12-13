@@ -18,6 +18,7 @@ SPEECH_DIR = Path(__file__).resolve().parent
 if str(SPEECH_DIR) not in sys.path:
     sys.path.insert(0, str(SPEECH_DIR))
 
+from audio import InvalidAudioError, decode_audio
 from pron.f0_contour import extract_syllable_f0_features, track_utterance_f0, wav2vec2_num_frames
 from pron.g2p_north import PHONEME_TO_ID, PHONEME_VOCAB, g2p_phrase
 from pron.scorer import (
@@ -25,8 +26,10 @@ from pron.scorer import (
     PronunciationThresholds,
     SyllableScore,
     UnitScore,
+    compute_rime_span,
     ctc_forward_log_likelihood,
     ctc_viterbi_forced_align,
+    normalize_child_vtln_16k,
     trim_silence_16k,
 )
 
@@ -310,6 +313,208 @@ class PronunciationScorerUnitTests(unittest.TestCase):
         finally:
             service.app.state.pron_scorer = prev_scorer
             service.app.state.engine = prev_engine
+
+    def test_carrier_word_substring_alignment_be_doi_non_la(self):
+        wav = make_harmonic_speech_like(1.55)
+        # 1. Carrier prefix "bé đội nón lá" scored against target "nón lá" -> locks onto "nón lá", CORRECT!
+        sc_carrier_ok = make_synthetic_scorer_for_spoken_phrase("bé đội nón lá")
+        trimmed, _ = trim_silence_16k(wav)
+        ctc_lp, _ = sc_carrier_ok._acoustic_fn(trimmed)
+        target_syls = g2p_phrase("nón lá")
+        spans, _ = ctc_viterbi_forced_align(ctc_lp, target_syls)
+        # "bé đội" occupies first ~50% of frames; "nón" must align in second half, never hijacking "bé" at frame 0
+        self.assertGreaterEqual(spans[0][0], ctc_lp.shape[0] // 2 - 4)
+        res_ok = sc_carrier_ok.score_samples(wav, "nón lá", "NORTH_STANDARD")
+        self.assertEqual(res_ok["overallVerdict"], "CORRECT")
+
+        # 2. Carrier prefix + real l/n mispronunciation ("bé đội lón lá" for target "nón lá") -> catches l/n on "nón"!
+        sc_carrier_err = make_synthetic_scorer_for_spoken_phrase("bé đội lón lá")
+        res_err = sc_carrier_err.score_samples(wav, "nón lá", "NORTH_STANDARD")
+        self.assertEqual(res_err["overallVerdict"], "CONFUSED")
+        self.assertEqual(res_err["syllableObjects"][0].initial.heard, "l")
+        self.assertEqual(res_err["syllableObjects"][1].verdict, "CORRECT")
+
+    def test_viterbi_f0_eliminates_2x_octave_jumping(self):
+        n = int(0.90 * RATE)
+        t = np.arange(n, dtype=np.float64) / RATE
+        f0_true = 209.0
+        phase = 2.0 * np.pi * f0_true * t
+        # Inject an intense 2nd-harmonic (418 Hz) burst in middle frames [0.35s .. 0.55s]
+        env2 = np.where((t >= 0.35) & (t <= 0.55), 0.42, 0.12)
+        sig = (0.14 * np.sin(phase) + env2 * np.sin(2.0 * phase) + 0.07 * np.sin(3.0 * phase)).astype(np.float32)
+        track = track_utterance_f0(sig)
+        voiced_f0 = track.f0_hz[track.voiced]
+        self.assertGreaterEqual(voiced_f0.size, 25)
+        # Every voiced frame must remain locked near 209 Hz with zero 2x octave jumps (~418 Hz)
+        self.assertTrue(np.all((voiced_f0 >= 185.0) & (voiced_f0 <= 235.0)), f"Octave jump in {voiced_f0.tolist()}")
+
+    def test_r_start_recovers_ctc_blank_gap_vowel_span_and_curvature(self):
+        # Simulate U-shaped hỏi contour (225 -> 165 -> 240 Hz) where CTC spikes 'm' at [3,5) and 'a' at [18,19)
+        n = int(0.60 * RATE)
+        t = np.arange(n, dtype=np.float64) / RATE
+        u_norm = np.linspace(-1.0, 1.0, n)
+        f0_curve = 165.0 + 68.0 * (u_norm ** 2)
+        phase = 2.0 * np.pi * np.cumsum(f0_curve) / RATE
+        wav = (0.24 * np.sin(phase) + 0.12 * np.sin(2.0 * phase) + 0.06 * np.sin(3.0 * phase)).astype(np.float32)
+
+        f0_track = track_utterance_f0(wav)
+        T = int(f0_track.f0_hz.size)
+        V = len(PHONEME_VOCAB)
+        logits = np.full((T, V), -9.0, dtype=np.float32)
+        logits[:, 0] = 0.0  # CTC <pad> holds most of the vowel
+        logits[2:4, PHONEME_TO_ID["m"]] = 5.0
+        logits[T - 6 : T - 5, PHONEME_TO_ID["a"]] = 5.0
+        max_l = np.max(logits, axis=-1, keepdims=True)
+        ctc_lp = (logits - max_l) - np.log(np.sum(np.exp(logits - max_l), axis=-1, keepdims=True))
+
+        syls = g2p_phrase("mả")
+        syl_spans, per_toks = ctc_viterbi_forced_align(ctc_lp, syls)
+        r_start, r_end = compute_rime_span(
+            syls[0],
+            syl_spans[0][0],
+            syl_spans[0][1],
+            per_toks[0],
+            ctc_log_probs=ctc_lp,
+            f0_track=f0_track,
+        )
+        self.assertLessEqual(r_start, 5)
+        self.assertGreaterEqual(r_end - r_start, T - 7)
+        f0_feats = extract_syllable_f0_features(f0_track, r_start, r_end)
+        self.assertGreater(float(f0_feats[2]), 0.40)  # strong positive quadratic U-curvature recovered!
+
+    def test_stereo_inverted_polarity_phase_cancellation_guard(self):
+        mono = make_harmonic_speech_like(0.75)
+        pcm_l = np.clip(np.round(mono * 22000.0), -32767, 32767).astype("<i2")
+        pcm_r = (-pcm_l).astype("<i2")
+        interleaved_16k = np.column_stack([pcm_l, pcm_r]).reshape(-1)
+
+        buf16 = io.BytesIO()
+        with wave.open(buf16, "wb") as wf:
+            wf.setnchannels(2)
+            wf.setsampwidth(2)
+            wf.setframerate(RATE)
+            wf.writeframes(interleaved_16k.tobytes())
+        dec16 = decode_audio(buf16.getvalue())
+        self.assertEqual(dec16.code, "OK")
+        self.assertGreater(dec16.rms, 0.08)
+
+        # Also test non-16kHz PyAV fallback path (44.1 kHz inverted stereo)
+        n44 = int(0.75 * 44100)
+        l44 = (np.sin(2.0 * np.pi * 220.0 * np.arange(n44) / 44100.0) * 16000.0).astype("<i2")
+        inter44 = np.column_stack([l44, (-l44).astype("<i2")]).reshape(-1)
+        buf44 = io.BytesIO()
+        with wave.open(buf44, "wb") as wf:
+            wf.setnchannels(2)
+            wf.setsampwidth(2)
+            wf.setframerate(44100)
+            wf.writeframes(inter44.tobytes())
+        dec44 = decode_audio(buf44.getvalue())
+        self.assertEqual(dec44.code, "OK")
+        self.assertGreater(dec44.rms, 0.15)
+
+    def test_button_click_dc_offset_and_right_boundary_silence_trimming(self):
+        # 1.4s buffer with +0.12 DC offset, loud 8ms button click at 30ms, and real speech at [0.58s .. 1.05s]
+        n = int(1.40 * RATE)
+        buf = np.full(n, 0.12, dtype=np.float32)
+        buf[int(0.030 * RATE) : int(0.038 * RATE)] += 0.85  # transient button click (< 2 frames)
+        speech = make_harmonic_speech_like(0.47)
+        s0 = int(0.58 * RATE)
+        buf[s0 : s0 + speech.size] += speech
+
+        trimmed, trim_off = trim_silence_16k(buf, RATE)
+        self.assertAlmostEqual(float(np.mean(trimmed)), 0.0, delta=0.02)
+        # Must ignore the 30ms click and preserve ~130ms pre-pad before speech start
+        self.assertGreater(trim_off, int(0.35 * RATE))
+        self.assertLessEqual(trim_off, s0 - int(0.04 * RATE))
+
+        # Right-boundary min_len underflow check: tiny speech burst at tail end [0.43s .. 0.49s] of 0.50s clip
+        tail_clip = np.zeros(int(0.50 * RATE), dtype=np.float32)
+        t_axis = np.arange(int(0.06 * RATE), dtype=np.float32) / RATE
+        tail_clip[int(0.43 * RATE) : int(0.49 * RATE)] = 0.25 * np.sin(2.0 * np.pi * 220.0 * t_axis)
+        tr_tail, _ = trim_silence_16k(tail_clip, RATE)
+        self.assertGreaterEqual(tr_tail.size, int(0.28 * RATE))
+
+    def test_too_long_over_15s_rejected_before_wav2vec2_and_ready_telemetry(self):
+        from fastapi.testclient import TestClient
+        import app as service
+
+        calls = {"acoustic": 0}
+        base_sc = make_synthetic_scorer_for_spoken_phrase("nón")
+        orig_fn = base_sc._acoustic_fn
+
+        def counting_acoustic(w: np.ndarray):
+            calls["acoustic"] += 1
+            return orig_fn(w)
+
+        base_sc._acoustic_fn = counting_acoustic
+        over_15s_wav = make_wav16k_bytes(np.full(int(15.25 * RATE), 0.10, dtype=np.float32))
+
+        with self.assertRaises(InvalidAudioError) as ctx:
+            base_sc.score_payload(over_15s_wav, "nón")
+        self.assertEqual(ctx.exception.code, "TOO_LONG")
+        self.assertEqual(calls["acoustic"], 0)
+
+        client = TestClient(service.app)
+        prev_scorer = getattr(service.app.state, "pron_scorer", None)
+        prev_engine = getattr(service.app.state, "engine", None)
+        prev_cache = getattr(service.app.state, "ready_verified_cache", None)
+        try:
+            stub_engine = SimpleNamespace(
+                provider="faster-whisper",
+                name="tiny",
+                revision="d90ca5fe260221311c53c58e660288d3deb8d356",
+                preprocessing_version="decode-mono16k-quality-v2",
+                warmup_ms=10.0,
+                verify_local_ready=lambda: None,
+            )
+            service.app.state.engine = stub_engine
+            service.app.state.ready_verified_cache = None
+            service.app.state.pron_scorer = None
+
+            r_no_pron = client.get("/ready")
+            self.assertEqual(r_no_pron.status_code, 200)
+            b0 = r_no_pron.json()
+            self.assertEqual(b0["status"], "ready")
+            self.assertFalse(b0["pronReady"])
+            self.assertIsNone(b0["pronModel"])
+            self.assertFalse(b0["pronCalibrated"])
+
+            service.app.state.pron_scorer = base_sc
+            r_with_pron = client.get("/ready")
+            self.assertEqual(r_with_pron.status_code, 200)
+            b1 = r_with_pron.json()
+            self.assertTrue(b1["pronReady"])
+            self.assertEqual(b1["pronModel"], "hermetic-test-pron-v2")
+            self.assertTrue(b1["pronCalibrated"])
+
+            r_score_long = client.post(
+                "/pronunciation/score",
+                data={"target_text": "nón"},
+                files={"file": ("over15s.wav", over_15s_wav, "audio/wav")},
+            )
+            self.assertEqual(r_score_long.status_code, 422)
+            self.assertEqual(r_score_long.json()["code"], "AUDIO_TOO_LONG")
+            self.assertEqual(calls["acoustic"], 0)
+        finally:
+            service.app.state.pron_scorer = prev_scorer
+            service.app.state.engine = prev_engine
+            service.app.state.ready_verified_cache = prev_cache
+
+    def test_child_vtln_warping_and_northern_v_z_front_vowel_allophony(self):
+        high_child = make_harmonic_speech_like(0.75, f0_start=300.0, f0_end=330.0)
+        f0_child = track_utterance_f0(high_child)
+        self.assertGreaterEqual(f0_child.ref_f0_hz, 290.0)
+        warped, time_scale = normalize_child_vtln_16k(high_child, f0_child.ref_f0_hz)
+        self.assertGreater(warped.size, high_child.size)
+        self.assertLess(time_scale, 0.90)
+        f0_after = track_utterance_f0(warped)
+        self.assertLess(f0_after.ref_f0_hz, 260.0)
+
+        # Northern labiodental allophony: "vẽ" pronounced with [z]-like friction before front vowel 'e' passes
+        sc_ve_as_ze = make_synthetic_scorer_for_spoken_phrase("dẽ")
+        res_ve = sc_ve_as_ze.score_samples(make_harmonic_speech_like(0.75), "vẽ", "NORTH_STANDARD")
+        self.assertTrue(res_ve["syllableObjects"][0].initial.ok)
+        self.assertEqual(res_ve["overallVerdict"], "CORRECT")
 
     def test_real_onnx_runtime_loads_without_torch_when_cached(self):
         repo_root = SPEECH_DIR.parents[1]

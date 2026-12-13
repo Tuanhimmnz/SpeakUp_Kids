@@ -133,7 +133,9 @@ def load_pronunciation_scorer() -> Optional[PronunciationScorer]:
     ) and (model_dir / "tone_classifier.onnx").is_file()
     if not has_onnx:
         return None
-    threads = max(1, min(4, int(os.getenv("SPEECH_PRON_THREADS", "4") or "4")))
+    default_threads = min(4, os.cpu_count() or 2)
+    raw_threads = os.getenv("SPEECH_PRON_THREADS", str(default_threads)) or str(default_threads)
+    threads = max(1, min(4, int(raw_threads)))
     prefer_int8 = os.getenv("SPEECH_PRON_INT8", "1") != "0"
     return PronunciationScorer.from_model_dir(
         model_dir=model_dir,
@@ -151,8 +153,9 @@ async def lifespan(app: FastAPI):
         _load_repo_dotenv()
     try:
         app.state.pron_scorer = await asyncio.to_thread(load_pronunciation_scorer)
-    except Exception:
+    except Exception as error:
         app.state.pron_scorer = None
+        print(f"SPEECH_PRON_NOT_READY {type(error).__name__}: {error}", flush=True)
     try:
         app.state.engine = await asyncio.to_thread(load_engine)
         app.state.not_ready_code = None
@@ -375,6 +378,8 @@ def ready(request: Request):
             except Exception:
                 request.app.state.ready_verified_cache = None
                 return JSONResponse(status_code=503, content={"status": "not-ready", "code": "MODEL_UNAVAILABLE"})
+    pron_scorer = getattr(request.app.state, "pron_scorer", None)
+    pron_thresholds = getattr(pron_scorer, "thresholds", None) if pron_scorer is not None else None
     return {
         "status": "ready",
         "provider": engine.provider,
@@ -382,6 +387,9 @@ def ready(request: Request):
         "revision": engine.revision,
         "preprocessingVersion": engine.preprocessing_version,
         "warm": getattr(engine, "warmup_ms", None) is not None,
+        "pronReady": pron_scorer is not None,
+        "pronModel": getattr(pron_scorer, "model_id", None) if pron_scorer is not None else None,
+        "pronCalibrated": bool(getattr(pron_thresholds, "calibrated", False)) if pron_scorer is not None else False,
     }
 
 
@@ -490,10 +498,26 @@ def _parse_quick_candidates(raw_candidates: Optional[str]) -> Optional[list[str]
     return cleaned
 
 
-def _whisper_fallback_score(engine, payload: bytes, target_text: str, learner_profile: str) -> dict:
+def _whisper_fallback_score(
+    engine,
+    payload: bytes,
+    target_text: str,
+    learner_profile: str,
+    max_duration_seconds: Optional[float] = None,
+) -> dict:
     """Fallback pronunciation evaluator behind SPEECH_FALLBACK_WHISPER=1 when requested."""
     t0 = time.perf_counter()
-    asr_res = engine.transcribe(payload)
+    decoded = decode_audio(payload)
+    if decoded.code == "TOO_LONG":
+        raise InvalidAudioError("TOO_LONG")
+    if max_duration_seconds is not None and decoded.duration > max_duration_seconds:
+        raise ValueError("QUICK_AUDIO_TOO_LONG")
+    # Pass pre-decoded audio directly to SpeechEngine.transcribe (avoiding double decode),
+    # while falling back to raw bytes for lightweight unit-test stubs.
+    if isinstance(engine, SpeechEngine):
+        asr_res = engine.transcribe(decoded)
+    else:
+        asr_res = engine.transcribe(payload)
     heard_raw = normalize_vietnamese_text(asr_res.get("transcript") or "")
     target_syls = g2p_phrase(target_text)
     heard_syls = []
@@ -597,8 +621,9 @@ async def pronunciation_score(
     if use_whisper_fallback and engine is not None:
         try:
             return await asyncio.to_thread(_whisper_fallback_score, engine, payload, norm_target, profile)
-        except InvalidAudioError:
-            raise HTTPException(422, "INVALID_AUDIO")
+        except InvalidAudioError as err:
+            err_code = "AUDIO_TOO_LONG" if getattr(err, "code", "") == "TOO_LONG" else "INVALID_AUDIO"
+            raise HTTPException(422, err_code)
         except ModelBusyError:
             raise HTTPException(503, "MODEL_BUSY")
         except Exception:
@@ -611,8 +636,9 @@ async def pronunciation_score(
         res = await asyncio.to_thread(pron_scorer.score_payload, payload, norm_target, profile)
         res["schemaVersion"] = 2
         return res
-    except InvalidAudioError:
-        raise HTTPException(422, "INVALID_AUDIO")
+    except InvalidAudioError as err:
+        err_code = "AUDIO_TOO_LONG" if getattr(err, "code", "") == "TOO_LONG" else "INVALID_AUDIO"
+        raise HTTPException(422, err_code)
     except ValueError:
         raise HTTPException(400, "INVALID_REQUEST")
     except Exception:
@@ -649,11 +675,8 @@ async def pronunciation_quick(
 
     if use_whisper_fallback and engine is not None:
         try:
-            decoded = decode_audio(payload)
-            if decoded.duration > 1.55:
-                raise HTTPException(422, "AUDIO_TOO_LONG")
             eval_target = norm_target or (cand_list[0] if cand_list else "")
-            fb = await asyncio.to_thread(_whisper_fallback_score, engine, payload, eval_target, profile)
+            fb = await asyncio.to_thread(_whisper_fallback_score, engine, payload, eval_target, profile, 1.55)
             first_syl = fb["syllables"][0] if fb["syllables"] else None
             return {
                 "schemaVersion": 2,
@@ -670,8 +693,13 @@ async def pronunciation_quick(
             }
         except HTTPException:
             raise
-        except InvalidAudioError:
-            raise HTTPException(422, "INVALID_AUDIO")
+        except InvalidAudioError as err:
+            err_code = "AUDIO_TOO_LONG" if getattr(err, "code", "") == "TOO_LONG" else "INVALID_AUDIO"
+            raise HTTPException(422, err_code)
+        except ValueError as err:
+            if err.args and err.args[0] == "QUICK_AUDIO_TOO_LONG":
+                raise HTTPException(422, "AUDIO_TOO_LONG")
+            raise HTTPException(400, "INVALID_REQUEST")
         except ModelBusyError:
             raise HTTPException(503, "MODEL_BUSY")
         except Exception:
@@ -692,8 +720,9 @@ async def pronunciation_quick(
         res["schemaVersion"] = 2
         res["syllableScore"] = res["syllables"][0] if res.get("syllables") else None
         return res
-    except InvalidAudioError:
-        raise HTTPException(422, "INVALID_AUDIO")
+    except InvalidAudioError as err:
+        err_code = "AUDIO_TOO_LONG" if getattr(err, "code", "") == "TOO_LONG" else "INVALID_AUDIO"
+        raise HTTPException(422, err_code)
     except ValueError as err:
         if err.args and err.args[0] == "QUICK_AUDIO_TOO_LONG":
             raise HTTPException(422, "AUDIO_TOO_LONG")
