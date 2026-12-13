@@ -7,8 +7,6 @@ services:
     ports: !reset []
   api:
     ports: !reset []
-    environment:
-      ALLOW_DEMO_ADMIN_SANDBOX: "true"
   web:
     ports: !reset []
   speech:

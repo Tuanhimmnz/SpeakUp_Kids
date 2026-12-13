@@ -149,11 +149,21 @@ export function AdultAuthPanel({
       }
       if (mode === 'REGISTER') {
         const sent = await post<{
+          status?: 'AUTHENTICATED' | 'OTP_SENT';
+          accessToken?: string;
           recipientMasked?: string;
           expiresAt?: string;
           expiresInSeconds?: number;
         }>('/auth/otp/register', { email, password });
         if (generationRef.current !== currentGen) return;
+        if (sent.accessToken) {
+          setPassword('');
+          setConfirmPassword('');
+          setAppSession(sent.accessToken, null, true);
+          setAdultGateVerified(true);
+          onAuthenticated(sent.accessToken);
+          return;
+        }
         setRecipientMasked(sent.recipientMasked ?? email);
         setExpiresIn(computeOtpTtlSeconds(sent));
         setOtpStep(true);

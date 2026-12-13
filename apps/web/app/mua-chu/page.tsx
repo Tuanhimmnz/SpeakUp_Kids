@@ -8,11 +8,12 @@ import {
   type WordRainAgeBand,
 } from '../components/word-rain';
 
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL ?? '')
-  .trim()
-  .replace(/\/+$/, '')
-  .replace(/\/v1$/, '');
-const API_BASE = API_ORIGIN ? `${API_ORIGIN}/v1` : 'http://localhost:4000/v1';
+const RAW_API_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+const API_BASE = RAW_API_URL
+  ? RAW_API_URL.endsWith('/v1')
+    ? RAW_API_URL
+    : `${RAW_API_URL}/v1`
+  : 'http://localhost:4000/v1';
 
 interface ActiveChildRecord {
   readonly id: string;

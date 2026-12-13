@@ -766,6 +766,38 @@ export class OtpAuthService {
       }
     }
 
+    if (process.env.EMAIL_VERIFICATION_REQUIRED === 'false') {
+      const now = this.nowFn();
+      const activeUser = await this.db.user.update({
+        where: { id: user.id },
+        data: {
+          status: 'ACTIVE',
+          emailVerifiedAt: now,
+          lastLoginAt: now,
+          failedLoginCount: 0,
+          lockedUntil: null,
+        },
+      });
+      const { accessToken, refreshToken } = await this.createSessionTokens(activeUser, 'Browser/Device');
+      await this.db.systemAuditEvent.create({
+        data: {
+          actorId: activeUser.id,
+          action: 'USER_EMAIL_VERIFIED',
+          targetType: 'User',
+          targetId: activeUser.id,
+          createdAt: now,
+        },
+      });
+      return {
+        status: 'AUTHENTICATED' as const,
+        userId: activeUser.id,
+        role: activeUser.role,
+        accessToken,
+        refreshToken,
+        emailVerifiedAt: now.toISOString(),
+      };
+    }
+
     await this.issueOtpChallenge({
       email: normalizedEmail,
       purpose: 'REGISTER_VERIFY',
@@ -907,9 +939,10 @@ export class OtpAuthService {
         return 'INVALID_CREDENTIALS' as const;
       }
 
+      const adminForceOtp = process.env.ADMIN_FORCE_EMAIL_OTP !== 'false';
       const needsMfa =
         lockedUser.emailOtpEnabled === true ||
-        lockedUser.role === 'ADMIN' ||
+        (lockedUser.role === 'ADMIN' && adminForceOtp) ||
         Boolean(lockedUser.totpEnabled && lockedUser.totpSecretEnc);
       if (!needsMfa && (lockedUser.failedLoginCount > 0 || lockedUser.lockedUntil)) {
         await tx.user.update({
@@ -931,8 +964,9 @@ export class OtpAuthService {
       throw new ApiError('EMAIL_VERIFICATION_REQUIRED', 403);
     }
 
+    const adminForceOtp = process.env.ADMIN_FORCE_EMAIL_OTP !== 'false';
     const requiresEmailOtp =
-      user.emailOtpEnabled === true || user.role === 'ADMIN';
+      user.emailOtpEnabled === true || (user.role === 'ADMIN' && adminForceOtp);
     const requiresTotpOnly =
       !requiresEmailOtp && Boolean(user.totpEnabled && user.totpSecretEnc);
     if (requiresEmailOtp || requiresTotpOnly) {

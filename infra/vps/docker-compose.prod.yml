@@ -20,6 +20,8 @@ x-app-build: &app-build
     COPY apps/web ./apps/web
     COPY scripts ./scripts
     COPY docs/curriculum ./docs/curriculum
+    COPY docs/data ./docs/data
+    COPY models ./models
     COPY docs/evidence/curated-vietnamese-audio-manifest.json ./docs/evidence/curated-vietnamese-audio-manifest.json
     RUN npm run audio:sync
     ARG NEXT_PUBLIC_API_URL=/v1
@@ -56,10 +58,8 @@ x-app-env: &app-env
   AI_FEATURES_ENABLED: ${AI_FEATURES_ENABLED:-false}
   AI_SERVICE_URL: ${AI_SERVICE_URL:-http://speakup-ai-1:8002}
   ADMIN_EMAIL: ${ADMIN_EMAIL:-hihituannee@gmail.com}
-  ALLOW_DEMO_SANDBOX_BOOTSTRAP: ${ALLOW_DEMO_SANDBOX_BOOTSTRAP:-false}
-  ALLOW_DEMO_SANDBOX_LOGIN: ${ALLOW_DEMO_SANDBOX_LOGIN:-false}
-  ALLOW_DEMO_ADMIN_SANDBOX: ${ALLOW_DEMO_ADMIN_SANDBOX:-false}
-  DEMO_SANDBOX_PASSWORD: ${DEMO_SANDBOX_PASSWORD:-}
+  EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-true}
+  ADMIN_FORCE_EMAIL_OTP: ${ADMIN_FORCE_EMAIL_OTP:-true}
   SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
   SMTP_PORT: ${SMTP_PORT:-465}
   SMTP_SECURE: ${SMTP_SECURE:-true}
@@ -176,6 +176,7 @@ services:
       - "4000"
     volumes:
       - ${SPEAKUP_DIR:-/opt/speakup}/backups:/opt/speakup/backups
+      - speakup_voicesamples:/app/.local/voice-samples
     networks:
       - speakup_internal
     healthcheck:
@@ -248,6 +249,8 @@ services:
       SPEECH_COMPUTE_TYPE: ${SPEECH_COMPUTE_TYPE:-int8}
       SPEECH_LANGUAGE: ${SPEECH_LANGUAGE:-vi}
       SPEECH_CPU_THREADS: ${SPEECH_CPU_THREADS:-2}
+      SPEECH_PRON_THREADS: ${SPEECH_PRON_THREADS:-2}
+      SPEECH_PRON_INT8: ${SPEECH_PRON_INT8:-1}
       OMP_WAIT_POLICY: PASSIVE
       # Weights are pinned (revision + sha256). Set to 1 only for a one-off bootstrap of an empty volume.
       SPEECH_ALLOW_MODEL_DOWNLOAD: ${SPEECH_ALLOW_MODEL_DOWNLOAD:-0}
@@ -341,3 +344,5 @@ volumes:
     name: speakup_caddy_config
   speakup_models:
     name: speakup_models
+  speakup_voicesamples:
+    name: speakup_voicesamples
