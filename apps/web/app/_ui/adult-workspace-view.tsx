@@ -56,9 +56,12 @@ import {
   type SampleBatchSummary,
   type SystemAuditItem,
 } from './admin-console';
+import { resolveApiBaseUrl } from './api-url';
 import {
   clearAppSession,
+  getActiveChildId,
   getAppSession,
+  setActiveChildId,
   setAdultGateVerified,
   setAppSession,
   subscribeMemorySession,
@@ -174,7 +177,7 @@ type Report = z.infer<typeof ProgressReportResponse>;
 type Review = z.infer<typeof ReviewDetailResponse>;
 type AdminExercise = z.infer<typeof AdminExerciseResponse>;
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+const apiUrl = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export function isDeleteAccountConfirmationValid(input: string): boolean {
   const normalized = input.trim().normalize('NFC').toUpperCase();
@@ -2263,6 +2266,8 @@ export function AdultWorkspaceView({
 
   return (
     <main
+      id="speakup-main-content"
+      tabIndex={-1}
       className="adult-workspace"
       data-theme={adultTheme}
       data-testid={`workspace.root.${routeScope}`}
@@ -2652,7 +2657,9 @@ export function AdultWorkspaceView({
                       ? 'Biên tập học liệu'
                       : person?.role === 'AUDITOR'
                         ? 'Giám sát vận hành'
-                        : 'Gia đình & Phụ huynh'}
+                        : person?.role === 'SPECIALIST' || person?.role === 'SUPERVISOR'
+                          ? 'Chuyên viên & Giám sát'
+                          : 'Gia đình & Phụ huynh'}
                 </strong>
                 <span className="muted" aria-hidden="true">
                   ·
@@ -2666,6 +2673,16 @@ export function AdultWorkspaceView({
                 </span>
               </div>
               <div className="workspace-topbar-right actions no-margin">
+                {(person?.role === 'ADMIN' || person?.role === 'CONTENT_EDITOR') && (
+                  <Link
+                    href="/quan-tri/thu-mau"
+                    className="secondary button-link"
+                    data-testid="workspace.toolbar.thu-mau"
+                  >
+                    <PopIcon name="headphones" size={15} />
+                    <span>Phòng thu mẫu</span>
+                  </Link>
+                )}
                 {showTopbarRefresh && (
                   <button
                     type="button"
@@ -2803,6 +2820,7 @@ export function AdultWorkspaceView({
                 reason={reason}
                 onSelectChild={nextId => {
                   setChildId(nextId);
+                  setActiveChildId(nextId);
                   void refresh(nextId);
                 }}
                 onDeleteChild={targetId => void handleDeleteChild(targetId)}

@@ -2,16 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { resolveApiBaseUrl } from '../_ui/api-url';
 import { AppFooter, AppHeader } from '../_ui/app-shell';
 import { PopIcon } from '../_ui/icons';
 import { getAppSession, subscribeMemorySession } from '../_ui/session-store';
 import { NonLaRunnerArcade } from '../components/speech-games/nonla-runner-arcade';
 
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL ?? '')
-  .trim()
-  .replace(/\/+$/, '')
-  .replace(/\/v1$/, '');
-const API_BASE = API_ORIGIN ? `${API_ORIGIN}/v1` : '/v1';
+const API_BASE = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export default function NonLaJumpPage() {
   const [session, setSession] = useState(() => getAppSession());
@@ -23,7 +20,7 @@ export default function NonLaJumpPage() {
   }, []);
 
   return (
-    <main id="main-content" className="library-page-root">
+    <main id="speakup-main-content" tabIndex={-1} className="library-page-root">
       <AppHeader
         surface="home"
         userRole={session.user?.role}

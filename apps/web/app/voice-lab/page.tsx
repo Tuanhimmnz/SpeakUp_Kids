@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ParentGateModal } from '../components/ui-kit';
+import { resolveApiBaseUrl } from '../_ui/api-url';
 import { AppFooter, AppHeader } from '../_ui/app-shell';
 import { NonLaVoiceLab } from '../_ui/non-la-voice-lab';
 import {
@@ -11,7 +12,7 @@ import {
   subscribeMemorySession,
 } from '../_ui/session-store';
 
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export default function VoiceLabPage() {
   const router = useRouter();
@@ -44,7 +45,7 @@ export default function VoiceLabPage() {
   };
 
   return (
-    <main className="library-page-root" data-testid="voice-lab.page">
+    <main id="speakup-main-content" tabIndex={-1} className="library-page-root" data-testid="voice-lab.page">
       <AppHeader
         surface="voice-lab"
         userRole={userRole}

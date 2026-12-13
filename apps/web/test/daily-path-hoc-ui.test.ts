@@ -151,12 +151,12 @@ test('HOC-02: SyllableColorFeedback renders 3-part color breakdown (Âm đầu, 
   assert.match(feedbackHtml, /data-part-status="warm"[^>]*data-testid="hoc\.syllable\.0\.rime"/);
   assert.match(feedbackHtml, /data-part-status="warm"[^>]*data-testid="hoc\.syllable\.0\.tone"/);
   assert.match(feedbackHtml, /data-part-status="warm"[^>]*data-testid="hoc\.syllable\.1\.initial"/);
-  assert.equal(feedbackHtml.includes('n -&gt; l'), true);
-  assert.equal(feedbackHtml.includes('Thanh ngã -&gt; Thanh hỏi'), true);
+  assert.equal(feedbackHtml.includes('n → l'), true);
+  assert.equal(feedbackHtml.includes('Thanh ngã → Thanh hỏi'), true);
   assert.equal(feedbackHtml.includes('data-testid="hoc.guide.tone-curve"'), true);
   assert.equal(feedbackHtml.includes('data-testid="hoc.guide.final-consonant"'), true);
   assert.equal(feedbackHtml.includes('data-testid="hoc.feedback.replay-northern"'), true);
-  assert.equal(feedbackHtml.includes('Nghe lại mẫu giọng Bắc chuẩn'), true);
+  assert.equal(feedbackHtml.includes('Nghe lại mẫu giọng Bắc Bộ'), true);
 
   assertCleanChildHtml(feedbackHtml, 'SyllableColorFeedback ETHNIC_MINORITY');
 });
@@ -173,7 +173,7 @@ test('HOC-03: DailyLessonPlayer supports ETHNIC_MINORITY Listen-Select Step 1 at
 
   assert.equal(listenSelectHtml.includes('data-testid="hoc.turn.listen-select"'), true);
   assert.equal(listenSelectHtml.includes('data-testid="hoc.listen-select.ethnic-step1"'), true);
-  assert.equal(listenSelectHtml.includes('Bước 1: Nghe phân biệt mẫu chuẩn'), true);
+  assert.equal(listenSelectHtml.includes('Bước 1: Nghe phân biệt mẫu Bắc Bộ'), true);
   assert.equal(listenSelectHtml.includes('data-testid="hoc.listen-select.option-target"'), true);
   assert.equal(listenSelectHtml.includes('data-testid="hoc.listen-select.option-foil"'), true);
   assert.match(listenSelectHtml, /class="hoc-speed-btn hoc-speed-active"[^>]*aria-pressed="true"[^>]*data-testid="hoc\.speed\.slow"/);

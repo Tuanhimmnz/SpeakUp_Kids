@@ -715,7 +715,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
   bottom: 220px;
 }
 
-@media (max-width: 389px) {
+@media (max-width: 420px) {
   .app-back-to-top {
     right: 10px;
     padding: 8px 12px;

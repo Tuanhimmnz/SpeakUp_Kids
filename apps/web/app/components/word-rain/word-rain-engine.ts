@@ -142,6 +142,7 @@ export interface WordRainDailyTurnPayload {
   readonly phonemeGroup: WordRainPhonemeGroup;
   readonly verdict: 'CORRECT' | 'CONFUSED';
   readonly xpEarned: number;
+  readonly durationSeconds?: number;
   readonly source: 'WORD_RAIN';
   readonly reason: 'SPOKEN_MATCH' | 'MINIMAL_PAIR_CONFUSED' | 'BASKET_REVIEW';
 }
@@ -220,6 +221,7 @@ export interface WordRainPronunciationInput {
   readonly targetCardInstanceId?: string | null;
   readonly transcript?: string | null;
   readonly articulatoryHint?: string | null;
+  readonly authRequired?: boolean;
 }
 
 export const WORD_RAIN_DEFAULT_ROUND_MS = 90_000;

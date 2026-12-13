@@ -95,6 +95,44 @@ export function buildSyntheticPronunciationScore(
   };
 }
 
+export function selectFallbackUnitLesson(
+  basePath: DailyPathResponseType,
+  requestedUnitId?: string,
+): DailyPathResponseType {
+  if (!requestedUnitId) return basePath;
+  const targetUnit = basePath.units.find(u => u.unitId === requestedUnitId && u.unlocked);
+  if (!targetUnit) return basePath;
+  const groupTokens = targetUnit.pairGroup
+    .toLocaleLowerCase('vi-VN')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  const matchesUnit = (pair: string): boolean => {
+    const p = pair.trim().toLocaleLowerCase('vi-VN');
+    if (groupTokens.includes(p)) return true;
+    if (groupTokens.includes('tone') && (p.includes('hỏi') || p.includes('ngã') || p.includes('thanh'))) {
+      return true;
+    }
+    if (groupTokens.includes('final_coda') && (p === 'n/ng' || p === 't/c' || p === 'm/p')) {
+      return true;
+    }
+    return false;
+  };
+  const prioritized = [
+    ...basePath.todayLesson.turns.filter(t => matchesUnit(t.exercise.phonologicalPair)),
+    ...basePath.todayLesson.turns.filter(t => !matchesUnit(t.exercise.phonologicalPair)),
+  ].map((turn, idx) => ({ ...turn, turnIndex: idx }));
+
+  return {
+    ...basePath,
+    todayLesson: {
+      unitId: targetUnit.unitId,
+      lessonTitle: targetUnit.title,
+      turns: prioritized,
+    },
+  };
+}
+
 export function buildFallbackDailyPath(
   learnerProfile: LearnerProfileType = 'NORTH_STANDARD',
 ): DailyPathResponseType {

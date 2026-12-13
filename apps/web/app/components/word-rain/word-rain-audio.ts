@@ -223,19 +223,23 @@ export async function scoreWordRainUtteranceWav(params: {
         if (res.status === 404) {
           continue;
         }
+        if (res.status === 401 || res.status === 403) {
+          return { verdict: 'NO_MATCH', authRequired: true };
+        }
         if (!res.ok) {
-          break;
+          return { verdict: 'NO_MATCH' };
         }
         const json = (await res.json()) as unknown;
         return normalizeQuickPronunciationResponse(json, params.activeCards);
       } catch {
         clearTimeout(timer);
-        break;
+        return { verdict: 'NO_MATCH' };
       }
     }
+    return { verdict: 'NO_MATCH' };
   }
 
-  // Fallback to /voice-lab/transcribe when playing without a logged-in child session or before quick route mounts
+  // Unauthenticated guest preview only: score via /voice-lab/transcribe without child session credentials
   const voiceLabRoot = base.replace(/\/v1$/, '');
   const transcribeUrl = `${voiceLabRoot}/voice-lab/transcribe`;
   const headers: Record<string, string> = {
@@ -258,6 +262,9 @@ export async function scoreWordRainUtteranceWav(params: {
       signal: ctrl.signal,
     });
     clearTimeout(timer);
+    if (res.status === 401 || res.status === 403) {
+      return { verdict: 'NO_MATCH', authRequired: true };
+    }
     if (!res.ok) {
       return { verdict: 'NO_MATCH' };
     }
@@ -273,6 +280,7 @@ export async function submitWordRainDailyTurn(params: {
   readonly apiUrl: string;
   readonly token?: string;
   readonly childId?: string;
+  readonly durationSeconds?: number;
   readonly turn: WordRainDailyTurnPayload;
   readonly fetchImpl?: typeof fetch;
 }): Promise<boolean> {
@@ -281,6 +289,15 @@ export async function submitWordRainDailyTurn(params: {
   if (!token || !childId) {
     return false;
   }
+
+  const rawDuration = params.durationSeconds ?? params.turn.durationSeconds ?? 12;
+  const clampedDurationSeconds = Math.max(
+    1,
+    Math.min(120, Number.isFinite(rawDuration) ? Math.round(rawDuration) : 12),
+  );
+  const cleanIdempotencyKey =
+    (params.turn.idempotencyKey ?? '').trim().slice(0, 120) ||
+    `wr-${params.turn.entryId}-${Date.now()}`;
 
   const fetcher = params.fetchImpl ?? fetch;
   const base = cleanApiBase(params.apiUrl);
@@ -296,13 +313,14 @@ export async function submitWordRainDailyTurn(params: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        idempotencyKey: params.turn.idempotencyKey,
+        idempotencyKey: cleanIdempotencyKey,
         entryId: params.turn.entryId,
         word: params.turn.word,
         targetText: params.turn.word,
         phonemeGroup: params.turn.phonemeGroup,
         verdict: params.turn.verdict,
         xpEarned: params.turn.xpEarned,
+        durationSeconds: clampedDurationSeconds,
         source: 'WORD_RAIN',
       }),
       signal: ctrl.signal,

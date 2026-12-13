@@ -52,10 +52,18 @@ export interface WordRainCanvasProps {
   readonly childId?: string;
   readonly childNickname?: string;
   readonly ageBand?: WordRainAgeBand;
+  readonly learnerProfile?: 'NORTH_STANDARD' | 'ETHNIC_MINORITY';
+  readonly consentActive?: boolean;
   readonly focusPhonemeGroups?: readonly string[] | null;
   readonly initialPhase?: 'Ready' | 'Summary';
   readonly allowAgeBandSwitch?: boolean;
   readonly showTopBackLinks?: boolean;
+}
+
+interface WordRainTappedPracticeCard {
+  readonly instanceId: string;
+  readonly word: string;
+  readonly displayWord: string;
 }
 
 interface WordRainUiSnapshot {
@@ -73,6 +81,8 @@ interface WordRainUiSnapshot {
   readonly activeHintBanner: WordRainHintBanner | null;
   readonly remainingMs: number;
   readonly micNotice: string | null;
+  readonly micUnavailable: boolean;
+  readonly tappedPracticeCard: WordRainTappedPracticeCard | null;
 }
 
 export function formatWordRainCountdown(remainingMs: number): string {
@@ -85,7 +95,14 @@ export function formatWordRainCountdown(remainingMs: number): string {
 function toUiSnapshot(
   state: WordRainEngineState,
   micNotice: string | null,
+  micUnavailable: boolean,
+  tappedPracticeCard: WordRainTappedPracticeCard | null,
 ): WordRainUiSnapshot {
+  const stillActiveCard =
+    tappedPracticeCard &&
+    state.activeCards.some(c => c.instanceId === tappedPracticeCard.instanceId)
+      ? tappedPracticeCard
+      : null;
   return {
     phase: state.phase,
     ageBand: state.ageBand,
@@ -101,6 +118,8 @@ function toUiSnapshot(
     activeHintBanner: state.activeHintBanner,
     remainingMs: state.remainingMs,
     micNotice,
+    micUnavailable,
+    tappedPracticeCard: stillActiveCard,
   };
 }
 
@@ -662,12 +681,20 @@ export function WordRainCanvas({
   childId = '',
   childNickname,
   ageBand = '4-6',
+  learnerProfile = 'NORTH_STANDARD',
+  consentActive = true,
   focusPhonemeGroups = null,
   initialPhase = 'Ready',
   allowAgeBandSwitch = true,
   showTopBackLinks = true,
 }: WordRainCanvasProps) {
-  const initialPhoneme = inferPhonemeGroupFromProfile(focusPhonemeGroups);
+  const effectiveFocusGroups =
+    focusPhonemeGroups && focusPhonemeGroups.length > 0
+      ? focusPhonemeGroups
+      : learnerProfile === 'ETHNIC_MINORITY'
+        ? (['tone', 'final_coda'] as const)
+        : null;
+  const initialPhoneme = inferPhonemeGroupFromProfile(effectiveFocusGroups);
 
   const engineRef = useRef<WordRainEngineState>((() => {
     const base = createInitialWordRainState({
@@ -689,20 +716,35 @@ export function WordRainCanvas({
     bars: new Float32Array(WORD_RAIN_WAVEFORM_BARS),
   });
 
-  const micNoticeRef = useRef<string | null>(null);
+  const micNoticeRef = useRef<string | null>(
+    !authToken
+      ? 'Chế độ khách xem thử: Vui lòng đăng nhập để chấm giọng trực tiếp qua micro, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu'
+      : null,
+  );
+  const micUnavailableRef = useRef<boolean>(!authToken);
+  const tappedCardRef = useRef<WordRainTappedPracticeCard | null>(null);
+  const lastTurnCreditAtMsRef = useRef<number>(0);
+  const dailyTurnQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const [ui, setUi] = useState<WordRainUiSnapshot>(() =>
-    toUiSnapshot(engineRef.current, null),
+    toUiSnapshot(engineRef.current, micNoticeRef.current, micUnavailableRef.current, null),
   );
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const timerTextRef = useRef<HTMLSpanElement | null>(null);
   const xpTextRef = useRef<HTMLSpanElement | null>(null);
   const vadRef = useRef<WordRainVadStreamer | null>(null);
-  const propsRef = useRef({ apiUrl, authToken, childId });
-  propsRef.current = { apiUrl, authToken, childId };
+  const propsRef = useRef({ apiUrl, authToken, childId, consentActive });
+  propsRef.current = { apiUrl, authToken, childId, consentActive };
 
   const syncUiFromEngine = useCallback(() => {
-    setUi(toUiSnapshot(engineRef.current, micNoticeRef.current));
+    setUi(
+      toUiSnapshot(
+        engineRef.current,
+        micNoticeRef.current,
+        micUnavailableRef.current,
+        tappedCardRef.current,
+      ),
+    );
   }, []);
 
   const handleEngineSideEffects = useCallback(
@@ -723,13 +765,32 @@ export function WordRainCanvas({
       const drained = drainPendingWordRainDailyTurns(engineRef.current);
       if (drained.turns.length > 0) {
         engineRef.current = drained.nextState;
+        if (!propsRef.current.consentActive) {
+          return;
+        }
+        const nowMs = Date.now();
+        const elapsedSec =
+          lastTurnCreditAtMsRef.current > 0
+            ? Math.round((nowMs - lastTurnCreditAtMsRef.current) / 1000)
+            : 12;
+        lastTurnCreditAtMsRef.current = nowMs;
+        const perTurnSec = Math.max(
+          1,
+          Math.min(120, Math.max(8, Math.round(elapsedSec / drained.turns.length))),
+        );
         for (const turn of drained.turns) {
-          void submitWordRainDailyTurn({
-            apiUrl: propsRef.current.apiUrl,
-            token: propsRef.current.authToken,
-            childId: propsRef.current.childId,
-            turn,
-          });
+          const snap = propsRef.current;
+          dailyTurnQueueRef.current = dailyTurnQueueRef.current
+            .catch(() => undefined)
+            .then(() =>
+              submitWordRainDailyTurn({
+                apiUrl: snap.apiUrl,
+                token: snap.authToken,
+                childId: snap.childId,
+                durationSeconds: perTurnSec,
+                turn,
+              }),
+            );
         }
       }
     },
@@ -762,11 +823,19 @@ export function WordRainCanvas({
 
       vadRef.current?.setScoringInFlight(false);
 
+      if (verdictInput.authRequired) {
+        micUnavailableRef.current = true;
+        micNoticeRef.current =
+          'Vui lòng đăng nhập để chấm giọng trực tiếp qua micro — bé vẫn có thể chạm thẻ nghe mẫu và bấm Bé đã đọc theo mẫu';
+        vadRef.current?.setListeningEnabled(false);
+      }
+
       if (
         engineRef.current.phase === 'Paused' ||
         engineRef.current.phase === 'Ready' ||
         engineRef.current.phase === 'Summary'
       ) {
+        syncUiFromEngine();
         return;
       }
 
@@ -782,17 +851,35 @@ export function WordRainCanvas({
     [handleEngineSideEffects, syncUiFromEngine],
   );
 
-  // Sync external child profile changes (ageBand / focusPhonemeGroups) cleanly
   useEffect(() => {
-    const inferred = inferPhonemeGroupFromProfile(focusPhonemeGroups);
+    if (!authToken) {
+      micUnavailableRef.current = true;
+      micNoticeRef.current =
+        'Chế độ khách xem thử: Vui lòng đăng nhập để chấm giọng trực tiếp qua micro, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu';
+    } else if (consentActive) {
+      micUnavailableRef.current = false;
+      micNoticeRef.current = null;
+    }
+    syncUiFromEngine();
+  }, [authToken, consentActive, syncUiFromEngine]);
+
+  // Sync external child profile changes (ageBand / focusPhonemeGroups / learnerProfile) cleanly
+  useEffect(() => {
+    const resolvedGroups =
+      focusPhonemeGroups && focusPhonemeGroups.length > 0
+        ? focusPhonemeGroups
+        : learnerProfile === 'ETHNIC_MINORITY'
+          ? (['tone', 'final_coda'] as const)
+          : null;
+    const inferred = inferPhonemeGroupFromProfile(resolvedGroups);
     engineRef.current = setWordRainConfiguration(engineRef.current, {
       ageBand,
-      ...(focusPhonemeGroups && focusPhonemeGroups.length > 0
+      ...(resolvedGroups && resolvedGroups.length > 0
         ? { phonemeGroup: inferred }
         : {}),
     });
     syncUiFromEngine();
-  }, [ageBand, focusPhonemeGroups, syncUiFromEngine]);
+  }, [ageBand, focusPhonemeGroups, learnerProfile, syncUiFromEngine]);
 
   // Initialize VAD streamer and test / accessibility hook
   useEffect(() => {
@@ -816,8 +903,9 @@ export function WordRainCanvas({
         void processCapturedWav(wavBlob);
       },
       onMicUnavailable: () => {
+        micUnavailableRef.current = true;
         micNoticeRef.current =
-          'Micro đang tạm nghỉ — bé vẫn có thể chạm thẻ hoặc bấm Chạm nghe mẫu để luyện cùng người lớn';
+          'Micro đang tạm nghỉ — bé hãy chạm thẻ để nghe mẫu rồi bấm Bé đã đọc theo mẫu nhé';
         syncUiFromEngine();
       },
     });
@@ -947,6 +1035,9 @@ export function WordRainCanvas({
 
   const handleStartOrRestart = useCallback(() => {
     micNoticeRef.current = null;
+    micUnavailableRef.current = false;
+    tappedCardRef.current = null;
+    lastTurnCreditAtMsRef.current = Date.now();
     engineRef.current = startWordRainRound(engineRef.current);
     if (timerTextRef.current) {
       timerTextRef.current.textContent = formatWordRainCountdown(
@@ -956,8 +1047,28 @@ export function WordRainCanvas({
     if (xpTextRef.current) {
       xpTextRef.current.textContent = `+${engineRef.current.xp} XP`;
     }
-    vadRef.current?.setListeningEnabled(true);
-    void vadRef.current?.ensureOpen();
+    const hasTestMock =
+      typeof window !== 'undefined' &&
+      Boolean(window.__SPEAKUP_TEST_WORD_RAIN__?.mockPronunciationResult);
+    if (!propsRef.current.authToken) {
+      micUnavailableRef.current = true;
+      micNoticeRef.current =
+        'Chế độ khách xem thử: Vui lòng đăng nhập để chấm giọng trực tiếp qua micro, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu';
+      if (hasTestMock) {
+        vadRef.current?.setListeningEnabled(true);
+        void vadRef.current?.ensureOpen();
+      } else {
+        vadRef.current?.setListeningEnabled(false);
+      }
+    } else if (propsRef.current.childId && !propsRef.current.consentActive) {
+      micUnavailableRef.current = true;
+      micNoticeRef.current =
+        'Chưa bật đồng thuận thu âm — bé vẫn có thể chạm thẻ để nghe mẫu và đọc theo tại nhà';
+      vadRef.current?.setListeningEnabled(false);
+    } else {
+      vadRef.current?.setListeningEnabled(true);
+      void vadRef.current?.ensureOpen();
+    }
     syncUiFromEngine();
   }, [syncUiFromEngine]);
 
@@ -973,7 +1084,9 @@ export function WordRainCanvas({
 
   const handleResume = useCallback(() => {
     engineRef.current = resumeWordRainRound(engineRef.current);
-    vadRef.current?.setListeningEnabled(true);
+    if (!micUnavailableRef.current) {
+      vadRef.current?.setListeningEnabled(true);
+    }
     syncUiFromEngine();
   }, [syncUiFromEngine]);
 
@@ -1021,6 +1134,14 @@ export function WordRainCanvas({
         slowMode: engineRef.current.slowMode,
         onMuteVadMs: ms => vadRef.current?.muteForMs(ms),
       });
+      if (micUnavailableRef.current) {
+        tappedCardRef.current = {
+          instanceId: frontCard.instanceId,
+          word: frontCard.word,
+          displayWord: frontCard.displayWord,
+        };
+        syncUiFromEngine();
+      }
     }
 
     // If deterministic test mock is attached on window, also exercise round via injected 16kHz WAV
@@ -1033,7 +1154,29 @@ export function WordRainCanvas({
       const syntheticWav = createSyntheticMono16kWavBlob(340, 220);
       void processCapturedWav(syntheticWav);
     }
-  }, [processCapturedWav]);
+  }, [processCapturedWav, syncUiFromEngine]);
+
+  const handleConfirmSpokenWithoutMic = useCallback(() => {
+    const active = engineRef.current.activeCards;
+    const candidate =
+      (tappedCardRef.current &&
+        active.find(c => c.instanceId === tappedCardRef.current?.instanceId)) ??
+      [...active].sort((a, b) => b.y - a.y)[0];
+    if (!candidate) return;
+
+    const listening = beginWordRainListening(engineRef.current);
+    const scoring = beginWordRainScoring(listening);
+    const nextState = applyWordRainPronunciationResult(scoring, {
+      verdict: 'CORRECT',
+      matchedWord: candidate.word,
+      targetCardInstanceId: candidate.instanceId,
+    });
+    tappedCardRef.current = null;
+    const emitted = nextState.recentEvents;
+    engineRef.current = nextState;
+    handleEngineSideEffects(emitted);
+    syncUiFromEngine();
+  }, [handleEngineSideEffects, syncUiFromEngine]);
 
   const handleCanvasClick = useCallback(
     (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1061,10 +1204,30 @@ export function WordRainCanvas({
           slowMode: engineRef.current.slowMode,
           onMuteVadMs: ms => vadRef.current?.muteForMs(ms),
         });
+        if (micUnavailableRef.current) {
+          tappedCardRef.current = {
+            instanceId: hit.instanceId,
+            word: hit.word,
+            displayWord: hit.displayWord,
+          };
+          syncUiFromEngine();
+        }
       }
     },
-    [],
+    [syncUiFromEngine],
   );
+
+  const orderedPhonemeGroups =
+    learnerProfile === 'ETHNIC_MINORITY'
+      ? [
+          ...WORD_RAIN_PHONEME_GROUPS.filter(
+            g => g.id === 'TONE' || g.id === 'FINAL_CONSONANT',
+          ),
+          ...WORD_RAIN_PHONEME_GROUPS.filter(
+            g => g.id !== 'TONE' && g.id !== 'FINAL_CONSONANT',
+          ),
+        ]
+      : WORD_RAIN_PHONEME_GROUPS;
 
   const starsEarned = computeWordRainStarsEarned(ui.correctCount, ui.xp);
   const isRoundActive =
@@ -1158,6 +1321,25 @@ export function WordRainCanvas({
         </div>
       </header>
 
+      {!authToken && (
+        <div
+          className="wr-consent-banner"
+          role="status"
+          data-testid="word-rain.guest-login-banner"
+        >
+          <span>
+            Chế độ khách xem thử: Chạm thẻ đang rơi để nghe mẫu Bắc Bộ và bấm Bé đã đọc theo mẫu, hoặc đăng nhập tài khoản phụ huynh để chấm giọng trực tiếp qua micro.
+          </span>
+          <Link
+            href="/workspace"
+            className="wr-btn wr-btn-amber-active"
+            data-testid="word-rain.guest-login-link"
+          >
+            <span>Đăng nhập chấm giọng trực tiếp</span>
+          </Link>
+        </div>
+      )}
+
       <div className="wr-controls-grid" aria-label="Tùy chọn mức độ và nhóm âm">
         <div className="wr-control-row">
           <div className="wr-chip-group" role="group" aria-label="Chọn bậc tốc độ">
@@ -1210,7 +1392,7 @@ export function WordRainCanvas({
         <div className="wr-control-row">
           <div className="wr-chip-group" role="group" aria-label="Chọn nhóm âm trọng tâm">
             <span className="wr-group-label">Nhóm âm:</span>
-            {WORD_RAIN_PHONEME_GROUPS.map(group => {
+            {orderedPhonemeGroups.map(group => {
               const active = ui.phonemeGroup === group.id;
               return (
                 <button
@@ -1396,6 +1578,29 @@ export function WordRainCanvas({
               <span>Về góc bé học</span>
             </Link>
           </div>
+        </div>
+      )}
+
+      {ui.micUnavailable && isRoundActive && (
+        <div
+          className="wr-touch-fallback-bar"
+          role="region"
+          aria-label="Luyện đọc theo mẫu không cần micro"
+          data-testid="word-rain.touch-fallback"
+        >
+          <span>
+            {ui.tappedPracticeCard
+              ? `Đã nghe mẫu “${ui.tappedPracticeCard.displayWord}” — bé hãy đọc to theo rồi bấm xác nhận nhé`
+              : 'Chạm vào thẻ đang rơi để nghe giọng mẫu rồi bấm Bé đã đọc theo mẫu nhé'}
+          </span>
+          <button
+            type="button"
+            className="wr-btn wr-btn-primary"
+            onClick={handleConfirmSpokenWithoutMic}
+            data-testid="word-rain.touch-confirm-spoken"
+          >
+            <span>Bé đã đọc theo mẫu</span>
+          </button>
         </div>
       )}
 

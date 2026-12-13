@@ -68,7 +68,11 @@ export interface AuthenticatedHomeBodyProps {
   readonly onRequestRoutineContinueGate: () => void;
   readonly onSelectChild: (nextId: string) => void;
   readonly onChangeNickname: (val: string) => void;
-  readonly onCreateChild: (band?: '4-6' | '7-8', pairs?: string[]) => void;
+  readonly onCreateChild: (
+    band?: '4-6' | '7-8',
+    pairs?: string[],
+    options?: { learnerProfile?: 'NORTH_STANDARD' | 'ETHNIC_MINORITY'; dailyGoalMinutes?: 5 | 10 | 15 },
+  ) => void;
   readonly onUpdateChildFocusPairs: (targetId: string, pairs: string[]) => void;
   readonly onConsent: (granted: boolean) => void;
   readonly onOpenWorkspace: () => void;

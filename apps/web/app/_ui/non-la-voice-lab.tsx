@@ -17,6 +17,7 @@ import {
   type SyllableAlignmentStatus,
   type VietnameseTone,
 } from '@speakup/contracts';
+import { resolveApiBaseUrl } from './api-url';
 import { preloadAudioUrls } from './audio-preloader';
 import { PopIcon } from './icons';
 import { VietnameseToneExplorer, configureCrossOriginSampleAudio } from './kinetic-primitives';
@@ -40,7 +41,7 @@ import {
   type WebAudioLosslessWavTap,
 } from '../components/speech-games/voice-turn-recorder';
 
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 const VOICE_LAB_LEADING_CLASSIFIERS: ReadonlySet<string> = new Set([
   'cái',
@@ -1449,6 +1450,7 @@ export function NonLaVoiceLab({
   const [result, setResult] = useState<VoiceLabTranscribeResult | null>(null);
 
   const [authToken, setAuthToken] = useState<string | null>(() => getAppSession().token);
+  const [labAuthRequired, setLabAuthRequired] = useState<boolean>(false);
   const [aiCoachingBusy, setAiCoachingBusy] = useState<boolean>(false);
   const [aiCoachingAnswer, setAiCoachingAnswer] = useState<string>('');
   const [aiCoachingMeta, setAiCoachingMeta] = useState<string>('');
@@ -1750,6 +1752,7 @@ export function NonLaVoiceLab({
       options?.overrideContrastText !== undefined ? options.overrideContrastText : effectiveContrast;
     setIsTranscribing(true);
     setLabError('');
+    setLabAuthRequired(false);
     setLastAudioSource(source);
     try {
       const baseUrl = resolveVoiceLabBaseUrl(apiUrl);
@@ -1777,11 +1780,13 @@ export function NonLaVoiceLab({
       };
       if (!mountedRef.current || transcribeGenRef.current !== reqGen) return;
       if (!res.ok) {
+        const isUnauthenticated = res.status === 401 || data.code === 'UNAUTHENTICATED';
+        setLabAuthRequired(isUnauthenticated);
         setLabError(
           data.code === 'SPEECH_UNAVAILABLE'
             ? 'Bộ nhận diện giọng nói đang khởi động hoặc tạm bận. Hãy chờ vài giây rồi thử lại.'
-            : data.code === 'UNAUTHENTICATED'
-              ? 'Môi trường này yêu cầu đăng nhập tài khoản Người lớn trước khi thử nhận dạng.'
+            : isUnauthenticated
+              ? 'Vui lòng đăng nhập để chấm giọng trực tiếp trên máy chủ.'
               : 'Chưa thể phân tích bản thu lúc này. Mời bạn thử thu lại ngắn gọn 2 đến 5 giây.',
         );
         return;
@@ -2832,7 +2837,19 @@ export function NonLaVoiceLab({
 
       {labError && (
         <p role="alert" className="error mt-10" data-testid="voice-lab.error">
-          {labError}
+          <span>{labError}</span>
+          {labAuthRequired && (
+            <>
+              {' '}
+              <Link
+                href="/workspace"
+                className="secondary button-link"
+                data-testid="voice-lab.login-link"
+              >
+                <span>Đăng nhập tại Không gian Quản lý</span>
+              </Link>
+            </>
+          )}
         </p>
       )}
 

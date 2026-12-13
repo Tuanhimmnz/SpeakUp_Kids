@@ -7,6 +7,8 @@ import {
   NORTHERN_WORD_PAIRS_100,
   STUDIO_GROUP_FILTERS,
   STUDIO_READING_KINDS,
+  formatStudioPairGroupVi,
+  formatStudioReadingKindVi,
   type StudioTopGroupKey,
   type StudioWordPairItem,
 } from './word-pairs-catalog';
@@ -156,8 +158,8 @@ export function VoiceSampleRecorderPanel({
             >
               {filteredPairs.map(pair => (
                 <option key={pair.id} value={pair.id}>
-                  #{String(pair.index).padStart(3, '0')} [{pair.pairGroup}] {pair.target} /{' '}
-                  {pair.foil}
+                  #{String(pair.index).padStart(3, '0')} [{formatStudioPairGroupVi(pair.pairGroup)}]{' '}
+                  {pair.target} / {pair.foil}
                 </option>
               ))}
             </select>
@@ -184,13 +186,13 @@ export function VoiceSampleRecorderPanel({
           <div className="tm-word-pair">
             <span className="tm-word-target">Từ đích: {selectedPair.target}</span>
             <span className="tm-word-foil">Đối lập tối thiểu: {selectedPair.foil}</span>
-            <span className="tm-chip">Nhóm: {selectedPair.pairGroup}</span>
+            <span className="tm-chip">Nhóm: {formatStudioPairGroupVi(selectedPair.pairGroup)}</span>
           </div>
           <p className="tm-hint">{selectedPair.articulatoryHint}</p>
           <small className="tm-subtitle">
             {readingKind === 'dung'
               ? `Hướng dẫn: Đọc rõ tiếng chuẩn giọng Bắc "${selectedPair.target}".`
-              : `Hướng dẫn: Đọc mẫu biến thể "${selectedPair.foil}" cho mục tiêu "${selectedPair.target}" (nhãn ${readingKind}).`}
+              : `Hướng dẫn: Đọc mẫu biến thể "${selectedPair.foil}" cho mục tiêu "${selectedPair.target}" (${formatStudioReadingKindVi(readingKind)}).`}
           </small>
         </div>
 

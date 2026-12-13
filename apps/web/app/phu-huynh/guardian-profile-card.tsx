@@ -17,14 +17,17 @@ export interface GuardianProfileCardProps {
   showEthnicCardManual: boolean;
   newNickname: string;
   newAgeBand: '4-6' | '7-8';
+  createConsentChecked: boolean;
   busy: boolean;
   onSelectChild: (nextId: string) => void;
   onChangeLearnerProfile: (next: LearnerProfileType) => void;
   onChangeGoalMinutes: (mins: number) => void;
   onToggleEthnicCardManual: () => void;
   onSaveProfile: (event: React.FormEvent) => void;
+  onToggleActiveChildConsent: (nextGranted: boolean) => void;
   onChangeNewNickname: (val: string) => void;
   onChangeNewAgeBand: (val: '4-6' | '7-8') => void;
+  onChangeCreateConsent: (checked: boolean) => void;
   onCreateChild: (event: React.FormEvent) => void;
 }
 
@@ -36,14 +39,17 @@ export function GuardianProfileCard({
   showEthnicCardManual,
   newNickname,
   newAgeBand,
+  createConsentChecked,
   busy,
   onSelectChild,
   onChangeLearnerProfile,
   onChangeGoalMinutes,
   onToggleEthnicCardManual,
   onSaveProfile,
+  onToggleActiveChildConsent,
   onChangeNewNickname,
   onChangeNewAgeBand,
+  onChangeCreateConsent,
   onCreateChild,
 }: GuardianProfileCardProps) {
   return (
@@ -150,6 +156,35 @@ export function GuardianProfileCard({
         </div>
       </form>
 
+      {activeChild && (
+        <div className="ph-consent-bar" data-testid="phu-huynh.active-child-consent">
+          <div>
+            <strong>
+              Đồng thuận thu âm micro:{' '}
+              {activeChild.consentActive ? 'Đang bật cho phép luyện nói' : 'Đang tạm tắt'}
+            </strong>
+            <p className="ph-subtitle">
+              Bản thu âm chỉ dùng để phản hồi âm tiết cho bé và nghe lại tại nhà; phụ huynh có quyền
+              bật hoặc thu hồi bất cứ lúc nào.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={
+              activeChild.consentActive ? 'ph-btn ph-btn-secondary' : 'ph-btn ph-btn-confirm'
+            }
+            disabled={busy}
+            onClick={() => onToggleActiveChildConsent(!activeChild.consentActive)}
+            data-testid="phu-huynh.toggle-consent-btn"
+          >
+            <PopIcon name={activeChild.consentActive ? 'lock' : 'mic'} size={16} />
+            <span>
+              {activeChild.consentActive ? 'Thu hồi đồng thuận thu âm' : 'Cấp đồng thuận thu âm'}
+            </span>
+          </button>
+        </div>
+      )}
+
       <details className="ph-create-drawer">
         <summary className="ph-create-summary">
           <PopIcon name="users" size={16} />
@@ -179,12 +214,26 @@ export function GuardianProfileCard({
           <button
             type="submit"
             className="ph-btn ph-btn-secondary"
-            disabled={busy || !newNickname.trim()}
+            disabled={busy || !newNickname.trim() || !createConsentChecked}
             data-testid="phu-huynh.create-child-submit"
           >
             <PopIcon name="sparkles" size={16} />
             <span>Tạo hồ sơ bé</span>
           </button>
+          <label className="ph-consent-label">
+            <input
+              type="checkbox"
+              className="ph-consent-check"
+              checked={createConsentChecked}
+              required
+              onChange={e => onChangeCreateConsent(e.target.checked)}
+              data-testid="phu-huynh.create-child-consent"
+            />
+            <span>
+              Tôi là phụ huynh hoặc người giám hộ hợp pháp, đồng ý cho phép xử lý bản thu âm giọng
+              nói của bé để hỗ trợ luyện phát âm (có quyền thu hồi bất cứ lúc nào).
+            </span>
+          </label>
         </form>
       </details>
     </section>

@@ -108,7 +108,9 @@ export function childSafePlanExerciseTitle(exercise: ExerciseSnapshot, index: nu
   return exercise.title;
 }
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+import { resolveApiBaseUrl } from './_ui/api-url';
+
+const apiUrl = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 const errors: Record<string, string> = {
   PLAN_CONFLICT: 'Kế hoạch đã thay đổi. Tải lại và đọc revision mới trước khi lưu; không tự ghi đè.',
   EXERCISE_UNAVAILABLE: 'Có bài không còn được duyệt, thiếu nội dung hoặc không phù hợp nhóm tuổi. Hãy tải lại.',

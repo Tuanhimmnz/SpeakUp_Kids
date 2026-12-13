@@ -675,7 +675,6 @@ export function AppHeader({
           })}
         </nav>
       )}
-      <span id="speakup-main-content" className="sr-only" tabIndex={-1} />
     </div>
   );
 }

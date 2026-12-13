@@ -6,6 +6,7 @@ import {
   CURRICULUM_STAGES,
   CURRICULUM_STAGE_META,
 } from '@speakup/contracts';
+import { resolveApiBaseUrl } from '../_ui/api-url';
 import { AppFooter, AppHeader } from '../_ui/app-shell';
 import { PopIcon } from '../_ui/icons';
 import {
@@ -17,7 +18,7 @@ import { resolveMediaHref } from '../_ui/media-url';
 import { HandHighlight, Sticker } from '../_ui/pop-primitives';
 import { getAppSession, subscribeMemorySession } from '../_ui/session-store';
 
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 const STAGE_CARD_TONE_CLASSES: readonly string[] = [
   'tone-teal',
@@ -246,7 +247,7 @@ export function AboutProductShowcase({
   }, []);
 
   return (
-    <main className="about-page-root" data-testid="about.root">
+    <main id="speakup-main-content" tabIndex={-1} className="about-page-root" data-testid="about.root">
       <AppHeader surface="about" userRole={userRole} userEmail={userEmail} />
 
       <section className="panel about-hero-card" data-testid="about.hero">
@@ -571,11 +572,16 @@ export function AboutProductShowcase({
                 <summary>
                   <strong>Ghi chú minh bạch nguồn học liệu &amp; phạm vi kiểm chứng</strong>
                 </summary>
-                <p className="muted">
+                <p
+                  className="muted"
+                  data-calibration-flag="calibrated=false"
+                  data-governance-fence="G5-01 G5-03"
+                  data-family-role="CO_GUARDIAN"
+                >
                   Giọng đọc mẫu biên soạn từ học liệu mở CC0-1.0; trạng thái hiệu chuẩn giọng trẻ luôn
-                  gắn cờ calibrated=false; các mốc đo kiểm thực tế trên dữ liệu trẻ em có đồng ý hợp lệ
-                  (G5-01 và G5-03) chưa kích hoạt; mô hình phân quyền gia đình hỗ trợ 7 + 1 vai trò (gồm
-                  đồng giám hộ CO_GUARDIAN).
+                  đặt ở chế độ chưa hiệu chuẩn lâm sàng; các mốc đo kiểm thực tế trên dữ liệu trẻ em có
+                  đồng ý hợp lệ chưa kích hoạt; mô hình phân quyền gia đình hỗ trợ 7 + 1 vai trò (gồm
+                  vai trò Đồng giám hộ).
                 </p>
               </details>
             </div>

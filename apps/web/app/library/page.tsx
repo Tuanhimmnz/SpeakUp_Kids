@@ -52,6 +52,7 @@ import {
   matchesVietnameseVoiceSearch,
   resolveCanonicalTopicFromAi,
 } from '../_ui/vietnamese-voice-catalog';
+import { resolveApiBaseUrl } from '../_ui/api-url';
 import {
   buildLibraryHrefWithUrlState,
   clampLibraryPage,
@@ -63,17 +64,12 @@ import {
   resumeSharedMediaAudioContext,
 } from '../_ui/voice-visualizer';
 
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1')
-  .trim()
-  .replace(/\/+$/, '')
-  .replace(/\/v1$/, '');
-const API_BASE = `${API_ORIGIN}/v1`;
+const API_BASE = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 const DEFAULT_API_URL = API_BASE;
 export const PAGE_SIZE = 12;
 
 export function resolveLibraryApiBase(rawApiUrl?: string): string {
-  const cleanApi = (rawApiUrl || API_BASE).trim().replace(/\/+$/, '');
-  return cleanApi.endsWith('/v1') ? cleanApi : `${cleanApi}/v1`;
+  return resolveApiBaseUrl(rawApiUrl || API_BASE);
 }
 
 export type StageFilterMode = 'ALL' | CurriculumStageType;
@@ -1188,7 +1184,7 @@ export function VoiceLibraryShowcase({
   }, [activeItem, revealPictureAnswers]);
 
   return (
-    <main className="library-page-root" data-testid="library.root">
+    <main id="speakup-main-content" tabIndex={-1} className="library-page-root" data-testid="library.root">
       <AppHeader surface="library" userRole={userRole} userEmail={userEmail} />
 
       <section className="panel library-hero-card" data-testid="library.hero">
@@ -1207,6 +1203,14 @@ export function VoiceLibraryShowcase({
               nhầm và 30 chủ đề gần gũi với bé.
             </p>
             <div className="voice-lab-cta-inline">
+              <Link
+                href="/hoc"
+                className="button-link"
+                data-testid="library.open-hoc"
+              >
+                <PopIcon name="map" size={16} />
+                <span>Vào lộ trình hằng ngày</span>
+              </Link>
               <Link
                 href="/non-la-jump"
                 className="secondary button-link"
@@ -1395,6 +1399,34 @@ export function VoiceLibraryShowcase({
               <PopIcon name="sparkles" size={14} />
               <span>{smartFilterBusy ? 'Đang phân tích…' : 'Phân tích bộ lọc thông minh'}</span>
             </button>
+            <div className="library-pill-row" role="group" aria-label="Gợi ý nhanh cặp âm cuối">
+              {(
+                [
+                  ['n/ng', '-n / -ng', 'n_ng'],
+                  ['t/c', '-t / -c', 't_c'],
+                  ['m/p', '-m / -p', 'm_p'],
+                ] as const
+              ).map(([codaKey, codaLabel, slug]) => (
+                <button
+                  key={`smart-coda-${codaKey}`}
+                  type="button"
+                  className={
+                    pairFilter === codaKey ? 'chip-btn filter-pill active' : 'chip-btn filter-pill'
+                  }
+                  aria-pressed={pairFilter === codaKey}
+                  onClick={() => {
+                    runWithViewTransition(() => {
+                      setPairFilter(prev => (prev === codaKey ? 'ALL' : codaKey));
+                      setCurrentPage(1);
+                    });
+                    setSmartFilterNotice(`Gợi ý nhanh: Đã áp dụng cặp âm cuối ${codaLabel}.`);
+                  }}
+                  data-testid={`library.smart-coda.${slug}`}
+                >
+                  <span>{codaLabel}</span>
+                </button>
+              ))}
+            </div>
             {smartFilterNotice && (
               <div
                 className="library-smart-filter-note"
@@ -2411,6 +2443,14 @@ export function VoiceLibraryShowcase({
                       >
                         <PopIcon name="mic" size={16} />
                         <span>Vào Phòng luyện bài này</span>
+                      </Link>
+                      <Link
+                        href="/hoc"
+                        className="secondary button-link"
+                        data-testid="library.sheet.open-hoc"
+                      >
+                        <PopIcon name="map" size={16} />
+                        <span>Vào lộ trình hằng ngày</span>
                       </Link>
                       <Link
                         href={`/?exercise=${encodeURIComponent((activeItem as LibraryExerciseCardItem).practiceExerciseId ?? activeItem.id)}&stage=${encodeURIComponent(activeMouthCoach?.stageMeta.id ?? 'STAGE_1_ARTICULATION')}#games-section`}

@@ -99,13 +99,24 @@ export function OnboardingWizard({
   unconfirmedRevocations: Set<string>;
   onSelectChild: (id: string) => void;
   onChangeNickname: (val: string) => void;
-  onCreateChild: (ageBand: '4-6' | '7-8', focusPhonemePairs?: string[]) => void;
+  onCreateChild: (
+    ageBand: '4-6' | '7-8',
+    focusPhonemePairs?: string[],
+    options?: {
+      learnerProfile?: 'NORTH_STANDARD' | 'ETHNIC_MINORITY';
+      dailyGoalMinutes?: 5 | 10 | 15;
+    },
+  ) => void;
   onUpdateChildFocusPairs?: (childId: string, focusPhonemePairs: string[]) => void;
   onConsent: (granted: boolean) => void;
   onOpenParentGate: () => void;
   onLogout: () => void;
 }) {
   const [ageBand, setAgeBand] = useState<'4-6' | '7-8'>('4-6');
+  const [learnerProfile, setLearnerProfile] = useState<'NORTH_STANDARD' | 'ETHNIC_MINORITY'>(
+    'NORTH_STANDARD',
+  );
+  const [dailyGoalMinutes, setDailyGoalMinutes] = useState<5 | 10 | 15>(10);
   const [selectedGoalPairs, setSelectedGoalPairs] = useState<string[]>(['l/n']);
   const [goalUnknown, setGoalUnknown] = useState<boolean>(false);
   const [micStatus, setMicStatus] = useState<'idle' | 'checking' | 'ready' | 'blocked'>('idle');
@@ -299,7 +310,7 @@ export function OnboardingWizard({
             event.preventDefault();
             if (!nickname.trim() || busy) return;
             const pairsToSend = goalUnknown ? [] : selectedGoalPairs;
-            onCreateChild(ageBand, pairsToSend);
+            onCreateChild(ageBand, pairsToSend, { learnerProfile, dailyGoalMinutes });
           }}
         >
           <label>
@@ -324,6 +335,35 @@ export function OnboardingWizard({
             >
               <option value="4-6">4–6 tuổi · Mầm non (Từ &amp; cụm ngắn)</option>
               <option value="7-8">7–8 tuổi · Tiểu học (Từ &amp; câu ngắn)</option>
+            </select>
+          </label>
+
+          <label>
+            Chế độ lộ trình tiếng Việt
+            <select
+              value={learnerProfile}
+              disabled={busy}
+              onChange={event =>
+                setLearnerProfile(event.target.value as 'NORTH_STANDARD' | 'ETHNIC_MINORITY')
+              }
+              data-testid="onboarding.learner-profile-select"
+            >
+              <option value="NORTH_STANDARD">Chuẩn Tiếng Việt miền Bắc</option>
+              <option value="ETHNIC_MINORITY">Tăng cường Tiếng Việt (dân tộc thiểu số)</option>
+            </select>
+          </label>
+
+          <label>
+            Mục tiêu luyện nói mỗi ngày
+            <select
+              value={dailyGoalMinutes}
+              disabled={busy}
+              onChange={event => setDailyGoalMinutes(Number(event.target.value) as 5 | 10 | 15)}
+              data-testid="onboarding.daily-goal-select"
+            >
+              <option value={5}>5 phút mỗi ngày</option>
+              <option value={10}>10 phút mỗi ngày</option>
+              <option value={15}>15 phút mỗi ngày</option>
             </select>
           </label>
 
@@ -414,7 +454,7 @@ export function OnboardingWizard({
           <div className="consent-header">
             <strong>Bảo vệ quyền riêng tư của {child.nickname}</strong>
             <span className={child.consentActive ? 'badge badge-done' : 'badge badge-tech'}>
-              {child.consentActive ? 'Đã đồng ý' : 'Chưa bật quyền audio'}
+              {child.consentActive ? 'Đã đồng ý' : 'Chưa bật quyền bản thu âm'}
             </span>
           </div>
           <ul className="consent-list">
@@ -492,7 +532,7 @@ export function OnboardingWizard({
                 disabled={consentBusy}
                 onClick={() => onConsent(false)}
               >
-                Thu hồi quyền audio
+                Thu hồi quyền bản thu âm
               </button>
             </div>
           )}
@@ -509,7 +549,7 @@ export function OnboardingWizard({
           Mở cổng xác nhận người lớn
         </button>
         <button type="button" className="text-button" onClick={onLogout}>
-          Đăng xuất và xóa audio local
+          Đăng xuất và xóa bản thu âm
         </button>
       </div>
 

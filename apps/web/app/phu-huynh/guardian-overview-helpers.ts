@@ -81,6 +81,10 @@ function formatShortViDay(isoDate: string): string {
   return `${match[3]}/${match[2]}`;
 }
 
+export function getTodayHoChiMinhIso(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now);
+}
+
 export function buildSevenDayPracticeBars(params: {
   reportDaily: GuardianProgressReport['daily'] | undefined;
   anchorDayIso?: string;
@@ -89,7 +93,7 @@ export function buildSevenDayPracticeBars(params: {
   const anchorRaw =
     params.anchorDayIso && /^\d{4}-\d{2}-\d{2}$/.test(params.anchorDayIso)
       ? params.anchorDayIso
-      : '2026-10-29';
+      : getTodayHoChiMinhIso();
   const [yStr, mStr, dStr] = anchorRaw.split('-');
   const anchorUtc = Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr));
 
@@ -133,22 +137,63 @@ export interface PhonemeMasteryRowView {
   readonly evaluatedTurns: number;
   readonly matchedTurns: number;
   readonly homeTipVi: string;
+  readonly trackedViaDailyPath: boolean;
+  readonly turnNoteVi: string;
 }
 
-export function buildPhonemeMasteryRows(
-  dailyPath: DailyPathResponseType | null,
+const MASTERY_RANK: Readonly<Record<CanonicalGuardianMasteryKey, number>> = {
+  UNEXPLORED: 0,
+  NEEDS_REVIEW: 1,
+  GROWING: 2,
+  STEADY: 3,
+};
+
+function resolveDailyUnitMasteryMap(
+  dailyPath: DailyPathResponseType | null | undefined,
+): Map<string, CanonicalGuardianMasteryKey> {
+  const unitMap = new Map<string, CanonicalGuardianMasteryKey>();
+  for (const unit of dailyPath?.units ?? []) {
+    const key = normalizeMasteryKey(unit.masteryLevel);
+    if (key === 'UNEXPLORED') continue;
+    const tokens = unit.pairGroup
+      .split(',')
+      .map(part => part.trim().toLowerCase())
+      .filter(Boolean);
+    for (const pg of tokens) {
+      const prev = unitMap.get(pg);
+      if (!prev || MASTERY_RANK[key] > MASTERY_RANK[prev]) {
+        unitMap.set(pg, key);
+      }
+    }
+  }
+  return unitMap;
+}
+
+function lookupDailyUnitMasteryForGroup(
+  unitMap: ReadonlyMap<string, CanonicalGuardianMasteryKey>,
+  group: string,
+): CanonicalGuardianMasteryKey {
+  const direct = unitMap.get(group);
+  if (direct && direct !== 'UNEXPLORED') return direct;
+  if (group === 'hỏi/ngã') {
+    const toneLevel = unitMap.get('tone') ?? unitMap.get('tones-6');
+    if (toneLevel && toneLevel !== 'UNEXPLORED') return toneLevel;
+  }
+  if (group === 'n/ng' || group === 't/c' || group === 'm/p') {
+    const codaLevel = unitMap.get('final_coda');
+    if (codaLevel && codaLevel !== 'UNEXPLORED') return codaLevel;
+  }
+  return 'UNEXPLORED';
+}
+
+export function buildPhonemeRows(
   report: GuardianProgressReport | null,
+  dailyPath?: DailyPathResponseType | null,
 ): PhonemeMasteryRowView[] {
   const reportMap = new Map(
     (report?.phonemeGroupMastery ?? []).map(item => [item.group, item]),
   );
-  const unitMap = new Map<string, DailyMasteryLevelType>();
-  for (const unit of dailyPath?.units ?? []) {
-    const pg = unit.pairGroup.trim().toLowerCase();
-    if (!unitMap.has(pg)) {
-      unitMap.set(pg, unit.masteryLevel);
-    }
-  }
+  const unitMap = resolveDailyUnitMasteryMap(dailyPath);
 
   return PHONEME_GROUP_MASTERY_META.map(meta => {
     const fromReport = reportMap.get(meta.group);
@@ -156,34 +201,55 @@ export function buildPhonemeMasteryRows(
       const tier =
         fromReport.masteryTier ??
         computePhonemeMasteryTier(fromReport.evaluatedTurns, fromReport.matchedTurns);
-      const key = normalizeMasteryKey(tier);
+      const reportKey = normalizeMasteryKey(tier);
+      const unitUpgradeKey =
+        reportKey === 'UNEXPLORED' && fromReport.evaluatedTurns === 0
+          ? lookupDailyUnitMasteryForGroup(unitMap, meta.group)
+          : 'UNEXPLORED';
+      const trackedViaDailyPath = unitUpgradeKey !== 'UNEXPLORED';
+      const effectiveKey = trackedViaDailyPath ? unitUpgradeKey : reportKey;
+      const turnNoteVi =
+        fromReport.evaluatedTurns > 0
+          ? `${fromReport.matchedTurns} / ${fromReport.evaluatedTurns} lượt nghe rõ`
+          : trackedViaDailyPath
+            ? 'Đang theo dõi qua lộ trình hằng ngày'
+            : 'Chưa có lượt luyện trong kỳ';
       return {
         group: meta.group,
         labelVi: fromReport.labelVi || meta.labelVi,
-        masteryKey: key,
-        masteryLabel: GUARDIAN_MASTERY_LABELS[key],
+        masteryKey: effectiveKey,
+        masteryLabel: GUARDIAN_MASTERY_LABELS[effectiveKey],
         evaluatedTurns: fromReport.evaluatedTurns,
         matchedTurns: fromReport.matchedTurns,
         homeTipVi: fromReport.homeTipVi || meta.homeTipVi,
+        trackedViaDailyPath,
+        turnNoteVi,
       };
     }
 
-    const fallbackLevel =
-      unitMap.get(meta.group) ??
-      (meta.group === 'hỏi/ngã' ? unitMap.get('tone') : undefined) ??
-      (['n/ng', 't/c', 'm/p'].includes(meta.group) ? unitMap.get('final_coda') : undefined) ??
-      'UNEXPLORED';
-    const key = normalizeMasteryKey(fallbackLevel);
+    const fallbackKey = lookupDailyUnitMasteryForGroup(unitMap, meta.group);
+    const trackedViaDailyPath = fallbackKey !== 'UNEXPLORED';
     return {
       group: meta.group,
       labelVi: meta.labelVi,
-      masteryKey: key,
-      masteryLabel: GUARDIAN_MASTERY_LABELS[key],
+      masteryKey: fallbackKey,
+      masteryLabel: GUARDIAN_MASTERY_LABELS[fallbackKey],
       evaluatedTurns: 0,
       matchedTurns: 0,
       homeTipVi: meta.homeTipVi,
+      trackedViaDailyPath,
+      turnNoteVi: trackedViaDailyPath
+        ? 'Đang theo dõi qua lộ trình hằng ngày'
+        : 'Chưa có lượt luyện trong kỳ',
     };
   });
+}
+
+export function buildPhonemeMasteryRows(
+  dailyPath: DailyPathResponseType | null,
+  report: GuardianProgressReport | null,
+): PhonemeMasteryRowView[] {
+  return buildPhonemeRows(report, dailyPath);
 }
 
 export function deriveEthnicMinoritySplit(

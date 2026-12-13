@@ -204,13 +204,56 @@ export const STUDIO_CATEGORY_6_META: ReadonlyArray<{
   { key: 'tone_sac_huyen', label: 'Thanh Sắc / Huyền', expectedCount: 8 },
 ] as const;
 
+export const STUDIO_PAIR_GROUP_LABELS_VI: Readonly<Record<string, string>> = {
+  'l/n': 'L / N',
+  l_n: 'L / N',
+  's/x': 'S / X',
+  s_x: 'S / X',
+  'tr/ch': 'TR / CH',
+  tr_ch: 'TR / CH',
+  final_coda: 'Âm cuối',
+  'n/ng': 'Âm cuối -N / -NG',
+  't/c': 'Âm cuối -T / -C',
+  'm/p': 'Âm cuối -M / -P',
+  tone: 'Thanh điệu',
+  'hỏi/ngã': 'Thanh điệu',
+} as const;
+
+export function formatStudioPairGroupVi(rawGroup: string): string {
+  const key = rawGroup.trim().toLowerCase();
+  return STUDIO_PAIR_GROUP_LABELS_VI[key] ?? rawGroup.trim();
+}
+
+export const STUDIO_READING_KIND_LABELS_VI: Readonly<Record<string, string>> = {
+  dung: 'Đọc chuẩn',
+  'ngong:l': 'Ngọng L',
+  'ngong:n': 'Ngọng N',
+  'ngong:s': 'Ngọng S',
+  'ngong:x': 'Ngọng X',
+  'ngong:tr': 'Ngọng TR',
+  'ngong:ch': 'Ngọng CH',
+  mat_am_cuoi: 'Mất âm cuối',
+  sai_am_cuoi: 'Lẫn âm cuối',
+  sai_thanh: 'Lệch thanh',
+} as const;
+
+export function formatStudioReadingKindVi(rawKind: string): string {
+  const key = rawKind.trim();
+  return STUDIO_READING_KIND_LABELS_VI[key] ?? key;
+}
+
 export const STUDIO_READING_KINDS: ReadonlyArray<{
   readonly value: string;
   readonly label: string;
 }> = [
-  { value: 'dung', label: 'dung — Đọc chuẩn giọng Bắc' },
-  { value: 'ngong:l', label: 'ngong:l — Đọc mẫu ngọng phụ âm đầu (lẫn sang L)' },
-  { value: 'ngong:n', label: 'ngong:n — Đọc mẫu ngọng phụ âm đầu (lẫn sang N)' },
-  { value: 'mat_am_cuoi', label: 'mat_am_cuoi — Đọc mẫu bỏ/lẫn âm cuối' },
-  { value: 'sai_thanh', label: 'sai_thanh — Đọc mẫu lẫn thanh điệu' },
+  { value: 'dung', label: 'Đọc chuẩn — Giọng Bắc mẫu' },
+  { value: 'ngong:l', label: 'Ngọng L — Đọc mẫu lẫn phụ âm đầu sang L' },
+  { value: 'ngong:n', label: 'Ngọng N — Đọc mẫu lẫn phụ âm đầu sang N' },
+  { value: 'ngong:s', label: 'Ngọng S — Đọc mẫu lẫn phụ âm đầu sang S' },
+  { value: 'ngong:x', label: 'Ngọng X — Đọc mẫu lẫn phụ âm đầu sang X' },
+  { value: 'ngong:tr', label: 'Ngọng TR — Đọc mẫu lẫn phụ âm đầu sang TR' },
+  { value: 'ngong:ch', label: 'Ngọng CH — Đọc mẫu lẫn phụ âm đầu sang CH' },
+  { value: 'mat_am_cuoi', label: 'Mất âm cuối — Đọc mẫu bỏ hoặc lẫn âm cuối' },
+  { value: 'sai_am_cuoi', label: 'Lẫn âm cuối — Đọc mẫu lẫn cặp âm cuối (-n/-ng, -t/-c)' },
+  { value: 'sai_thanh', label: 'Lệch thanh — Đọc mẫu lẫn thanh điệu' },
 ] as const;

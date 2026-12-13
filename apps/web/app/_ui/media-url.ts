@@ -1,10 +1,10 @@
 import { canonicalizePublicAssetPath } from '@speakup/contracts';
+import { resolveApiBaseUrl } from './api-url';
 
 const DEFAULT_API_ORIGIN = (() => {
-  const raw = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1')
-    .trim()
-    .replace(/\/+$/, '');
-  const base = raw.endsWith('/v1') ? raw.slice(0, -3) : raw;
+  const resolved = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
+  const base = resolved.endsWith('/v1') ? resolved.slice(0, -3) : resolved;
+  if (!base) return '';
   try {
     return new URL(base).origin;
   } catch {
@@ -12,10 +12,32 @@ const DEFAULT_API_ORIGIN = (() => {
   }
 })();
 
+function isHttpsBrowserContext(): boolean {
+  return typeof window !== 'undefined' && window.location?.protocol === 'https:';
+}
+
+function isLocalhostHttpOrigin(origin: string): boolean {
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+}
+
+function rewriteKnownRelativeMediaPath(pathname: string, search = ''): string {
+  if (!pathname.startsWith('/') || pathname.includes('..') || pathname.includes('/./')) {
+    return '';
+  }
+  if (pathname.startsWith('/v1/')) {
+    return `${pathname}${search}`;
+  }
+  if (pathname.startsWith('/audio/') || pathname.startsWith('/illustrations/')) {
+    const canonical = canonicalizePublicAssetPath(pathname);
+    return canonical ? `${canonical}${search}` : '';
+  }
+  return '';
+}
+
 /**
  * Chuẩn hóa đường dẫn tài nguyên minh họa & âm thanh mẫu nội bộ.
  * Chặn tuyệt đối các scheme nguy hiểm (javascript:, data:, vbscript:), protocol-relative (//),
- * nguồn ngoại lai (foreign origins), dot-segments (/./, /../)
+ * nguồn ngoại lai (foreign origins), dot-segments (/./, /../), mixed-content http:// trên trang https:
  * và trả về đường dẫn sạch cho thẻ <img> / new Audio().
  */
 export function resolveMediaHref(apiUrl: string, rawPath?: string | null): string {
@@ -33,9 +55,15 @@ export function resolveMediaHref(apiUrl: string, rawPath?: string | null): strin
     return '';
   }
 
+  const httpsBrowser = isHttpsBrowserContext();
+
   if (lower.startsWith('http://') || lower.startsWith('https://')) {
     try {
       const url = new URL(trimmed);
+      if (httpsBrowser && isLocalhostHttpOrigin(url.origin)) {
+        return rewriteKnownRelativeMediaPath(url.pathname, url.search);
+      }
+
       const cleanApi = (apiUrl || '').trim().replace(/\/+$/, '');
       const apiBase = cleanApi.endsWith('/v1') ? cleanApi.slice(0, -3) : cleanApi;
       let allowedApiOrigin = DEFAULT_API_ORIGIN;
@@ -54,6 +82,9 @@ export function resolveMediaHref(apiUrl: string, rawPath?: string | null): strin
       ) {
         return '';
       }
+      if (httpsBrowser && url.protocol === 'http:') {
+        return rewriteKnownRelativeMediaPath(url.pathname, url.search);
+      }
       return trimmed;
     } catch {
       return '';
@@ -66,9 +97,18 @@ export function resolveMediaHref(apiUrl: string, rawPath?: string | null): strin
 
   // API-served protected or versioned path
   if (trimmed.startsWith('/v1/')) {
-    const cleanApi = apiUrl.trim().replace(/\/+$/, '');
+    if (trimmed.includes('..') || trimmed.includes('/./')) {
+      return '';
+    }
+    const cleanApi = (apiUrl || '').trim().replace(/\/+$/, '');
     const apiOrigin = cleanApi.endsWith('/v1') ? cleanApi.slice(0, -3) : cleanApi;
-    return apiOrigin ? `${apiOrigin}${trimmed}` : trimmed;
+    if (!apiOrigin) {
+      return trimmed;
+    }
+    if (httpsBrowser && (isLocalhostHttpOrigin(apiOrigin) || apiOrigin.toLowerCase().startsWith('http://'))) {
+      return trimmed;
+    }
+    return `${apiOrigin}${trimmed}`;
   }
 
   const canonical = canonicalizePublicAssetPath(trimmed);
@@ -82,5 +122,3 @@ export function resolveMediaHref(apiUrl: string, rawPath?: string | null): strin
   }
   return trimmed;
 }
-
-

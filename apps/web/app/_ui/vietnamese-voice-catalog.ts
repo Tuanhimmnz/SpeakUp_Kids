@@ -1068,7 +1068,7 @@ export function resolveCanonicalTopicFromAi(raw: string | null | undefined): Con
 export interface SmartLibraryFilterSuggestion {
   topic: ContentTopic | null;
   contentUnit: ContentUnitType | null;
-  pairGroup: PhonologicalPairGroup | null;
+  pairGroup: PhonologicalPairGroup | 'n/ng' | 't/c' | 'm/p' | null;
   stage?:
     | 'STAGE_1_ARTICULATION'
     | 'STAGE_2_SYLLABLE_TONE'
@@ -1148,13 +1148,28 @@ export function inferSmartLibraryFiltersLocal(query: string): SmartLibraryFilter
     contentUnit = 'SENTENCE';
   }
 
-  let pairGroup: PhonologicalPairGroup | null = null;
+  let pairGroup: SmartLibraryFilterSuggestion['pairGroup'] = null;
   const padded = ` ${asciiLower} `;
   const isMetaInitialQuestion =
     /\b(?:âm đầu|am dau)\s+(?:là\s+gì|la\s+gi|gì|nào|nao)\b/u.test(nfcLower) ||
     /\bam dau\s+(?:la\s+gi|gi|nao)\b/.test(padded);
   if (!isMetaInitialQuestion) {
-    if (/(?:\bl\s+n\b|\bl\s+va\s+n\b|\bam dau(?:\s+la)?\s+(?:l|n)\b)/.test(padded) || /\bl\s*\/\s*n\b/.test(nfcLower)) {
+    if (
+      /(?:-\s*n\s*\/\s*-?\s*ng|\bn\s*\/\s*ng\b)/.test(nfcLower) ||
+      /(?:\bam cuoi(?:\s+la)?\s+-?(?:n|ng)\b|\b-n\s+va\s+-ng\b)/.test(padded)
+    ) {
+      pairGroup = 'n/ng';
+    } else if (
+      /(?:-\s*t\s*\/\s*-?\s*c|\bt\s*\/\s*c\b)/.test(nfcLower) ||
+      /(?:\bam cuoi(?:\s+la)?\s+-?(?:t|c)\b|\b-t\s+va\s+-c\b)/.test(padded)
+    ) {
+      pairGroup = 't/c';
+    } else if (
+      /(?:-\s*m\s*\/\s*-?\s*p|\bm\s*\/\s*p\b)/.test(nfcLower) ||
+      /(?:\bam cuoi(?:\s+la)?\s+-?(?:m|p)\b|\b-m\s+va\s+-p\b)/.test(padded)
+    ) {
+      pairGroup = 'm/p';
+    } else if (/(?:\bl\s+n\b|\bl\s+va\s+n\b|\bam dau(?:\s+la)?\s+(?:l|n)\b)/.test(padded) || /\bl\s*\/\s*n\b/.test(nfcLower)) {
       pairGroup = 'l/n';
     } else if (/(?:\btr\s+ch\b|\btr\s+va\s+ch\b|\bam dau(?:\s+la)?\s+(?:tr|ch)\b)/.test(padded) || /\btr\s*\/\s*ch\b/.test(nfcLower)) {
       pairGroup = 'tr/ch';

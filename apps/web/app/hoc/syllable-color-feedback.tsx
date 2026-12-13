@@ -42,26 +42,34 @@ export function SyllableColorFeedback({
   onReplayNorthernModel,
 }: SyllableColorFeedbackProps) {
   const pairLower = phonologicalPair.trim().toLocaleLowerCase('vi-VN');
-  const isTonePractice =
-    learnerProfile === 'ETHNIC_MINORITY' ||
+  const hasToneMismatch = syllables.some(syl => !syl.tone.ok);
+  const hasCodaMismatch = syllables.some(
+    syl => !syl.rime.ok && detectFinalConsonantClosure(syl.rime.expected, syl.text) !== null,
+  );
+  const isTonePair =
     pairLower === 'tone' ||
     pairLower === 'tones-6' ||
     pairLower === 'hỏi/ngã' ||
-    syllables.some(syl => !syl.tone.ok);
+    pairLower === 'sắc/huyền';
+  const isCodaPair =
+    pairLower.includes('final_coda') ||
+    pairLower === 'coda' ||
+    pairLower === 'n/ng' ||
+    pairLower === 't/c' ||
+    pairLower === 'm/p';
+
+  const isTonePractice =
+    learnerProfile === 'ETHNIC_MINORITY' || isTonePair || hasToneMismatch;
 
   const detectedClosures = syllables
     .map(syl => detectFinalConsonantClosure(syl.rime.expected, syl.text))
     .filter((k): k is FinalConsonantClosureKind => k !== null);
 
   const isFinalConsonantPractice =
-    learnerProfile === 'ETHNIC_MINORITY' ||
-    pairLower.includes('final_coda') ||
-    pairLower === 'n/ng' ||
-    pairLower === 't/c' ||
-    pairLower === 'm/p' ||
-    syllables.some(
-      syl => !syl.rime.ok && detectFinalConsonantClosure(syl.rime.expected, syl.text) !== null,
-    );
+    learnerProfile === 'ETHNIC_MINORITY' || isCodaPair || hasCodaMismatch;
+
+  const primaryGuide: 'tone' | 'coda' =
+    isCodaPair || (hasCodaMismatch && !isTonePair && !hasToneMismatch) ? 'coda' : 'tone';
 
   const activeToneKeys = new Set<CanonicalViTone>(
     syllables.map(syl => resolveCanonicalTone(syl.tone.expected, syl.text)),
@@ -98,7 +106,7 @@ export function SyllableColorFeedback({
           >
             <PopIcon name={playingNorthernAudio ? 'stop' : 'volume-wave'} size={18} />
             <span>
-              {playingNorthernAudio ? 'Đang phát mẫu Bắc Bộ' : 'Nghe lại mẫu giọng Bắc chuẩn'}
+              {playingNorthernAudio ? 'Đang phát mẫu Bắc Bộ' : 'Nghe lại mẫu giọng Bắc Bộ'}
             </span>
           </button>
         )}
@@ -109,15 +117,15 @@ export function SyllableColorFeedback({
           const initialDisplay = syl.initial.expected || 'âm mở';
           const initialDetail = syl.initial.ok
             ? initialDisplay
-            : `${syl.initial.heard || 'chưa rõ'} -> ${initialDisplay}`;
+            : `${syl.initial.heard || 'chưa rõ'} → ${initialDisplay}`;
           const rimeDetail = syl.rime.ok
             ? syl.rime.expected
-            : `${syl.rime.heard || 'chưa khép'} -> ${syl.rime.expected}`;
+            : `${syl.rime.heard || 'chưa khép'} → ${syl.rime.expected}`;
           const expToneVi = formatToneDisplayVi(syl.tone.expected, syl.text);
           const heardToneVi = syl.tone.heard
             ? formatToneDisplayVi(syl.tone.heard, syl.text)
             : 'chưa rõ';
-          const toneDetail = syl.tone.ok ? expToneVi : `${heardToneVi} -> ${expToneVi}`;
+          const toneDetail = syl.tone.ok ? expToneVi : `${heardToneVi} → ${expToneVi}`;
           const safeSylHint = sanitizeChildFeedbackText(syl.hint);
 
           return (
@@ -189,9 +197,41 @@ export function SyllableColorFeedback({
         })}
       </div>
 
-      {isTonePractice && <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />}
-      {isFinalConsonantPractice && (
-        <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />
+      {isTonePractice && isFinalConsonantPractice ? (
+        primaryGuide === 'tone' ? (
+          <>
+            <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />
+            <details
+              className="hoc-secondary-guide-disclosure"
+              data-testid="hoc.guide.secondary-disclosure"
+            >
+              <summary className="hoc-secondary-guide-summary">
+                Xem thêm khẩu hình âm cuối (-m/-p, -n/-t, -ng/-c)
+              </summary>
+              <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />
+            </details>
+          </>
+        ) : (
+          <>
+            <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />
+            <details
+              className="hoc-secondary-guide-disclosure"
+              data-testid="hoc.guide.secondary-disclosure"
+            >
+              <summary className="hoc-secondary-guide-summary">
+                Xem thêm bảng 6 đường nét thanh điệu
+              </summary>
+              <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />
+            </details>
+          </>
+        )
+      ) : (
+        <>
+          {isTonePractice && <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />}
+          {isFinalConsonantPractice && (
+            <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />
+          )}
+        </>
       )}
     </section>
   );

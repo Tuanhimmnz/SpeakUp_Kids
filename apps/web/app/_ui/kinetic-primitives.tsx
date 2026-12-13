@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { resolveApiBaseUrl } from './api-url';
 import { PopIcon, type PopIconName } from './icons';
 import { MascotChichSvg, type ChichPoseInput } from './mascot-chich-svg';
 import { resolveMediaHref } from './media-url';
@@ -14,7 +15,7 @@ import {
 import { resumeSharedMediaAudioContext } from './voice-visualizer';
 import type { TopicAccentTone } from './vietnamese-voice-catalog';
 
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export function usePrefersReducedMotion(): boolean {
   const [reducedMotion, setReducedMotion] = useState(false);

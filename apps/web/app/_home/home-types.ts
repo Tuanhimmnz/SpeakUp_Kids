@@ -32,13 +32,15 @@ export type PendingGateAction =
   | 'ROUTINE_DURATION'
   | null;
 
+import { resolveApiBaseUrl } from '../_ui/api-url';
+
 export interface GameLaunchContext {
   stage?: CurriculumStageType;
   pairFocus?: string | null;
   exerciseIds?: string[];
 }
 
-export const HOME_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+export const HOME_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export const TERMINAL_ATTEMPT_STATES = new Set([
   'COMPLETED',

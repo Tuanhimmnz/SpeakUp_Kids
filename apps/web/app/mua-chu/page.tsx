@@ -1,61 +1,115 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { resolveApiBaseUrl } from '../_ui/api-url';
 import { AppFooter, AppHeader } from '../_ui/app-shell';
-import { getAppSession, subscribeMemorySession } from '../_ui/session-store';
+import {
+  getActiveChildId,
+  getAppSession,
+  setActiveChildId,
+  subscribeMemorySession,
+} from '../_ui/session-store';
 import {
   WordRainCanvas,
   type WordRainAgeBand,
 } from '../components/word-rain';
 
-const RAW_API_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
-const API_BASE = RAW_API_URL
-  ? RAW_API_URL.endsWith('/v1')
-    ? RAW_API_URL
-    : `${RAW_API_URL}/v1`
-  : 'http://localhost:4000/v1';
+const API_BASE = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
-interface ActiveChildRecord {
+export type MuaChuLearnerProfile = 'NORTH_STANDARD' | 'ETHNIC_MINORITY';
+
+export interface ActiveChildRecord {
   readonly id: string;
   readonly nickname: string;
   readonly ageBand: WordRainAgeBand;
+  readonly consentActive: boolean;
+  readonly learnerProfile: MuaChuLearnerProfile;
   readonly focusPhonemePairs?: readonly string[] | null;
-  readonly learnerProfile?: {
-    readonly focusPhonemeGroups?: readonly string[] | null;
-    readonly focusPhonemePairs?: readonly string[] | null;
-  } | null;
 }
 
-function extractFocusGroups(child: ActiveChildRecord | null): readonly string[] | null {
+function isEthnicPriorityGroup(rawPair: string): boolean {
+  const clean = rawPair.trim().toLowerCase();
+  return (
+    clean.includes('tone') ||
+    clean.includes('hỏi') ||
+    clean.includes('ngã') ||
+    clean.includes('thanh') ||
+    clean.includes('coda') ||
+    clean.includes('final') ||
+    clean.includes('n/ng') ||
+    clean.includes('t/c') ||
+    clean.includes('m/p')
+  );
+}
+
+export function extractWordRainFocusGroups(
+  child: ActiveChildRecord | null,
+): readonly string[] | null {
   if (!child) return null;
-  const fromProfile = child.learnerProfile?.focusPhonemeGroups;
-  if (Array.isArray(fromProfile) && fromProfile.length > 0) {
-    return fromProfile;
+  const pinnedPairs = Array.isArray(child.focusPhonemePairs)
+    ? child.focusPhonemePairs.filter(
+        (p): p is string => typeof p === 'string' && p.trim().length > 0,
+      )
+    : [];
+
+  if (child.learnerProfile === 'ETHNIC_MINORITY') {
+    const ethnicPinned = pinnedPairs.filter(isEthnicPriorityGroup);
+    const otherPinned = pinnedPairs.filter(p => !isEthnicPriorityGroup(p));
+    if (ethnicPinned.length > 0) {
+      return [...ethnicPinned, 'tone', 'final_coda', ...otherPinned];
+    }
+    return ['tone', 'final_coda', 'n/ng', 't/c', 'm/p', 'hỏi/ngã', ...otherPinned];
   }
-  const fromProfilePairs = child.learnerProfile?.focusPhonemePairs;
-  if (Array.isArray(fromProfilePairs) && fromProfilePairs.length > 0) {
-    return fromProfilePairs;
-  }
-  if (Array.isArray(child.focusPhonemePairs) && child.focusPhonemePairs.length > 0) {
-    return child.focusPhonemePairs;
-  }
-  return null;
+
+  return pinnedPairs.length > 0 ? pinnedPairs : null;
+}
+
+function parseChildRecord(raw: unknown): ActiveChildRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Record<string, unknown>;
+  const id = typeof rec.id === 'string' ? rec.id.trim() : '';
+  if (!id) return null;
+  const nickname =
+    typeof rec.nickname === 'string' && rec.nickname.trim().length > 0
+      ? rec.nickname.trim()
+      : 'Bé';
+  const ageBand: WordRainAgeBand = rec.ageBand === '7-8' ? '7-8' : '4-6';
+  const consentActive = rec.consentActive !== false;
+  const learnerProfile: MuaChuLearnerProfile =
+    rec.learnerProfile === 'ETHNIC_MINORITY' ? 'ETHNIC_MINORITY' : 'NORTH_STANDARD';
+  const focusPhonemePairs = Array.isArray(rec.focusPhonemePairs)
+    ? rec.focusPhonemePairs.filter((p): p is string => typeof p === 'string')
+    : null;
+  return {
+    id,
+    nickname,
+    ageBand,
+    consentActive,
+    learnerProfile,
+    focusPhonemePairs,
+  };
 }
 
 export default function MuaChuPage() {
   const [session, setSession] = useState(() => getAppSession());
-  const [activeChild, setActiveChild] = useState<ActiveChildRecord | null>(null);
+  const [childrenList, setChildrenList] = useState<readonly ActiveChildRecord[]>([]);
+  const [selectedChildId, setSelectedChildId] = useState<string>(() => getActiveChildId());
 
   useEffect(() => {
     return subscribeMemorySession(() => {
       setSession(getAppSession());
+      const nextStoredId = getActiveChildId();
+      if (nextStoredId) {
+        setSelectedChildId(nextStoredId);
+      }
     });
   }, []);
 
   useEffect(() => {
     const token = session.token.trim();
     if (!token) {
-      setActiveChild(null);
+      setChildrenList([]);
       return;
     }
 
@@ -73,38 +127,28 @@ export default function MuaChuPage() {
         });
         if (!res.ok || !alive) return;
         const payload = (await res.json()) as unknown;
-        if (!Array.isArray(payload) || payload.length === 0 || !alive) {
-          setActiveChild(null);
+        if (!Array.isArray(payload) || !alive) {
+          setChildrenList([]);
           return;
         }
-        const chosenRaw =
-          (payload.find(c => Boolean((c as Record<string, unknown>)?.consentActive)) as
-            | Record<string, unknown>
-            | undefined) ?? (payload[0] as Record<string, unknown>);
-        const first = chosenRaw;
-        const id = typeof first.id === 'string' ? first.id : '';
-        const nickname = typeof first.nickname === 'string' ? first.nickname : '';
-        const ageBand: WordRainAgeBand =
-          first.ageBand === '7-8' ? '7-8' : '4-6';
-        if (!id) {
-          setActiveChild(null);
+        const parsed = payload
+          .map(item => parseChildRecord(item))
+          .filter((item): item is ActiveChildRecord => item !== null);
+        if (parsed.length === 0) {
+          setChildrenList([]);
           return;
         }
-        setActiveChild({
-          id,
-          nickname,
-          ageBand,
-          focusPhonemePairs: Array.isArray(first.focusPhonemePairs)
-            ? (first.focusPhonemePairs as string[])
-            : null,
-          learnerProfile:
-            first.learnerProfile && typeof first.learnerProfile === 'object'
-              ? (first.learnerProfile as ActiveChildRecord['learnerProfile'])
-              : null,
-        });
+        setChildrenList(parsed);
+        const preferredId = getActiveChildId();
+        const chosen =
+          parsed.find(c => c.id === preferredId) ??
+          parsed.find(c => c.consentActive) ??
+          parsed[0]!;
+        setSelectedChildId(chosen.id);
+        setActiveChildId(chosen.id);
       } catch {
         if (alive) {
-          setActiveChild(null);
+          setChildrenList([]);
         }
       }
     })();
@@ -115,21 +159,73 @@ export default function MuaChuPage() {
     };
   }, [session.token]);
 
+  const activeChild =
+    childrenList.find(c => c.id === selectedChildId) ?? childrenList[0] ?? null;
+
+  const handleSelectChild = (nextId: string) => {
+    setSelectedChildId(nextId);
+    setActiveChildId(nextId);
+  };
+
   return (
-    <main id="main-content" className="wr-page-shell">
+    <main id="speakup-main-content" tabIndex={-1} className="wr-page-shell">
       <AppHeader
         surface="home"
         userRole={session.user?.role}
         userEmail={session.user?.maskedEmail}
       />
       <div className="wr-page-container">
+        {childrenList.length > 1 && activeChild && (
+          <div className="wr-child-switcher" data-testid="mua-chu.child-switcher">
+            <label htmlFor="mua-chu-child-select" className="wr-group-label">
+              Hồ sơ bé đang chơi:
+            </label>
+            <select
+              id="mua-chu-child-select"
+              className="wr-child-select"
+              value={activeChild.id}
+              onChange={e => handleSelectChild(e.target.value)}
+              data-testid="mua-chu.child-select"
+            >
+              {childrenList.map(child => (
+                <option key={child.id} value={child.id}>
+                  {child.nickname} ({child.ageBand} tuổi
+                  {child.learnerProfile === 'ETHNIC_MINORITY' ? ' · Tăng cường TV' : ''})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {activeChild && !activeChild.consentActive && (
+          <div
+            className="wr-consent-banner"
+            role="status"
+            data-testid="mua-chu.consent-banner"
+          >
+            <span>
+              Hồ sơ {activeChild.nickname} chưa bật đồng thuận thu âm micro. Ba mẹ vui lòng
+              bật đồng thuận tại góc Phụ huynh trước khi gửi giọng đọc của bé.
+            </span>
+            <Link
+              href="/phu-huynh"
+              className="wr-btn wr-btn-amber-active"
+              data-testid="mua-chu.consent-link"
+            >
+              <span>Mở góc Phụ huynh bật đồng thuận</span>
+            </Link>
+          </div>
+        )}
+
         <WordRainCanvas
           apiUrl={API_BASE}
           authToken={session.token || undefined}
-          childId={activeChild?.id}
+          childId={activeChild?.consentActive ? activeChild.id : undefined}
           childNickname={activeChild?.nickname}
           ageBand={activeChild?.ageBand ?? '4-6'}
-          focusPhonemeGroups={extractFocusGroups(activeChild)}
+          learnerProfile={activeChild?.learnerProfile ?? 'NORTH_STANDARD'}
+          consentActive={activeChild?.consentActive ?? true}
+          focusPhonemeGroups={extractWordRainFocusGroups(activeChild)}
           allowAgeBandSwitch={!activeChild}
           showTopBackLinks
         />

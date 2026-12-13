@@ -20,11 +20,11 @@ export async function fetchGuardianChildProgress(
 }> {
   const headers = { Authorization: `Bearer ${authToken}` };
   const [pathRes, reportRes] = await Promise.all([
-    fetch(`${apiBaseUrl}/children/${targetChildId}/daily-path`, {
+    fetch(`${apiBaseUrl}/children/${encodeURIComponent(targetChildId)}/daily-path`, {
       headers,
       cache: 'no-store',
     }).catch(() => null),
-    fetch(`${apiBaseUrl}/children/${targetChildId}/report?timeZone=Asia/Ho_Chi_Minh`, {
+    fetch(`${apiBaseUrl}/children/${encodeURIComponent(targetChildId)}/report?timeZone=Asia/Ho_Chi_Minh`, {
       headers,
       cache: 'no-store',
     }).catch(() => null),
@@ -70,7 +70,7 @@ export async function saveGuardianChildSettings(params: {
   learnerProfile: LearnerProfileType;
   dailyGoalMinutes: number;
 }): Promise<GuardianChildProfile | null> {
-  const res = await fetch(`${params.apiBaseUrl}/children/${params.childId}/profile`, {
+  const res = await fetch(`${params.apiBaseUrl}/children/${encodeURIComponent(params.childId)}/profile`, {
     method: 'PUT',
     headers: {
       Authorization: `Bearer ${params.authToken}`,
@@ -86,6 +86,45 @@ export async function saveGuardianChildSettings(params: {
   return parsed.success ? parsed.data : null;
 }
 
+export async function updateGuardianChildConsent(params: {
+  apiBaseUrl: string;
+  authToken: string;
+  childId: string;
+  granted: boolean;
+  ageBand?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<void> {
+  const fetcher = params.fetchImpl ?? fetch;
+  const headers = {
+    Authorization: `Bearer ${params.authToken}`,
+    'Content-Type': 'application/json',
+  };
+  const res = await fetcher(`${params.apiBaseUrl}/children/${encodeURIComponent(params.childId)}/consent`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({
+      granted: params.granted,
+      version: 'audio-practice-v1',
+    }),
+  });
+  if (!res.ok) {
+    throw new Error('Chưa cập nhật được trạng thái đồng thuận thu âm.');
+  }
+  if (params.granted && params.ageBand === '7-8') {
+    const assentRes = await fetcher(
+      `${params.apiBaseUrl}/children/${encodeURIComponent(params.childId)}/assent`,
+      {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ assentGranted: true }),
+      },
+    );
+    if (!assentRes.ok) {
+      throw new Error('Chưa xác nhận được đồng thuận của bé 7-8 tuổi.');
+    }
+  }
+}
+
 export async function createGuardianChildWithConsent(params: {
   apiBaseUrl: string;
   authToken: string;
@@ -93,7 +132,11 @@ export async function createGuardianChildWithConsent(params: {
   ageBand: '4-6' | '7-8';
   learnerProfile: LearnerProfileType;
   dailyGoalMinutes: number;
+  grantConsent?: boolean;
 }): Promise<GuardianChildProfile> {
+  if (params.grantConsent === false) {
+    throw new Error('Vui lòng xác nhận đồng thuận thu âm trước khi tạo hồ sơ luyện nói cho bé.');
+  }
   const headers = {
     Authorization: `Bearer ${params.authToken}`,
     'Content-Type': 'application/json',
@@ -110,36 +153,37 @@ export async function createGuardianChildWithConsent(params: {
   });
   if (!res.ok) throw new Error('Chưa tạo được hồ sơ bé mới.');
   const created = ChildResponse.parse(await res.json());
-  await fetch(`${params.apiBaseUrl}/children/${created.id}/consent`, {
+  await fetch(`${params.apiBaseUrl}/children/${encodeURIComponent(created.id)}/consent`, {
     method: 'PUT',
     headers,
     body: JSON.stringify({ granted: true, version: 'audio-practice-v1' }),
   }).catch(() => null);
   if (params.ageBand === '7-8') {
-    await fetch(`${params.apiBaseUrl}/children/${created.id}/assent`, {
+    await fetch(`${params.apiBaseUrl}/children/${encodeURIComponent(created.id)}/assent`, {
       method: 'PUT',
       headers,
       body: JSON.stringify({ assentGranted: true }),
     }).catch(() => null);
   }
-  return created;
+  return { ...created, consentActive: true };
 }
 
-export async function submitParentAttemptConfirmation(params: {
+export async function confirmUnclearAttempt(params: {
   apiBaseUrl: string;
   authToken: string;
   childId: string | null;
   attemptId: string;
   effectiveRevision: number;
   decision: 'TARGET_MATCHED' | 'NOT_MATCHED';
+  fetchImpl?: typeof fetch;
 }): Promise<void> {
+  const fetcher = params.fetchImpl ?? fetch;
   const headers = {
     Authorization: `Bearer ${params.authToken}`,
     'Content-Type': 'application/json',
   };
   let nextRev = Math.max(1, (params.effectiveRevision ?? 0) + 1);
-  let exerciseId: string | null = null;
-  const detailRes = await fetch(`${params.apiBaseUrl}/attempts/${params.attemptId}/reviews`, {
+  const detailRes = await fetcher(`${params.apiBaseUrl}/attempts/${encodeURIComponent(params.attemptId)}/reviews`, {
     headers: { Authorization: `Bearer ${params.authToken}` },
     cache: 'no-store',
   }).catch(() => null);
@@ -147,30 +191,23 @@ export async function submitParentAttemptConfirmation(params: {
     const detail = ReviewDetailResponse.safeParse(await detailRes.json().catch(() => null));
     if (detail.success) {
       nextRev = (detail.data.effectiveRevision ?? 0) + 1;
-      exerciseId = detail.data.snapshot.id;
     }
   }
   const reasonText =
     params.decision === 'TARGET_MATCHED'
       ? 'Phụ huynh đã nghe lại bản thu tại nhà và xác nhận con đọc rõ từ mục tiêu.'
       : 'Phụ huynh đã nghe lại bản thu tại nhà và đưa từ này vào danh sách cần ôn lại.';
-  const putRes = await fetch(
-    `${params.apiBaseUrl}/attempts/${params.attemptId}/reviews/${nextRev}`,
+  const putRes = await fetcher(
+    `${params.apiBaseUrl}/attempts/${encodeURIComponent(params.attemptId)}/reviews/${nextRev}`,
     {
       method: 'PUT',
       headers,
       body: JSON.stringify({ decision: params.decision, reason: reasonText }),
     },
   );
-  if (!putRes.ok && params.childId && exerciseId) {
-    await fetch(`${params.apiBaseUrl}/children/${params.childId}/daily-turn`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        exerciseId,
-        verdict: params.decision === 'TARGET_MATCHED' ? 'CORRECT' : 'CONFUSED',
-        source: 'DAILY_LESSON',
-      }),
-    }).catch(() => null);
+  if (!putRes.ok) {
+    throw new Error('Chưa lưu được xác nhận lượt thu. Vui lòng thử lại.');
   }
 }
+
+export const submitParentAttemptConfirmation = confirmUnclearAttempt;

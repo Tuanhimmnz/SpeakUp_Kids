@@ -186,7 +186,7 @@ export function GuardianProgressSections({
                 ))}
               </div>
               <span className="ph-phoneme-count">
-                Đã vững {ethnicBreakdown.toneSteadyCount} nhóm thanh điệu
+                Đã vững {ethnicBreakdown.toneSteadyCount} mục từ thanh điệu
               </span>
             </article>
 
@@ -212,7 +212,7 @@ export function GuardianProgressSections({
                 ))}
               </div>
               <span className="ph-phoneme-count">
-                Đã vững {ethnicBreakdown.finalConsonantSteadyCount} nhóm âm cuối
+                Đã vững {ethnicBreakdown.finalConsonantSteadyCount} mục từ âm cuối
               </span>
             </article>
           </div>
@@ -252,9 +252,7 @@ export function GuardianProgressSections({
                 <span className={masteryBadgeClass(row.masteryKey)}>{row.masteryLabel}</span>
               </div>
               <span className="ph-phoneme-count">
-                {row.evaluatedTurns > 0
-                  ? `${row.matchedTurns} / ${row.evaluatedTurns} lượt nghe rõ`
-                  : 'Chưa có lượt luyện trong kỳ'}
+                {row.turnNoteVi}
               </span>
               <p className="ph-phoneme-tip">{row.homeTipVi}</p>
             </article>

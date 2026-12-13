@@ -7,19 +7,23 @@ import {
   type DailyPathResponseType,
   type LearnerProfileType,
 } from '@speakup/contracts';
+import { resolveApiBaseUrl } from '../_ui/api-url';
 import { AppFooter, AppHeader } from '../_ui/app-shell';
 import { PopIcon } from '../_ui/icons';
-import { getAppSession, subscribeMemorySession } from '../_ui/session-store';
+import {
+  getActiveChildId,
+  getAppSession,
+  setActiveChildId,
+  subscribeMemorySession,
+} from '../_ui/session-store';
 import { DailyLessonPlayer } from './daily-lesson-player';
 import { DailyPathMap } from './daily-path-map';
-import { buildFallbackDailyPath } from './hoc-preview-data';
+import {
+  buildFallbackDailyPath,
+  selectFallbackUnitLesson,
+} from './hoc-preview-data';
 
-const RAW_API_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
-const API_BASE = RAW_API_URL
-  ? RAW_API_URL.endsWith('/v1')
-    ? RAW_API_URL
-    : `${RAW_API_URL}/v1`
-  : 'http://localhost:4000/v1';
+const API_BASE = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 interface HocChildSummary {
   readonly id: string;
@@ -41,8 +45,9 @@ export function HocDailyPathScreen({
 }: HocPageViewProps) {
   const [session, setSession] = useState(() => getAppSession());
   const [childrenList, setChildrenList] = useState<HocChildSummary[]>([]);
-  const [activeChildId, setActiveChildId] = useState('');
+  const [selectedChildId, setSelectedChildId] = useState(() => getActiveChildId());
   const [previewProfile, setPreviewProfile] = useState<LearnerProfileType>(initialProfile);
+  const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   const [liveDailyPath, setLiveDailyPath] = useState<DailyPathResponseType | null>(
     initialDailyPath ?? null,
   );
@@ -52,24 +57,37 @@ export function HocDailyPathScreen({
   useEffect(() => {
     return subscribeMemorySession(() => {
       setSession(getAppSession());
+      const syncedId = getActiveChildId();
+      if (syncedId) {
+        setSelectedChildId(syncedId);
+      }
     });
   }, []);
 
   const activeChild = useMemo(
-    () => childrenList.find(c => c.id === activeChildId) ?? null,
-    [activeChildId, childrenList],
+    () => childrenList.find(c => c.id === selectedChildId) ?? null,
+    [childrenList, selectedChildId],
   );
 
   const loadChildDailyPath = useCallback(
-    async (targetChildId: string, token: string, signal?: AbortSignal) => {
+    async (
+      targetChildId: string,
+      token: string,
+      signal?: AbortSignal,
+      unitId?: string,
+    ) => {
       if (!targetChildId || !token) return;
       setLoadingPath(true);
       try {
-        const res = await fetch(`${API_BASE}/children/${targetChildId}/daily-path`, {
-          method: 'GET',
-          headers: { Authorization: `Bearer ${token}` },
-          signal,
-        });
+        const query = unitId ? `?unitId=${encodeURIComponent(unitId)}` : '';
+        const res = await fetch(
+          `${API_BASE}/children/${encodeURIComponent(targetChildId)}/daily-path${query}`,
+          {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${token}` },
+            signal,
+          },
+        );
         if (!res.ok) return;
         const parsed = DailyPathResponse.safeParse(await res.json());
         if (parsed.success) {
@@ -89,7 +107,7 @@ export function HocDailyPathScreen({
     const token = session.token.trim();
     if (!token) {
       setChildrenList([]);
-      setActiveChildId('');
+      setSelectedChildId('');
       if (!initialDailyPath) setLiveDailyPath(null);
       return;
     }
@@ -118,7 +136,12 @@ export function HocDailyPathScreen({
           .filter((c): c is HocChildSummary => c !== null);
         if (parsedChildren.length > 0) {
           setChildrenList(parsedChildren);
-          const chosen = parsedChildren.find(c => c.consentActive) ?? parsedChildren[0]!;
+          const storedId = getActiveChildId();
+          const chosen =
+            parsedChildren.find(c => c.id === storedId) ??
+            parsedChildren.find(c => c.consentActive) ??
+            parsedChildren[0]!;
+          setSelectedChildId(chosen.id);
           setActiveChildId(chosen.id);
           await loadChildDailyPath(chosen.id, token, ctrl.signal);
         }
@@ -130,13 +153,31 @@ export function HocDailyPathScreen({
     return () => ctrl.abort();
   }, [initialDailyPath, loadChildDailyPath, session.token]);
 
-  const effectivePath = useMemo(
-    () => liveDailyPath ?? buildFallbackDailyPath(previewProfile),
-    [liveDailyPath, previewProfile],
+  const effectivePath = useMemo(() => {
+    if (liveDailyPath) {
+      return selectedUnitId && liveDailyPath.todayLesson.unitId !== selectedUnitId
+        ? selectFallbackUnitLesson(liveDailyPath, selectedUnitId)
+        : liveDailyPath;
+    }
+    const fallback = buildFallbackDailyPath(previewProfile);
+    return selectedUnitId ? selectFallbackUnitLesson(fallback, selectedUnitId) : fallback;
+  }, [liveDailyPath, previewProfile, selectedUnitId]);
+
+  const handleStartLesson = useCallback(
+    (unitId?: string) => {
+      const cleanUnitId = (unitId ?? '').trim();
+      setSelectedUnitId(cleanUnitId);
+      const token = session.token.trim();
+      if (activeChild?.id && token && cleanUnitId) {
+        void loadChildDailyPath(activeChild.id, token, undefined, cleanUnitId);
+      }
+      setViewMode('lesson');
+    },
+    [activeChild?.id, loadChildDailyPath, session.token],
   );
 
   return (
-    <main className="hoc-page-shell" data-testid="hoc.page.root">
+    <main id="speakup-main-content" tabIndex={-1} className="hoc-page-shell" data-testid="hoc.page.root">
       <AppHeader
         surface="hoc"
         userRole={session.user?.role}
@@ -156,10 +197,12 @@ export function HocDailyPathScreen({
                 <span>Hồ sơ bé:</span>
                 <select
                   className="hoc-child-select"
-                  value={activeChildId}
+                  value={selectedChildId}
                   onChange={ev => {
                     const nextId = ev.target.value;
+                    setSelectedChildId(nextId);
                     setActiveChildId(nextId);
+                    setSelectedUnitId('');
                     setViewMode('map');
                     void loadChildDailyPath(nextId, session.token.trim());
                   }}
@@ -191,6 +234,7 @@ export function HocDailyPathScreen({
                   aria-pressed={previewProfile === 'NORTH_STANDARD'}
                   onClick={() => {
                     setPreviewProfile('NORTH_STANDARD');
+                    setSelectedUnitId('');
                     setViewMode('map');
                   }}
                   data-testid="hoc.profile.north"
@@ -207,6 +251,7 @@ export function HocDailyPathScreen({
                   aria-pressed={previewProfile === 'ETHNIC_MINORITY'}
                   onClick={() => {
                     setPreviewProfile('ETHNIC_MINORITY');
+                    setSelectedUnitId('');
                     setViewMode('map');
                   }}
                   data-testid="hoc.profile.ethnic"
@@ -229,6 +274,17 @@ export function HocDailyPathScreen({
           </div>
         </div>
 
+        {activeChild && !activeChild.consentActive && viewMode === 'map' && (
+          <div className="hoc-consent-prompt" role="status" data-testid="hoc.map.consent-prompt">
+            <span>
+              Hồ sơ {activeChild.nickname} chưa bật đồng thuận thu âm micro. Ba mẹ mở Góc Phụ huynh để bật đồng thuận trước khi bé ghi âm bài học nhé.
+            </span>
+            <Link href="/phu-huynh" className="hoc-btn hoc-btn-accent" data-testid="hoc.map.open-consent-link">
+              <span>Mở Góc Phụ huynh</span>
+            </Link>
+          </div>
+        )}
+
         {loadingPath && (
           <p className="hoc-loading-note" role="status">
             Đang tải lộ trình hôm nay cho bé...
@@ -239,16 +295,19 @@ export function HocDailyPathScreen({
           <DailyPathMap
             dailyPath={effectivePath}
             childNickname={activeChild?.nickname}
-            onStartLesson={() => setViewMode('lesson')}
+            onStartLesson={handleStartLesson}
           />
         ) : (
           <DailyLessonPlayer
+            key={effectivePath.todayLesson.unitId}
             dailyPath={effectivePath}
             apiUrl={API_BASE}
             authToken={session.token}
             childId={activeChild?.id ?? ''}
+            consentActive={activeChild ? activeChild.consentActive : true}
             onExitToMap={() => {
               setViewMode('map');
+              setSelectedUnitId('');
               if (activeChild?.id && session.token) {
                 void loadChildDailyPath(activeChild.id, session.token);
               }

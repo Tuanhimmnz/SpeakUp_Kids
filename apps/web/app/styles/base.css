@@ -130,7 +130,11 @@ header {
 }
 
 .brand span {
-  color: var(--pop-coral-deep);
+  color: hsl(10 84% 38%);
+}
+
+[data-theme="adult-dark"] .brand span {
+  color: hsl(12 92% 72%);
 }
 
 .brand-mark-svg {

@@ -6,6 +6,7 @@ import type {
   VoiceSampleListResponseType,
 } from '@speakup/contracts';
 import { PopIcon } from '../../_ui/icons';
+import { formatStudioPairGroupVi, formatStudioReadingKindVi } from './word-pairs-catalog';
 
 export interface VoiceSampleDatasetPanelProps {
   sampleList: VoiceSampleListResponseType | null;
@@ -45,7 +46,7 @@ export function VoiceSampleDatasetPanel({
             Phân chia 60% Train / 20% Val / 20% Test tách biệt theo người đọc
           </h2>
           <p className="tm-subtitle">
-            Mỗi mã người đọc ẩn danh chỉ thuộc duy nhất 1 tập (speaker-disjoint) để chống rò rỉ
+            Mỗi mã người đọc ẩn danh chỉ thuộc duy nhất 1 tập tách biệt người đọc để chống rò rỉ
             giọng nói khi kiểm định thuật toán.
           </p>
         </div>
@@ -97,12 +98,12 @@ export function VoiceSampleDatasetPanel({
           ))}
           {groupEntries.map(([pg, count]) => (
             <span key={`pg-${pg}`} className="tm-chip">
-              Nhóm {pg}: {count}
+              Nhóm {formatStudioPairGroupVi(pg)}: {count}
             </span>
           ))}
           {kindEntries.map(([kd, count]) => (
             <span key={`kd-${kd}`} className="tm-chip">
-              Kiểu {kd}: {count}
+              {formatStudioReadingKindVi(kd)}: {count}
             </span>
           ))}
         </div>
@@ -161,8 +162,8 @@ export function VoiceSampleDatasetPanel({
                     <strong>{item.speakerId}</strong>
                   </td>
                   <td>{item.word}</td>
-                  <td>{item.pairGroup}</td>
-                  <td>{item.kind}</td>
+                  <td>{formatStudioPairGroupVi(item.pairGroup)}</td>
+                  <td>{formatStudioReadingKindVi(item.kind)}</td>
                   <td>
                     <span className={item.hasAudio ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'}>
                       {item.hasAudio

@@ -434,8 +434,10 @@ interface CmsVoiceLabResult {
   } | null;
 }
 
+import { resolveApiBaseUrl } from './api-url';
+
 export function AdminConsole({
-  apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1',
+  apiUrl = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL),
   authToken,
   userRole,
   busy,

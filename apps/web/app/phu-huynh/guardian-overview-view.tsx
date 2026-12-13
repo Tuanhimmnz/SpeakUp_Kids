@@ -4,33 +4,25 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import type { DailyPathResponseType, LearnerProfileType } from '@speakup/contracts';
 import { AdultAuthPanel } from '../components/adult-auth-panel';
+import { resolveApiBaseUrl } from '../_ui/api-url';
 import { PopIcon } from '../_ui/icons';
 import {
-  getAppSession,
-  setAppSession,
-  subscribeMemorySession,
-  type SessionUser,
+  getActiveChildId, getAppSession, setActiveChildId,
+  setAppSession, subscribeMemorySession, type SessionUser,
 } from '../_ui/session-store';
 import {
-  createGuardianChildWithConsent,
-  fetchGuardianBootstrap,
-  fetchGuardianChildProgress,
-  saveGuardianChildSettings,
-  submitParentAttemptConfirmation,
+  confirmUnclearAttempt, createGuardianChildWithConsent, fetchGuardianBootstrap,
+  fetchGuardianChildProgress, saveGuardianChildSettings, updateGuardianChildConsent,
 } from './guardian-api';
 import {
-  buildPhonemeMasteryRows,
-  buildSevenDayPracticeBars,
-  deriveEthnicMinoritySplit,
-  extractUnclearReviewItems,
-  type GuardianChildProfile,
-  type GuardianProgressReport,
+  buildPhonemeRows, buildSevenDayPracticeBars, deriveEthnicMinoritySplit,
+  extractUnclearReviewItems, type GuardianChildProfile, type GuardianProgressReport,
 } from './guardian-overview-helpers';
 import { GuardianProfileCard } from './guardian-profile-card';
 import { GuardianProgressSections } from './guardian-progress-sections';
 import { GuardianReviewPrintSection } from './guardian-review-print-section';
 
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export interface GuardianOverviewViewProps {
   apiBaseUrl?: string;
@@ -45,29 +37,16 @@ export interface GuardianOverviewViewProps {
 }
 
 export function GuardianOverviewView({
-  apiBaseUrl = DEFAULT_API_URL,
-  initialToken,
-  initialUser,
-  initialChildren,
-  initialChildId,
-  initialDailyPath = null,
-  initialReport = null,
-  initialAttemptAudioUrls,
-  autoFetch = true,
+  apiBaseUrl = DEFAULT_API_URL, initialToken, initialUser, initialChildren, initialChildId,
+  initialDailyPath = null, initialReport = null, initialAttemptAudioUrls, autoFetch = true,
 }: GuardianOverviewViewProps) {
   const sessionSnap = getAppSession();
-  const hasSeededData = Boolean(
-    initialToken || initialChildren?.length || initialDailyPath || initialReport,
-  );
+  const hasSeededData = Boolean(initialToken || initialChildren?.length || initialDailyPath || initialReport);
   const [token, setToken] = useState<string>(() => initialToken ?? sessionSnap.token);
-  const [user, setUser] = useState<SessionUser | null>(
-    () => initialUser ?? sessionSnap.user ?? null,
-  );
-  const [childrenList, setChildrenList] = useState<GuardianChildProfile[]>(
-    () => initialChildren ?? [],
-  );
+  const [user, setUser] = useState<SessionUser | null>(() => initialUser ?? sessionSnap.user ?? null);
+  const [childrenList, setChildrenList] = useState<GuardianChildProfile[]>(() => initialChildren ?? []);
   const [childId, setChildId] = useState<string>(
-    () => initialChildId ?? initialChildren?.[0]?.id ?? initialDailyPath?.childId ?? '',
+    () => initialChildId ?? initialChildren?.[0]?.id ?? initialDailyPath?.childId ?? getActiveChildId(),
   );
   const [dailyPath, setDailyPath] = useState<DailyPathResponseType | null>(initialDailyPath);
   const [report, setReport] = useState<GuardianProgressReport | null>(initialReport);
@@ -85,12 +64,11 @@ export function GuardianOverviewView({
   const [showEthnicCardManual, setShowEthnicCardManual] = useState(false);
   const [newNickname, setNewNickname] = useState('');
   const [newAgeBand, setNewAgeBand] = useState<'4-6' | '7-8'>('4-6');
+  const [createConsentChecked, setCreateConsentChecked] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [attemptAudioUrls, setAttemptAudioUrls] = useState<Record<string, string>>(
-    () => initialAttemptAudioUrls ?? {},
-  );
+  const [attemptAudioUrls, setAttemptAudioUrls] = useState<Record<string, string>>(() => initialAttemptAudioUrls ?? {});
   const [loadingAudioId, setLoadingAudioId] = useState<string | null>(null);
   const [confirmingAttemptId, setConfirmingAttemptId] = useState<string | null>(null);
   const [resolvedAttemptIds, setResolvedAttemptIds] = useState<Set<string>>(() => new Set());
@@ -103,6 +81,8 @@ export function GuardianOverviewView({
       const snap = getAppSession();
       setToken(snap.token);
       setUser(snap.user);
+      const syncedId = getActiveChildId();
+      if (syncedId) setChildId(syncedId);
     });
   }, [initialToken]);
 
@@ -117,7 +97,7 @@ export function GuardianOverviewView({
     if (!activeChild) return;
     setDraftLearnerProfile(activeChild.learnerProfile ?? dailyPath?.learnerProfile ?? 'NORTH_STANDARD');
     setDraftGoalMinutes(activeChild.dailyGoalMinutes ?? dailyPath?.dailyGoalMinutes ?? 5);
-  }, [activeChild?.id, activeChild?.learnerProfile, activeChild?.dailyGoalMinutes]);
+  }, [activeChild?.id, activeChild?.learnerProfile, activeChild?.dailyGoalMinutes, dailyPath?.dailyGoalMinutes, dailyPath?.learnerProfile]);
 
   const loadChildProgress = useCallback(
     async (targetChildId: string, authToken: string) => {
@@ -143,9 +123,11 @@ export function GuardianOverviewView({
           setAppSession(authToken, boot.user, true);
         }
         setChildrenList(boot.children);
+        const wantedId = preferredChildId || getActiveChildId();
         const nextId =
-          (preferredChildId && boot.children.some(k => k.id === preferredChildId) ? preferredChildId : boot.children[0]?.id) ?? '';
+          (wantedId && boot.children.some(k => k.id === wantedId) ? wantedId : boot.children[0]?.id) ?? '';
         setChildId(nextId);
+        if (nextId) setActiveChildId(nextId);
         if (nextId) await loadChildProgress(nextId, authToken);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Không thể kết nối máy chủ.');
@@ -159,14 +141,12 @@ export function GuardianOverviewView({
   useEffect(() => {
     if (!autoFetch || !token || hasSeededData) return;
     void loadChildrenAndData(token, childId || undefined);
-  }, [autoFetch, token, hasSeededData]);
+  }, [autoFetch, childId, hasSeededData, loadChildrenAndData, token]);
 
   async function handleSaveProfileSettings(event: React.FormEvent) {
     event.preventDefault();
     if (!activeChild || !token || busy) return;
-    setBusy(true);
-    setNotice('');
-    setError('');
+    setBusy(true); setNotice(''); setError('');
     try {
       const updated = await saveGuardianChildSettings({ apiBaseUrl, authToken: token, childId: activeChild.id, learnerProfile: draftLearnerProfile, dailyGoalMinutes: draftGoalMinutes });
       if (updated) setChildrenList(prev => prev.map(c => (c.id === updated.id ? updated : c)));
@@ -179,16 +159,41 @@ export function GuardianOverviewView({
     }
   }
 
+  async function handleToggleActiveChildConsent(nextGranted: boolean) {
+    if (!activeChild || !token || busy) return;
+    setBusy(true); setNotice(''); setError('');
+    try {
+      await updateGuardianChildConsent({
+        apiBaseUrl, authToken: token, childId: activeChild.id,
+        granted: nextGranted, ageBand: activeChild.ageBand,
+      });
+      setChildrenList(prev => prev.map(c => (c.id === activeChild.id ? {
+        ...c,
+        consentActive: nextGranted,
+        ...(nextGranted && activeChild.ageBand === '7-8' ? { assentGrantedAt: new Date().toISOString() } : !nextGranted ? { assentGrantedAt: null } : {}),
+      } : c)));
+      if (nextGranted) await loadChildProgress(activeChild.id, token);
+      setNotice(nextGranted ? `Đã cấp đồng thuận thu âm micro cho ${activeChild.nickname}.` : `Đã thu hồi đồng thuận thu âm micro của ${activeChild.nickname}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Chưa cập nhật được đồng thuận.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleCreateChild(event: React.FormEvent) {
     event.preventDefault();
     const cleanName = newNickname.trim();
     if (!cleanName || !token || busy) return;
-    setBusy(true);
-    setNotice('');
-    setError('');
+    setBusy(true); setNotice(''); setError('');
     try {
-      const created = await createGuardianChildWithConsent({ apiBaseUrl, authToken: token, nickname: cleanName, ageBand: newAgeBand, learnerProfile: draftLearnerProfile, dailyGoalMinutes: draftGoalMinutes });
+      const created = await createGuardianChildWithConsent({
+        apiBaseUrl, authToken: token, nickname: cleanName, ageBand: newAgeBand,
+        learnerProfile: draftLearnerProfile, dailyGoalMinutes: draftGoalMinutes,
+        grantConsent: createConsentChecked,
+      });
       setNewNickname('');
+      setActiveChildId(created.id);
       setNotice(`Đã tạo hồ sơ "${created.nickname}" với mục tiêu ${draftGoalMinutes} phút mỗi ngày.`);
       await loadChildrenAndData(token, created.id);
     } catch (err) {
@@ -200,12 +205,10 @@ export function GuardianOverviewView({
 
   async function handleLoadAttemptAudio(attemptId: string) {
     if (!token || attemptAudioUrls[attemptId] || loadingAudioId === attemptId) return;
-    setLoadingAudioId(attemptId);
-    setError('');
+    setLoadingAudioId(attemptId); setError('');
     try {
-      const res = await fetch(`${apiBaseUrl}/attempts/${attemptId}/audio`, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: 'no-store',
+      const res = await fetch(`${apiBaseUrl}/attempts/${encodeURIComponent(attemptId)}/audio`, {
+        headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
       });
       if (!res.ok) throw new Error('Không tải được bản ghi âm của lượt này.');
       const url = URL.createObjectURL(await res.blob());
@@ -218,17 +221,11 @@ export function GuardianOverviewView({
     }
   }
 
-  async function handleConfirmAttempt(
-    attemptId: string,
-    effectiveRevision: number,
-    decision: 'TARGET_MATCHED' | 'NOT_MATCHED',
-  ) {
+  async function handleConfirmAttempt(attemptId: string, effectiveRevision: number, decision: 'TARGET_MATCHED' | 'NOT_MATCHED') {
     if (!token || confirmingAttemptId) return;
-    setConfirmingAttemptId(attemptId);
-    setError('');
-    setNotice('');
+    setConfirmingAttemptId(attemptId); setError(''); setNotice('');
     try {
-      await submitParentAttemptConfirmation({ apiBaseUrl, authToken: token, childId: activeChild?.id ?? null, attemptId, effectiveRevision, decision });
+      await confirmUnclearAttempt({ apiBaseUrl, authToken: token, childId: activeChild?.id ?? null, attemptId, effectiveRevision, decision });
       setResolvedAttemptIds(prev => new Set(prev).add(attemptId));
       setNotice(decision === 'TARGET_MATCHED' ? 'Đã xác nhận: Con đã đọc rõ từ mục tiêu.' : 'Đã đưa từ này vào danh sách cần ôn tập lại cho con.');
       if (activeChild) await loadChildProgress(activeChild.id, token);
@@ -254,97 +251,83 @@ export function GuardianOverviewView({
     () => buildSevenDayPracticeBars({ reportDaily: report?.daily, anchorDayIso: dailyPath?.day ?? report?.daily.at(-1)?.date, todayMinutes }),
     [report?.daily, dailyPath?.day, todayMinutes],
   );
-  const phonemeRows = useMemo(() => buildPhonemeMasteryRows(dailyPath, report), [dailyPath, report]);
+  const phonemeRows = useMemo(() => buildPhonemeRows(report, dailyPath), [dailyPath, report]);
   const ethnicBreakdown = useMemo(() => deriveEthnicMinoritySplit(dailyPath, report), [dailyPath, report]);
   const unclearItems = useMemo(() => extractUnclearReviewItems(report, resolvedAttemptIds), [report, resolvedAttemptIds]);
   const showEthnicSplit = draftLearnerProfile === 'ETHNIC_MINORITY' || showEthnicCardManual;
   const isStudioRole = user?.role === 'ADMIN' || user?.role === 'CONTENT_EDITOR';
 
   return (
-    <main className="ph-shell" data-testid="phu-huynh.page">
-      <header className="ph-topbar ph-no-print">
-        <div className="ph-brand">
-          <PopIcon name="heart" size={22} />
-          <div>
-            <strong>SpeakUp Kids · Góc Phụ Huynh</strong>
-            <span className="ph-subtitle">Đồng hành giọng Bắc chuẩn &amp; tăng cường tiếng Việt</span>
+    <>
+      <a href="#speakup-main-content" className="ph-skip-link ph-no-print" data-testid="phu-huynh.skip-link">
+        Chuyển đến nội dung chính
+      </a>
+      <main id="speakup-main-content" tabIndex={-1} className="ph-shell" data-testid="phu-huynh.page">
+        <header className="ph-topbar ph-no-print">
+          <div className="ph-brand">
+            <PopIcon name="heart" size={22} />
+            <div>
+              <strong>SpeakUp Kids · Góc Phụ Huynh</strong>
+              <span className="ph-subtitle">Đồng hành giọng Bắc chuẩn &amp; tăng cường tiếng Việt</span>
+            </div>
           </div>
-        </div>
-        <nav className="ph-topbar-actions" aria-label="Điều hướng phụ huynh">
-          <Link href="/" className="ph-btn ph-btn-secondary"><PopIcon name="home" size={16} /><span>Trang chủ</span></Link>
-          <Link href="/workspace" className="ph-btn ph-btn-secondary"><PopIcon name="sliders" size={16} /><span>Không gian Quản lý</span></Link>
-          {isStudioRole && <Link href="/quan-tri/thu-mau" className="ph-btn ph-btn-secondary"><PopIcon name="mic" size={16} /><span>Phòng thu mẫu</span></Link>}
-          {Boolean(token || hasSeededData) && (
-            <button type="button" className="ph-btn ph-btn-primary" onClick={handlePrintA4} data-testid="phu-huynh.print-btn">
-              <PopIcon name="clipboard" size={16} /><span>In phiếu theo dõi tuần (A4)</span>
-            </button>
-          )}
-        </nav>
-      </header>
+          <nav className="ph-topbar-actions" aria-label="Điều hướng phụ huynh">
+            <Link href="/" className="ph-btn ph-btn-secondary"><PopIcon name="home" size={16} /><span>Trang chủ</span></Link>
+            <Link href="/hoc" className="ph-btn ph-btn-secondary"><PopIcon name="map" size={16} /><span>Lộ trình con học</span></Link>
+            <Link href="/workspace" className="ph-btn ph-btn-secondary"><PopIcon name="sliders" size={16} /><span>Không gian Quản lý</span></Link>
+            {isStudioRole && <Link href="/quan-tri/thu-mau" className="ph-btn ph-btn-secondary"><PopIcon name="mic" size={16} /><span>Phòng thu mẫu</span></Link>}
+            {Boolean(token || hasSeededData) && (
+              <button type="button" className="ph-btn ph-btn-primary" onClick={handlePrintA4} data-testid="phu-huynh.print-btn">
+                <PopIcon name="clipboard" size={16} /><span>In phiếu theo dõi tuần (A4)</span>
+              </button>
+            )}
+          </nav>
+        </header>
 
-      {!token && !hasSeededData ? (
-        <section className="ph-card ph-auth-gate" data-testid="phu-huynh.auth-gate">
-          <p className="ph-eyebrow">ĐĂNG NHẬP PHỤ HUYNH</p>
-          <h1 className="ph-title">Đăng nhập để xem bảng tiến độ 4 mức của con</h1>
-          <p className="ph-subtitle">Bố mẹ đăng nhập để chọn chế độ học, nghe lại lượt chưa rõ và in phiếu tuần khổ A4.</p>
-          <AdultAuthPanel apiUrl={apiBaseUrl} onAuthenticated={nextToken => { setToken(nextToken); void loadChildrenAndData(nextToken); }} />
-        </section>
-      ) : (
-        <>
-          {notice && <p className="ph-notice ph-no-print">{notice}</p>}
-          {error && <p className="ph-error ph-no-print">{error}</p>}
-          <GuardianProfileCard
-            activeChild={activeChild}
-            childrenList={childrenList}
-            draftLearnerProfile={draftLearnerProfile}
-            draftGoalMinutes={draftGoalMinutes}
-            showEthnicCardManual={showEthnicCardManual}
-            newNickname={newNickname}
-            newAgeBand={newAgeBand}
-            busy={busy}
-            onSelectChild={nextId => { setChildId(nextId); if (token && nextId) void loadChildProgress(nextId, token); }}
-            onChangeLearnerProfile={setDraftLearnerProfile}
-            onChangeGoalMinutes={setDraftGoalMinutes}
-            onToggleEthnicCardManual={() => setShowEthnicCardManual(prev => !prev)}
-            onSaveProfile={e => void handleSaveProfileSettings(e)}
-            onChangeNewNickname={setNewNickname}
-            onChangeNewAgeBand={setNewAgeBand}
-            onCreateChild={e => void handleCreateChild(e)}
-          />
-          <GuardianProgressSections
-            todayMinutes={todayMinutes}
-            dailyGoalMinutes={dailyGoalMinutes}
-            goalMet={goalMet}
-            streakDays={streakDays}
-            streakFreezes={streakFreezes}
-            dueReviewCount={dueReviewCount}
-            sevenDayBars={sevenDayBars}
-            showEthnicSplit={showEthnicSplit}
-            ethnicBreakdown={ethnicBreakdown}
-            phonemeRows={phonemeRows}
-          />
-          <GuardianReviewPrintSection
-            activeChild={activeChild}
-            learnerProfile={draftLearnerProfile}
-            dailyGoalMinutes={dailyGoalMinutes}
-            todayMinutes={todayMinutes}
-            streakDays={streakDays}
-            streakFreezes={streakFreezes}
-            dueReviewCount={dueReviewCount}
-            sevenDayBars={sevenDayBars}
-            phonemeRows={phonemeRows}
-            ethnicBreakdown={ethnicBreakdown}
-            showEthnicSplit={showEthnicSplit}
-            unclearItems={unclearItems}
-            attemptAudioUrls={attemptAudioUrls}
-            loadingAudioId={loadingAudioId}
-            confirmingAttemptId={confirmingAttemptId}
-            onLoadAttemptAudio={id => void handleLoadAttemptAudio(id)}
-            onConfirmAttempt={(id, rev, dec) => void handleConfirmAttempt(id, rev, dec)}
-            onPrintSheet={handlePrintA4}
-          />
-        </>
-      )}
-    </main>
+        {!token && !hasSeededData ? (
+          <section className="ph-card ph-auth-gate" data-testid="phu-huynh.auth-gate">
+            <p className="ph-eyebrow">ĐĂNG NHẬP PHỤ HUYNH</p>
+            <h1 className="ph-title">Đăng nhập để xem bảng tiến độ 4 mức của con</h1>
+            <p className="ph-subtitle">Bố mẹ đăng nhập để chọn chế độ học, nghe lại lượt chưa rõ và in phiếu tuần khổ A4.</p>
+            <AdultAuthPanel apiUrl={apiBaseUrl} onAuthenticated={nextToken => { setToken(nextToken); void loadChildrenAndData(nextToken); }} />
+          </section>
+        ) : (
+          <>
+            {notice && <p className="ph-notice ph-no-print" role="status">{notice}</p>}
+            {error && <p className="ph-error ph-no-print" role="alert">{error}</p>}
+            <GuardianProfileCard
+              activeChild={activeChild} childrenList={childrenList} draftLearnerProfile={draftLearnerProfile}
+              draftGoalMinutes={draftGoalMinutes} showEthnicCardManual={showEthnicCardManual}
+              newNickname={newNickname} newAgeBand={newAgeBand} createConsentChecked={createConsentChecked} busy={busy}
+              onSelectChild={nextId => { setChildId(nextId); setActiveChildId(nextId); if (token && nextId) void loadChildProgress(nextId, token); }}
+              onChangeLearnerProfile={setDraftLearnerProfile} onChangeGoalMinutes={setDraftGoalMinutes}
+              onToggleEthnicCardManual={() => setShowEthnicCardManual(prev => !prev)}
+              onSaveProfile={e => void handleSaveProfileSettings(e)}
+              onToggleActiveChildConsent={granted => void handleToggleActiveChildConsent(granted)}
+              onChangeNewNickname={setNewNickname} onChangeNewAgeBand={setNewAgeBand}
+              onChangeCreateConsent={setCreateConsentChecked} onCreateChild={e => void handleCreateChild(e)}
+            />
+            <GuardianProgressSections
+              todayMinutes={todayMinutes} dailyGoalMinutes={dailyGoalMinutes} goalMet={goalMet}
+              streakDays={streakDays} streakFreezes={streakFreezes} dueReviewCount={dueReviewCount}
+              sevenDayBars={sevenDayBars} showEthnicSplit={showEthnicSplit}
+              ethnicBreakdown={ethnicBreakdown} phonemeRows={phonemeRows}
+            />
+            <GuardianReviewPrintSection
+              activeChild={activeChild} learnerProfile={draftLearnerProfile}
+              dailyGoalMinutes={dailyGoalMinutes} todayMinutes={todayMinutes}
+              streakDays={streakDays} streakFreezes={streakFreezes} dueReviewCount={dueReviewCount}
+              sevenDayBars={sevenDayBars} phonemeRows={phonemeRows} ethnicBreakdown={ethnicBreakdown}
+              showEthnicSplit={showEthnicSplit} unclearItems={unclearItems}
+              attemptAudioUrls={attemptAudioUrls} loadingAudioId={loadingAudioId}
+              confirmingAttemptId={confirmingAttemptId}
+              onLoadAttemptAudio={id => void handleLoadAttemptAudio(id)}
+              onConfirmAttempt={(id, rev, dec) => void handleConfirmAttempt(id, rev, dec)}
+              onPrintSheet={handlePrintA4}
+            />
+          </>
+        )}
+      </main>
+    </>
   );
 }

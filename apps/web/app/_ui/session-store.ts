@@ -4,11 +4,9 @@ import type { z } from 'zod';
 import type { UserResponse } from '@speakup/contracts';
 
 /**
- * In-memory session store shared across client-side routes (/, /workspace, /workspace/*).
- * Deliberately never touches localStorage or sessionStorage so that:
- * 1) Browser storage remains 100% empty (privacy rule).
- * 2) Full page reload (F5 / page.reload()) clears the session and requires login.
- * 3) Client-side navigation via Next.js <Link> preserves the active session seamlessly.
+ * Shared client-side session store across routes (/, /hoc, /mua-chu, /phu-huynh, /workspace/*).
+ * - Auth credentials (JWT token & user) and selected activeChildId stay strictly in module RAM
+ *   (zero browser web-storage writes) while persisting across Next.js SPA navigations.
  */
 
 export type SessionUser = z.infer<typeof UserResponse>;
@@ -17,14 +15,18 @@ export interface StoredAppSession {
   token: string;
   user: SessionUser | null;
   adultGateVerified?: boolean;
+  activeChildId?: string;
 }
 
 export type MemorySessionState = StoredAppSession;
+
+let memoryActiveChildId = '';
 
 let memorySession: StoredAppSession = {
   token: '',
   user: null,
   adultGateVerified: false,
+  activeChildId: '',
 };
 
 const listeners = new Set<() => void>();
@@ -35,7 +37,30 @@ function emitSessionChange(): void {
   }
 }
 
+export function getActiveChildId(): string {
+  return memoryActiveChildId;
+}
+
+export function setActiveChildId(childId: string): void {
+  const normalized = (childId ?? '').trim();
+  const prev = memoryActiveChildId;
+  memoryActiveChildId = normalized;
+  memorySession = {
+    ...memorySession,
+    activeChildId: normalized,
+  };
+  if (prev !== normalized) {
+    emitSessionChange();
+  }
+}
+
 export function getMemorySession(): StoredAppSession {
+  if (memorySession.activeChildId !== memoryActiveChildId) {
+    memorySession = {
+      ...memorySession,
+      activeChildId: memoryActiveChildId,
+    };
+  }
   return memorySession;
 }
 
@@ -44,6 +69,16 @@ export function setMemorySession(
   user: SessionUser | null = memorySession.user,
   adultGateVerified?: boolean,
 ): StoredAppSession {
+  const switchedAccount =
+    !token ||
+    Boolean(
+      user?.userId &&
+        memorySession.user?.userId &&
+        user.userId !== memorySession.user.userId,
+    );
+  if (switchedAccount) {
+    memoryActiveChildId = '';
+  }
   const nextAdultGateVerified =
     typeof adultGateVerified === 'boolean'
       ? adultGateVerified
@@ -56,6 +91,7 @@ export function setMemorySession(
     token,
     user,
     adultGateVerified: nextAdultGateVerified,
+    activeChildId: memoryActiveChildId,
   };
   emitSessionChange();
   return memorySession;
@@ -71,10 +107,12 @@ export function setAdultGateVerified(verified: boolean): StoredAppSession {
 }
 
 export function clearMemorySession(): void {
+  memoryActiveChildId = '';
   memorySession = {
     token: '',
     user: null,
     adultGateVerified: false,
+    activeChildId: '',
   };
   emitSessionChange();
 }

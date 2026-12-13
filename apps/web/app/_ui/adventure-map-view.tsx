@@ -87,12 +87,14 @@ function safeStationTitle(item: ExerciseSnapshot, _index: number): string {
   return item.targetText || item.title;
 }
 
+import { resolveApiBaseUrl } from './api-url';
+
 export function AdventureMapView({
   exercises,
   selectedExerciseId,
   childCurrentStage,
   focusPhonemePairs,
-  apiUrl = process.env.NEXT_PUBLIC_API_URL ?? '',
+  apiUrl = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL),
   playingSampleId,
   guardianUnlocked = false,
   onPreviewSample,

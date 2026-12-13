@@ -1,29 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Exercise,
-  UserResponse,
-  type ExerciseSnapshot,
-} from '@speakup/contracts';
-import {
-  canRoleAccessChildren,
-  getNavTabSectionId,
-  isAdminConsoleRole,
-} from '../_ui/app-shell';
-import {
-  matchesFocusPhonemeGroups10,
-  normalizeFocusPhonemeGroupKey,
-} from '../_ui/child-practice-view';
+import { Exercise, UserResponse, type ExerciseSnapshot } from '@speakup/contracts';
+import { canRoleAccessChildren, getNavTabSectionId, isAdminConsoleRole } from '../_ui/app-shell';
+import { matchesFocusPhonemeGroups10, normalizeFocusPhonemeGroupKey } from '../_ui/child-practice-view';
 import { friendlyPracticeError } from '../_ui/error-messages';
-import { setAdultGateVerified, setAppSession } from '../_ui/session-store';
+import { getActiveChildId, setActiveChildId, setAdultGateVerified, setAppSession } from '../_ui/session-store';
 import {
-  callHomeApi,
-  type ChildExperienceTab,
-  type GameLaunchContext,
-  type HomeChild,
-  type HomeStickerAlbum,
-  type HomeUser,
+  callHomeApi, type ChildExperienceTab, type GameLaunchContext,
+  type HomeChild, type HomeStickerAlbum, type HomeUser,
 } from './home-types';
 
 export function useHomeAccountBootstrap(params: {
@@ -131,10 +116,10 @@ export function useHomeAccountBootstrap(params: {
         if (!parsedUser || canRoleAccessChildren(parsedUser.role)) {
           const profiles = await callHomeApi<HomeChild[]>('/children', 'GET', undefined, {}, token);
           if (!active) return;
-          const firstChild = profiles[0];
-          selectedChildIdRef.current = firstChild?.id ?? '';
-          setChildren(profiles);
-          setChildId(firstChild?.id ?? '');
+          const preferredId = getActiveChildId();
+          const chosenChild = profiles.find(item => item.id === preferredId) ?? profiles[0];
+          selectedChildIdRef.current = chosenChild?.id ?? '';
+          setChildren(profiles); setChildId(chosenChild?.id ?? ''); setActiveChildId(chosenChild?.id ?? '');
           setAdultGateVerified(true);
         } else {
           selectedChildIdRef.current = '';
@@ -305,16 +290,25 @@ export function useHomeAccountBootstrap(params: {
     };
   }, [cancelUnfinishedPracticeKeepalive, clearRecordedAudioHistory, currentAttemptRef, mountedRef, parentToolsDetailsRef, releaseModelAudio, reservationKeyRef, saveUnfinishedPracticeRef, setAccountBusy, setConsentBusy, setGuardianPanelUnlocked, setRoutineDurationUnlocked, stopRecording, tokenRef, unfinishedPracticeRef, uploadBytesRef]);
 
-  async function createChild(selectedAgeBand: '4-6' | '7-8' = '4-6', focusPhonemePairs?: string[]) {
+  async function createChild(
+    selectedAgeBand: '4-6' | '7-8' = '4-6',
+    focusPhonemePairs?: string[],
+    options?: { learnerProfile?: 'NORTH_STANDARD' | 'ETHNIC_MINORITY'; dailyGoalMinutes?: 5 | 10 | 15 },
+  ) {
     if (accountPending.current) return;
     accountPending.current = true; setAccountBusy(true);
     const generation = ++accountGeneration.current;
     try {
-      const profile = await callHomeApi<HomeChild>('/children', 'POST', { nickname, ageBand: selectedAgeBand, ...(focusPhonemePairs !== undefined ? { focusPhonemePairs } : {}) }, {}, token);
+      const profile = await callHomeApi<HomeChild>('/children', 'POST', {
+        nickname, ageBand: selectedAgeBand,
+        ...(focusPhonemePairs !== undefined ? { focusPhonemePairs } : {}),
+        ...(options?.learnerProfile ? { learnerProfile: options.learnerProfile } : {}),
+        ...(options?.dailyGoalMinutes ? { dailyGoalMinutes: options.dailyGoalMinutes } : {}),
+      }, {}, token);
       if (!mountedRef.current || generation !== accountGeneration.current) return;
       clearRecordedAudioHistory(); resetPractice(); setRoutineSecondsLeft(null); setRoutineDoneOpen(false);
       setUnlockedStickerIds([]); setTotalCompletedSessions(0);
-      setChildren(items => [...items, profile]); setChildId(profile.id); setNickname('');
+      setChildren(items => [...items, profile]); setChildId(profile.id); setActiveChildId(profile.id); setNickname('');
     } catch (failure) {
       if (mountedRef.current && generation === accountGeneration.current) setError(friendlyPracticeError((failure as Error).message));
     } finally {

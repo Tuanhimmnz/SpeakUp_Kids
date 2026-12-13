@@ -11,6 +11,7 @@ import {
   type CurriculumStageType,
   type ExerciseSnapshot,
 } from '@speakup/contracts';
+import { resolveApiBaseUrl } from './api-url';
 import { PopIcon, type PopIconName } from './icons';
 import { configureCrossOriginSampleAudio } from './kinetic-primitives';
 import { resolveMediaHref } from './media-url';
@@ -25,7 +26,7 @@ import {
 } from './vietnamese-voice-catalog';
 import { resumeSharedMediaAudioContext } from './voice-visualizer';
 
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export type LandingShowcaseTabId =
   | 'catalog'

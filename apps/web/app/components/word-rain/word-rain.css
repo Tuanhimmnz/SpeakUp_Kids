@@ -398,3 +398,122 @@
   font-size: 17px;
   font-weight: 800;
 }
+
+.wr-child-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+}
+
+.wr-child-select {
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 2px solid #94a3b8;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.wr-child-select:focus-visible {
+  outline: 3px solid #0284c7;
+  outline-offset: 2px;
+}
+
+.wr-consent-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: #fffbeb;
+  border: 2px solid #f59e0b;
+  color: #78350f;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.wr-touch-fallback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: #f0f9ff;
+  border: 2px solid #0284c7;
+  color: #0c4a6e;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .wr-page-container {
+    padding: 10px 12px 28px;
+    gap: 12px;
+  }
+
+  .wr-root-card {
+    padding: 14px;
+    border-radius: 22px;
+    gap: 12px;
+  }
+
+  .wr-title-heading {
+    font-size: 22px;
+    line-height: 28px;
+  }
+
+  .wr-title-sub {
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .wr-controls-grid {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .wr-stage-frame {
+    min-height: 360px;
+  }
+
+  .wr-canvas {
+    max-width: calc(100vw - 56px);
+  }
+
+  .wr-overlay-card {
+    inset: 10px;
+    padding: 14px 16px;
+    overflow-y: auto;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  .wr-overlay-title {
+    font-size: 21px;
+    line-height: 28px;
+  }
+
+  .wr-overlay-body {
+    font-size: 15px;
+    line-height: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-btn {
+    transition: none;
+  }
+}

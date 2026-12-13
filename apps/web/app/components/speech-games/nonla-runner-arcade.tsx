@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import type { GameContentItemType } from '@speakup/contracts';
 import { PopIcon } from '../../_ui/icons';
 import { resolveMediaHref } from '../../_ui/media-url';
@@ -699,6 +700,7 @@ export function NonLaRunnerArcade({
   const [jumpSpokenCount, setJumpSpokenCount] = useState(0);
   const [duckSpokenCount, setDuckSpokenCount] = useState(0);
   const [micReady, setMicReady] = useState(false);
+  const [authRequiredNotice, setAuthRequiredNotice] = useState(false);
   const [statusNotice, setStatusNotice] = useState(
     'Bấm Bắt đầu Nói & Nhảy hoặc Thử Giọng Mẫu AI để Nón Lá băng qua phố làng!',
   );
@@ -803,9 +805,7 @@ export function NonLaRunnerArcade({
   const scriptProcRef = useRef<ScriptProcessorNode | null>(null);
   const zeroGainRef = useRef<GainNode | null>(null);
   const effectiveTokenRef = useRef<string>(authToken ?? '');
-  if (authToken) {
-    effectiveTokenRef.current = authToken;
-  }
+  effectiveTokenRef.current = authToken ?? '';
   const audioCtxRef = useRef<AudioContext | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -1153,6 +1153,13 @@ export function NonLaRunnerArcade({
           signal: AbortSignal.timeout(3400),
         });
 
+        if (res.status === 401) {
+          setAuthRequiredNotice(true);
+          setStatusNotice(
+            'Vui lòng đăng nhập để chấm giọng trực tiếp trên máy chủ — bạn vẫn có thể bấm Thử Giọng Mẫu AI hoặc phím Cách!',
+          );
+          return;
+        }
         if (!res.ok || challengeRef.current.id !== reqChallengeId) return;
         const data = (await res.json()) as {
           rawTranscript?: string;
@@ -2098,7 +2105,7 @@ export function NonLaRunnerArcade({
             <PopIcon name="rocket" size={14} />
             <span>Nhịp làng L / N · Cất giọng vượt chướng ngại</span>
           </span>
-          <h3 className="nlr-title">Nón Lá · Nói &amp; Nhảy Vượt Phố Làng</h3>
+          <h1 className="nlr-title">Nón Lá · Nói &amp; Nhảy Vượt Phố Làng</h1>
         </div>
 
         <div className="nlr-hud-pills">
@@ -2272,6 +2279,8 @@ export function NonLaRunnerArcade({
           width={CANVAS_W}
           height={CANVAS_H}
           className="nlr-runner-canvas"
+          role="img"
+          aria-label="Khung trò chơi Nón Lá Nói và Nhảy vượt chướng ngại vật cặp âm L và N"
           data-testid="nonla-runner.canvas"
         />
         {countdownNum !== null ? (
@@ -2382,7 +2391,21 @@ export function NonLaRunnerArcade({
                   ? 'Micro đang nghe trực tiếp từng tiếng...'
                   : 'Gần tới cọc gió tự chậm lại chờ bé nói (L xanh · N cam)'}
             </strong>
-            <small>{statusNotice}</small>
+            <small>
+              {statusNotice}
+              {authRequiredNotice && !authToken ? (
+                <>
+                  {' '}
+                  <Link
+                    href="/workspace"
+                    className="secondary nlr-mini-btn"
+                    data-testid="nonla-runner.login-link"
+                  >
+                    <span>Đăng nhập ngay</span>
+                  </Link>
+                </>
+              ) : null}
+            </small>
           </div>
         </div>
 

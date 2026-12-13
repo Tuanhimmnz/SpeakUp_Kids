@@ -105,7 +105,7 @@ export function GuardianReviewPrintSection({
         </div>
 
         {unclearItems.length === 0 ? (
-          <p className="ph-notice" data-testid="phu-huynh.unclear-empty">
+          <p className="ph-notice" role="status" data-testid="phu-huynh.unclear-empty">
             Hiện không có lượt thu nào chờ bố mẹ nghe lại. Tất cả lượt gần đây của con đã rõ ràng.
           </p>
         ) : (
@@ -246,34 +246,38 @@ export function GuardianReviewPrintSection({
           </div>
         )}
 
-        <table className="ph-a4-table">
-          <thead>
-            <tr>
-              <th>Nhóm âm tiếng Việt</th>
-              <th>Mức độ hiện tại</th>
-              <th>Lượt quan sát rõ</th>
-              <th>Gợi ý trò chuyện tại nhà</th>
-            </tr>
-          </thead>
-          <tbody>
-            {phonemeRows.map(row => (
-              <tr key={`a4-${row.group}`}>
-                <td>
-                  <strong>{row.labelVi}</strong>
-                </td>
-                <td>
-                  <span className={renderBadgeClass(row.masteryKey)}>{row.masteryLabel}</span>
-                </td>
-                <td>
-                  {row.evaluatedTurns > 0
-                    ? `${row.matchedTurns} / ${row.evaluatedTurns} lượt`
-                    : 'Chưa mở bài'}
-                </td>
-                <td>{row.homeTipVi}</td>
+        <div className="ph-table-wrap">
+          <table className="ph-a4-table">
+            <thead>
+              <tr>
+                <th>Nhóm âm tiếng Việt</th>
+                <th>Mức độ hiện tại</th>
+                <th>Lượt quan sát rõ</th>
+                <th>Gợi ý trò chuyện tại nhà</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {phonemeRows.map(row => (
+                <tr key={`a4-${row.group}`}>
+                  <td>
+                    <strong>{row.labelVi}</strong>
+                  </td>
+                  <td>
+                    <span className={renderBadgeClass(row.masteryKey)}>{row.masteryLabel}</span>
+                  </td>
+                  <td>
+                    {row.evaluatedTurns > 0
+                      ? `${row.matchedTurns} / ${row.evaluatedTurns} lượt`
+                      : row.trackedViaDailyPath
+                        ? row.turnNoteVi
+                        : 'Chưa mở bài'}
+                  </td>
+                  <td>{row.homeTipVi}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         <footer className="ph-a4-footer">{GUARDIAN_HOME_ETHICS_NOTE}</footer>
       </section>

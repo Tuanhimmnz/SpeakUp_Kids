@@ -3192,7 +3192,6 @@ select.header-child-pill,
   gap: 4px;
   padding: 12px 14px;
   border-radius: 18px;
-  outline: none;
   border: 2px solid var(--line);
   box-shadow: 0 3px 0 var(--line);
   transform: none;
@@ -3201,6 +3200,12 @@ select.header-child-pill,
   transition: transform var(--dur-fast) var(--ease-standard),
     border-color var(--dur-fast) var(--ease-standard),
     box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.child-sticker-book-panel .sticker-card:focus-visible,
+.child-stickers-view-wrap .child-sticker-book-panel .sticker-card:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .child-sticker-book-panel .sticker-card:hover,

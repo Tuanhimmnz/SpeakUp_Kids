@@ -205,7 +205,7 @@ export function ListenSelectTurnStage({
       {isEthnic && (
         <div className="hoc-ethnic-step-banner" data-testid="hoc.listen-select.ethnic-step1">
           <PopIcon name="headphones" size={18} />
-          <strong>Bước 1: Nghe phân biệt mẫu chuẩn</strong>
+          <strong>Bước 1: Nghe phân biệt mẫu Bắc Bộ</strong>
           <span>Nghe kỹ rồi chạm thẻ khớp với tiếng vừa phát trước khi tới lượt bé nói</span>
         </div>
       )}

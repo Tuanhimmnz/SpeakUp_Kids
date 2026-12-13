@@ -43,6 +43,8 @@ export const G1_LN_TIER_OPTIONS: ReadonlyArray<{
   { value: 'L3_PHRASE', shortLabel: 'Mức 4 · Câu bay' },
 ];
 
+import { resolveApiBaseUrl } from '../../_ui/api-url';
+
 export interface LatestVoiceTurnSnapshot {
   targetExerciseId: string;
   targetText: string;
@@ -54,7 +56,7 @@ export function SpeechGameStage({
   machineState,
   reducedMotion,
   childAgeBand,
-  apiUrl = process.env.NEXT_PUBLIC_API_URL ?? '',
+  apiUrl = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL),
   sessionSaved,
   sessionSaveError,
   undoRemainingMs,

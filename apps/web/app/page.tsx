@@ -16,7 +16,9 @@ import { PopIcon } from './_ui/icons';
 import { runWithViewTransition } from './_ui/pop-primitives';
 import {
   clearAppSession,
+  getActiveChildId,
   getAppSession,
+  setActiveChildId,
   setAdultGateVerified,
   setAppSession,
 } from './_ui/session-store';
@@ -55,7 +57,7 @@ export default function Home() {
   const [person, setPerson] = useState<HomeUser | null>(initialSession.user);
   const [nickname, setNickname] = useState('');
   const [children, setChildren] = useState<HomeChild[]>([]);
-  const [childId, setChildId] = useState('');
+  const [childId, setChildId] = useState(() => getActiveChildId());
   const [exercises, setExercises] = useState<ExerciseSnapshot[]>([]);
   const [exerciseId, setExerciseId] = useState('');
   const [error, setError] = useState('');
@@ -218,12 +220,12 @@ export default function Home() {
     const nextChild = children.find(item => item.id === nextId);
     recorderState.clearRecordedAudioHistory(); recorderState.resetPractice();
     setRoutineSecondsLeft(null); setRoutineDoneOpen(false); setRoutineDurationUnlocked(false);
-    setChildId(nextId);
+    setChildId(nextId); setActiveChildId(nextId);
     if (!nextChild?.consentActive) setGuardianPanelUnlocked(true);
   };
 
   return (
-    <main data-testid="home.root">
+    <main id="speakup-main-content" tabIndex={-1} data-testid="home.root">
       <AppHeader
         surface="home" userRole={person?.role} userEmail={person?.maskedEmail} activeNavId={activeNavId}
         compactChildHeader={useCompactPracticeChrome} hideRoleNav={useCompactPracticeChrome}
@@ -279,7 +281,7 @@ export default function Home() {
           }}
           onRequestRoutineContinueGate={() => { setPendingGateAction('ROUTINE_CONTINUE'); setParentGateOpen(true); }}
           onSelectChild={switchChildProfile} onChangeNickname={setNickname}
-          onCreateChild={(band, pairs) => void account.createChild(band, pairs)}
+          onCreateChild={(band, pairs, opts) => void account.createChild(band, pairs, opts)}
           onUpdateChildFocusPairs={(targetId, pairs) => void account.updateChildFocusPairs(targetId, pairs)}
           onConsent={granted => void account.consent(granted)}
           onOpenWorkspace={() => router.push(person?.role ? getDefaultWorkspaceHref(person.role) : '/workspace')}
