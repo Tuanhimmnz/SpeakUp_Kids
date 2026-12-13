@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Chăn ấm">
+  <title>Chăn ấm</title>
+  <rect width="240" height="240" rx="36" fill="#F7F4FE"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#D7CCF8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#E1D8FA" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#9E8FD1" opacity="0.32"/>
+  <rect x="44" y="84" width="18" height="92" rx="6" fill="#92400E"/>
+  <rect x="178" y="114" width="18" height="62" rx="6" fill="#92400E"/>
+  <rect x="62" y="116" width="42" height="20" rx="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2.5"/>
+  <rect x="58" y="132" width="124" height="28" rx="8" fill="#60A5FA" stroke="#1D4ED8" stroke-width="3"/>
+  <rect x="102" y="128" width="80" height="32" rx="10" fill="#F472B6" stroke="#BE185D" stroke-width="2.5"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Mặt hồ phẳng lặng">
+  <title>Mặt hồ phẳng lặng</title>
+  <rect width="240" height="240" rx="36" fill="#ECFEFF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#67E8F9" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <ellipse cx="120" cy="144" rx="76" ry="32" fill="#38BDF8" stroke="#0284C7" stroke-width="3"/><ellipse cx="120" cy="144" rx="48" ry="16" fill="#BAE6FD"/><circle cx="120" cy="82" r="18" fill="#FDE047"/>
+</svg>

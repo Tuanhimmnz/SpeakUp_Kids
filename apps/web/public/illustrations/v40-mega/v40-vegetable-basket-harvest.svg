@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Rổ tre đầy rau củ tươi ngon mùa thu hoạch">
+  <title>Rổ tre đầy rau củ tươi ngon mùa thu hoạch</title>
+  <rect width="320" height="240" rx="32" fill="#F0FDF4"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#4ADE80" stroke-width="2.5" opacity="0.8"/>
+  <ellipse cx="160" cy="198" rx="96" ry="14" fill="#BBF7D0" opacity="0.7"/>
+  <ellipse cx="114" cy="112" rx="24" ry="30" fill="#22C55E" stroke="#15803D" stroke-width="3"/>
+  <ellipse cx="122" cy="116" rx="18" ry="24" fill="#4ADE80"/>
+  <polygon points="154,74 176,82 158,142" fill="#F97316" stroke="#C2410C" stroke-width="3"/>
+  <path d="M 164 76 C 158 56 172 54 168 76 M 170 78 C 178 58 190 64 174 80" fill="none" stroke="#16A34A" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="198" cy="118" r="22" fill="#EF4444" stroke="#991B1B" stroke-width="3"/>
+  <polygon points="198,94 202,102 210,100 203,106 198,104 193,106 186,100 194,102" fill="#16A34A"/>
+  <ellipse cx="226" cy="126" rx="18" ry="14" fill="#A855F7" stroke="#6B21A8" stroke-width="3"/>
+  <path d="M 68 128 L 252 128 L 228 190 L 92 190 Z" fill="#F59E0B" stroke="#92400E" stroke-width="3.5"/>
+  <rect x="62" y="120" width="196" height="14" rx="7" fill="#FBBF24" stroke="#92400E" stroke-width="3"/>
+  <line x1="82" y1="152" x2="238" y2="152" stroke="#B45309" stroke-width="2.5"/>
+  <line x1="88" y1="172" x2="232" y2="172" stroke="#B45309" stroke-width="2.5"/>
+</svg>

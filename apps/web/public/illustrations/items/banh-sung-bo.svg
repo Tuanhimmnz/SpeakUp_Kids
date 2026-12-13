@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bánh sừng bò">
+  <title>Bánh sừng bò</title>
+  <rect width="240" height="240" rx="36" fill="#FFFBEB"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FCD34D" stroke-width="2" opacity="0.78"/>
+  <ellipse cx="120" cy="162" rx="80" ry="26" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
+  <path d="M 52 146 Q 56 96 120 92 Q 184 96 188 146 Q 166 158 152 138 Q 120 128 88 138 Q 74 158 52 146 Z" fill="#F59E0B" stroke="#B45309" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M 88 98 Q 84 122 92 136" fill="none" stroke="#92400E" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M 152 98 Q 156 122 148 136" fill="none" stroke="#92400E" stroke-width="3.5" stroke-linecap="round"/>
+  <ellipse cx="120" cy="112" rx="22" ry="12" fill="#FBBF24" opacity="0.75"/>
+</svg>

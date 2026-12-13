@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cây sáo trúc ngân vang bên khóm tre">
+  <title>Cây sáo trúc ngân vang bên khóm tre</title>
+  <rect width="240" height="240" rx="36" fill="#ECFDF5"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#34D399" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <line x1="54" y1="184" x2="66" y2="54" stroke="#15803D" stroke-width="8" stroke-linecap="round"/><path d="M 62 94 C 84 82 96 90 82 102 Z" fill="#22C55E"/><g transform="rotate(-26 130 124)"><rect x="58" y="114" width="144" height="20" rx="10" fill="#FDE68A" stroke="#B45309" stroke-width="3.5"/><line x1="86" y1="114" x2="86" y2="134" stroke="#B45309" stroke-width="3"/><line x1="176" y1="114" x2="176" y2="134" stroke="#B45309" stroke-width="3"/><circle cx="106" cy="124" r="3.5" fill="#78350F"/><circle cx="124" cy="124" r="3.5" fill="#78350F"/><circle cx="142" cy="124" r="3.5" fill="#78350F"/><circle cx="158" cy="124" r="3.5" fill="#78350F"/></g><circle cx="164" cy="68" r="7" fill="#38BDF8"/><circle cx="184" cy="58" r="5" fill="#F59E0B"/>
+</svg>

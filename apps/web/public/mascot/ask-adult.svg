@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Chích nhắn người lớn xem giúp">
+  <circle cx="60" cy="60" r="54" fill="hsl(258 60% 95%)" stroke="hsl(258 60% 52%)" stroke-width="3"/>
+  <ellipse cx="60" cy="68" rx="32" ry="30" fill="hsl(205 85% 55%)"/>
+  <ellipse cx="60" cy="74" rx="20" ry="19" fill="hsl(44 95% 65%)"/>
+  <circle cx="48" cy="54" r="6" fill="#ffffff"/>
+  <circle cx="72" cy="54" r="6" fill="#ffffff"/>
+  <circle cx="48" cy="54" r="3" fill="hsl(230 25% 20%)"/>
+  <circle cx="72" cy="54" r="3" fill="hsl(230 25% 20%)"/>
+  <polygon points="55,60 65,60 60,67" fill="hsl(12 90% 66%)"/>
+  <rect x="78" y="22" width="24" height="18" rx="6" fill="hsl(258 60% 52%)"/>
+  <circle cx="85" cy="31" r="2" fill="#ffffff"/>
+  <circle cx="90" cy="31" r="2" fill="#ffffff"/>
+  <circle cx="95" cy="31" r="2" fill="#ffffff"/>
+</svg>

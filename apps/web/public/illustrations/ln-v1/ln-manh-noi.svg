@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Hai mảnh ghép nối nhau">
+  <title>Hai mảnh ghép nối nhau</title>
+  <rect width="240" height="240" rx="36" fill="#EEF2FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#A5B4FC" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <rect x="48" y="96" width="68" height="60" rx="12" fill="#6366F1" stroke="#3730A3" stroke-width="3"/><rect x="124" y="96" width="68" height="60" rx="12" fill="#38BDF8" stroke="#0369A1" stroke-width="3"/><circle cx="118" cy="126" r="14" fill="#6366F1"/>
+</svg>

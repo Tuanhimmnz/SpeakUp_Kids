@@ -1,0 +1,650 @@
+/* SpeakUp Pop — Speech Games World Layer (paired with components/speech-games/speech-games.css) */
+
+.sg-game-card:hover {
+  transform: translate(-2px, -2px);
+}
+
+.sg-start-btn-g1:active,
+.sg-start-btn-g2:active,
+.sg-start-btn-g3:active,
+.sg-voice-send-btn:active,
+.sg-voice-playback-btn:active,
+.sg-voice-mirror-btn:active,
+.sg-replay-btn:active,
+.sg-btn-play-again:active,
+.sg-btn-back-hub:active {
+  transform: translate(2px, 2px);
+  box-shadow: var(--pop-shadow-press, 1px 1px 0 var(--ink, #1b182e));
+}
+
+.sg-mode-btn:focus-visible,
+.sg-tier-btn:focus-visible,
+.sg-ln-cloud-btn:focus-visible,
+.sg-stage-chip:focus-visible,
+.sg-pair-chip:focus-visible,
+.sg-start-btn-g1:focus-visible,
+.sg-start-btn-g2:focus-visible,
+.sg-start-btn-g3:focus-visible,
+.sg-voice-send-btn:focus-visible,
+.sg-voice-playback-btn:focus-visible,
+.sg-voice-mirror-btn:focus-visible,
+.sg-ctrl-btn:focus-visible,
+.sg-hold-btn:focus-visible,
+.sg-undo-btn:focus-visible,
+.sg-replay-btn:focus-visible,
+.sg-btn-play-again:focus-visible,
+.sg-btn-back-hub:focus-visible,
+.sg-toggle-close-btn:focus-visible {
+  outline: 3px solid var(--focus-ring, #0284c7);
+  outline-offset: 2px;
+}
+
+.sg-summary-panel.panel {
+  position: relative;
+}
+
+.sg-summary-panel .eyebrow {
+  letter-spacing: 0.08em;
+}
+
+.sg-summary-panel .muted {
+  line-height: 1.5;
+}
+
+.sg-summary-panel .empty-state-box {
+  margin-top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-game-card:hover,
+  .sg-start-btn-g1:active,
+  .sg-start-btn-g2:active,
+  .sg-start-btn-g3:active,
+  .sg-voice-send-btn:active,
+  .sg-voice-playback-btn:active,
+  .sg-voice-mirror-btn:active,
+  .sg-replay-btn:active,
+  .sg-btn-play-again:active,
+  .sg-btn-back-hub:active {
+    transform: none;
+  }
+}
+
+.sg-stage.sg-stage-g1 {
+  --flight-ink: #273d46;
+  --flight-paper: #fffdf5;
+  --flight-sky: #d8f1f0;
+  --flight-dock-bg: #edf3ed;
+  --flight-dock-border: #a4bdb1;
+  --flight-hold-border: #607b72;
+  --flight-muted: #3b625c;
+  --flight-mode-border: #78978e;
+  --flight-mode-bg: #e5f0e8;
+  --flight-replay-bg: #ffe49e;
+  --flight-stop-text: #56756c;
+  --flight-stop-bg: #e5eee7;
+  --flight-star: #ffda71;
+  --flight-playfield-spot: #fff8d8;
+  --flight-playfield-tint: #e5f6f0;
+  --flight-stage-bg: linear-gradient(150deg, #fff3d4, #e1f1e9);
+  padding: 6px 10px;
+  gap: 6px;
+  color: var(--flight-ink);
+  background: var(--flight-stage-bg);
+}
+
+.sg-stage-g1 .sg-stars-pill,
+.sg-stage-g1 .sg-step-pill {
+  color: var(--flight-ink);
+  background: var(--flight-paper);
+  border: 2px solid var(--flight-ink);
+  font-size: 16px;
+}
+
+.sg-stage-g1 .sg-ctrl-btn {
+  min-height: 48px;
+  color: var(--flight-ink);
+  background: var(--flight-paper);
+  border-color: var(--flight-ink);
+  font-size: 15px;
+}
+
+.sg-stage-g1 .sg-world-layout {
+  gap: 6px;
+}
+
+.sg-stage-g1[data-mode="ADULT_CONFIRM"] .sg-turn-left {
+  order: -1;
+}
+
+.sg-stage-g1 .sg-adult-dock {
+  background: var(--flight-dock-bg);
+  border-color: var(--flight-dock-border);
+  padding: 8px 12px;
+}
+
+.sg-stage-g1 .sg-adult-dock-label {
+  color: var(--flight-ink);
+}
+
+.sg-stage-g1 .sg-hold-btn {
+  color: var(--flight-ink);
+  background: var(--flight-paper);
+  border-color: var(--flight-hold-border);
+  min-height: 56px;
+}
+
+.sg-stage-g1 .sg-undo-btn {
+  min-height: 56px;
+}
+
+.sg-flight {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 3px solid var(--flight-ink);
+  border-radius: 20px;
+  color: var(--flight-ink);
+  background: var(--flight-paper);
+}
+
+.sg-flight-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 14px;
+  border-bottom: 2px solid var(--flight-ink);
+}
+
+.sg-flight-eyebrow {
+  display: block;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 800;
+  color: var(--flight-muted);
+}
+
+.sg-flight-heading h3 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 28px);
+  line-height: 1.3;
+  font-weight: 1000;
+  letter-spacing: -0.025em;
+}
+
+.sg-flight-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--flight-mode-border);
+  border-radius: 999px;
+  background: var(--flight-mode-bg);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.sg-flight-playfield {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(120px, 0.95fr) minmax(0, 1fr);
+  align-items: center;
+  min-height: clamp(202px, 24.5vh, 224px);
+  background: radial-gradient(ellipse at 35% 10%, var(--flight-playfield-spot), transparent 48%), linear-gradient(180deg, var(--flight-sky), var(--flight-playfield-tint));
+}
+
+.sg-flight-playfield[data-has-target="false"] {
+  min-height: 180px;
+}
+
+.sg-flight-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sg-flight-landscape {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+
+.sg-flight-ship {
+  position: absolute;
+  width: 180px;
+  height: 160px;
+  left: clamp(4px, 8%, 120px);
+  bottom: 8px;
+  transform-origin: center bottom;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sg-flight-pilot {
+  position: absolute;
+  left: 38px;
+  bottom: 36px;
+}
+
+.sg-non-la-hat {
+  position: absolute;
+  left: 6px;
+  top: -18px;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 0 rgba(39, 61, 70, 0.22));
+}
+
+.sg-pair-focus-bar {
+  margin-bottom: 10px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  border: 1.5px solid var(--line, #cbd5e1);
+  background: var(--surface-mint, #f0fdfa);
+}
+
+.sg-pair-focus-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink, #1b182e);
+  cursor: pointer;
+}
+
+.sg-pair-focus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 0 8px;
+}
+
+.sg-pair-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line, #cbd5e1);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #1b182e);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sg-pair-chip-active {
+  border-color: #0f766e;
+  background: #ccfbf1;
+  color: #115e59;
+}
+
+.sg-flight[data-voice-active="true"] .sg-flight-ship {
+  animation: sg-non-la-hover 900ms ease-in-out infinite;
+}
+
+@keyframes sg-non-la-hover {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-9px) rotate(-3deg); }
+}
+
+.sg-flight-craft {
+  position: absolute;
+  width: 100%;
+  height: auto;
+  bottom: 0;
+  left: 0;
+}
+
+.sg-flight-target {
+  grid-column: 1;
+  align-self: end;
+  justify-self: start;
+  min-width: 0;
+  padding: 0 0 12px 14px;
+  position: relative;
+  z-index: 3;
+}
+
+.sg-flight .sg-target-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 396px;
+  padding: 8px 10px;
+  gap: 8px;
+  box-shadow: 3px 3px 0 var(--flight-ink);
+  border-color: var(--flight-ink);
+}
+
+.sg-flight .sg-target-main-row {
+  min-width: 0;
+  gap: 8px;
+}
+
+.sg-flight .sg-target-img {
+  width: 58px;
+  height: 58px;
+  max-height: 58px;
+  flex-shrink: 0;
+}
+
+.sg-flight .sg-target-text {
+  font-size: clamp(20px, 2vw, 26px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.sg-flight .sg-effect-pill {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.sg-flight .sg-replay-btn {
+  min-height: 52px;
+  width: auto;
+  flex: 1 1 164px;
+  background: var(--flight-replay-bg);
+  color: var(--flight-ink);
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.sg-flight .sg-replay-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+  box-shadow: none;
+}
+
+.sg-flight-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-top: 2px solid var(--flight-ink);
+}
+
+.sg-flight-status > svg {
+  flex-shrink: 0;
+}
+
+.sg-flight-status strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 900;
+}
+
+.sg-flight-status p {
+  margin: 2px 0 0;
+  color: var(--flight-muted);
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.sg-flight-route {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 14px 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sg-flight-constellation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sg-flight-stop {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--flight-stop-text);
+  border-radius: 50%;
+  background: var(--flight-stop-bg);
+}
+
+.sg-flight-stop[data-earned="true"] {
+  color: var(--flight-ink);
+  background: var(--flight-star);
+}
+
+.sg-flight-beam,
+.sg-flight-spark {
+  opacity: 0;
+}
+
+.sg-flight[data-flight-effect="ACTION_MAIN"] .sg-flight-ship,
+.sg-flight[data-flight-effect="ACTION_MAX_TRIES_STAR"] .sg-flight-ship {
+  animation: sg-flight-lift 1100ms var(--ease-standard, ease) 1;
+}
+
+.sg-flight[data-flight-effect="ACTION_ENCOURAGE"] .sg-flight-ship {
+  animation: sg-flight-nudge 700ms ease-out 1;
+}
+
+.sg-flight[data-flight-effect="ACTION_MAIN"] .sg-flight-beam,
+.sg-flight[data-flight-effect="ACTION_MAIN"] .sg-flight-spark,
+.sg-flight[data-flight-effect="ACTION_MAX_TRIES_STAR"] .sg-flight-spark {
+  animation: sg-flight-glow 1100ms ease-out 1;
+}
+
+.sg-stage-g1[data-phase="PAUSED"] *,
+.sg-flight[data-phase="PAUSED"] *,
+.sg-flight[data-phase="PAUSED"][data-voice-active="true"] .sg-flight-ship,
+.sg-flight[data-phase="PAUSED"] .sg-flight-ship {
+  animation-play-state: paused;
+}
+
+@keyframes sg-flight-lift {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  45% { transform: translate(25px, -24px) rotate(-8deg); }
+}
+
+@keyframes sg-flight-nudge {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-10px); }
+}
+
+@keyframes sg-flight-glow {
+  0%, 100% { opacity: 0; }
+  35%, 65% { opacity: 1; }
+}
+
+.sg-flight[data-reduced-motion="reduce"] *,
+.sg-flight[data-reduced-motion="reduce"][data-voice-active="true"] .sg-flight-ship,
+.sg-flight[data-reduced-motion="reduce"][data-flight-effect="ACTION_MAIN"] .sg-flight-ship,
+.sg-flight[data-reduced-motion="reduce"][data-flight-effect="ACTION_MAX_TRIES_STAR"] .sg-flight-ship,
+.sg-flight[data-reduced-motion="reduce"][data-flight-effect="ACTION_ENCOURAGE"] .sg-flight-ship,
+.sg-flight[data-reduced-motion="reduce"][data-flight-effect="ACTION_MAIN"] .sg-flight-beam,
+.sg-flight[data-reduced-motion="reduce"][data-flight-effect="ACTION_MAIN"] .sg-flight-spark,
+.sg-flight[data-reduced-motion="reduce"] .sg-flight-ship,
+.sg-flight[data-reduced-motion="reduce"] .sg-flight-beam,
+.sg-flight[data-reduced-motion="reduce"] .sg-flight-spark,
+.sg-stage-g1[data-reduced-motion="reduce"] * {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-flight *,
+  .sg-flight[data-voice-active="true"] .sg-flight-ship,
+  .sg-flight[data-flight-effect="ACTION_MAIN"] .sg-flight-ship,
+  .sg-flight[data-flight-effect="ACTION_MAX_TRIES_STAR"] .sg-flight-ship,
+  .sg-flight[data-flight-effect="ACTION_ENCOURAGE"] .sg-flight-ship,
+  .sg-flight[data-flight-effect="ACTION_MAIN"] .sg-flight-beam,
+  .sg-flight[data-flight-effect="ACTION_MAIN"] .sg-flight-spark,
+  .sg-flight .sg-flight-ship,
+  .sg-flight .sg-flight-beam,
+  .sg-flight .sg-flight-spark,
+  .sg-stage-g1 * {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .sg-stage.sg-stage-g1 {
+    padding: 8px;
+  }
+
+  .sg-stage-g1 .sg-stage-topbar,
+  .sg-stage-g1 .sg-stage-controls {
+    width: 100%;
+  }
+
+  .sg-stage-g1 .sg-stage-controls .sg-ctrl-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 6px 8px;
+  }
+
+  .sg-flight-heading,
+  .sg-flight-status {
+    padding: 10px;
+  }
+
+  .sg-flight-mode {
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .sg-flight-ship {
+    width: 120px;
+    height: 140px;
+    left: -4px;
+    bottom: 16px;
+  }
+
+  .sg-flight-pilot {
+    left: 8px;
+    bottom: 20px;
+  }
+
+  .sg-flight-target {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    padding: 8px 10px;
+  }
+
+  .sg-flight .sg-target-main-row {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .sg-flight .sg-target-card {
+    padding: 10px 6px;
+  }
+
+  .sg-flight .sg-replay-btn {
+    padding: 8px 6px;
+  }
+
+  .sg-flight .sg-replay-btn > svg {
+    display: none;
+  }
+
+  .sg-flight-route {
+    padding: 6px 10px 10px;
+  }
+
+  .sg-stage-g1 .sg-solo-meter {
+    min-width: 0;
+  }
+}
+
+
+[data-theme="adult-dark"] .sg-stage.sg-stage-g1 {
+  --flight-ink: #e2e8f0;
+  --flight-paper: #1a2332;
+  --flight-sky: hsl(178 30% 18%);
+  --flight-dock-bg: #1e2e3a;
+  --flight-dock-border: #3a5a50;
+  --flight-hold-border: #4a6e64;
+  --flight-muted: #94b8af;
+  --flight-mode-border: #3a5a50;
+  --flight-mode-bg: #1a2e38;
+  --flight-replay-bg: #fde68a;
+  --flight-stop-text: #94b8af;
+  --flight-stop-bg: #1e2e3a;
+  --flight-star: #facc15;
+  --flight-playfield-spot: #2a3828;
+  --flight-playfield-tint: #1a2e2a;
+  --flight-stage-bg: linear-gradient(150deg, #1a2518, #162228);
+}
+
+[data-theme="adult-dark"] .sg-target-card,
+[data-theme="adult-dark"] .sg-flight .sg-target-card {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #64748b;
+}
+
+[data-theme="adult-dark"] .sg-target-text,
+[data-theme="adult-dark"] .sg-flight .sg-target-text {
+  color: #f8fafc;
+}
+
+[data-theme="adult-dark"] .sg-target-meta {
+  color: #7dd3fc;
+}
+
+[data-theme="adult-dark"] .sg-flight .sg-replay-btn,
+[data-theme="adult-dark"] .sg-flight-stop[data-earned="true"] {
+  color: #1e293b;
+}
+
+[data-theme="adult-dark"] .sg-hub-section {
+  background: #111827;
+  color: #f1f5f9;
+}
+
+[data-theme="adult-dark"] .sg-pair-focus-bar {
+  background: #1e293b;
+  border-color: #475569;
+}
+
+[data-theme="adult-dark"] .sg-pair-focus-summary {
+  color: #f1f5f9;
+}
+
+[data-theme="adult-dark"] .sg-pair-chip {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-color: #475569;
+}
+
+[data-theme="adult-dark"] .sg-pair-chip-active {
+  background: #0d9488;
+  color: #ffffff;
+  border-color: #99f6e4;
+}
+
+[data-paused="true"] .sg-flight *,
+[data-paused="true"] .sg-flight[data-voice-active="true"] .sg-flight-ship,
+[data-paused="true"] .sg-world-canvas *,
+[data-paused="true"] .mascot-badge,
+[data-paused="true"] .chich-svg,
+[data-paused="true"] .chich-svg *,
+[data-paused="true"] .sg-solo-meter-fill,
+[data-paused="true"] .sg-viseme-aperture-ring,
+[data-paused="true"] .sg-sky-fx * {
+  animation-play-state: paused;
+  animation: none;
+  transition: none;
+}

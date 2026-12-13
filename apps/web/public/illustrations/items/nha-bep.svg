@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Nhà bếp">
+  <title>Nhà bếp</title>
+  <rect width="240" height="240" rx="36" fill="#FFF7ED"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDBA74" stroke-width="2" opacity="0.78"/>
+  <rect x="38" y="128" width="164" height="68" rx="10" fill="#FDBA74" stroke="#9A3412" stroke-width="3"/>
+  <rect x="34" y="120" width="172" height="12" rx="6" fill="#78350F"/>
+  <rect x="64" y="144" width="52" height="40" rx="6" fill="#E0F2FE" stroke="#475569" stroke-width="3"/>
+  <rect x="70" y="92" width="40" height="28" rx="6" fill="#EF4444" stroke="#991B1B" stroke-width="2.5"/>
+  <rect x="136" y="54" width="56" height="36" rx="6" fill="#FEF3C7" stroke="#B45309" stroke-width="2.5"/>
+  <circle cx="152" cy="158" r="5" fill="#78350F"/><circle cx="176" cy="158" r="5" fill="#78350F"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Buổi sáng">
+  <title>Buổi sáng</title>
+  <rect width="240" height="240" rx="36" fill="#FFF8EB"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F8DFAA" stroke-width="2" opacity="0.75"/>
+  <circle cx="190" cy="48" r="24" fill="#FFFFFF" opacity="0.55"/>
+  <ellipse cx="62" cy="52" rx="26" ry="13" fill="#FFFFFF" opacity="0.6"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#E2B662" opacity="0.24"/>
+  <g stroke="#F59E0B" stroke-width="5" stroke-linecap="round">
+    <line x1="120" y1="62" x2="120" y2="78"/>
+    <line x1="78" y1="80" x2="90" y2="92"/>
+    <line x1="162" y1="80" x2="150" y2="92"/>
+    <line x1="58" y1="116" x2="74" y2="120"/>
+    <line x1="182" y1="116" x2="166" y2="120"/>
+  </g>
+  <circle cx="120" cy="134" r="38" fill="#FACC15" stroke="#EA580C" stroke-width="3"/>
+  <path d="M 24 166 Q 76 124 134 156 Q 178 130 216 166 L 216 198 L 24 198 Z" fill="#4ADE80" stroke="#15803D" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 62 72 Q 70 64 78 72 Q 86 64 94 72" fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 152 60 Q 158 54 164 60 Q 170 54 176 60" fill="none" stroke="#334155" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

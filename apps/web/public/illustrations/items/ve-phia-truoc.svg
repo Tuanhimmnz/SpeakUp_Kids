@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Về phía trước">
+  <title>Về phía trước</title>
+  <rect width="240" height="240" rx="36" fill="#F0FDFA"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#5EEAD4" stroke-width="2" opacity="0.78"/>
+  <path d="M 20 140 L 220 140 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#A7F3D0"/>
+  <polygon points="98,140 142,140 184,222 56,222" fill="#FDE68A"/>
+  <polygon points="120,44 166,94 138,94 138,168 102,168 102,94 74,94" fill="#0D9488" stroke="#115E59" stroke-width="3" stroke-linejoin="round"/>
+</svg>

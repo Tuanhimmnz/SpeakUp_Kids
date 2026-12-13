@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Thuyền giấy trắng bồng bềnh trên mặt nước">
+  <title>Thuyền giấy trắng bồng bềnh trên mặt nước</title>
+  <rect width="240" height="240" rx="36" fill="#F0F9FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#7DD3FC" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <ellipse cx="120" cy="166" rx="80" ry="22" fill="#BAE6FD" stroke="#38BDF8" stroke-width="2.5"/><polygon points="120,84 146,134 94,134" fill="#E2E8F0" stroke="#475569" stroke-width="3"/><polygon points="48,126 192,126 164,162 76,162" fill="#FFFFFF" stroke="#334155" stroke-width="3.5"/><line x1="120" y1="84" x2="120" y2="162" stroke="#94A3B8" stroke-width="2.5"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Nghề nghiệp">
+  <title>Nghề nghiệp</title>
+  <rect width="240" height="240" rx="36" fill="#FDF4F8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F1C8DA" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F4D5E3" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#C98FAD" opacity="0.32"/>
+  <path d="M 64 144 Q 64 96 120 96 Q 176 96 176 144 Z" fill="#FACC15" stroke="#B45309" stroke-width="3.5"/>
+  <rect x="52" y="142" width="136" height="14" rx="7" fill="#F59E0B" stroke="#B45309" stroke-width="3"/>
+  <rect x="108" y="108" width="24" height="24" rx="5" fill="#FFFFFF"/>
+  <line x1="120" y1="113" x2="120" y2="127" stroke="#EF4444" stroke-width="5" stroke-linecap="round"/>
+  <line x1="113" y1="120" x2="127" y2="120" stroke="#EF4444" stroke-width="5" stroke-linecap="round"/>
+</svg>

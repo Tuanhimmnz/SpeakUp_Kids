@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cái rá">
+  <title>Cái rá</title>
+  <rect width="240" height="240" rx="36" fill="#FDF4F8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F1C8DA" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F4D5E3" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#C98FAD" opacity="0.32"/>
+  <ellipse cx="92" cy="92" rx="18" ry="26" fill="#CBD5E1" stroke="#475569" stroke-width="3"/>
+  <rect x="87" y="116" width="10" height="64" rx="5" fill="#94A3B8" stroke="#475569" stroke-width="2.5"/>
+  <line x1="138" y1="68" x2="134" y2="180" stroke="#B45309" stroke-width="6" stroke-linecap="round"/>
+  <line x1="156" y1="68" x2="152" y2="180" stroke="#B45309" stroke-width="6" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Ong vàng">
+  <title>Ong vàng</title>
+  <rect width="240" height="240" rx="36" fill="#F6FBE9"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#D3E8A8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#D4EBA6" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#96BE58" opacity="0.32"/>
+  <ellipse cx="104" cy="86" rx="22" ry="30" transform="rotate(-24 104 86)" fill="#E0F2FE" stroke="#38BDF8" stroke-width="2.5"/>
+  <ellipse cx="136" cy="86" rx="22" ry="30" transform="rotate(24 136 86)" fill="#E0F2FE" stroke="#38BDF8" stroke-width="2.5"/>
+  <ellipse cx="120" cy="132" rx="48" ry="34" fill="#FACC15" stroke="#854D0E" stroke-width="3"/>
+  <path d="M 104 100 L 104 164 M 126 98 L 126 166 M 146 106 L 146 158" stroke="#1E293B" stroke-width="10"/>
+  <circle cx="86" cy="124" r="5.5" fill="#1E293B"/>
+  <polygon points="168,128 184,132 168,136" fill="#1E293B"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cửa sổ mở đón gió và nắng mai">
+  <title>Cửa sổ mở đón gió và nắng mai</title>
+  <rect width="240" height="240" rx="36" fill="#EFF6FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#38BDF8" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="68" ry="11" fill="#94A3B8" opacity="0.2"/>
+  <rect x="56" y="54" width="128" height="122" rx="12" fill="#BAE6FD" stroke="#0284C7" stroke-width="4"/><circle cx="146" cy="86" r="16" fill="#FDE047" stroke="#F59E0B" stroke-width="2.5"/><path d="M 60 156 Q 94 134 128 152 T 180 148 L 180 172 L 60 172 Z" fill="#4ADE80"/><line x1="120" y1="56" x2="120" y2="174" stroke="#0284C7" stroke-width="3.5"/><line x1="58" y1="115" x2="182" y2="115" stroke="#0284C7" stroke-width="3.5"/><polygon points="56,54 32,68 32,164 56,176" fill="#FDE68A" stroke="#D97706" stroke-width="3"/><polygon points="184,54 208,68 208,164 184,176" fill="#FDE68A" stroke="#D97706" stroke-width="3"/>
+</svg>

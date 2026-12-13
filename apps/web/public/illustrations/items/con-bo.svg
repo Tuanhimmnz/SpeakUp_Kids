@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Con bò">
+  <title>Con bò</title>
+  <rect width="240" height="240" rx="36" fill="#F6FBE9"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#D3E8A8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#D4EBA6" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#96BE58" opacity="0.32"/>
+  <ellipse cx="120" cy="156" rx="50" ry="34" fill="#FFFFFF" stroke="#475569" stroke-width="3"/>
+  <ellipse cx="98" cy="152" rx="16" ry="12" fill="#334155"/>
+  <ellipse cx="144" cy="162" rx="14" ry="10" fill="#334155"/>
+  <path d="M 84 68 Q 74 48 92 56" fill="#FDE68A" stroke="#92400E" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 156 68 Q 166 48 148 56" fill="#FDE68A" stroke="#92400E" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="72" cy="88" rx="14" ry="8" fill="#FFFFFF" stroke="#475569" stroke-width="2.5"/>
+  <ellipse cx="168" cy="88" rx="14" ry="8" fill="#FFFFFF" stroke="#475569" stroke-width="2.5"/>
+  <ellipse cx="120" cy="96" rx="42" ry="36" fill="#FFFFFF" stroke="#475569" stroke-width="3"/>
+  <path d="M 92 66 Q 112 82 104 98 Q 84 92 84 76 Z" fill="#334155"/>
+  <ellipse cx="120" cy="114" rx="30" ry="19" fill="#FBCFE8" stroke="#DB2777" stroke-width="2"/>
+  <circle cx="104" cy="88" r="5.5" fill="#1E293B"/>
+  <circle cx="136" cy="88" r="5.5" fill="#1E293B"/>
+  <circle cx="109" cy="112" r="4" fill="#9D174D"/>
+  <circle cx="131" cy="112" r="4" fill="#9D174D"/>
+  <path d="M 110 122 Q 120 128 130 122" fill="none" stroke="#9D174D" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

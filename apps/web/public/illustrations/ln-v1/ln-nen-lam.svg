@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Ngôi sao khích lệ nên làm">
+  <title>Ngôi sao khích lệ nên làm</title>
+  <rect width="240" height="240" rx="36" fill="#ECFDF5"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#6EE7B7" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <circle cx="120" cy="122" r="56" fill="#10B981"/><path d="M 94 124 L 112 142 L 148 102" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

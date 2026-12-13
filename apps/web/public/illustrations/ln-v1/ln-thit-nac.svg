@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Miếng thịt nạc tươi">
+  <title>Miếng thịt nạc tươi</title>
+  <rect width="240" height="240" rx="36" fill="#FFF1F2"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDA4AF" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <rect x="58" y="92" width="124" height="68" rx="28" fill="#FB7185" stroke="#BE123C" stroke-width="3.5"/><path d="M 78 116 Q 120 104 162 116 M 78 138 Q 120 128 162 138" fill="none" stroke="#FFE4E6" stroke-width="4" stroke-linecap="round"/>
+</svg>

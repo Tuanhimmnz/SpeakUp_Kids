@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Anh đào">
+  <title>Anh đào</title>
+  <rect width="240" height="240" rx="36" fill="#FFF1F2"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDA4AF" stroke-width="2" opacity="0.78"/>
+  <path d="M 88 136 Q 100 82 128 56" fill="none" stroke="#15803D" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 152 142 Q 144 88 128 56" fill="none" stroke="#15803D" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 128 56 Q 162 46 174 72 Q 144 80 128 56 Z" fill="#22C55E" stroke="#15803D" stroke-width="2.5"/>
+  <circle cx="86" cy="154" r="30" fill="#E11D48" stroke="#881337" stroke-width="3.5"/>
+  <circle cx="152" cy="160" r="30" fill="#BE123C" stroke="#881337" stroke-width="3.5"/>
+  <circle cx="76" cy="142" r="7" fill="#FDA4AF" opacity="0.8"/>
+  <circle cx="142" cy="148" r="7" fill="#FDA4AF" opacity="0.8"/>
+</svg>

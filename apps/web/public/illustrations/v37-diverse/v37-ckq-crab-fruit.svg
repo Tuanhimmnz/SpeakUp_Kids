@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cua đồng và quả quýt chín">
+  <title>Cua đồng và quả quýt chín</title>
+  <rect width="240" height="240" rx="36" fill="#FFF7ED"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FB923C" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="68" ry="11" fill="#94A3B8" opacity="0.2"/>
+  <ellipse cx="88" cy="142" rx="30" ry="22" fill="#EA580C" stroke="#9A3412" stroke-width="3"/><circle cx="78" cy="118" r="4" fill="#0F172A"/><circle cx="98" cy="118" r="4" fill="#0F172A"/><path d="M 56 128 C 42 114 44 98 58 104 C 54 112 58 118 64 122" fill="#F97316" stroke="#9A3412" stroke-width="2.5"/><path d="M 120 128 C 134 114 132 98 118 104 C 122 112 118 118 112 122" fill="#F97316" stroke="#9A3412" stroke-width="2.5"/><path d="M 58 148 L 44 162 M 62 156 L 50 172 M 118 148 L 132 162 M 114 156 L 126 172" stroke="#9A3412" stroke-width="3" stroke-linecap="round"/><circle cx="170" cy="134" r="28" fill="#FB923C" stroke="#C2410C" stroke-width="3"/><path d="M 170 104 C 176 92 192 92 188 104 C 182 108 174 106 170 104 Z" fill="#22C55E" stroke="#15803D" stroke-width="2"/>
+</svg>

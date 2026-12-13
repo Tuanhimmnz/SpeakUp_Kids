@@ -1,0 +1,178 @@
+'use client';
+
+import React from 'react';
+import type { CurriculumStageType, ExerciseSnapshot } from '@speakup/contracts';
+import { PracticePlanPanel } from '../PracticePlanPanel';
+import { SpeechGamesHub } from '../components/speech-games';
+import { ParentGateModal, StickerAlbumSection } from '../components/ui-kit';
+import { AdventureMapView } from '../_ui/adventure-map-view';
+import { PopIcon } from '../_ui/icons';
+import type {
+  ChildExperienceTab,
+  GameLaunchContext,
+  HomeChild,
+} from './home-types';
+
+type HubPairFocus =
+  | 'ALL'
+  | 'l/n'
+  | 'tr/ch'
+  | 's/x'
+  | 'r/d/gi'
+  | 'ng/ngh'
+  | 'c/k/q'
+  | 'hỏi/ngã'
+  | undefined;
+
+export function ChildSecondaryTabs({
+  apiUrl,
+  token,
+  child,
+  childViewMode,
+  exercises,
+  exerciseId,
+  busy,
+  consentBusy,
+  playingModelAudio,
+  playingPreviewId,
+  gameLaunchContext,
+  unlockedStickerIds,
+  totalCompletedSessions,
+  parentGateOpen,
+  onChoosePlanExercise,
+  onPreviewSample,
+  onStartAdventureStation,
+  onLaunchStageGame,
+  onGrantGamesAssentNow,
+  onBackToOverview,
+  onGateVerified,
+  onGateCancel,
+}: {
+  readonly apiUrl: string;
+  readonly token: string;
+  readonly child: HomeChild | undefined;
+  readonly childViewMode: ChildExperienceTab;
+  readonly exercises: ExerciseSnapshot[];
+  readonly exerciseId: string;
+  readonly busy: boolean;
+  readonly consentBusy: boolean;
+  readonly playingModelAudio: boolean;
+  readonly playingPreviewId: string | null;
+  readonly gameLaunchContext: GameLaunchContext;
+  readonly unlockedStickerIds: string[];
+  readonly totalCompletedSessions: number;
+  readonly parentGateOpen: boolean;
+  readonly onChoosePlanExercise: (chosen: ExerciseSnapshot) => void;
+  readonly onPreviewSample: (item: ExerciseSnapshot) => void;
+  readonly onStartAdventureStation: (nextExId: string) => void;
+  readonly onLaunchStageGame: (stage: CurriculumStageType) => void;
+  readonly onGrantGamesAssentNow: () => void;
+  readonly onBackToOverview: () => void;
+  readonly onGateVerified: () => void;
+  readonly onGateCancel: () => void;
+}) {
+  const initialPairFocus: HubPairFocus =
+    (gameLaunchContext.pairFocus as HubPairFocus) ??
+    (child?.focusPhonemePairs?.includes('l/n')
+      ? 'l/n'
+      : (child?.focusPhonemePairs?.[0] as HubPairFocus));
+
+  return (
+    <>
+      {child?.consentActive && childViewMode === 'plan' && (
+        <section
+          className="panel child-plan-panel"
+          aria-label="Kế hoạch luyện nói hôm nay"
+          data-testid="child.plan.view"
+        >
+          <PracticePlanPanel
+            key={child.id}
+            token={token}
+            childId={child.id}
+            focusPhonemePairs={child.focusPhonemePairs}
+            disabled={busy}
+            childMode={true}
+            compact={true}
+            onChoose={onChoosePlanExercise}
+          />
+        </section>
+      )}
+
+      {child?.consentActive && childViewMode === 'adventure' && (
+        <AdventureMapView
+          exercises={exercises}
+          selectedExerciseId={exerciseId}
+          childCurrentStage={child.currentStage ?? null}
+          focusPhonemePairs={child.focusPhonemePairs}
+          apiUrl={apiUrl}
+          playingSampleId={playingModelAudio ? playingPreviewId : null}
+          onPreviewSample={onPreviewSample}
+          onStartStation={onStartAdventureStation}
+          onLaunchStageGame={onLaunchStageGame}
+        />
+      )}
+
+      {token && child?.consentActive && childViewMode === 'games' && (
+        <div id="games-section" data-testid="child.games.view">
+          {child.ageBand === '7-8' && !child.assentGrantedAt ? (
+            <section className="panel" role="status" data-testid="child.games.assent-required">
+              <h3>Cần sự đồng thuận của con trước khi mở Góc Trò Chơi</h3>
+              <p className="muted">
+                Với lứa tuổi 7–8, con được hỏi ý kiến riêng trước khi bắt đầu hoạt động giọng nói.
+                Con bấm nút bên dưới cùng ba mẹ để mở ngay Góc Trò Chơi nhé!
+              </p>
+              <div className="actions mt-12">
+                <button
+                  type="button"
+                  className="pop-btn pop-btn-primary pop-btn-lg"
+                  style={{ minHeight: 56 }}
+                  disabled={consentBusy}
+                  onClick={onGrantGamesAssentNow}
+                  data-testid="child.games.grant-assent-now"
+                >
+                  <PopIcon name="sparkles" size={18} />
+                  <span>Con sẵn sàng! Mở Góc Trò Chơi</span>
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={onBackToOverview}
+                  data-testid="child.games.goto-assent"
+                >
+                  Quay về xác nhận đồng thuận
+                </button>
+              </div>
+            </section>
+          ) : (
+            <SpeechGamesHub
+              key={`${child.id}:${gameLaunchContext.stage ?? ''}:${initialPairFocus ?? ''}:${(gameLaunchContext.exerciseIds ?? []).join(',')}`}
+              apiUrl={apiUrl}
+              token={token}
+              childId={child.id}
+              childNickname={child.nickname}
+              childAgeBand={child.ageBand}
+              initialStage={gameLaunchContext.stage ?? child.currentStage ?? undefined}
+              initialPairFocus={initialPairFocus}
+              initialExerciseIds={gameLaunchContext.exerciseIds}
+            />
+          )}
+        </div>
+      )}
+
+      {token && child?.consentActive && childViewMode === 'stickers' && (
+        <div className="child-stickers-view-wrap" data-testid="child.stickers.view">
+          <StickerAlbumSection
+            unlockedIds={unlockedStickerIds}
+            totalSessions={totalCompletedSessions}
+          />
+        </div>
+      )}
+
+      <ParentGateModal
+        open={parentGateOpen}
+        onVerified={onGateVerified}
+        onCancel={onGateCancel}
+      />
+    </>
+  );
+}

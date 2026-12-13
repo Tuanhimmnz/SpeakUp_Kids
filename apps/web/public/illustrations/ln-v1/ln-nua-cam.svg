@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Nửa quả cam">
+  <title>Nửa quả cam</title>
+  <rect width="240" height="240" rx="36" fill="#FFF7ED"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDBA74" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <path d="M 56 124 A 64 64 0 0 0 184 124 Z" fill="#F97316" stroke="#C2410C" stroke-width="4"/><path d="M 66 124 A 54 54 0 0 0 174 124 Z" fill="#FED7AA"/><path d="M 74 128 A 46 46 0 0 0 166 128 Z" fill="#FB923C"/><path d="M 120 126 L 120 172 M 120 126 L 86 158 M 120 126 L 154 158" stroke="#FFF7ED" stroke-width="3"/>
+</svg>

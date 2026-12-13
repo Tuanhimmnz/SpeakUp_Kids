@@ -1,0 +1,229 @@
+import {
+  PHONEME_GROUP_MASTERY_META,
+  computePhonemeMasteryTier,
+  type ChildResponse,
+  type DailyMasteryLevelType,
+  type DailyPathResponseType,
+  type EthnicMinorityBreakdownType,
+  type LearnerProfileType,
+  type PhonemeMasteryTierType,
+  type ProgressReportResponse,
+} from '@speakup/contracts';
+import type { z } from 'zod';
+
+export type GuardianChildProfile = z.infer<typeof ChildResponse>;
+export type GuardianProgressReport = z.infer<typeof ProgressReportResponse>;
+
+export type CanonicalGuardianMasteryKey = 'UNEXPLORED' | 'GROWING' | 'NEEDS_REVIEW' | 'STEADY';
+
+export const GUARDIAN_MASTERY_LABELS: Readonly<Record<CanonicalGuardianMasteryKey, string>> = {
+  UNEXPLORED: 'Chưa luyện',
+  GROWING: 'Đang luyện',
+  NEEDS_REVIEW: 'Cần ôn',
+  STEADY: 'Đã vững',
+};
+
+export const GUARDIAN_MASTERY_LEGEND_ORDER: readonly CanonicalGuardianMasteryKey[] = [
+  'UNEXPLORED',
+  'GROWING',
+  'NEEDS_REVIEW',
+  'STEADY',
+] as const;
+
+export const LEARNER_PROFILE_OPTIONS: ReadonlyArray<{
+  readonly value: LearnerProfileType;
+  readonly shortLabel: string;
+  readonly description: string;
+}> = [
+  {
+    value: 'NORTH_STANDARD',
+    shortLabel: 'Trẻ miền Bắc phổ thông',
+    description: 'Trẻ miền Bắc phổ thông (ưu tiên sửa ngọng L/N, S/X, TR/CH)',
+  },
+  {
+    value: 'ETHNIC_MINORITY',
+    shortLabel: 'Trẻ dân tộc thiểu số tăng cường tiếng Việt',
+    description:
+      'Trẻ dân tộc thiểu số tăng cường tiếng Việt giọng Bắc (ưu tiên Thanh điệu & Âm cuối)',
+  },
+] as const;
+
+export const DAILY_GOAL_MINUTE_OPTIONS = [5, 10, 15] as const;
+
+export const GUARDIAN_HOME_ETHICS_NOTE =
+  'Bảng theo dõi giáo dục tại nhà giúp bố mẹ đồng hành cùng con, không chấm điểm phần trăm và không thay thế đánh giá chuyên môn.';
+
+export function normalizeMasteryKey(
+  raw: DailyMasteryLevelType | PhonemeMasteryTierType | string | null | undefined,
+): CanonicalGuardianMasteryKey {
+  if (raw === 'STEADY') return 'STEADY';
+  if (raw === 'GROWING') return 'GROWING';
+  if (raw === 'NEEDS_REVIEW' || raw === 'NEEDS_PRACTICE') return 'NEEDS_REVIEW';
+  return 'UNEXPLORED';
+}
+
+export function formatGuardianMasteryLabel(
+  raw: DailyMasteryLevelType | PhonemeMasteryTierType | string | null | undefined,
+): string {
+  return GUARDIAN_MASTERY_LABELS[normalizeMasteryKey(raw)];
+}
+
+export interface SevenDayPracticeBar {
+  readonly date: string;
+  readonly shortLabel: string;
+  readonly minutes: number;
+  readonly attempts: number;
+}
+
+function formatShortViDay(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return isoDate;
+  return `${match[3]}/${match[2]}`;
+}
+
+export function buildSevenDayPracticeBars(params: {
+  reportDaily: GuardianProgressReport['daily'] | undefined;
+  anchorDayIso?: string;
+  todayMinutes?: number;
+}): SevenDayPracticeBar[] {
+  const anchorRaw =
+    params.anchorDayIso && /^\d{4}-\d{2}-\d{2}$/.test(params.anchorDayIso)
+      ? params.anchorDayIso
+      : '2026-10-29';
+  const [yStr, mStr, dStr] = anchorRaw.split('-');
+  const anchorUtc = Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr));
+
+  const byDate = new Map<string, { observedAttempts: number; matchedObservations: number }>();
+  for (const row of params.reportDaily ?? []) {
+    byDate.set(row.date, {
+      observedAttempts: row.observedAttempts,
+      matchedObservations: row.matchedObservations,
+    });
+  }
+
+  const bars: SevenDayPracticeBar[] = [];
+  for (let offset = -6; offset <= 0; offset += 1) {
+    const dt = new Date(anchorUtc + offset * 86400000);
+    const yyyy = String(dt.getUTCFullYear());
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getUTCDate()).padStart(2, '0');
+    const iso = `${yyyy}-${mm}-${dd}`;
+    const entry = byDate.get(iso);
+    const attempts = entry?.observedAttempts ?? 0;
+    const estimatedMinutes = attempts > 0 ? Math.max(1, Math.round(attempts * 1.5)) : 0;
+    const minutes =
+      offset === 0 && typeof params.todayMinutes === 'number'
+        ? Math.max(params.todayMinutes, estimatedMinutes)
+        : estimatedMinutes;
+    bars.push({
+      date: iso,
+      shortLabel: formatShortViDay(iso),
+      minutes,
+      attempts,
+    });
+  }
+  return bars;
+}
+
+export interface PhonemeMasteryRowView {
+  readonly group: string;
+  readonly labelVi: string;
+  readonly masteryKey: CanonicalGuardianMasteryKey;
+  readonly masteryLabel: string;
+  readonly evaluatedTurns: number;
+  readonly matchedTurns: number;
+  readonly homeTipVi: string;
+}
+
+export function buildPhonemeMasteryRows(
+  dailyPath: DailyPathResponseType | null,
+  report: GuardianProgressReport | null,
+): PhonemeMasteryRowView[] {
+  const reportMap = new Map(
+    (report?.phonemeGroupMastery ?? []).map(item => [item.group, item]),
+  );
+  const unitMap = new Map<string, DailyMasteryLevelType>();
+  for (const unit of dailyPath?.units ?? []) {
+    const pg = unit.pairGroup.trim().toLowerCase();
+    if (!unitMap.has(pg)) {
+      unitMap.set(pg, unit.masteryLevel);
+    }
+  }
+
+  return PHONEME_GROUP_MASTERY_META.map(meta => {
+    const fromReport = reportMap.get(meta.group);
+    if (fromReport) {
+      const tier =
+        fromReport.masteryTier ??
+        computePhonemeMasteryTier(fromReport.evaluatedTurns, fromReport.matchedTurns);
+      const key = normalizeMasteryKey(tier);
+      return {
+        group: meta.group,
+        labelVi: fromReport.labelVi || meta.labelVi,
+        masteryKey: key,
+        masteryLabel: GUARDIAN_MASTERY_LABELS[key],
+        evaluatedTurns: fromReport.evaluatedTurns,
+        matchedTurns: fromReport.matchedTurns,
+        homeTipVi: fromReport.homeTipVi || meta.homeTipVi,
+      };
+    }
+
+    const fallbackLevel =
+      unitMap.get(meta.group) ??
+      (meta.group === 'hỏi/ngã' ? unitMap.get('tone') : undefined) ??
+      (['n/ng', 't/c', 'm/p'].includes(meta.group) ? unitMap.get('final_coda') : undefined) ??
+      'UNEXPLORED';
+    const key = normalizeMasteryKey(fallbackLevel);
+    return {
+      group: meta.group,
+      labelVi: meta.labelVi,
+      masteryKey: key,
+      masteryLabel: GUARDIAN_MASTERY_LABELS[key],
+      evaluatedTurns: 0,
+      matchedTurns: 0,
+      homeTipVi: meta.homeTipVi,
+    };
+  });
+}
+
+export function deriveEthnicMinoritySplit(
+  dailyPath: DailyPathResponseType | null,
+  report: GuardianProgressReport | null,
+): EthnicMinorityBreakdownType {
+  const direct = dailyPath?.ethnicMinorityBreakdown ?? report?.ethnicMinorityBreakdown;
+  if (direct) {
+    return direct;
+  }
+  const rows = buildPhonemeMasteryRows(dailyPath, report);
+  const toneRow = rows.find(r => r.group === 'hỏi/ngã');
+  const codaRows = rows.filter(r => r.group === 'n/ng' || r.group === 't/c' || r.group === 'm/p');
+  const codaEval = codaRows.reduce((sum, r) => sum + r.evaluatedTurns, 0);
+  const codaMatched = codaRows.reduce((sum, r) => sum + r.matchedTurns, 0);
+  const codaTier = normalizeMasteryKey(computePhonemeMasteryTier(codaEval, codaMatched));
+
+  return {
+    toneMastery: toneRow ? toneRow.masteryKey : 'UNEXPLORED',
+    finalConsonantMastery: codaRows.some(r => r.masteryKey !== 'UNEXPLORED')
+      ? (codaRows.find(r => r.masteryKey !== 'UNEXPLORED')?.masteryKey ?? codaTier)
+      : codaTier,
+    toneSteadyCount: toneRow && toneRow.masteryKey === 'STEADY' ? 1 : 0,
+    finalConsonantSteadyCount: codaRows.filter(r => r.masteryKey === 'STEADY').length,
+    toneEvaluatedCount: toneRow?.evaluatedTurns ?? 0,
+    finalConsonantEvaluatedCount: codaEval,
+  };
+}
+
+export type UnclearAttemptItem = GuardianProgressReport['history'][number];
+
+export function extractUnclearReviewItems(
+  report: GuardianProgressReport | null,
+  resolvedIds: ReadonlySet<string> = new Set(),
+): UnclearAttemptItem[] {
+  if (!report) return [];
+  return report.history.filter(item => {
+    if (resolvedIds.has(item.attemptId)) return false;
+    if (item.jobStatus !== 'COMPLETED') return false;
+    const effective = item.effectiveDecision ?? item.automaticFeedback;
+    return effective === 'NEEDS_REVIEW';
+  });
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Khoai lang">
+  <title>Khoai lang</title>
+  <rect width="240" height="240" rx="36" fill="#FFF6EC"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F7D8B5" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F8E0C2" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#D4A876" opacity="0.32"/>
+  <path d="M 74 114 C 70 86 104 72 136 80 C 168 88 180 118 168 148 C 156 176 114 182 88 166 C 68 154 76 134 74 114 Z" fill="#D9A05B" stroke="#854D0E" stroke-width="3"/>
+  <circle cx="104" cy="112" r="3" fill="#78350F"/>
+  <circle cx="142" cy="122" r="3" fill="#78350F"/>
+  <circle cx="118" cy="148" r="3" fill="#78350F"/>
+</svg>

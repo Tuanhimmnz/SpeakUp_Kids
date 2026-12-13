@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Ngọn núi">
+  <title>Ngọn núi</title>
+  <rect width="240" height="240" rx="36" fill="#EEFAF8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#B2E2DC" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#BAE6DF" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#6EB8AD" opacity="0.32"/>
+  <polygon points="32,178 96,74 160,178" fill="#64748B" stroke="#334155" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="96,74 77,105 90,100 98,108 113,102" fill="#FFFFFF"/>
+  <polygon points="94,178 154,86 212,178" fill="#475569" stroke="#1E293B" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="154,86 138,112 150,108 160,115 170,110" fill="#FFFFFF"/>
+</svg>

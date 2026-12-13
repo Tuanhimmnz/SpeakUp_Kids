@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Giọt mưa trong veo đậu trên tàu lá xanh">
+  <title>Giọt mưa trong veo đậu trên tàu lá xanh</title>
+  <rect width="240" height="240" rx="36" fill="#ECFEFF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#22D3EE" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <path d="M 44 166 C 64 96 126 58 196 64 C 184 132 132 178 44 166 Z" fill="#22C55E" stroke="#15803D" stroke-width="3.5"/><path d="M 48 164 Q 122 114 190 68" fill="none" stroke="#BBF7D0" stroke-width="3.5" stroke-linecap="round"/><path d="M 122 76 C 138 98 142 114 132 124 C 125 130 119 130 112 124 C 102 114 106 98 122 76 Z" fill="#BAE6FD" stroke="#0284C7" stroke-width="3"/><circle cx="118" cy="108" r="4" fill="#FFFFFF"/><line x1="78" y1="44" x2="70" y2="62" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/><line x1="158" y1="38" x2="150" y2="56" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

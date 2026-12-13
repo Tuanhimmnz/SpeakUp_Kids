@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Chúc mừng năm mới">
+  <title>Chúc mừng năm mới</title>
+  <rect width="240" height="240" rx="36" fill="#FFF7ED"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDBA74" stroke-width="2" opacity="0.78"/>
+  <circle cx="120" cy="120" r="74" fill="#FEE2E2" opacity="0.7"/>
+  <rect x="54" y="54" width="28" height="68" rx="8" fill="#EF4444" stroke="#B91C1C" stroke-width="2.5"/>
+  <rect x="60" y="46" width="16" height="10" rx="3" fill="#FBBF24"/>
+  <line x1="68" y1="32" x2="68" y2="46" stroke="#B91C1C" stroke-width="3"/>
+  <line x1="62" y1="122" x2="62" y2="144" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+  <line x1="68" y1="122" x2="68" y2="148" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+  <line x1="74" y1="122" x2="74" y2="144" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 96 176 Q 134 142 184 86" fill="none" stroke="#78350F" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 136 134 Q 164 136 184 122" fill="none" stroke="#78350F" stroke-width="4.5" stroke-linecap="round"/>
+  <g transform="translate(154 102)">
+    <circle cx="0" cy="-14" r="9" fill="#FACC15"/><circle cx="13" cy="-4" r="9" fill="#FACC15"/>
+    <circle cx="8" cy="11" r="9" fill="#FACC15"/><circle cx="-8" cy="11" r="9" fill="#FACC15"/>
+    <circle cx="-13" cy="-4" r="9" fill="#FACC15"/><circle cx="0" cy="0" r="6" fill="#EA580C"/>
+  </g>
+  <g transform="translate(118 148) scale(0.82)">
+    <circle cx="0" cy="-14" r="9" fill="#FDE047"/><circle cx="13" cy="-4" r="9" fill="#FDE047"/>
+    <circle cx="8" cy="11" r="9" fill="#FDE047"/><circle cx="-8" cy="11" r="9" fill="#FDE047"/>
+    <circle cx="-13" cy="-4" r="9" fill="#FDE047"/><circle cx="0" cy="0" r="6" fill="#EA580C"/>
+  </g>
+  <circle cx="178" cy="62" r="5" fill="#F59E0B"/><circle cx="108" cy="64" r="4" fill="#EF4444"/>
+</svg>

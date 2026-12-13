@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Màu xanh lá cây">
+  <title>Màu xanh lá cây</title>
+  <rect width="240" height="240" rx="36" fill="#ECFDF5"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#6EE7B7" stroke-width="2" opacity="0.78"/>
+  <circle cx="120" cy="120" r="64" fill="#22C55E" stroke="#15803D" stroke-width="4"/>
+  <path d="M 120 156 Q 120 104 152 86 Q 152 132 120 156 Z" fill="#BBF7D0"/>
+  <path d="M 120 156 Q 120 112 90 96 Q 90 136 120 156 Z" fill="#DCFCE7"/>
+  <line x1="120" y1="150" x2="120" y2="168" stroke="#14532D" stroke-width="5" stroke-linecap="round"/>
+</svg>

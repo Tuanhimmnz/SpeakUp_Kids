@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Kính thiên văn nhỏ ngắm bầu trời trăng sao lung linh">
+  <title>Kính thiên văn nhỏ ngắm bầu trời trăng sao lung linh</title>
+  <defs>
+    <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#312E81"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" rx="32" fill="url(#nightSky)"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#818CF8" stroke-width="2.5" opacity="0.65"/>
+  <path d="M 12 192 Q 96 168 184 186 T 308 182 L 308 232 L 12 232 Z" fill="#1E293B"/>
+  <path d="M 244 42 A 26 26 0 1 0 272 82 A 21 21 0 1 1 244 42 Z" fill="#FDE047"/>
+  <polygon points="82,46 86,56 97,57 88,64 91,75 82,69 73,75 76,64 67,57 78,56" fill="#FACC15"/>
+  <polygon points="172,38 175,45 183,46 177,51 179,59 172,54 165,59 167,51 161,46 169,45" fill="#FEF08A"/>
+  <circle cx="128" cy="64" r="3" fill="#BAE6FD"/>
+  <circle cx="206" cy="76" r="3.5" fill="#FDE68A"/>
+  <circle cx="52" cy="96" r="2.8" fill="#E0E7FF"/>
+  <line x1="138" y1="134" x2="106" y2="206" stroke="#94A3B8" stroke-width="6" stroke-linecap="round"/>
+  <line x1="138" y1="134" x2="138" y2="210" stroke="#CBD5E1" stroke-width="6" stroke-linecap="round"/>
+  <line x1="138" y1="134" x2="170" y2="206" stroke="#94A3B8" stroke-width="6" stroke-linecap="round"/>
+  <g transform="rotate(-24 146 122)">
+    <rect x="88" y="110" width="96" height="24" rx="8" fill="#38BDF8" stroke="#0284C7" stroke-width="3"/>
+    <rect x="176" y="106" width="26" height="32" rx="6" fill="#F59E0B" stroke="#B45309" stroke-width="3"/>
+    <rect x="70" y="115" width="22" height="14" rx="4" fill="#FDE047" stroke="#CA8A04" stroke-width="2.5"/>
+  </g>
+  <circle cx="138" cy="134" r="9" fill="#F97316" stroke="#9A3412" stroke-width="2.5"/>
+</svg>

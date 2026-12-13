@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Con suối">
+  <title>Con suối</title>
+  <rect width="240" height="240" rx="36" fill="#EAF8FD"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#ADE0F4" stroke-width="2" opacity="0.75"/>
+  <path d="M 16 172 Q 68 160 120 172 T 224 172 L 224 206 Q 224 224 206 224 L 34 224 Q 16 224 16 206 Z" fill="#9AD9F3" opacity="0.55"/>
+  <path d="M 38 190 Q 78 182 118 190 T 198 190" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <rect x="30" y="88" width="180" height="104" rx="18" fill="#86EFAC"/>
+  <path d="M 108 88 C 148 112 72 142 132 192 L 176 192 C 118 142 184 112 138 88 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="3"/>
+</svg>

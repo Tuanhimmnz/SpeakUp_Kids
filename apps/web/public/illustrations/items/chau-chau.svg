@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Châu chấu">
+  <title>Châu chấu</title>
+  <rect width="240" height="240" rx="36" fill="#EEFAF8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#B2E2DC" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#BAE6DF" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#6EB8AD" opacity="0.32"/>
+  <circle cx="120" cy="132" r="46" fill="#EF4444" stroke="#7F1D1D" stroke-width="3"/>
+  <path d="M 120 86 L 120 178" stroke="#1E293B" stroke-width="4"/>
+  <path d="M 90 96 Q 120 68 150 96 Z" fill="#1E293B"/>
+  <circle cx="98" cy="122" r="7" fill="#1E293B"/>
+  <circle cx="142" cy="122" r="7" fill="#1E293B"/>
+  <circle cx="102" cy="150" r="6" fill="#1E293B"/>
+  <circle cx="138" cy="150" r="6" fill="#1E293B"/>
+  <path d="M 108 76 Q 96 58 86 62 M 132 76 Q 144 58 154 62" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+</svg>

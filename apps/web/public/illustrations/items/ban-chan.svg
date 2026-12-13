@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bàn chân">
+  <title>Bàn chân</title>
+  <rect width="240" height="240" rx="36" fill="#F7F4FE"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#D7CCF8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#E1D8FA" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#9E8FD1" opacity="0.32"/>
+  <path d="M 102 84 C 84 92 84 134 94 162 C 102 182 132 184 142 164 C 150 144 146 96 126 84 Z" fill="#FDBA74" stroke="#9A3412" stroke-width="3"/>
+  <circle cx="92" cy="74" r="9" fill="#FDBA74" stroke="#9A3412" stroke-width="2.5"/>
+  <circle cx="108" cy="68" r="7.5" fill="#FDBA74" stroke="#9A3412" stroke-width="2.5"/>
+  <circle cx="122" cy="70" r="6.5" fill="#FDBA74" stroke="#9A3412" stroke-width="2.5"/>
+  <circle cx="135" cy="75" r="5.5" fill="#FDBA74" stroke="#9A3412" stroke-width="2.5"/>
+  <circle cx="146" cy="83" r="4.8" fill="#FDBA74" stroke="#9A3412" stroke-width="2.5"/>
+</svg>

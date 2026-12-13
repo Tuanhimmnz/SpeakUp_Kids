@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bánh chưng xanh vuông vắn ngày Tết">
+  <title>Bánh chưng xanh vuông vắn ngày Tết</title>
+  <rect width="240" height="240" rx="36" fill="#ECFDF5"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#10B981" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <rect x="64" y="68" width="112" height="112" rx="16" fill="#16A34A" stroke="#14532D" stroke-width="4"/><line x1="64" y1="104" x2="176" y2="104" stroke="#FEF08A" stroke-width="4"/><line x1="64" y1="144" x2="176" y2="144" stroke="#FEF08A" stroke-width="4"/><line x1="100" y1="68" x2="100" y2="180" stroke="#FEF08A" stroke-width="4"/><line x1="140" y1="68" x2="140" y2="180" stroke="#FEF08A" stroke-width="4"/><circle cx="182" cy="58" r="10" fill="#F472B6"/><circle cx="56" cy="60" r="9" fill="#FACC15"/>
+</svg>

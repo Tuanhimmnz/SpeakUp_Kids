@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Quả trứng">
+  <title>Quả trứng</title>
+  <rect width="240" height="240" rx="36" fill="#FFF3F3"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F6C8C8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F8D4D4" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#D18E8E" opacity="0.32"/>
+  <path d="M 120 68 C 88 68 74 114 78 148 C 82 176 100 186 120 186 C 140 186 158 176 162 148 C 166 114 152 68 120 68 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="3"/>
+  <circle cx="120" cy="136" r="22" fill="#F59E0B"/>
+  <circle cx="113" cy="129" r="5" fill="#FEF9C3"/>
+</svg>

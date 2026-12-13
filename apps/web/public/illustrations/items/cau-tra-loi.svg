@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Câu trả lời">
+  <title>Câu trả lời</title>
+  <rect width="240" height="240" rx="36" fill="#F0FDF4"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#86EFAC" stroke-width="2" opacity="0.78"/>
+  <rect x="40" y="48" width="160" height="122" rx="30" fill="#FFFFFF" stroke="#22C55E" stroke-width="5"/>
+  <polygon points="88,170 116,170 76,200" fill="#FFFFFF" stroke="#22C55E" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="84" y="164" width="36" height="10" fill="#FFFFFF"/>
+  <circle cx="120" cy="100" r="26" fill="#FDE047" stroke="#F59E0B" stroke-width="3"/>
+  <rect x="110" y="124" width="20" height="12" rx="4" fill="#94A3B8"/>
+  <path d="M 112 102 L 118 108 L 130 94" fill="none" stroke="#15803D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="120" y1="62" x2="120" y2="54" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="84" y1="82" x2="76" y2="76" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="156" y1="82" x2="164" y2="76" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

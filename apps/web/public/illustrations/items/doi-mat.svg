@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Đôi mắt">
+  <title>Đôi mắt</title>
+  <rect width="240" height="240" rx="36" fill="#FDF4F8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F1C8DA" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F4D5E3" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#C98FAD" opacity="0.32"/>
+  <path d="M 52 94 Q 84 76 112 92 M 128 92 Q 156 76 188 94" fill="none" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="82" cy="122" rx="32" ry="22" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+  <ellipse cx="158" cy="122" rx="32" ry="22" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+  <circle cx="82" cy="122" r="13" fill="#2563EB"/><circle cx="82" cy="122" r="7" fill="#0F172A"/><circle cx="78" cy="118" r="3" fill="#FFFFFF"/>
+  <circle cx="158" cy="122" r="13" fill="#2563EB"/><circle cx="158" cy="122" r="7" fill="#0F172A"/><circle cx="154" cy="118" r="3" fill="#FFFFFF"/>
+</svg>

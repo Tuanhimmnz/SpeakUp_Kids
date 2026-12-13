@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Nắng sớm bừng lên trên đồi">
+  <title>Nắng sớm bừng lên trên đồi</title>
+  <rect width="240" height="240" rx="36" fill="#FEFCE8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FACC15" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="68" ry="11" fill="#94A3B8" opacity="0.2"/>
+  <circle cx="120" cy="96" r="34" fill="#FACC15" stroke="#EAB308" stroke-width="3"/><path d="M 120 44 L 120 54 M 72 72 L 80 78 M 168 72 L 160 78 M 62 102 L 74 102 M 178 102 L 166 102" stroke="#F59E0B" stroke-width="4" stroke-linecap="round"/><path d="M 28 182 Q 86 124 142 162 Q 178 134 212 182 Z" fill="#34D399" stroke="#059669" stroke-width="3.5"/>
+</svg>

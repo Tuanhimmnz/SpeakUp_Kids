@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Quả mít">
+  <title>Quả mít</title>
+  <rect width="240" height="240" rx="36" fill="#FEFBEA"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F3E3A2" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F5E8B2" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#CBB65E" opacity="0.32"/>
+  <path d="M 120 82 L 104 52 L 120 64 L 136 52 Z" fill="#16A34A"/>
+  <ellipse cx="120" cy="132" rx="44" ry="50" fill="#FBBF24" stroke="#B45309" stroke-width="3"/>
+  <path d="M 90 104 L 150 160 M 84 128 L 134 176 M 106 88 L 156 136 M 150 104 L 90 160 M 156 128 L 106 176" stroke="#D97706" stroke-width="2.5"/>
+</svg>

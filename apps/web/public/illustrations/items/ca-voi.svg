@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cá voi">
+  <title>Cá voi</title>
+  <rect width="240" height="240" rx="36" fill="#ECFAF9"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#AEE5DF" stroke-width="2" opacity="0.75"/>
+  <path d="M 16 172 Q 68 160 120 172 T 224 172 L 224 206 Q 224 224 206 224 L 34 224 Q 16 224 16 206 Z" fill="#9BE0D9" opacity="0.55"/>
+  <path d="M 38 190 Q 78 182 118 190 T 198 190" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <path d="M 106 78 Q 98 54 82 58 M 106 78 Q 114 54 130 58" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 52 134 Q 56 84 116 84 Q 162 84 178 126 L 204 110 L 196 136 L 206 154 L 176 144 Q 140 162 82 158 Q 52 156 52 134 Z" fill="#3B82F6" stroke="#1D4ED8" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 58 140 Q 98 156 156 144" fill="none" stroke="#DBEAFE" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="82" cy="118" r="5.5" fill="#0F172A"/>
+  <circle cx="80" cy="116" r="2" fill="#FFFFFF"/>
+</svg>

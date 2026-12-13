@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Biển xanh">
+  <title>Biển xanh</title>
+  <rect width="240" height="240" rx="36" fill="#EAF8FD"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#ADE0F4" stroke-width="2" opacity="0.75"/>
+  <path d="M 16 172 Q 68 160 120 172 T 224 172 L 224 206 Q 224 224 206 224 L 34 224 Q 16 224 16 206 Z" fill="#9AD9F3" opacity="0.55"/>
+  <path d="M 38 190 Q 78 182 118 190 T 198 190" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <circle cx="172" cy="72" r="22" fill="#FDE047" stroke="#F59E0B" stroke-width="2.5"/>
+  <path d="M 24 132 Q 72 118 120 132 T 216 132 L 216 172 L 24 172 Z" fill="#0EA5E9"/>
+  <path d="M 24 162 Q 120 148 216 168 L 216 204 L 24 204 Z" fill="#FDE68A"/>
+  <line x1="82" y1="176" x2="96" y2="118" stroke="#78350F" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 58 120 Q 96 86 130 124 Z" fill="#EF4444" stroke="#991B1B" stroke-width="2.5"/>
+</svg>

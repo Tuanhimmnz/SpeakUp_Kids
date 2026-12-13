@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Đi bộ">
+  <title>Đi bộ</title>
+  <rect width="240" height="240" rx="36" fill="#F0FDF4"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#86EFAC" stroke-width="2" opacity="0.78"/>
+  <path d="M 20 176 Q 120 162 220 176 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#BBF7D0"/>
+  <path d="M 48 144 L 84 144 L 96 158 L 122 162 Q 130 174 116 176 L 48 176 Z" fill="#3B82F6" stroke="#1D4ED8" stroke-width="3"/>
+  <rect x="48" y="168" width="76" height="8" rx="4" fill="#FFFFFF"/>
+  <g transform="translate(82 -24) rotate(-14 80 160)">
+    <path d="M 48 144 L 84 144 L 96 158 L 122 162 Q 130 174 116 176 L 48 176 Z" fill="#F97316" stroke="#C2410C" stroke-width="3"/>
+    <rect x="48" y="168" width="76" height="8" rx="4" fill="#FFFFFF"/>
+  </g>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Con chó">
+  <title>Con chó</title>
+  <rect width="240" height="240" rx="36" fill="#F1FBF4"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#BBE8C8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#BDE8C6" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#7BC490" opacity="0.32"/>
+  <path d="M 164 154 Q 196 140 192 112" fill="none" stroke="#C48452" stroke-width="13" stroke-linecap="round"/>
+  <ellipse cx="122" cy="160" rx="45" ry="34" fill="#C48452"/>
+  <ellipse cx="74" cy="108" rx="16" ry="32" transform="rotate(14 74 108)" fill="#8C532B"/>
+  <ellipse cx="166" cy="108" rx="16" ry="32" transform="rotate(-14 166 108)" fill="#8C532B"/>
+  <circle cx="120" cy="104" r="44" fill="#C48452" stroke="#7A4824" stroke-width="3"/>
+  <ellipse cx="120" cy="118" rx="24" ry="18" fill="#FFF3E0"/>
+  <circle cx="103" cy="96" r="6.5" fill="#1E293B"/>
+  <circle cx="137" cy="96" r="6.5" fill="#1E293B"/>
+  <circle cx="101" cy="94" r="2.3" fill="#FFFFFF"/>
+  <circle cx="135" cy="94" r="2.3" fill="#FFFFFF"/>
+  <ellipse cx="120" cy="112" rx="9" ry="6.5" fill="#292524"/>
+  <path d="M 108 124 Q 120 134 132 124" fill="none" stroke="#5C3A21" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 115 129 Q 120 142 125 129" fill="#F4728C"/>
+  <rect x="92" y="139" width="56" height="10" rx="5" fill="#EF4444"/>
+  <circle cx="120" cy="151" r="6" fill="#FBBF24"/>
+</svg>

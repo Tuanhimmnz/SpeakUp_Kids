@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Quả bưởi">
+  <title>Quả bưởi</title>
+  <rect width="240" height="240" rx="36" fill="#FFF6EC"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F7D8B5" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F8E0C2" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#D4A876" opacity="0.32"/>
+  <path d="M 124 68 Q 148 52 158 70 Q 138 82 124 68 Z" fill="#22C55E" stroke="#15803D" stroke-width="2.5"/>
+  <circle cx="120" cy="128" r="52" fill="#FB923C" stroke="#C2410C" stroke-width="3"/>
+  <circle cx="120" cy="76" r="5" fill="#15803D"/>
+  <circle cx="96" cy="112" r="3" fill="#FDBA74"/><circle cx="106" cy="128" r="3" fill="#FDBA74"/><circle cx="92" cy="138" r="3" fill="#FDBA74"/>
+</svg>

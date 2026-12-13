@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Làng quê mái ngói">
+  <title>Làng quê mái ngói</title>
+  <rect width="240" height="240" rx="36" fill="#FEFCE8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDE047" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <rect x="56" y="124" width="60" height="52" rx="6" fill="#FEF08A" stroke="#B45309" stroke-width="3"/><path d="M 46 126 L 86 92 L 126 126 Z" fill="#EF4444" stroke="#991B1B" stroke-width="3"/><rect x="130" y="134" width="52" height="42" rx="6" fill="#FFEDD5" stroke="#B45309" stroke-width="2.5"/><path d="M 122 136 L 156 108 L 190 136 Z" fill="#F97316" stroke="#C2410C" stroke-width="2.5"/><circle cx="174" cy="70" r="16" fill="#FACC15"/>
+</svg>

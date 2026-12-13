@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Giỏ đầy nặng trĩu">
+  <title>Giỏ đầy nặng trĩu</title>
+  <rect width="240" height="240" rx="36" fill="#FEF2F2"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FCA5A5" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <path d="M 62 122 L 178 122 L 162 180 L 78 180 Z" fill="#D97706" stroke="#78350F" stroke-width="3.5"/><path d="M 80 122 A 40 40 0 0 1 160 122" fill="none" stroke="#78350F" stroke-width="4"/><circle cx="96" cy="112" r="16" fill="#EF4444"/><circle cx="124" cy="108" r="18" fill="#F97316"/><circle cx="148" cy="114" r="15" fill="#22C55E"/>
+</svg>

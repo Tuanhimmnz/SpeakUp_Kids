@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Chào hỏi và lễ phép">
+  <title>Chào hỏi và lễ phép</title>
+  <rect width="240" height="240" rx="36" fill="#FFF6EC"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F7D8B5" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F8E0C2" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#D4A876" opacity="0.32"/>
+  <path d="M 164 62 C 156 52 144 58 146 68 C 148 78 164 88 164 88 C 164 88 180 78 182 68 C 184 58 172 52 164 62 Z" fill="#FB7185"/>
+  <circle cx="116" cy="96" r="26" fill="#FED7AA" stroke="#9A3412" stroke-width="3"/>
+  <path d="M 90 92 Q 116 64 142 92 Z" fill="#451A03"/>
+  <path d="M 106 98 Q 110 92 114 98 M 120 98 Q 124 92 128 98" fill="none" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 108 108 Q 116 116 124 108" fill="none" stroke="#9A3412" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 84 176 L 92 126 Q 116 120 140 126 L 148 176 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="3"/>
+  <path d="M 94 144 L 116 134 L 138 144" fill="none" stroke="#FED7AA" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

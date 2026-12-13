@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Lắng nghe">
+  <title>Lắng nghe</title>
+  <rect width="240" height="240" rx="36" fill="#EFF6FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#93C5FD" stroke-width="2" opacity="0.78"/>
+  <path d="M 96 72 C 62 72 58 118 76 144 C 86 158 88 176 106 176 C 122 176 126 158 122 146" fill="#FED7AA" stroke="#C2410C" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 96 92 C 80 92 78 120 92 136" fill="none" stroke="#C2410C" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M 142 96 A 32 32 0 0 1 142 148" fill="none" stroke="#0EA5E9" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 162 80 A 54 54 0 0 1 162 164" fill="none" stroke="#3B82F6" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 182 64 A 76 76 0 0 1 182 180" fill="none" stroke="#6366F1" stroke-width="6" stroke-linecap="round"/>
+</svg>

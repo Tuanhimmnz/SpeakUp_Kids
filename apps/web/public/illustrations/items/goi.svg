@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cái gối">
+  <title>Cái gối</title>
+  <rect width="240" height="240" rx="36" fill="#F7F4FE"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#D7CCF8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#E1D8FA" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#9E8FD1" opacity="0.32"/>
+  <path d="M 58 92 Q 120 102 182 92 Q 172 128 182 164 Q 120 154 58 164 Q 68 128 58 92 Z" fill="#E0F2FE" stroke="#0284C7" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="98" cy="128" r="6" fill="#BAE6FD"/>
+  <circle cx="120" cy="128" r="6" fill="#BAE6FD"/>
+  <circle cx="142" cy="128" r="6" fill="#BAE6FD"/>
+</svg>

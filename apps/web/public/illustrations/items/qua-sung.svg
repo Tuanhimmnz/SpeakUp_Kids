@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Quả sung">
+  <title>Quả sung</title>
+  <rect width="240" height="240" rx="36" fill="#FAF5FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#D8B4FE" stroke-width="2" opacity="0.78"/>
+  <path d="M 120 56 Q 124 44 132 42" fill="none" stroke="#15803D" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 122 56 Q 156 48 166 72 Q 138 78 122 56 Z" fill="#22C55E" stroke="#15803D" stroke-width="2.5"/>
+  <path d="M 120 58 C 98 84 68 108 68 144 A 52 46 0 1 0 172 144 C 172 108 142 84 120 58 Z" fill="#9333EA" stroke="#581C87" stroke-width="3.5"/>
+  <circle cx="102" cy="134" r="14" fill="#C084FC" opacity="0.45"/>
+</svg>

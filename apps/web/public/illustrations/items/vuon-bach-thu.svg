@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Vườn bách thú">
+  <title>Vườn bách thú</title>
+  <rect width="240" height="240" rx="36" fill="#ECFDF5"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#86EFAC" stroke-width="2" opacity="0.78"/>
+  <path d="M 20 184 Q 120 170 220 184 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#86EFAC"/>
+  <rect x="52" y="96" width="16" height="92" rx="4" fill="#B45309"/>
+  <rect x="172" y="96" width="16" height="92" rx="4" fill="#B45309"/>
+  <path d="M 44 102 Q 120 48 196 102" fill="none" stroke="#16A34A" stroke-width="18" stroke-linecap="round"/>
+  <path d="M 122 184 L 132 112" stroke="#FBBF24" stroke-width="20" stroke-linecap="round"/>
+  <ellipse cx="140" cy="104" rx="18" ry="13" fill="#FBBF24" stroke="#B45309" stroke-width="2.5"/>
+  <circle cx="126" cy="138" r="5" fill="#B45309"/><circle cx="130" cy="160" r="6" fill="#B45309"/>
+  <circle cx="145" cy="102" r="3" fill="#1E293B"/>
+</svg>

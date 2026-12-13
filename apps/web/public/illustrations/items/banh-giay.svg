@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bánh giầy">
+  <title>Bánh giầy</title>
+  <rect width="240" height="240" rx="36" fill="#FEFBEA"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F3E3A2" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F5E8B2" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#CBB65E" opacity="0.32"/>
+  <ellipse cx="120" cy="162" rx="64" ry="16" fill="#FDBA74" stroke="#C2410C" stroke-width="2.5"/>
+  <path d="M 68 156 Q 68 96 120 88 Q 172 96 172 156 Z" fill="#FFFBEB" stroke="#D6D3D1" stroke-width="3"/>
+  <path d="M 120 88 L 108 108 M 120 88 L 120 110 M 120 88 L 132 108" stroke="#D6D3D1" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 102 72 Q 96 60 104 50 M 138 72 Q 132 60 140 50" fill="none" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+</svg>

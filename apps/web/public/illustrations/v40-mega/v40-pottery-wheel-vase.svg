@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Bàn xoay gốm và bình hoa đất nung làng nghề">
+  <title>Bàn xoay gốm và bình hoa đất nung làng nghề</title>
+  <rect width="320" height="240" rx="32" fill="#FFFBEB"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#F59E0B" stroke-width="2.5" opacity="0.8"/>
+  <ellipse cx="160" cy="202" rx="108" ry="14" fill="#FED7AA" opacity="0.65"/>
+  <ellipse cx="160" cy="186" rx="76" ry="16" fill="#94A3B8" stroke="#475569" stroke-width="3"/>
+  <rect x="148" y="168" width="24" height="18" fill="#64748B"/>
+  <ellipse cx="160" cy="168" rx="58" ry="12" fill="#CBD5E1" stroke="#475569" stroke-width="3"/>
+  <path d="M 134 74 L 186 74 C 180 92 204 114 198 142 C 194 158 180 166 160 166 C 140 166 126 158 122 142 C 116 114 140 92 134 74 Z" fill="#EA580C" stroke="#9A3412" stroke-width="3.5"/>
+  <ellipse cx="160" cy="74" rx="26" ry="7" fill="#FDBA74" stroke="#9A3412" stroke-width="3"/>
+  <path d="M 126 124 Q 160 136 194 124" fill="none" stroke="#FEF3C7" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M 124 140 Q 160 152 196 140" fill="none" stroke="#FDE047" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="72" cy="164" r="18" fill="#38BDF8" stroke="#0369A1" stroke-width="2.5"/>
+  <ellipse cx="72" cy="148" rx="12" ry="4" fill="#BAE6FD" stroke="#0369A1" stroke-width="2"/>
+  <circle cx="248" cy="158" r="22" fill="#FBBF24" stroke="#B45309" stroke-width="2.5"/>
+  <circle cx="248" cy="158" r="8" fill="#FEF3C7"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Guồng nước tre quay đều bên suối mát">
+  <title>Guồng nước tre quay đều bên suối mát</title>
+  <rect width="240" height="240" rx="36" fill="#EFF6FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#38BDF8" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <path d="M 24 164 Q 88 148 152 164 T 216 160 L 216 196 L 24 196 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="2.5"/><circle cx="120" cy="112" r="48" fill="none" stroke="#B45309" stroke-width="6"/><circle cx="120" cy="112" r="10" fill="#78350F"/><line x1="120" y1="64" x2="120" y2="160" stroke="#D97706" stroke-width="4"/><line x1="72" y1="112" x2="168" y2="112" stroke="#D97706" stroke-width="4"/><line x1="86" y1="78" x2="154" y2="146" stroke="#D97706" stroke-width="4"/><line x1="154" y1="78" x2="86" y2="146" stroke="#D97706" stroke-width="4"/>
+</svg>

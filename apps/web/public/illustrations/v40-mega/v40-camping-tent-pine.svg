@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Lều cắm trại ấm áp giữa rừng thông xanh">
+  <title>Lều cắm trại ấm áp giữa rừng thông xanh</title>
+  <rect width="320" height="240" rx="32" fill="#ECFDF5"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#10B981" stroke-width="2.5" opacity="0.8"/>
+  <path d="M 12 184 Q 112 164 208 182 T 308 180 L 308 232 L 12 232 Z" fill="#4ADE80"/>
+  <rect x="64" y="146" width="12" height="38" fill="#78350F"/>
+  <polygon points="70,48 38,104 102,104" fill="#15803D" stroke="#14532D" stroke-width="2.5"/>
+  <polygon points="70,82 32,148 108,148" fill="#16A34A" stroke="#14532D" stroke-width="2.5"/>
+  <rect x="248" y="148" width="12" height="36" fill="#78350F"/>
+  <polygon points="254,56 226,108 282,108" fill="#15803D" stroke="#14532D" stroke-width="2.5"/>
+  <polygon points="254,88 220,150 288,150" fill="#16A34A" stroke="#14532D" stroke-width="2.5"/>
+  <polygon points="164,84 96,184 232,184" fill="#F97316" stroke="#9A3412" stroke-width="3.5"/>
+  <polygon points="164,84 140,184 188,184" fill="#FEF3C7" stroke="#9A3412" stroke-width="2.5"/>
+  <polygon points="164,122 148,184 180,184" fill="#78350F"/>
+  <circle cx="212" cy="54" r="16" fill="#FDE047" stroke="#F59E0B" stroke-width="2.5"/>
+</svg>

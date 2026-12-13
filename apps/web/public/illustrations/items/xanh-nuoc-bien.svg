@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Xanh nước biển">
+  <title>Xanh nước biển</title>
+  <rect width="240" height="240" rx="36" fill="#ECFEFF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#67E8F9" stroke-width="2" opacity="0.78"/>
+  <circle cx="120" cy="120" r="68" fill="#0284C7" stroke="#0369A1" stroke-width="4"/>
+  <path d="M 60 128 Q 90 104 120 128 T 180 128 L 180 176 L 60 176 Z" fill="#0EA5E9" clip-path="circle(64px at 120px 120px)"/>
+  <path d="M 74 116 Q 98 100 120 116 T 166 116" fill="none" stroke="#E0F2FE" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 120 62 C 120 62 138 84 138 96 A 18 18 0 1 1 102 96 C 102 84 120 62 120 62 Z" fill="#7DD3FC"/>
+</svg>

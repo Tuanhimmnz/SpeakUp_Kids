@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Cành đào hồng thắm khoe sắc đón mùa xuân mới">
+  <title>Cành đào hồng thắm khoe sắc đón mùa xuân mới</title>
+  <rect width="320" height="240" rx="32" fill="#FDF2F8"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#F472B6" stroke-width="2.5" opacity="0.8"/>
+  <path d="M 32 186 Q 124 134 214 96 T 288 64" fill="none" stroke="#78350F" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 142 130 Q 168 88 206 62" fill="none" stroke="#78350F" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 176 114 Q 214 132 254 130" fill="none" stroke="#78350F" stroke-width="5" stroke-linecap="round"/>
+  <g transform="translate(116,136)">
+    <circle cx="0" cy="-13" r="11" fill="#F9A8D4" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="-12" cy="-3" r="11" fill="#F472B6" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="12" cy="-3" r="11" fill="#F472B6" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="-7" cy="10" r="11" fill="#F9A8D4" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="7" cy="10" r="11" fill="#F9A8D4" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="0" cy="0" r="6" fill="#FDE047"/>
+  </g>
+  <g transform="translate(198,66)">
+    <circle cx="0" cy="-12" r="10" fill="#F9A8D4" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="-11" cy="-2" r="10" fill="#F472B6" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="11" cy="-2" r="10" fill="#F472B6" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="0" cy="9" r="10" fill="#F9A8D4" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="0" cy="0" r="5.5" fill="#FDE047"/>
+  </g>
+  <g transform="translate(242,128)">
+    <circle cx="0" cy="-12" r="10" fill="#F9A8D4" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="-11" cy="-2" r="10" fill="#F472B6" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="11" cy="-2" r="10" fill="#F472B6" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="0" cy="9" r="10" fill="#F9A8D4" stroke="#DB2777" stroke-width="2"/>
+    <circle cx="0" cy="0" r="5.5" fill="#FDE047"/>
+  </g>
+  <circle cx="276" cy="68" r="8" fill="#FB7185" stroke="#BE185D" stroke-width="2"/>
+  <path d="M 152 122 C 138 106 146 96 158 112 Z" fill="#4ADE80"/>
+  <path d="M 218 88 C 232 74 242 82 224 96 Z" fill="#22C55E"/>
+</svg>

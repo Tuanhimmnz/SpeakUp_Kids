@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cánh diều sáo no gió trên đê xanh">
+  <title>Cánh diều sáo no gió trên đê xanh</title>
+  <rect width="240" height="240" rx="36" fill="#EFF6FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#60A5FA" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <path d="M 28 182 Q 96 150 162 168 T 212 174 L 212 194 L 28 194 Z" fill="#4ADE80" stroke="#16A34A" stroke-width="2.5"/><polygon points="124,48 172,92 124,136 76,92" fill="#F97316" stroke="#C2410C" stroke-width="3.5"/><line x1="124" y1="48" x2="124" y2="136" stroke="#FEF3C7" stroke-width="3"/><path d="M 76 92 Q 124 80 172 92" fill="none" stroke="#FEF3C7" stroke-width="3"/><path d="M 124 136 Q 106 158 118 176 Q 130 190 110 198" fill="none" stroke="#EF4444" stroke-width="3.5" stroke-linecap="round"/><polygon points="110,154 122,150 118,162" fill="#FACC15"/><polygon points="116,172 128,168 124,180" fill="#38BDF8"/>
+</svg>

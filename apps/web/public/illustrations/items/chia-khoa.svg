@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Chìa khóa">
+  <title>Chìa khóa</title>
+  <rect width="240" height="240" rx="36" fill="#FEFCE8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDE047" stroke-width="2" opacity="0.78"/>
+  <circle cx="84" cy="120" r="36" fill="#FACC15" stroke="#B45309" stroke-width="4"/>
+  <circle cx="84" cy="120" r="14" fill="#FEFCE8" stroke="#B45309" stroke-width="3.5"/>
+  <rect x="118" y="112" width="76" height="16" rx="6" fill="#FACC15" stroke="#B45309" stroke-width="4"/>
+  <rect x="154" y="128" width="12" height="22" rx="3" fill="#F59E0B" stroke="#B45309" stroke-width="3"/>
+  <rect x="174" y="128" width="12" height="16" rx="3" fill="#F59E0B" stroke="#B45309" stroke-width="3"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bóng bay">
+  <title>Bóng bay</title>
+  <rect width="240" height="240" rx="36" fill="#FFF8EB"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F8DFAA" stroke-width="2" opacity="0.75"/>
+  <circle cx="190" cy="48" r="24" fill="#FFFFFF" opacity="0.55"/>
+  <ellipse cx="62" cy="52" rx="26" ry="13" fill="#FFFFFF" opacity="0.6"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#E2B662" opacity="0.24"/>
+  <path d="M 120 156 Q 108 176 124 194" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="114,156 126,156 120,148" fill="#EF4444"/>
+  <ellipse cx="120" cy="102" rx="44" ry="52" fill="#EF4444" stroke="#991B1B" stroke-width="3"/>
+  <ellipse cx="102" cy="84" rx="10" ry="18" transform="rotate(-20 102 84)" fill="#FCA5A5"/>
+</svg>

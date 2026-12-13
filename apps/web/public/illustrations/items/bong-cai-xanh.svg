@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bông cải xanh">
+  <title>Bông cải xanh</title>
+  <rect width="240" height="240" rx="36" fill="#F0FDF4"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#86EFAC" stroke-width="2" opacity="0.78"/>
+  <path d="M 102 126 L 108 192 Q 120 198 132 192 L 138 126 Z" fill="#86EFAC" stroke="#15803D" stroke-width="3"/>
+  <line x1="112" y1="142" x2="94" y2="122" stroke="#86EFAC" stroke-width="10" stroke-linecap="round"/>
+  <line x1="128" y1="142" x2="146" y2="122" stroke="#86EFAC" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="82" cy="106" r="28" fill="#16A34A"/>
+  <circle cx="158" cy="106" r="28" fill="#16A34A"/>
+  <circle cx="102" cy="82" r="30" fill="#22C55E"/>
+  <circle cx="138" cy="82" r="30" fill="#22C55E"/>
+  <circle cx="120" cy="102" r="32" fill="#15803D"/>
+  <circle cx="114" cy="92" r="14" fill="#4ADE80" opacity="0.5"/>
+</svg>

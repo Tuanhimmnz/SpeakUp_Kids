@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Xà lách">
+  <title>Xà lách</title>
+  <rect width="240" height="240" rx="36" fill="#F0FDF4"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#86EFAC" stroke-width="2" opacity="0.78"/>
+  <circle cx="86" cy="116" r="42" fill="#22C55E" stroke="#15803D" stroke-width="3"/>
+  <circle cx="154" cy="116" r="42" fill="#22C55E" stroke="#15803D" stroke-width="3"/>
+  <circle cx="120" cy="94" r="46" fill="#4ADE80" stroke="#15803D" stroke-width="3"/>
+  <circle cx="120" cy="134" r="44" fill="#86EFAC" stroke="#15803D" stroke-width="3"/>
+  <path d="M 120 176 L 120 120 M 120 150 L 98 132 M 120 144 L 142 128" stroke="#DCFCE7" stroke-width="6" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Màu xanh da trời">
+  <title>Màu xanh da trời</title>
+  <rect width="240" height="240" rx="36" fill="#E0F2FE"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#7DD3FC" stroke-width="2" opacity="0.78"/>
+  <circle cx="120" cy="118" r="64" fill="#38BDF8" stroke="#0284C7" stroke-width="4"/>
+  <circle cx="98" cy="96" r="18" fill="#7DD3FC" opacity="0.7"/>
+  <g fill="#FFFFFF" opacity="0.95">
+    <circle cx="104" cy="132" r="16"/><circle cx="122" cy="126" r="20"/><circle cx="140" cy="134" r="14"/>
+    <rect x="102" y="132" width="40" height="16" rx="8"/>
+  </g>
+</svg>

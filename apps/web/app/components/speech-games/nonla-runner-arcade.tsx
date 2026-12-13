@@ -1,0 +1,2447 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { GameContentItemType } from '@speakup/contracts';
+import { PopIcon } from '../../_ui/icons';
+import { resolveMediaHref } from '../../_ui/media-url';
+import {
+  computeLiveSpokenMatch,
+  createZeroCloudRollingWaveQueue,
+  extractViInitialToken,
+  hasStandaloneLnInitial,
+  invertLnInitials,
+  normalizeViSpeech,
+  type ZeroCloudRollingWaveQueue,
+} from './live-speech-matcher';
+import { encodeFloat32ChunksToWavBlob } from './voice-turn-recorder';
+
+export type RunnerDifficultyWave = 'easy' | 'medium' | 'hard';
+export type RunnerObstacleKind = 'pole' | 'wire';
+export type RunnerObstacleVariant = 'coc_tre' | 'day_den_long' | 'ganh_hang_rong' | 'cong_lang';
+export type RunnerPlayPolicy = 'practice_bounce' | 'endless_streak';
+export type RunnerArcadePace = 'warm' | 'adventure';
+
+export const RUNNER_PACE_MULTIPLIER: Readonly<Record<RunnerArcadePace, number>> = {
+  warm: 0.82,
+  adventure: 1.0,
+};
+
+export interface LnRunnerPhraseEntry {
+  readonly id: string;
+  readonly level: RunnerDifficultyWave;
+  readonly text: string;
+  readonly contrastPhrase?: string | null;
+  readonly modelAudio?: string | null;
+  readonly promptImage?: string | null;
+}
+
+export const LN_RUNNER_CURATED_PHRASES: readonly LnRunnerPhraseEntry[] = [
+  {
+    id: 'ln-e01',
+    level: 'easy',
+    text: 'Nón lá',
+    contrastPhrase: 'Lá non',
+    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-non-la.wav',
+    promptImage: '/illustrations/ln-v1/ln-cai-non.svg',
+  },
+  {
+    id: 'ln-e02',
+    level: 'easy',
+    text: 'Lá non',
+    contrastPhrase: 'Nón lá',
+    modelAudio: '/audio/curriculum-v30/v30-s1-l-n-la-non.wav',
+    promptImage: '/illustrations/ln-v1/ln-not-la.svg',
+  },
+  {
+    id: 'ln-e03',
+    level: 'easy',
+    text: 'Lươn nướng',
+    modelAudio: '/audio/v37-diverse/v37-ln-luon-nuong.wav',
+    promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg',
+  },
+  {
+    id: 'ln-e04',
+    level: 'easy',
+    text: 'Lúa nếp',
+    modelAudio: '/audio/curriculum-v30/v30-s1-l-n-lua-moi.wav',
+    promptImage: '/illustrations/v37-diverse/v37-ln-rice-harvest.svg',
+  },
+  {
+    id: 'ln-e05',
+    level: 'easy',
+    text: 'Nắng lên',
+    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-nang-am.wav',
+    promptImage: '/illustrations/ln-v1/ln-gio-nang.svg',
+  },
+  {
+    id: 'ln-e06',
+    level: 'easy',
+    text: 'Nồi lớn',
+    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-noi-dat.wav',
+    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
+  },
+  {
+    id: 'ln-e07',
+    level: 'easy',
+    text: 'Lối nhỏ',
+    modelAudio: '/audio/v37-diverse/v37-ln-loi-nho.wav',
+    promptImage: '/illustrations/ln-v1/ln-loi-mon.svg',
+  },
+  {
+    id: 'ln-e08',
+    level: 'easy',
+    text: 'Nước lạnh',
+    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-nuoc-loc.wav',
+    promptImage: '/illustrations/items/bong-hoa.svg',
+  },
+  { id: 'ln-e09', level: 'easy', text: 'Lặng lẽ', promptImage: '/illustrations/ln-v1/ln-ho-lang.svg' },
+  { id: 'ln-e10', level: 'easy', text: 'Lần lượt', promptImage: '/illustrations/ln-v1/ln-bay-len.svg' },
+  { id: 'ln-e11', level: 'easy', text: 'Nem lụi', promptImage: '/illustrations/ln-v1/ln-cai-noi.svg' },
+  { id: 'ln-e12', level: 'easy', text: 'Nổi nóng', promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg' },
+  {
+    id: 'ln-e13',
+    level: 'easy',
+    text: 'Lung linh',
+    modelAudio: '/audio/curriculum-v30/v30-s3-l-n-lung-linh.wav',
+    promptImage: '/illustrations/items/ngoi-sao.svg',
+  },
+  {
+    id: 'ln-e14',
+    level: 'easy',
+    text: 'Nếp làng',
+    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-lang-xom.wav',
+    promptImage: '/illustrations/ln-v1/ln-lang-que.svg',
+  },
+  { id: 'ln-e15', level: 'easy', text: 'Lụa là', promptImage: '/illustrations/items/bong-hoa.svg' },
+  { id: 'ln-e16', level: 'easy', text: 'Lưới lớn', promptImage: '/illustrations/ln-v1/ln-ho-lang.svg' },
+  {
+    id: 'ln-m01',
+    level: 'medium',
+    text: 'Nồi nước lèo',
+    modelAudio: '/audio/v37-diverse/v37-ln-noi-nuoc-leo.wav',
+    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
+  },
+  {
+    id: 'ln-m02',
+    level: 'medium',
+    text: 'Lúa nếp nương',
+    modelAudio: '/audio/v37-diverse/v37-ln-lua-nep-nuong.wav',
+    promptImage: '/illustrations/v37-diverse/v37-ln-rice-harvest.svg',
+  },
+  { id: 'ln-m03', level: 'medium', text: 'Nón lá lệch', promptImage: '/illustrations/ln-v1/ln-cai-non.svg' },
+  { id: 'ln-m04', level: 'medium', text: 'Nem nướng nóng', promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg' },
+  { id: 'ln-m05', level: 'medium', text: 'Lợn lăn lộn', promptImage: '/illustrations/ln-v1/ln-bung-no.svg' },
+  { id: 'ln-m06', level: 'medium', text: 'Nước lạnh lắm', promptImage: '/illustrations/ln-v1/ln-ho-lang.svg' },
+  { id: 'ln-m07', level: 'medium', text: 'Lòng lợn luộc', promptImage: '/illustrations/ln-v1/ln-cai-noi.svg' },
+  { id: 'ln-m08', level: 'medium', text: 'Nóng lòng luôn', promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg' },
+  {
+    id: 'ln-m09',
+    level: 'medium',
+    text: 'Nồi lòng nóng',
+    modelAudio: '/audio/curriculum-v30/v30-s4-l-n-noi-canh-nong.wav',
+    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
+  },
+  { id: 'ln-m10', level: 'medium', text: 'Lá non làng', promptImage: '/illustrations/ln-v1/ln-not-la.svg' },
+  { id: 'ln-m11', level: 'medium', text: 'Nắng lên luôn', promptImage: '/illustrations/ln-v1/ln-gio-nang.svg' },
+  { id: 'ln-m12', level: 'medium', text: 'Lươn luồn lách', promptImage: '/illustrations/ln-v1/ln-ho-lang.svg' },
+  {
+    id: 'ln-h01',
+    level: 'hard',
+    text: 'Lòng luộc lần lượt',
+    modelAudio: '/audio/v37-diverse/v37-ln-long-luoc-lan-luot.wav',
+    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
+  },
+  {
+    id: 'ln-h02',
+    level: 'hard',
+    text: 'Nồi niêu lăn lóc',
+    modelAudio: '/audio/v37-diverse/v37-ln-noi-nieu-lan-loc.wav',
+    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
+  },
+  { id: 'ln-h03', level: 'hard', text: 'Nồi lớn nấu nem', promptImage: '/illustrations/ln-v1/ln-cai-noi.svg' },
+  { id: 'ln-h04', level: 'hard', text: 'Líu lo lẫn lộn', promptImage: '/illustrations/items/ngoi-sao.svg' },
+  { id: 'ln-h05', level: 'hard', text: 'Lần lượt lộn ngược', promptImage: '/illustrations/ln-v1/ln-bay-len.svg' },
+  { id: 'ln-h06', level: 'hard', text: 'Lợn lộn lên lầu', promptImage: '/illustrations/ln-v1/ln-lang-que.svg' },
+  { id: 'ln-h07', level: 'hard', text: 'Lòng lợn nóng nực', promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg' },
+  {
+    id: 'ln-h08',
+    level: 'hard',
+    text: 'Nón lá lung linh',
+    modelAudio: '/audio/curriculum-v30/v30-s4-l-n-be-doi-non-la.wav',
+    promptImage: '/illustrations/ln-v1/ln-cai-non.svg',
+  },
+  { id: 'ln-h09', level: 'hard', text: 'Lúa nếp làng này', promptImage: '/illustrations/v37-diverse/v37-ln-rice-harvest.svg' },
+  {
+    id: 'ln-h10',
+    level: 'hard',
+    text: 'Nắng lên lấp lánh',
+    modelAudio: '/audio/curriculum-v30/v30-s4-l-n-nang-len-lap-lanh.wav',
+    promptImage: '/illustrations/items/mat-troi.svg',
+  },
+];
+
+export interface RunnerSessionTelemetry {
+  readonly jumpsCleared: number;
+  readonly bestStreak: number;
+  readonly lnTargetHeardCount: number;
+  readonly lnFoilHeardCount: number;
+  readonly lnTargetNCorrect: number;
+  readonly lnTargetNTotal: number;
+  readonly lnTargetLCorrect: number;
+  readonly lnTargetLTotal: number;
+  readonly lnDirectionLtoN: number;
+  readonly lnDirectionNtoL: number;
+  readonly durationSec: number;
+}
+
+interface ActiveChallenge {
+  readonly id: number;
+  readonly kind: RunnerObstacleKind;
+  readonly variant: RunnerObstacleVariant;
+  readonly jumpPhrase: string;
+  readonly duckPhrase: string;
+  readonly requiredAction: 'jump' | 'duck';
+  readonly requiredPhrase: string;
+  readonly foilPhrase: string;
+  readonly modelAudio?: string | null;
+  readonly thumbSrc: string;
+  readonly totalLeadSec: number;
+}
+
+const OBSTACLE_ROTATION: readonly RunnerObstacleVariant[] = [
+  'coc_tre',
+  'day_den_long',
+  'ganh_hang_rong',
+  'cong_lang',
+];
+
+const CANVAS_W = 720;
+const CANVAS_H = 200;
+const GROUND_Y = 152;
+const HAT_SCREEN_X = 112;
+const GRAVITY = 1650;
+const JUMP_VELOCITY = -575;
+
+function mixRgb(hexFrom: string, hexTo: string, t: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  const c = [1, 3, 5].map(idx => {
+    const a = parseInt(hexFrom.slice(idx, idx + 2), 16);
+    const b = parseInt(hexTo.slice(idx, idx + 2), 16);
+    return Math.round(a * (1 - clamped) + b * clamped);
+  });
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+}
+
+function nightFactorAt(elapsedMs: number): number {
+  const phase = elapsedMs % 76000;
+  if (phase < 32000) return 0;
+  if (phase < 37000) return (phase - 32000) / 5000;
+  if (phase < 62000) return 1;
+  if (phase < 67000) return 1 - (phase - 62000) / 5000;
+  return 0;
+}
+
+function resolveRunnerPhraseThumbnail(phrase: string, customImg?: string | null): string {
+  if (customImg && customImg.trim().length > 0) {
+    return customImg;
+  }
+  const norm = normalizeViSpeech(phrase);
+  if (norm.includes('nón')) return '/illustrations/ln-v1/ln-cai-non.svg';
+  if (norm.includes('lá')) return '/illustrations/ln-v1/ln-not-la.svg';
+  if (norm.includes('lúa') || norm.includes('nếp')) {
+    return '/illustrations/v37-diverse/v37-ln-rice-harvest.svg';
+  }
+  if (norm.includes('nồi') || norm.includes('nem') || norm.includes('nấu')) {
+    return '/illustrations/ln-v1/ln-cai-noi.svg';
+  }
+  if (norm.includes('nắng') || norm.includes('lung linh') || norm.includes('lấp lánh')) {
+    return '/illustrations/items/mat-troi.svg';
+  }
+  if (norm.includes('làng') || norm.includes('lầu')) return '/illustrations/ln-v1/ln-lang-que.svg';
+  if (norm.includes('lối')) return '/illustrations/ln-v1/ln-loi-mon.svg';
+  if (norm.includes('nóng') || norm.includes('nướng')) return '/illustrations/ln-v1/ln-ngon-lua.svg';
+  if (norm.includes('lên')) return '/illustrations/ln-v1/ln-bay-len.svg';
+  return '/illustrations/items/ngoi-sao.svg';
+}
+
+export function formatRunnerStreakBadge(streak: number): string {
+  if (streak >= 5) return `Chuỗi gió vàng x${streak} · Thần Tốc`;
+  return `Chuỗi gió vàng x${streak}`;
+}
+
+function formatObstaclePromptCue(variant: RunnerObstacleVariant): string {
+  switch (variant) {
+    case 'coc_tre':
+      return 'Cọc tre xanh → Đọc thẻ trái để nhảy';
+    case 'ganh_hang_rong':
+      return 'Gánh hàng cốm → Đọc thẻ trái để nhảy';
+    case 'day_den_long':
+      return 'Đèn lồng Hội An → Đọc thẻ phải để cúi';
+    case 'cong_lang':
+      return 'Cổng làng hội → Đọc thẻ phải để cúi';
+  }
+}
+
+function drawRoundedCanvasPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+function drawCanvasStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+): void {
+  let rot = (Math.PI / 2) * 3;
+  const step = Math.PI / 5;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - outerR);
+  for (let i = 0; i < 5; i++) {
+    ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+    rot += step;
+    ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+    rot += step;
+  }
+  ctx.closePath();
+}
+
+export function drawRunnerGoldenWindStreakCanvas(
+  ctx: CanvasRenderingContext2D,
+  params: {
+    streak: number;
+    windTrail: ReadonlyArray<{ x: number; y: number }>;
+    hatCenterX: number;
+    hatBaseY: number;
+    ducking: boolean;
+    elapsedMs: number;
+    reducedMotion: boolean;
+  },
+): void {
+  if (params.streak < 2) return;
+  const { streak, windTrail, hatCenterX, hatBaseY, ducking, elapsedMs, reducedMotion } = params;
+
+  // 1. Golden Wind Ribbon behind Nón Lá hero when streak >= 2
+  ctx.save();
+  const maxWidth = streak >= 5 ? 12 : streak >= 3 ? 9.5 : 7.2;
+  if (windTrail.length >= 3) {
+    for (let i = 1; i < windTrail.length; i++) {
+      const prevPt = windTrail[i - 1]!;
+      const curPt = windTrail[i]!;
+      const frac = i / windTrail.length;
+      const wave = reducedMotion ? 0 : Math.sin(elapsedMs * 0.014 + i * 0.55) * 1.8;
+      ctx.strokeStyle =
+        frac > 0.45
+          ? `rgba(250, 204, 21, ${(frac * 0.84).toFixed(2)})`
+          : `rgba(16, 185, 129, ${(frac * 0.68).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1.6, frac * maxWidth);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(prevPt.x, prevPt.y + wave * 0.5);
+      ctx.lineTo(curPt.x, curPt.y + wave);
+      ctx.stroke();
+
+      if (frac > 0.52) {
+        ctx.strokeStyle = `rgba(254, 240, 138, ${(frac * 0.76).toFixed(2)})`;
+        ctx.lineWidth = Math.max(1, frac * maxWidth * 0.42);
+        ctx.beginPath();
+        ctx.moveTo(prevPt.x, prevPt.y + wave * 0.5);
+        ctx.lineTo(curPt.x, curPt.y + wave);
+        ctx.stroke();
+      }
+    }
+  } else {
+    const ribbonY = hatBaseY - (ducking ? 7 : 15);
+    const wave = reducedMotion ? 0 : Math.sin(elapsedMs * 0.012) * 3;
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.82)';
+    ctx.lineWidth = maxWidth * 0.72;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(hatCenterX - 58, ribbonY + wave);
+    ctx.quadraticCurveTo(hatCenterX - 30, ribbonY - wave, hatCenterX - 8, ribbonY);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 2. Combo Streak Badge on canvas top-left (inside 720x200 viewport, 0 extra DOM height)
+  const badgeLabel = formatRunnerStreakBadge(streak);
+  const badgeW = streak >= 5 ? 188 : 138;
+  const badgeH = 24;
+  const badgeX = 14;
+  const badgeY = 10;
+
+  ctx.save();
+  drawRoundedCanvasPill(ctx, badgeX, badgeY, badgeW, badgeH, 12);
+  ctx.fillStyle = 'rgba(120, 53, 15, 0.88)';
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#facc15';
+  ctx.stroke();
+
+  ctx.fillStyle = '#fde047';
+  drawCanvasStar(ctx, badgeX + 14, badgeY + badgeH / 2, 5.5, 2.5);
+  ctx.fill();
+
+  ctx.fillStyle = '#fef9c3';
+  ctx.font = '800 11.5px Nunito, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(badgeLabel, badgeX + 24, badgeY + badgeH / 2 + 0.5);
+  ctx.restore();
+}
+
+function drawVietnameseVillageObstacle(
+  ctx: CanvasRenderingContext2D,
+  variant: RunnerObstacleVariant,
+  obstX: number,
+  night: number,
+  elapsedMs: number,
+  reducedMotion: boolean,
+): void {
+  ctx.save();
+  if (variant === 'coc_tre') {
+    // 1. Lũy Cọc Tre Xanh 3 đốt tre + lá tre (Jump)
+    const stakes = [
+      { dx: 5, top: GROUND_Y - 31, w: 6 },
+      { dx: 12, top: GROUND_Y - 41, w: 7 },
+      { dx: 20, top: GROUND_Y - 33, w: 6 },
+    ] as const;
+    for (const st of stakes) {
+      const grad = ctx.createLinearGradient(obstX + st.dx, st.top, obstX + st.dx + st.w, GROUND_Y + 2);
+      grad.addColorStop(0, '#4ade80');
+      grad.addColorStop(0.55, '#16a34a');
+      grad.addColorStop(1, '#14532d');
+      ctx.fillStyle = grad;
+      ctx.fillRect(obstX + st.dx, st.top, st.w, GROUND_Y + 4 - st.top);
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(obstX + st.dx, st.top, st.w, GROUND_Y + 4 - st.top);
+
+      // 3 đốt tre (bamboo node rings)
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.4;
+      for (let node = 1; node <= 3; node++) {
+        const ny = st.top + ((GROUND_Y + 2 - st.top) * node) / 3.6;
+        ctx.beginPath();
+        ctx.moveTo(obstX + st.dx - 0.8, ny);
+        ctx.lineTo(obstX + st.dx + st.w + 0.8, ny);
+        ctx.stroke();
+      }
+    }
+    // Rattan binding rope
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(obstX + 3, GROUND_Y - 21, 25, 4);
+    // Bamboo leaves fluttering
+    const leafSway = reducedMotion ? 0 : Math.sin(elapsedMs * 0.008) * 1.8;
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.ellipse(obstX + 2 + leafSway, GROUND_Y - 29, 6.5, 2.4, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(obstX + 28 - leafSway, GROUND_Y - 34, 7, 2.5, 0.42, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (variant === 'ganh_hang_rong') {
+    // 3. Đòn Gánh Tre & 2 Thúng Cốm / Xoài Vàng (Jump)
+    // Woven rattan baskets (2 thúng tre)
+    const baskets = [
+      { cx: obstX + 9, cy: GROUND_Y - 8, cargoColor: '#4ade80', accent: '#16a34a' },
+      { cx: obstX + 26, cy: GROUND_Y - 8, cargoColor: '#fbbf24', accent: '#d97706' },
+    ] as const;
+    for (const bk of baskets) {
+      // Rattan ropes up to shoulder pole
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(bk.cx - 7, bk.cy - 3);
+      ctx.lineTo(bk.cx, GROUND_Y - 30);
+      ctx.lineTo(bk.cx + 7, bk.cy - 3);
+      ctx.stroke();
+
+      // Cốm xanh / Xoài vàng mound inside basket
+      ctx.fillStyle = bk.cargoColor;
+      ctx.beginPath();
+      ctx.arc(bk.cx - 2.5, bk.cy - 4, 4.2, 0, Math.PI * 2);
+      ctx.arc(bk.cx + 2.5, bk.cy - 4.5, 4.4, 0, Math.PI * 2);
+      ctx.arc(bk.cx, bk.cy - 7, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = bk.accent;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Woven rattan basket bowl
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.arc(bk.cx, bk.cy - 2, 8.5, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(bk.cx - 8.5, bk.cy - 2);
+      ctx.lineTo(bk.cx + 8.5, bk.cy - 2);
+      ctx.stroke();
+    }
+    // Center bamboo rest prop & curved Đòn gánh tre
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(obstX + 17.5, GROUND_Y + 3);
+    ctx.lineTo(obstX + 17.5, GROUND_Y - 33);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 3.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(obstX + 1, GROUND_Y - 27);
+    ctx.quadraticCurveTo(obstX + 17.5, GROUND_Y - 39, obstX + 34, GROUND_Y - 27);
+    ctx.stroke();
+  } else if (variant === 'day_den_long') {
+    // 2. Dây Đèn Lồng Hội An 3 đèn đỏ / vàng / ngọc đung đưa (Duck)
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(obstX - 16, GROUND_Y - 82, 4.5, 86);
+    ctx.fillRect(obstX + 74, GROUND_Y - 82, 4.5, 86);
+
+    ctx.strokeStyle = night > 0.35 ? '#fde047' : '#57534e';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(obstX - 14, GROUND_Y - 76);
+    ctx.quadraticCurveTo(obstX + 31, GROUND_Y - 12, obstX + 76, GROUND_Y - 76);
+    ctx.stroke();
+
+    const lanterns = [
+      { x: obstX + 8, y: GROUND_Y - 46, body: '#ef4444', rim: '#fde047', rx: 7.5, ry: 9.5, phase: 0 },
+      { x: obstX + 31, y: GROUND_Y - 30, body: '#f59e0b', rim: '#fef08a', rx: 10, ry: 12.5, phase: 1.4 },
+      { x: obstX + 54, y: GROUND_Y - 46, body: '#0d9488', rim: '#99f6e4', rx: 7.5, ry: 9.5, phase: 2.8 },
+    ] as const;
+
+    for (const lt of lanterns) {
+      const sway = reducedMotion ? 0 : Math.sin(elapsedMs * 0.0055 + lt.phase) * 2.4;
+      const lx = lt.x + sway;
+      if (night > 0.2) {
+        const glow = ctx.createRadialGradient(lx, lt.y, 3, lx, lt.y, lt.ry * 2.1);
+        glow.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
+        glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(lx, lt.y, lt.ry * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = lt.body;
+      ctx.beginPath();
+      ctx.ellipse(lx, lt.y, lt.rx, lt.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = lt.rim;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Golden caps & silk tassel
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(lx - 3.5, lt.y - lt.ry - 2, 7, 2.5);
+      ctx.fillRect(lx - 3.5, lt.y + lt.ry - 0.5, 7, 2.5);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(lx, lt.y + lt.ry + 2);
+      ctx.lineTo(lx + sway * 0.35, lt.y + lt.ry + 8);
+      ctx.stroke();
+    }
+  } else {
+    // 4. Vòm Cổng Làng Mái Ngói Đỏ & Dải Lụa Hội Làng (Duck)
+    // Two terracotta brick pillars
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(obstX - 6, GROUND_Y - 64, 9, 68);
+    ctx.fillRect(obstX + 59, GROUND_Y - 64, 9, 68);
+    ctx.fillStyle = '#fdba74';
+    ctx.fillRect(obstX - 7, GROUND_Y - 66, 11, 3.5);
+    ctx.fillRect(obstX + 58, GROUND_Y - 66, 11, 3.5);
+
+    // Overhead wooden arch lintel
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(obstX - 6, GROUND_Y - 58, 74, 8);
+
+    // Curved red terracotta tile roof with upturned temple eaves
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(obstX - 16, GROUND_Y - 58);
+    ctx.quadraticCurveTo(obstX - 6, GROUND_Y - 76, obstX + 31, GROUND_Y - 82);
+    ctx.quadraticCurveTo(obstX + 68, GROUND_Y - 76, obstX + 78, GROUND_Y - 58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Festive Dải Lụa Hội Làng silk banner hanging low across the arch (requires ducking!)
+    const ribbonWave = reducedMotion ? 0 : Math.sin(elapsedMs * 0.006) * 1.8;
+    ctx.fillStyle = '#e11d48';
+    ctx.beginPath();
+    ctx.moveTo(obstX + 3, GROUND_Y - 50);
+    ctx.quadraticCurveTo(obstX + 31, GROUND_Y - 22 + ribbonWave, obstX + 59, GROUND_Y - 50);
+    ctx.quadraticCurveTo(obstX + 31, GROUND_Y - 34 + ribbonWave, obstX + 3, GROUND_Y - 50);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Golden medallion emblem at center of silk banner
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(obstX + 31, GROUND_Y - 31 + ribbonWave, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function renderColoredLnPhrase(phrase: string, spokenCount: number) {
+  const words = phrase.trim().split(/\s+/).filter(Boolean);
+  return words.map((word, idx) => {
+    const ini = extractViInitialToken(word);
+    const isSpoken = idx < spokenCount;
+    const isSingleLn = ini === 'l' || ini === 'n';
+    const firstChar = word[0] ?? '';
+    const rest = word.slice(1);
+    return (
+      <React.Fragment key={`${word}-${idx}`}>
+        {idx > 0 ? ' ' : null}
+        <span className={isSpoken ? 'nlr-word nlr-word-spoken' : 'nlr-word'}>
+          {isSingleLn ? (
+            <>
+              <strong
+                className={ini === 'l' ? 'nlr-ini nlr-ini-l' : 'nlr-ini nlr-ini-n'}
+                data-initial={ini}
+              >
+                {firstChar}
+              </strong>
+              {rest}
+            </>
+          ) : (
+            word
+          )}
+        </span>
+      </React.Fragment>
+    );
+  });
+}
+
+export function NonLaRunnerArcade({
+  apiUrl = '',
+  authToken,
+  items = [],
+  reducedMotion = false,
+  embeddedInChildHub = false,
+  initialPace = 'warm',
+  initialStreak = 0,
+  onSwitchToListeningL0,
+  onFinishSession,
+  onExit,
+}: {
+  apiUrl?: string;
+  authToken?: string;
+  items?: readonly GameContentItemType[];
+  reducedMotion?: boolean;
+  embeddedInChildHub?: boolean;
+  initialPace?: RunnerArcadePace;
+  initialStreak?: number;
+  onSwitchToListeningL0?: () => void;
+  onFinishSession?: (telemetry: RunnerSessionTelemetry) => void;
+  onExit?: (telemetry: RunnerSessionTelemetry) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [runnerState, setRunnerState] = useState<'ready' | 'countdown' | 'running' | 'paused' | 'crashed'>('ready');
+  const [countdownNum, setCountdownNum] = useState<number | null>(null);
+  const [arcadePace, setArcadePace] = useState<RunnerArcadePace>(initialPace);
+  const [playPolicy, setPlayPolicy] = useState<RunnerPlayPolicy>(
+    embeddedInChildHub ? 'practice_bounce' : 'practice_bounce',
+  );
+  const [waveFilter, setWaveFilter] = useState<'auto' | RunnerDifficultyWave>('auto');
+  const [scoreClears, setScoreClears] = useState(0);
+  const [bestClears, setBestClears] = useState(0);
+  const [streakCount, setStreakCount] = useState(() => Math.max(0, Math.trunc(initialStreak)));
+  const [aiDemoActive, setAiDemoActive] = useState(false);
+  const [challenge, setChallenge] = useState<ActiveChallenge>(() => ({
+    id: 1,
+    kind: 'pole',
+    variant: 'coc_tre',
+    jumpPhrase: 'Nón lá',
+    duckPhrase: 'Lá non',
+    requiredAction: 'jump',
+    requiredPhrase: 'Nón lá',
+    foilPhrase: 'Lá non',
+    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-non-la.wav',
+    thumbSrc: '/illustrations/ln-v1/ln-cai-non.svg',
+    totalLeadSec: 2.8,
+  }));
+  const timingTrackRef = useRef<HTMLDivElement | null>(null);
+  const timingFillRef = useRef<HTMLSpanElement | null>(null);
+  const micDotRef = useRef<HTMLSpanElement | null>(null);
+  const latestTimingRatioRef = useRef(1);
+  const latestMicLevelRef = useRef(0);
+  const [cueState, setCueState] = useState<'wait' | 'speak' | 'matched' | 'swapped' | 'bounced'>('wait');
+  const [heardTranscript, setHeardTranscript] = useState('');
+  const [jumpSpokenCount, setJumpSpokenCount] = useState(0);
+  const [duckSpokenCount, setDuckSpokenCount] = useState(0);
+  const [micReady, setMicReady] = useState(false);
+  const [statusNotice, setStatusNotice] = useState(
+    'Bấm Bắt đầu Nói & Nhảy hoặc Thử Giọng Mẫu AI để Nón Lá băng qua phố làng!',
+  );
+
+  const phrasePool = useMemo<LnRunnerPhraseEntry[]>(() => {
+    const customEntries: LnRunnerPhraseEntry[] = [];
+    const seen = new Set<string>();
+    for (const item of items) {
+      if (!hasStandaloneLnInitial(item.targetText)) continue;
+      const key = normalizeViSpeech(item.targetText);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const wc = key.split(' ').filter(Boolean).length;
+      if (wc < 1 || wc > 5) continue;
+      const lvl: RunnerDifficultyWave = wc <= 2 ? 'easy' : wc === 3 ? 'medium' : 'hard';
+      customEntries.push({
+        id: `deck-${item.exerciseId}`,
+        level: lvl,
+        text: item.targetText,
+        contrastPhrase: item.minimalPairText ?? null,
+        modelAudio: item.modelAudio,
+        promptImage: item.promptImage,
+      });
+    }
+    for (const cur of LN_RUNNER_CURATED_PHRASES) {
+      const key = normalizeViSpeech(cur.text);
+      if (!seen.has(key)) {
+        seen.add(key);
+        customEntries.push(cur);
+      }
+    }
+    return customEntries;
+  }, [items]);
+
+  const physicsRef = useRef({
+    state: 'ready' as 'ready' | 'countdown' | 'running' | 'paused' | 'crashed',
+    worldX: 0,
+    speed: 185 * RUNNER_PACE_MULTIPLIER[initialPace],
+    targetSpeed: 185 * RUNNER_PACE_MULTIPLIER[initialPace],
+    timeScale: 1,
+    voicedHoldUntilMs: 0,
+    asrInFlightCount: 0,
+    graceShieldUsedMs: 0,
+    bulletTimeActive: false,
+    aiDemoMode: false,
+    aiDemoSpeaking: false,
+    aiDemoTriggeredForId: 0,
+    hatY: 0,
+    hatVy: 0,
+    jumping: false,
+    ducking: false,
+    duckTimerMs: 0,
+    bounceInvulnMs: 0,
+    obstacleWorldX: 560,
+    obstacleKind: 'pole' as RunnerObstacleKind,
+    obstacleVariant: 'coc_tre' as RunnerObstacleVariant,
+    obstacleCleared: false,
+    actionLockedForChallengeId: 0,
+    foilAttemptedForChallengeId: 0,
+    retriesOnCurrent: 0,
+    clears: 0,
+    streak: Math.max(0, Math.trunc(initialStreak)),
+    best: 0,
+    elapsedMs: 0,
+    countdownMs: 0,
+    challengeId: 1,
+    deckCursor: 0,
+    startedAtWallMs: Date.now(),
+    windTrail: [] as Array<{ x: number; y: number }>,
+    particles: [] as Array<{
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      life: number;
+      color: string;
+      isStar?: boolean;
+    }>,
+  });
+
+  const telemetryRef = useRef({
+    lnTargetHeardCount: 0,
+    lnFoilHeardCount: 0,
+    lnTargetNCorrect: 0,
+    lnTargetNTotal: 0,
+    lnTargetLCorrect: 0,
+    lnTargetLTotal: 0,
+    lnDirectionLtoN: 0,
+    lnDirectionNtoL: 0,
+  });
+
+  const challengeRef = useRef<ActiveChallenge>(challenge);
+  challengeRef.current = challenge;
+  const playPolicyRef = useRef<RunnerPlayPolicy>(playPolicy);
+  playPolicyRef.current = playPolicy;
+  const waveFilterRef = useRef(waveFilter);
+  waveFilterRef.current = waveFilter;
+  const arcadePaceRef = useRef<RunnerArcadePace>(arcadePace);
+  arcadePaceRef.current = arcadePace;
+
+  const rollingQueueRef = useRef<ZeroCloudRollingWaveQueue | null>(null);
+  const scriptProcRef = useRef<ScriptProcessorNode | null>(null);
+  const zeroGainRef = useRef<GainNode | null>(null);
+  const effectiveTokenRef = useRef<string>(authToken ?? '');
+  if (authToken) {
+    effectiveTokenRef.current = authToken;
+  }
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const timeBufRef = useRef<Float32Array<ArrayBuffer> | null>(null);
+  const sampleAudioRef = useRef<HTMLAudioElement | null>(null);
+  const demoTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
+  const clearAiDemoTimers = useCallback(() => {
+    for (const timer of demoTimersRef.current) {
+      clearTimeout(timer);
+    }
+    demoTimersRef.current = [];
+    physicsRef.current.aiDemoSpeaking = false;
+  }, []);
+
+  const buildTelemetrySnapshot = useCallback((): RunnerSessionTelemetry => {
+    const p = physicsRef.current;
+    const t = telemetryRef.current;
+    const durationSec = Math.max(1, Math.round((Date.now() - p.startedAtWallMs) / 1000));
+    return {
+      jumpsCleared: p.clears,
+      bestStreak: Math.max(p.best, p.streak, p.clears),
+      lnTargetHeardCount: t.lnTargetHeardCount,
+      lnFoilHeardCount: t.lnFoilHeardCount,
+      lnTargetNCorrect: t.lnTargetNCorrect,
+      lnTargetNTotal: t.lnTargetNTotal,
+      lnTargetLCorrect: t.lnTargetLCorrect,
+      lnTargetLTotal: t.lnTargetLTotal,
+      lnDirectionLtoN: t.lnDirectionLtoN,
+      lnDirectionNtoL: t.lnDirectionNtoL,
+      durationSec,
+    };
+  }, []);
+
+  const spawnNextChallenge = useCallback(
+    (isFirstRound = false) => {
+      const p = physicsRef.current;
+      const desiredLevel: RunnerDifficultyWave =
+        waveFilterRef.current !== 'auto'
+          ? waveFilterRef.current
+          : p.clears < 4
+            ? 'easy'
+            : p.clears < 10
+              ? 'medium'
+              : 'hard';
+
+      const levelCandidates = phrasePool.filter(x => x.level === desiredLevel);
+      const pool = levelCandidates.length > 0 ? levelCandidates : phrasePool;
+      const picked = pool[p.deckCursor % pool.length] ?? LN_RUNNER_CURATED_PHRASES[0]!;
+      p.deckCursor += 1;
+
+      const variantIndex = isFirstRound ? 0 : p.clears % OBSTACLE_ROTATION.length;
+      const variant: RunnerObstacleVariant = OBSTACLE_ROTATION[variantIndex] ?? 'coc_tre';
+      const isWire = variant === 'day_den_long' || variant === 'cong_lang';
+      const kind: RunnerObstacleKind = isWire ? 'wire' : 'pole';
+
+      const basePhrase = picked.text;
+      const inverted = picked.contrastPhrase?.trim() || invertLnInitials(basePhrase);
+      const safeInverted =
+        normalizeViSpeech(inverted) !== normalizeViSpeech(basePhrase) ? inverted : `Nón ${basePhrase}`;
+
+      const jumpPhrase = kind === 'pole' ? basePhrase : safeInverted;
+      const duckPhrase = kind === 'pole' ? safeInverted : basePhrase;
+      const requiredAction = kind === 'wire' ? 'duck' : 'jump';
+      const requiredPhrase = requiredAction === 'jump' ? jumpPhrase : duckPhrase;
+      const foilPhrase = requiredAction === 'jump' ? duckPhrase : jumpPhrase;
+
+      const wordCount = requiredPhrase.trim().split(/\s+/).length;
+      const paceMul = RUNNER_PACE_MULTIPLIER[arcadePaceRef.current];
+      p.targetSpeed = Math.min(310, 185 + p.clears * 6.5) * paceMul;
+      const responseSec = Math.max(2.05, 2.55 - p.clears * 0.022) + Math.max(0, wordCount - 2) * 0.36;
+      const spawnDist = isFirstRound
+        ? 560
+        : Math.max(CANVAS_W - HAT_SCREEN_X + 52, responseSec * Math.max(p.speed, p.targetSpeed));
+
+      p.obstacleWorldX = p.worldX + HAT_SCREEN_X + spawnDist;
+      p.obstacleKind = kind;
+      p.obstacleVariant = variant;
+      p.obstacleCleared = false;
+      p.retriesOnCurrent = 0;
+      p.graceShieldUsedMs = 0;
+      p.aiDemoSpeaking = false;
+      p.ducking = false;
+      p.duckTimerMs = 0;
+      const nextId = p.challengeId + 1;
+      p.challengeId = nextId;
+      p.actionLockedForChallengeId = 0;
+      p.foilAttemptedForChallengeId = 0;
+
+      const rawThumb = resolveRunnerPhraseThumbnail(requiredPhrase, picked.promptImage);
+      const resolvedThumb =
+        apiUrl && rawThumb.startsWith('/')
+          ? resolveMediaHref(apiUrl, rawThumb) || rawThumb
+          : rawThumb;
+
+      const nextChal: ActiveChallenge = {
+        id: nextId,
+        kind,
+        variant,
+        jumpPhrase,
+        duckPhrase,
+        requiredAction,
+        requiredPhrase,
+        foilPhrase,
+        modelAudio: picked.modelAudio ?? null,
+        thumbSrc: resolvedThumb,
+        totalLeadSec: Math.max(1.4, spawnDist / Math.max(160, p.speed)),
+      };
+      challengeRef.current = nextChal;
+      setChallenge(nextChal);
+      setJumpSpokenCount(0);
+      setDuckSpokenCount(0);
+      latestTimingRatioRef.current = 1;
+      if (timingFillRef.current) {
+        timingFillRef.current.style.transform = 'scaleX(1.000)';
+      }
+      timingTrackRef.current?.setAttribute('aria-valuenow', '100');
+      setCueState(prev => (prev === 'wait' ? prev : 'wait'));
+      rollingQueueRef.current?.markNewTurn();
+    },
+    [apiUrl, phrasePool],
+  );
+
+  const triggerPhysicalAction = useCallback(
+    (action: 'jump' | 'duck', viaCorrectTarget: boolean, rawHeard?: string) => {
+      const p = physicsRef.current;
+      const chal = challengeRef.current;
+      if (p.state !== 'running') return;
+
+      const firstIni = extractViInitialToken(chal.requiredPhrase.split(/\s+/)[0] ?? '');
+
+      if (action === 'jump') {
+        if (!p.jumping) {
+          p.jumping = true;
+          p.ducking = false;
+          p.duckTimerMs = 0;
+          p.hatVy = JUMP_VELOCITY;
+        }
+      } else {
+        p.ducking = true;
+        p.duckTimerMs = 1150;
+        if (p.jumping && p.hatVy < 160) {
+          p.hatVy = 260;
+        }
+      }
+
+      if (viaCorrectTarget) {
+        if (p.actionLockedForChallengeId === chal.id) return;
+        p.actionLockedForChallengeId = chal.id;
+        p.aiDemoSpeaking = false;
+        p.voicedHoldUntilMs = 0;
+
+        if (!p.aiDemoMode) {
+          telemetryRef.current.lnTargetHeardCount += 1;
+          if (firstIni === 'n') {
+            telemetryRef.current.lnTargetNCorrect += 1;
+            telemetryRef.current.lnTargetNTotal += 1;
+          } else if (firstIni === 'l') {
+            telemetryRef.current.lnTargetLCorrect += 1;
+            telemetryRef.current.lnTargetLTotal += 1;
+          }
+        }
+
+        // Glide obstacle smoothly into vault range when spoken early
+        const currentScreenObstX = p.obstacleWorldX - p.worldX;
+        const maxVaultReach = HAT_SCREEN_X + p.speed * 0.56;
+        if (currentScreenObstX > maxVaultReach) {
+          p.obstacleWorldX = p.worldX + maxVaultReach;
+        }
+
+        const burstCount = reducedMotion ? 4 : p.streak >= 2 ? 14 : 10;
+        for (let k = 0; k < burstCount; k++) {
+          p.particles.push({
+            x: HAT_SCREEN_X + 16,
+            y: GROUND_Y + p.hatY - 14,
+            vx: (Math.random() - 0.5) * 165,
+            vy: -65 - Math.random() * 140,
+            life: 1,
+            color: k % 3 === 0 ? '#fde047' : k % 2 === 0 ? '#0d9488' : '#f59e0b',
+            isStar: k % 2 === 0,
+          });
+        }
+
+        const totalWords = chal.requiredPhrase.trim().split(/\s+/).length;
+        if (chal.requiredAction === 'jump') {
+          setJumpSpokenCount(totalWords);
+        } else {
+          setDuckSpokenCount(totalWords);
+        }
+        setCueState('matched');
+        setStatusNotice(
+          chal.requiredAction === 'jump'
+            ? `Khớp nhịp "${chal.requiredPhrase}" — Nón Lá bật nhảy vượt qua ngay!`
+            : `Khớp nhịp "${chal.requiredPhrase}" — Nón Lá cúi lướt mượt mà!`,
+        );
+      } else if (p.foilAttemptedForChallengeId !== chal.id) {
+        p.foilAttemptedForChallengeId = chal.id;
+        p.streak = 0;
+        setStreakCount(0);
+        if (!p.aiDemoMode) {
+          telemetryRef.current.lnFoilHeardCount += 1;
+          if (firstIni === 'n') {
+            telemetryRef.current.lnTargetNTotal += 1;
+            telemetryRef.current.lnDirectionNtoL += 1;
+          } else if (firstIni === 'l') {
+            telemetryRef.current.lnTargetLTotal += 1;
+            telemetryRef.current.lnDirectionLtoN += 1;
+          }
+        }
+        setCueState('swapped');
+        setStatusNotice(
+          `Nghe thành "${rawHeard || chal.foilPhrase}" (đảo nhịp L / N) nên Nón Lá ${
+            action === 'duck' ? 'cúi xuống' : 'nhảy lên'
+          } — mình nói lại rõ âm đầu nhé!`,
+        );
+      }
+    },
+    [reducedMotion],
+  );
+
+  const evaluateIncomingSpeech = useCallback(
+    (
+      heardText: string,
+      alternatives: readonly string[],
+      isFinal: boolean,
+      focusVerdict?: string | null,
+      serverPrefixCount?: number,
+      serverFoilPrefixCount?: number,
+    ) => {
+      if (heardText.trim()) {
+        setHeardTranscript(heardText);
+      }
+      const p = physicsRef.current;
+      const chal = challengeRef.current;
+      if (!chal) return;
+
+      const jumpMatch = computeLiveSpokenMatch({
+        targetText: chal.jumpPhrase,
+        heardText,
+        alternatives,
+        foilText: chal.duckPhrase,
+      });
+      const duckMatch = computeLiveSpokenMatch({
+        targetText: chal.duckPhrase,
+        heardText,
+        alternatives,
+        foilText: chal.jumpPhrase,
+      });
+
+      const safeReqPrefix =
+        typeof serverPrefixCount === 'number' && Number.isFinite(serverPrefixCount)
+          ? Math.max(0, Math.trunc(serverPrefixCount))
+          : 0;
+      const safeFoilPrefix =
+        typeof serverFoilPrefixCount === 'number' && Number.isFinite(serverFoilPrefixCount)
+          ? Math.max(0, Math.trunc(serverFoilPrefixCount))
+          : 0;
+
+      const nextJumpSpoken =
+        chal.requiredAction === 'jump'
+          ? Math.min(jumpMatch.totalWordCount, Math.max(jumpMatch.spokenWordCount, safeReqPrefix))
+          : Math.min(jumpMatch.totalWordCount, Math.max(jumpMatch.spokenWordCount, safeFoilPrefix));
+      const nextDuckSpoken =
+        chal.requiredAction === 'duck'
+          ? Math.min(duckMatch.totalWordCount, Math.max(duckMatch.spokenWordCount, safeReqPrefix))
+          : Math.min(duckMatch.totalWordCount, Math.max(duckMatch.spokenWordCount, safeFoilPrefix));
+
+      setJumpSpokenCount(prev => Math.max(prev, nextJumpSpoken));
+      setDuckSpokenCount(prev => Math.max(prev, nextDuckSpoken));
+
+      if (p.state !== 'running') return;
+      if (p.actionLockedForChallengeId === chal.id) return;
+
+      if (focusVerdict === 'TARGET_HEARD') {
+        triggerPhysicalAction(chal.requiredAction, true, heardText || chal.requiredPhrase);
+        rollingQueueRef.current?.markNewTurn();
+        return;
+      }
+
+      if (chal.requiredAction === 'jump') {
+        if (
+          jumpMatch.action === 'TARGET_MATCH' ||
+          (jumpMatch.totalWordCount > 0 && nextJumpSpoken >= jumpMatch.totalWordCount)
+        ) {
+          triggerPhysicalAction('jump', true, heardText || chal.requiredPhrase);
+          rollingQueueRef.current?.markNewTurn();
+          return;
+        }
+        if (
+          (focusVerdict === 'FOIL_HEARD' && isFinal) ||
+          ((jumpMatch.action === 'FOIL_SWAP' || duckMatch.action === 'TARGET_MATCH') && isFinal)
+        ) {
+          triggerPhysicalAction('duck', false, heardText);
+          if (isFinal) rollingQueueRef.current?.markNewTurn();
+        }
+      } else {
+        if (
+          duckMatch.action === 'TARGET_MATCH' ||
+          (duckMatch.totalWordCount > 0 && nextDuckSpoken >= duckMatch.totalWordCount)
+        ) {
+          triggerPhysicalAction('duck', true, heardText || chal.requiredPhrase);
+          rollingQueueRef.current?.markNewTurn();
+          return;
+        }
+        if (
+          (focusVerdict === 'FOIL_HEARD' && isFinal) ||
+          ((duckMatch.action === 'FOIL_SWAP' || jumpMatch.action === 'TARGET_MATCH') && isFinal)
+        ) {
+          triggerPhysicalAction('jump', false, heardText);
+          if (isFinal) rollingQueueRef.current?.markNewTurn();
+        }
+      }
+    },
+    [triggerPhysicalAction],
+  );
+
+  const decodeRollingWavChunk = useCallback(
+    async (wavBlob: Blob, isFinal: boolean): Promise<void> => {
+      if (physicsRef.current.state !== 'running' || physicsRef.current.aiDemoMode) return;
+      const chal = challengeRef.current;
+      if (!chal || physicsRef.current.actionLockedForChallengeId === chal.id) return;
+      const reqChallengeId = chal.id;
+
+      const voiceLabRoot = apiUrl.trim().replace(/\/+$/, '').replace(/\/v1$/, '');
+      const buildHeaders = (bearer: string): Record<string, string> => {
+        const h: Record<string, string> = {
+          'Content-Type': 'audio/wav',
+          'X-Adult-Voice-Consent': 'confirmed',
+          'X-Fast-Partial': isFinal ? '0' : '1',
+          'X-Target-Text': encodeURIComponent(chal.requiredPhrase),
+          'X-Contrast-Text': encodeURIComponent(chal.foilPhrase),
+        };
+        if (bearer) {
+          h.Authorization = `Bearer ${bearer}`;
+        }
+        return h;
+      };
+
+      physicsRef.current.asrInFlightCount += 1;
+      try {
+        const res = await fetch(`${voiceLabRoot}/voice-lab/transcribe`, {
+          method: 'POST',
+          headers: buildHeaders(effectiveTokenRef.current),
+          body: wavBlob,
+          signal: AbortSignal.timeout(3400),
+        });
+
+        if (!res.ok || challengeRef.current.id !== reqChallengeId) return;
+        const data = (await res.json()) as {
+          rawTranscript?: string;
+          transcript?: string;
+          focusVerdict?: string | null;
+          prefixSpokenCount?: number;
+          foilPrefixSpokenCount?: number;
+        };
+        if (challengeRef.current.id !== reqChallengeId) return;
+        const txt = (data.rawTranscript ?? data.transcript ?? '').trim();
+        const hasPrefixHit =
+          (typeof data.prefixSpokenCount === 'number' && data.prefixSpokenCount > 0) ||
+          (typeof data.foilPrefixSpokenCount === 'number' && data.foilPrefixSpokenCount > 0);
+        if (
+          txt ||
+          hasPrefixHit ||
+          data.focusVerdict === 'TARGET_HEARD' ||
+          data.focusVerdict === 'FOIL_HEARD'
+        ) {
+          evaluateIncomingSpeech(
+            txt,
+            [],
+            isFinal,
+            data.focusVerdict ?? null,
+            data.prefixSpokenCount,
+            data.foilPrefixSpokenCount,
+          );
+        }
+      } finally {
+        physicsRef.current.asrInFlightCount = Math.max(0, physicsRef.current.asrInFlightCount - 1);
+      }
+    },
+    [apiUrl, evaluateIncomingSpeech],
+  );
+
+  const stopMicAndStream = useCallback(() => {
+    rollingQueueRef.current?.reset();
+    if (scriptProcRef.current) {
+      scriptProcRef.current.onaudioprocess = null;
+      try {
+        scriptProcRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      scriptProcRef.current = null;
+    }
+    if (zeroGainRef.current) {
+      try {
+        zeroGainRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      zeroGainRef.current = null;
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach(t => t.stop());
+      micStreamRef.current = null;
+    }
+    analyserRef.current = null;
+    timeBufRef.current = null;
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    physicsRef.current.voicedHoldUntilMs = 0;
+    physicsRef.current.asrInFlightCount = 0;
+    setMicReady(false);
+    latestMicLevelRef.current = 0;
+    if (micDotRef.current) {
+      micDotRef.current.style.transform = 'scale(1.00)';
+    }
+  }, []);
+
+  const scheduleAiDemoForChallenge = useCallback(
+    (chal: ActiveChallenge) => {
+      clearAiDemoTimers();
+      const p = physicsRef.current;
+      p.aiDemoTriggeredForId = chal.id;
+      p.aiDemoSpeaking = true;
+
+      if (chal.modelAudio && typeof Audio !== 'undefined') {
+        const resolved = apiUrl ? resolveMediaHref(apiUrl, chal.modelAudio) : chal.modelAudio;
+        if (resolved) {
+          sampleAudioRef.current?.pause();
+          const aud = new Audio(resolved);
+          sampleAudioRef.current = aud;
+          void aud.play().catch(() => {});
+        }
+      }
+
+      const words = chal.requiredPhrase.trim().split(/\s+/).filter(Boolean);
+      const totalWords = Math.max(1, words.length);
+      const stepMs = reducedMotion ? 130 : 210;
+
+      for (let wIdx = 1; wIdx <= totalWords; wIdx++) {
+        const timer = setTimeout(() => {
+          if (
+            !physicsRef.current.aiDemoMode ||
+            physicsRef.current.state !== 'running' ||
+            challengeRef.current.id !== chal.id
+          ) {
+            return;
+          }
+          const prefixText = words.slice(0, wIdx).join(' ');
+          setHeardTranscript(prefixText);
+          if (chal.requiredAction === 'jump') {
+            setJumpSpokenCount(wIdx);
+          } else {
+            setDuckSpokenCount(wIdx);
+          }
+          if (wIdx === totalWords) {
+            physicsRef.current.aiDemoSpeaking = false;
+            triggerPhysicalAction(chal.requiredAction, true, chal.requiredPhrase);
+          }
+        }, wIdx * stepMs);
+        demoTimersRef.current.push(timer);
+      }
+    },
+    [apiUrl, clearAiDemoTimers, reducedMotion, triggerPhysicalAction],
+  );
+
+  const startAiDemoRun = useCallback(() => {
+    const p = physicsRef.current;
+    clearAiDemoTimers();
+    stopMicAndStream();
+
+    p.aiDemoMode = true;
+    p.aiDemoSpeaking = false;
+    p.aiDemoTriggeredForId = 0;
+    p.worldX = 0;
+    const demoBaseSpeed = 185 * RUNNER_PACE_MULTIPLIER[arcadePaceRef.current];
+    p.speed = demoBaseSpeed;
+    p.targetSpeed = demoBaseSpeed;
+    p.timeScale = 1;
+    p.voicedHoldUntilMs = 0;
+    p.asrInFlightCount = 0;
+    p.graceShieldUsedMs = 0;
+    p.hatY = 0;
+    p.hatVy = 0;
+    p.jumping = false;
+    p.ducking = false;
+    p.duckTimerMs = 0;
+    p.bounceInvulnMs = 0;
+    p.clears = 0;
+    p.streak = 0;
+    p.elapsedMs = 0;
+    p.windTrail = [];
+    p.particles = [];
+    p.startedAtWallMs = Date.now();
+
+    setAiDemoActive(true);
+    setScoreClears(0);
+    setStreakCount(0);
+    setCountdownNum(null);
+    setHeardTranscript('');
+    spawnNextChallenge(true);
+
+    p.state = 'running';
+    setRunnerState('running');
+    setStatusNotice(
+      'Đang trình diễn Giọng Mẫu AI — tự hãm nhịp gió, sáng từng tiếng L / N và nhảy vượt chướng ngại!',
+    );
+  }, [clearAiDemoTimers, spawnNextChallenge, stopMicAndStream]);
+
+  const openMicAndStartRun = useCallback(async () => {
+    const p = physicsRef.current;
+    clearAiDemoTimers();
+    p.aiDemoMode = false;
+    p.aiDemoSpeaking = false;
+    setAiDemoActive(false);
+
+    if (!rollingQueueRef.current) {
+      rollingQueueRef.current = createZeroCloudRollingWaveQueue({
+        rmsThreshold: 0.0085,
+        partialIntervalMs: 230,
+        minSpeechMsForPartial: 165,
+        silenceHoldMs: 175,
+        onDecodeJob: async job => {
+          const wavBlob = encodeFloat32ChunksToWavBlob(job.chunks, job.sampleRate);
+          if (wavBlob.size >= 512) {
+            await decodeRollingWavChunk(wavBlob, job.isFinal);
+          }
+        },
+      });
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia && !micStreamRef.current) {
+      try {
+        const media = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+        micStreamRef.current = media;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') {
+            await ctx.resume().catch(() => {});
+          }
+          const src = ctx.createMediaStreamSource(media);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          src.connect(analyser);
+
+          if (typeof ctx.createScriptProcessor === 'function' && typeof ctx.createGain === 'function') {
+            const proc = ctx.createScriptProcessor(2048, 1, 1);
+            const silent = ctx.createGain();
+            silent.gain.value = 0;
+            proc.onaudioprocess = ev => {
+              if (physicsRef.current.state !== 'running' || physicsRef.current.aiDemoMode) return;
+              const ch0 = ev.inputBuffer.getChannelData(0);
+              const frameStat = rollingQueueRef.current?.acceptPcmFrame(ch0, ctx.sampleRate);
+              if (frameStat?.voiced) {
+                physicsRef.current.voicedHoldUntilMs = performance.now() + 300;
+              }
+            };
+            src.connect(proc);
+            proc.connect(silent);
+            silent.connect(ctx.destination);
+            scriptProcRef.current = proc;
+            zeroGainRef.current = silent;
+          }
+
+          audioCtxRef.current = ctx;
+          analyserRef.current = analyser;
+          timeBufRef.current = new Float32Array(analyser.fftSize);
+        }
+        setMicReady(true);
+      } catch {
+        setStatusNotice(
+          'Chưa mở được Micro — bạn có thể bấm Thử Giọng Mẫu AI hoặc phím Cách để xem nhịp vượt cọc!',
+        );
+      }
+    }
+
+    rollingQueueRef.current?.markNewTurn();
+
+    if (p.state === 'paused') {
+      p.state = 'running';
+      setRunnerState('running');
+      setStatusNotice('Đang chạy trực tiếp — cất tiếng ngay khi thanh nhịp chuyển sang NÓI NGAY!');
+      return;
+    }
+
+    p.worldX = 0;
+    const liveBaseSpeed = 185 * RUNNER_PACE_MULTIPLIER[arcadePaceRef.current];
+    p.speed = liveBaseSpeed;
+    p.targetSpeed = liveBaseSpeed;
+    p.timeScale = 1;
+    p.voicedHoldUntilMs = 0;
+    p.asrInFlightCount = 0;
+    p.graceShieldUsedMs = 0;
+    p.hatY = 0;
+    p.hatVy = 0;
+    p.jumping = false;
+    p.ducking = false;
+    p.duckTimerMs = 0;
+    p.bounceInvulnMs = 0;
+    p.clears = 0;
+    p.streak = 0;
+    p.elapsedMs = 0;
+    p.windTrail = [];
+    p.particles = [];
+    p.startedAtWallMs = Date.now();
+    setScoreClears(0);
+    setStreakCount(0);
+    setHeardTranscript('');
+    spawnNextChallenge(true);
+
+    p.countdownMs = reducedMotion ? 360 : 1500;
+    p.state = 'countdown';
+    setRunnerState('countdown');
+    setCountdownNum(2);
+    setStatusNotice('Sẵn sàng cất giọng rõ L và N — Nón Lá tự hãm gió đón tiếng nói của bé!');
+  }, [clearAiDemoTimers, decodeRollingWavChunk, reducedMotion, spawnNextChallenge]);
+
+  const pauseRun = useCallback(() => {
+    const p = physicsRef.current;
+    clearAiDemoTimers();
+    if (p.state === 'running' || p.state === 'countdown') {
+      p.state = 'paused';
+      p.aiDemoMode = false;
+      p.timeScale = 1;
+      setAiDemoActive(false);
+      setRunnerState('paused');
+      setCountdownNum(null);
+      sampleAudioRef.current?.pause();
+      rollingQueueRef.current?.reset();
+      setStatusNotice('Đã tạm dừng — bấm Tiếp tục chạy hoặc Thử Giọng Mẫu AI khi sẵn sàng.');
+    }
+  }, [clearAiDemoTimers]);
+
+  // Keyboard accessibility (ArrowUp / Space -> Jump simulation, ArrowDown -> Duck simulation)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (physicsRef.current.state !== 'running') return;
+      if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
+      if (ev.code === 'Space' || ev.code === 'ArrowUp') {
+        ev.preventDefault();
+        const isReq = challengeRef.current.requiredAction === 'jump';
+        triggerPhysicalAction('jump', isReq);
+      } else if (ev.code === 'ArrowDown') {
+        ev.preventDefault();
+        const isReq = challengeRef.current.requiredAction === 'duck';
+        triggerPhysicalAction('duck', isReq);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [triggerPhysicalAction]);
+
+  // 60 FPS Main Runner Physics, Voice Bullet-Time & 4-Obstacle Vietnamese Village Canvas Loop
+  useEffect(() => {
+    let rafId: number | null = null;
+    let lastMs: number | null = null;
+    let ariaThrottleMs = 0;
+
+    const drawFrame = (ctx: CanvasRenderingContext2D) => {
+      const p = physicsRef.current;
+      const night = reducedMotion ? 0 : nightFactorAt(p.elapsedMs);
+      const skyTop = mixRgb('#faf6ec', '#0f172a', night * 0.92);
+      const skyBot = mixRgb('#eef5ee', '#1e293b', night * 0.92);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+      grad.addColorStop(0, skyTop);
+      grad.addColorStop(1, skyBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      // Sun / Crescent Moon & Stars
+      if (night > 0.25) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, night);
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(CANVAS_W - 88, 34, 13, 0, Math.PI * 2);
+        ctx.fill();
+        for (const [sx, sy] of [
+          [64, 24],
+          [168, 38],
+          [286, 18],
+          [412, 32],
+          [532, 22],
+        ] as const) {
+          ctx.fillRect((sx - p.worldX * 0.03 + CANVAS_W * 20) % CANVAS_W, sy, 2.2, 2.2);
+        }
+        ctx.restore();
+      } else {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+        ctx.beginPath();
+        ctx.arc(CANVAS_W - 92, 36, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Parallax Vietnamese Shophouses & Village Roofs
+      const houseScroll = p.worldX * 0.24;
+      const housePalette = ['#e7dfd0', '#dce4db', '#ece0d1', '#d8e2dc'];
+      const houseHeights = [54, 70, 48, 62];
+      for (let blk = Math.floor(houseScroll / 112) - 1; blk * 112 - houseScroll < CANVAS_W + 112; blk++) {
+        const hx = blk * 112 - houseScroll;
+        const idx = ((blk % 4) + 4) % 4;
+        const hh = houseHeights[idx]!;
+        const base = GROUND_Y + 2;
+        ctx.fillStyle = night > 0.5 ? mixRgb(housePalette[idx]!, '#263445', night * 0.78) : housePalette[idx]!;
+        ctx.fillRect(hx + 8, base - hh, 88, hh);
+
+        ctx.strokeStyle = night > 0.5 ? '#475569' : '#b8b2a2';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(hx + 3, base - hh);
+        ctx.lineTo(hx + 52, base - hh - 10);
+        ctx.lineTo(hx + 101, base - hh);
+        ctx.stroke();
+
+        ctx.fillStyle = night > 0.45 ? 'rgba(253, 224, 71, 0.62)' : '#c2cbc1';
+        ctx.fillRect(hx + 22, base - hh + 14, 16, 18);
+        ctx.fillRect(hx + 64, base - hh + 14, 16, 18);
+
+        if (idx % 2 === 0) {
+          ctx.fillStyle = '#d4a373';
+          ctx.fillRect(hx + 10, base - 30, 84, 7);
+          ctx.fillStyle = '#faedcd';
+          for (let s = 0; s < 6; s++) {
+            ctx.fillRect(hx + 13 + s * 14, base - 30, 7, 7);
+          }
+        }
+      }
+
+      // Background bamboo & village power lines
+      const bgPoleShift = (p.worldX * 0.42) % 300;
+      ctx.strokeStyle = night > 0.5 ? 'rgba(148, 163, 184, 0.35)' : 'rgba(120, 118, 104, 0.42)';
+      ctx.lineWidth = 1.1;
+      for (let px = -bgPoleShift - 20; px < CANVAS_W + 300; px += 300) {
+        ctx.beginPath();
+        ctx.moveTo(px, GROUND_Y + 2);
+        ctx.lineTo(px, 28);
+        ctx.moveTo(px - 12, 33);
+        ctx.lineTo(px + 12, 33);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(px, 31);
+        ctx.quadraticCurveTo(px + 150, 52, px + 300, 31);
+        ctx.stroke();
+      }
+
+      // Ground sidewalk & dashed village road
+      ctx.fillStyle = night > 0.5 ? '#334155' : '#dfd8c8';
+      ctx.fillRect(0, GROUND_Y + 2, CANVAS_W, 11);
+      ctx.fillStyle = night > 0.5 ? '#1e293b' : '#d6dad0';
+      ctx.fillRect(0, GROUND_Y + 13, CANVAS_W, CANVAS_H - GROUND_Y - 13);
+
+      const dashShift = p.worldX % 84;
+      ctx.fillStyle = night > 0.5 ? '#64748b' : '#f8fafc';
+      for (let dx = -dashShift; dx < CANVAS_W; dx += 84) {
+        ctx.fillRect(dx, GROUND_Y + 29, 32, 3);
+      }
+
+      // Active Approaching Vietnamese Village Obstacle (4 Rotating Variants)
+      const obstX = p.obstacleWorldX - p.worldX;
+      if (obstX > -100 && obstX < CANVAS_W + 100) {
+        drawVietnameseVillageObstacle(
+          ctx,
+          p.obstacleVariant,
+          obstX,
+          night,
+          p.elapsedMs,
+          reducedMotion,
+        );
+      }
+
+      const hoverBob =
+        !p.jumping && !p.ducking && p.state === 'running' && !reducedMotion
+          ? Math.sin(p.elapsedMs * 0.014) * 2.2
+          : 0;
+      const hatCenterX = HAT_SCREEN_X + 24;
+      const hatBaseY = GROUND_Y + p.hatY + hoverBob;
+
+      // 60fps Golden Wind Ribbon & Combo Streak Badge on canvas when streak >= 2
+      if (p.streak >= 2) {
+        drawRunnerGoldenWindStreakCanvas(ctx, {
+          streak: p.streak,
+          windTrail: p.windTrail,
+          hatCenterX,
+          hatBaseY,
+          ducking: p.ducking,
+          elapsedMs: p.elapsedMs,
+          reducedMotion,
+        });
+      }
+
+      // Sparkle & Floating Leaf/Star Particles
+      for (const pt of p.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.color;
+        if (pt.isStar) {
+          drawCanvasStar(ctx, pt.x, pt.y, 4.4, 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(pt.x, pt.y, 3.8, 2.2, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Anticipatory Voice Bullet-Time Cyan-Gold Wind-Focus Ring & Pill
+      if (p.bulletTimeActive && p.state === 'running') {
+        const ringY = hatBaseY - (p.ducking ? 8 : 15);
+        const rotAngle = reducedMotion ? 0 : p.elapsedMs * 0.0045;
+        ctx.save();
+        const aura = ctx.createRadialGradient(hatCenterX, ringY, 8, hatCenterX, ringY, 46);
+        aura.addColorStop(0, 'rgba(34, 211, 238, 0.24)');
+        aura.addColorStop(0.65, 'rgba(250, 204, 21, 0.18)');
+        aura.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(hatCenterX, ringY, 46, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([10, 6]);
+        ctx.beginPath();
+        ctx.arc(hatCenterX, ringY, 39, rotAngle, rotAngle + Math.PI * 1.65);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(hatCenterX, ringY, 34, -rotAngle, -rotAngle + Math.PI * 1.45);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const pillW = 136;
+        const pillH = 22;
+        const pillX = Math.max(8, hatCenterX - pillW / 2 + 12);
+        const pillY = Math.max(8, hatBaseY - 64);
+        drawRoundedCanvasPill(ctx, pillX, pillY, pillW, pillH, 11);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '800 11px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ĐANG NGHE GIỌNG...', pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+        ctx.restore();
+      }
+
+      // Draw Running Nón Lá Hero
+      const coneH = p.ducking ? 12 : 30;
+      const coneHalfW = p.ducking ? 33 : 29;
+
+      ctx.save();
+      const shadowScale = Math.max(0.38, 1 + p.hatY / 150);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+      ctx.beginPath();
+      ctx.ellipse(hatCenterX, GROUND_Y + 6, 24 * shadowScale, 3.5 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(hatCenterX, hatBaseY);
+      if (p.jumping && !reducedMotion) {
+        ctx.rotate(Math.max(-0.22, Math.min(0.22, p.hatVy * 0.00035)));
+      }
+
+      if (!p.ducking) {
+        const stride = p.state === 'running' && !p.jumping ? Math.sin(p.elapsedMs * 0.024) * 6 : 0;
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.ellipse(-7 + stride, 3, 4.5, 2.6, 0, 0, Math.PI * 2);
+        ctx.ellipse(7 - stride, 3, 4.5, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.lineWidth = 1.8;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#422006';
+      ctx.fillStyle = '#c29b57';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, coneHalfW, 4.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const hatGrad = ctx.createLinearGradient(-coneHalfW, -coneH, coneHalfW, 2);
+      hatGrad.addColorStop(0, '#fef3c7');
+      hatGrad.addColorStop(0.6, p.bounceInvulnMs > 0 ? '#fed7aa' : '#e9c87b');
+      hatGrad.addColorStop(1, '#c29b57');
+      ctx.fillStyle = hatGrad;
+      ctx.beginPath();
+      ctx.moveTo(-coneHalfW, 0);
+      ctx.lineTo(0, -coneH);
+      ctx.lineTo(coneHalfW, 0);
+      ctx.quadraticCurveTo(0, 5.5, -coneHalfW, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.34)';
+      for (const ribX of [-19, -9, 0, 9, 19]) {
+        ctx.beginPath();
+        ctx.moveTo(0, -coneH + 1);
+        ctx.quadraticCurveTo(ribX * 0.38, -coneH * 0.44, ribX, 1.8);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#292524';
+      ctx.strokeStyle = '#292524';
+      ctx.lineWidth = 1.5;
+      if (p.ducking) {
+        ctx.beginPath();
+        ctx.moveTo(-8, -2);
+        ctx.lineTo(-3, -2);
+        ctx.moveTo(3, -2);
+        ctx.lineTo(8, -2);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(-6, -5, 1.8, 0, Math.PI * 2);
+        ctx.arc(6, -5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-3, -1.5);
+        ctx.quadraticCurveTo(0, 1.8, 3.5, -1.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    const step = (now: number) => {
+      const dtMs = lastMs === null ? 0 : Math.min(48, Math.max(0, now - lastMs));
+      lastMs = now;
+      const dtSec = dtMs / 1000;
+      const p = physicsRef.current;
+
+      if (analyserRef.current && timeBufRef.current) {
+        analyserRef.current.getFloatTimeDomainData(timeBufRef.current);
+        let sq = 0;
+        const buf = timeBufRef.current;
+        for (let i = 0; i < buf.length; i++) {
+          const v = buf[i] ?? 0;
+          sq += v * v;
+        }
+        const rms = Math.sqrt(sq / buf.length);
+        if (rms >= 0.0095 && p.state === 'running' && !p.aiDemoMode) {
+          p.voicedHoldUntilMs = Math.max(p.voicedHoldUntilMs, now + 300);
+        }
+        const nextMicLevel = Math.min(1, rms * 11);
+        latestMicLevelRef.current = nextMicLevel;
+        if (micDotRef.current) {
+          micDotRef.current.style.transform = `scale(${(1 + nextMicLevel * 0.45).toFixed(2)})`;
+        }
+      }
+
+      if (p.state === 'countdown') {
+        p.countdownMs = Math.max(0, p.countdownMs - dtMs);
+        const nextCeil = p.countdownMs > 0 ? Math.ceil(p.countdownMs / 750) : 0;
+        setCountdownNum(prev => (prev === nextCeil ? prev : nextCeil));
+        if (p.countdownMs <= 0) {
+          p.state = 'running';
+          setRunnerState('running');
+          setCountdownNum(null);
+          setStatusNotice('Nón Lá đang chạy — cất tiếng ngay khi thanh nhịp mở NÓI NGAY!');
+        }
+      } else if (p.state === 'running') {
+        p.elapsedMs += dtMs;
+        p.speed += (p.targetSpeed - p.speed) * Math.min(1, dtSec * 3.5);
+
+        const chal = challengeRef.current;
+        const preObstScreenX = p.obstacleWorldX - p.worldX;
+        const distToObst = preObstScreenX - (HAT_SCREEN_X + 20);
+        const isUncleared = !p.obstacleCleared && p.actionLockedForChallengeId !== chal.id;
+
+        // Live Auto-Play AI Demo trigger when obstacle enters timeToContact <= 1.65s
+        if (
+          p.aiDemoMode &&
+          isUncleared &&
+          p.aiDemoTriggeredForId !== chal.id &&
+          distToObst / Math.max(140, p.speed) <= 1.65
+        ) {
+          scheduleAiDemoForChallenge(chal);
+        }
+
+        // Anticipatory Voice Bullet-Time (0.42x) + ASR In-Flight Grace Shield (0.08x up to 750ms)
+        const voiceOrAsrActive =
+          now < p.voicedHoldUntilMs || p.asrInFlightCount > 0 || p.aiDemoSpeaking;
+        const inBulletWindow =
+          isUncleared && distToObst > 14 && distToObst < 360 && voiceOrAsrActive;
+
+        let desiredScale = 1;
+        if (inBulletWindow) {
+          if (distToObst <= 54 && p.asrInFlightCount > 0 && p.graceShieldUsedMs < 750) {
+            desiredScale = 0.08;
+            p.graceShieldUsedMs += dtMs;
+          } else {
+            desiredScale = 0.42;
+          }
+        }
+        p.bulletTimeActive = inBulletWindow;
+        p.timeScale += (desiredScale - p.timeScale) * Math.min(1, dtSec * 14);
+
+        const scrollDx = p.speed * p.timeScale * dtSec;
+        p.worldX += scrollDx;
+
+        // Update 20-point Golden-Emerald Wind Trail
+        for (const tp of p.windTrail) {
+          tp.x -= scrollDx;
+        }
+        const trailHeadY = GROUND_Y + p.hatY - (p.ducking ? 6 : 14);
+        p.windTrail.push({ x: HAT_SCREEN_X + 14, y: trailHeadY });
+        if (p.windTrail.length > 20) {
+          p.windTrail.shift();
+        }
+        if (p.streak >= 2 && !reducedMotion && Math.random() < dtSec * 11) {
+          p.particles.push({
+            x: HAT_SCREEN_X + 8,
+            y: trailHeadY + (Math.random() - 0.5) * 14,
+            vx: -70 - Math.random() * 55,
+            vy: (Math.random() - 0.5) * 32,
+            life: 0.85,
+            color: p.streak >= 3 ? '#facc15' : '#10b981',
+            isStar: p.streak >= 3 && Math.random() > 0.45,
+          });
+        }
+
+        if (p.bounceInvulnMs > 0) {
+          p.bounceInvulnMs = Math.max(0, p.bounceInvulnMs - dtMs);
+        }
+
+        if (p.duckTimerMs > 0) {
+          p.duckTimerMs = Math.max(0, p.duckTimerMs - dtMs);
+          if (p.duckTimerMs === 0) {
+            p.ducking = false;
+          }
+        }
+
+        if (p.jumping) {
+          p.hatY += p.hatVy * dtSec;
+          p.hatVy += GRAVITY * dtSec;
+          if (p.hatY >= 0) {
+            p.hatY = 0;
+            p.hatVy = 0;
+            p.jumping = false;
+          }
+        }
+
+        for (let i = p.particles.length - 1; i >= 0; i--) {
+          const pt = p.particles[i]!;
+          pt.x += pt.vx * dtSec;
+          pt.y += pt.vy * dtSec;
+          pt.life -= dtSec * 1.85;
+          if (pt.life <= 0) {
+            p.particles.splice(i, 1);
+          }
+        }
+
+        const obstScreenX = p.obstacleWorldX - p.worldX;
+        const hatLeft = HAT_SCREEN_X + 6;
+        const hatRight = HAT_SCREEN_X + 42;
+
+        // Collision check across 4 Vietnamese village obstacles
+        if (!p.obstacleCleared && p.bounceInvulnMs <= 0) {
+          let collided = false;
+          if (p.obstacleKind === 'pole') {
+            const poleLeft = p.obstacleVariant === 'ganh_hang_rong' ? obstScreenX + 5 : obstScreenX + 8;
+            const poleRight =
+              p.obstacleVariant === 'ganh_hang_rong' ? obstScreenX + 28 : obstScreenX + 22;
+            const clearHeight = p.obstacleVariant === 'ganh_hang_rong' ? -30 : -34;
+            if (hatRight > poleLeft && hatLeft < poleRight && p.hatY > clearHeight) {
+              collided = true;
+            }
+          } else {
+            const archLeft = obstScreenX + 20;
+            const archRight = obstScreenX + 42;
+            if (hatRight > archLeft && hatLeft < archRight && !p.ducking) {
+              collided = true;
+            }
+          }
+
+          if (collided) {
+            p.streak = 0;
+            p.windTrail = [];
+            setStreakCount(0);
+
+            if (playPolicyRef.current === 'endless_streak' && !p.aiDemoMode) {
+              p.state = 'crashed';
+              p.timeScale = 1;
+              p.bulletTimeActive = false;
+              p.best = Math.max(p.best, p.clears);
+              setBestClears(p.best);
+              setRunnerState('crashed');
+              setCueState('bounced');
+              setStatusNotice(
+                `Chạm chướng ngại ở mốc ${p.clears} nhịp — bấm Chạy lại ngay để lập kỷ lục mới với "${challengeRef.current.requiredPhrase}"!`,
+              );
+            } else {
+              // Child-safe bounce & instant runway retry
+              p.retriesOnCurrent += 1;
+              p.bounceInvulnMs = 450;
+              p.graceShieldUsedMs = 0;
+              if (p.retriesOnCurrent >= 2) {
+                p.clears += 1;
+                p.best = Math.max(p.best, p.clears);
+                setScoreClears(p.clears);
+                setBestClears(p.best);
+                setStatusNotice('Nỗ lực rất đáng khen! Mình lướt sang cụm L / N tiếp theo nhé!');
+                spawnNextChallenge(false);
+              } else {
+                p.obstacleWorldX = p.worldX + HAT_SCREEN_X + Math.max(400, p.speed * 2.05);
+                p.actionLockedForChallengeId = 0;
+                p.foilAttemptedForChallengeId = 0;
+                p.aiDemoTriggeredForId = 0;
+                setCueState('bounced');
+                setJumpSpokenCount(0);
+                setDuckSpokenCount(0);
+                rollingQueueRef.current?.markNewTurn();
+                setStatusNotice(
+                  `Nảy nhẹ trước chướng ngại — mình nói rõ "${challengeRef.current.requiredPhrase}" nhé!`,
+                );
+              }
+            }
+          }
+        }
+
+        // Obstacle cleared check -> auto-advance immediately with zero pause
+        const obstWidth = p.obstacleKind === 'wire' ? 56 : 30;
+        if (!p.obstacleCleared && obstScreenX + obstWidth < HAT_SCREEN_X - 4) {
+          p.obstacleCleared = true;
+          p.clears += 1;
+          if (p.retriesOnCurrent === 0 && p.foilAttemptedForChallengeId !== chal.id) {
+            p.streak += 1;
+          } else {
+            p.streak = 1;
+          }
+          p.best = Math.max(p.best, p.clears);
+          setScoreClears(p.clears);
+          setBestClears(p.best);
+          setStreakCount(p.streak);
+          spawnNextChallenge(false);
+        }
+
+        const dist = Math.max(0, obstScreenX - (HAT_SCREEN_X + 34));
+        const timeToContact = dist / Math.max(140, p.speed);
+        const ratio = Math.max(0, Math.min(1, timeToContact / Math.max(0.8, chal.totalLeadSec)));
+        latestTimingRatioRef.current = ratio;
+        if (timingFillRef.current) {
+          timingFillRef.current.style.transform = `scaleX(${ratio.toFixed(3)})`;
+        }
+        if (now - ariaThrottleMs >= 250) {
+          ariaThrottleMs = now;
+          timingTrackRef.current?.setAttribute(
+            'aria-valuenow',
+            String(Math.round(ratio * 100)),
+          );
+        }
+
+        let nextCue: 'wait' | 'speak' | 'matched' | 'swapped' | null = null;
+        if (p.actionLockedForChallengeId === chal.id) {
+          nextCue = 'matched';
+        } else if (p.foilAttemptedForChallengeId === chal.id) {
+          nextCue = 'swapped';
+        } else if (timeToContact <= 2.35 && timeToContact > 0.03) {
+          nextCue = 'speak';
+        } else if (timeToContact > 2.35) {
+          nextCue = 'wait';
+        }
+        if (nextCue !== null) {
+          const resolvedCue = nextCue;
+          setCueState(prev => (prev === resolvedCue ? prev : resolvedCue));
+        }
+      }
+
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+      if (ctx) {
+        drawFrame(ctx);
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [reducedMotion, scheduleAiDemoForChallenge, spawnNextChallenge]);
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden) {
+        pauseRun();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      clearAiDemoTimers();
+      rollingQueueRef.current?.destroy();
+      rollingQueueRef.current = null;
+      stopMicAndStream();
+      sampleAudioRef.current?.pause();
+    };
+  }, [clearAiDemoTimers, pauseRun, stopMicAndStream]);
+
+  const handleTogglePace = useCallback(() => {
+    const nextPace: RunnerArcadePace = arcadePaceRef.current === 'warm' ? 'adventure' : 'warm';
+    arcadePaceRef.current = nextPace;
+    setArcadePace(nextPace);
+    const p = physicsRef.current;
+    const nextTarget = Math.min(310, 185 + p.clears * 6.5) * RUNNER_PACE_MULTIPLIER[nextPace];
+    p.targetSpeed = nextTarget;
+    if (p.state === 'ready' || p.state === 'paused') {
+      p.speed = nextTarget;
+    }
+    setStatusNotice(
+      nextPace === 'warm'
+        ? 'Đã bật Nhịp Ấm Áp (0.82×) — gió làng êm dịu cho bé 4–5 tuổi dễ đón tiếng!'
+        : 'Đã bật Nhịp Phiêu Lưu (1.00×) — gió làng sôi động cho bé 6–8 tuổi lướt nhanh!',
+    );
+  }, []);
+
+  const handlePlaySample = useCallback(() => {
+    const rawHref = challenge.modelAudio;
+    if (rawHref) {
+      const resolved = apiUrl ? resolveMediaHref(apiUrl, rawHref) : rawHref;
+      if (resolved) {
+        sampleAudioRef.current?.pause();
+        const aud = new Audio(resolved);
+        sampleAudioRef.current = aud;
+        void aud.play().catch(() => {});
+        return;
+      }
+    }
+    setStatusNotice(
+      `Gợi ý khẩu hình "${challenge.requiredPhrase}": chữ L bật nhẹ đầu lưỡi ra miệng, chữ N chạm lợi rung nhẹ cánh mũi.`,
+    );
+  }, [apiUrl, challenge.modelAudio, challenge.requiredPhrase]);
+
+  const cueBadgeLabel =
+    cueState === 'speak'
+      ? 'NÓI NGAY!'
+      : cueState === 'matched'
+        ? 'ĐÃ VƯỢT!'
+        : cueState === 'swapped'
+          ? 'ĐẢO NHỊP L / N'
+          : cueState === 'bounced'
+            ? 'NẢY NHẸ · THỬ LẠI'
+            : 'Đón nhịp...';
+
+  const jumpCardClass =
+    challenge.requiredAction === 'jump'
+      ? 'nlr-command-box nlr-command-required'
+      : 'nlr-command-box nlr-command-foil';
+  const duckCardClass =
+    challenge.requiredAction === 'duck'
+      ? 'nlr-command-box nlr-command-required'
+      : 'nlr-command-box nlr-command-foil';
+  const aiDemoBtnClass = aiDemoActive
+    ? 'secondary nlr-mini-btn nlr-ai-demo-btn nlr-ai-demo-active'
+    : 'secondary nlr-mini-btn nlr-ai-demo-btn';
+  const micDotClass =
+    micReady || aiDemoActive ? 'nlr-mic-dot nlr-mic-live' : 'nlr-mic-dot';
+
+  return (
+    <section
+      className="nlr-arcade-shell"
+      data-testid="nonla-runner-arcade"
+      data-state={runnerState}
+      data-pace={arcadePace}
+      data-required={challenge.requiredAction}
+      data-cue={cueState}
+      data-reduced-motion={reducedMotion ? 'reduce' : 'no-preference'}
+      aria-label="Nón Lá Nói và Nhảy vượt chướng ngại vật cặp âm L và N"
+    >
+      <div className="nlr-topbar">
+        <div className="nlr-brand-group">
+          <span className="nlr-eyebrow">
+            <PopIcon name="rocket" size={14} />
+            <span>Nhịp làng L / N · Cất giọng vượt chướng ngại</span>
+          </span>
+          <h3 className="nlr-title">Nón Lá · Nói &amp; Nhảy Vượt Phố Làng</h3>
+        </div>
+
+        <div className="nlr-hud-pills">
+          <button
+            type="button"
+            className={
+              arcadePace === 'warm'
+                ? 'nlr-pace-toggle nlr-pace-warm'
+                : 'nlr-pace-toggle nlr-pace-adventure'
+            }
+            aria-pressed={arcadePace === 'warm'}
+            data-pace={arcadePace}
+            data-testid="nonla-arcade.pace-toggle"
+            onClick={handleTogglePace}
+          >
+            <PopIcon name={arcadePace === 'warm' ? 'turtle' : 'rocket'} size={15} />
+            <span>
+              {arcadePace === 'warm' ? 'Nhịp Ấm Áp · 0.82×' : 'Nhịp Phiêu Lưu · 1.00×'}
+            </span>
+          </button>
+          <span className="nlr-score-pill" data-testid="nonla-runner.score">
+            <PopIcon name="star" size={16} />
+            <span>{`Vượt cọc: ${String(scoreClears).padStart(4, '0')}`}</span>
+          </span>
+          {streakCount >= 2 ? (
+            <span className="nlr-streak-pill" data-testid="nonla-runner.streak">
+              <PopIcon name="sparkles" size={15} />
+              <span>{formatRunnerStreakBadge(streakCount)}</span>
+            </span>
+          ) : null}
+          {bestClears > 0 ? (
+            <span className="nlr-best-pill">
+              <span>{`Kỷ lục: ${String(bestClears).padStart(4, '0')}`}</span>
+            </span>
+          ) : null}
+          {onSwitchToListeningL0 ? (
+            <button
+              type="button"
+              className="secondary nlr-mini-btn"
+              onClick={() => {
+                pauseRun();
+                onSwitchToListeningL0();
+              }}
+              data-testid="nonla-runner.switch-l0"
+            >
+              <PopIcon name="headphones" size={15} />
+              <span>Đôi tai Nón Lá</span>
+            </button>
+          ) : null}
+          {onFinishSession ? (
+            <button
+              type="button"
+              className="secondary nlr-mini-btn"
+              onClick={() => {
+                const snap = buildTelemetrySnapshot();
+                clearAiDemoTimers();
+                stopMicAndStream();
+                onFinishSession(snap);
+              }}
+              data-testid="nonla-runner.finish-save"
+            >
+              <PopIcon name="check" size={15} />
+              <span>Lưu buổi chơi</span>
+            </button>
+          ) : null}
+          {onExit ? (
+            <button
+              type="button"
+              className="secondary nlr-mini-btn"
+              onClick={() => {
+                const snap = buildTelemetrySnapshot();
+                clearAiDemoTimers();
+                stopMicAndStream();
+                onExit(snap);
+              }}
+              data-testid="nonla-runner.exit"
+            >
+              <PopIcon name="close" size={15} />
+              <span>Thoát</span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Collapsible Mode & Wave Controls (closed by default, saving 68px vertical height) */}
+      <details className="nlr-settings-disclosure">
+        <summary className="nlr-settings-summary">
+          <PopIcon name="sliders" size={15} />
+          <span>Tuỳ chỉnh độ khó &amp; chế độ (2–4 tiếng)</span>
+        </summary>
+        <div className="nlr-mode-bar">
+          <div className="nlr-pill-group" role="group" aria-label="Chế độ va chạm">
+            <button
+              type="button"
+              className={playPolicy === 'practice_bounce' ? 'nlr-chip active' : 'nlr-chip'}
+              aria-pressed={playPolicy === 'practice_bounce'}
+              onClick={() => setPlayPolicy('practice_bounce')}
+            >
+              Luyện êm (Nảy nhẹ)
+            </button>
+            <button
+              type="button"
+              className={playPolicy === 'endless_streak' ? 'nlr-chip active' : 'nlr-chip'}
+              aria-pressed={playPolicy === 'endless_streak'}
+              onClick={() => setPlayPolicy('endless_streak')}
+            >
+              Đua kỷ lục liên hoàn
+            </button>
+          </div>
+
+          <div className="nlr-pill-group" role="group" aria-label="Độ khó cụm từ L và N">
+            {(
+              [
+                ['auto', 'Tăng tốc tự động'],
+                ['easy', '2 tiếng (Lá non)'],
+                ['medium', '3 tiếng (Nồi nước lèo)'],
+                ['hard', '4 tiếng (Líu lưỡi)'],
+              ] as const
+            ).map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                className={waveFilter === val ? 'nlr-chip active' : 'nlr-chip'}
+                aria-pressed={waveFilter === val}
+                onClick={() => setWaveFilter(val)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          <div className="nlr-pill-group" role="group" aria-label="Thử thao tác bàn phím">
+            <button
+              type="button"
+              className="nlr-chip"
+              onClick={() => {
+                if (physicsRef.current.state !== 'running') {
+                  void openMicAndStartRun();
+                  return;
+                }
+                triggerPhysicalAction('jump', challenge.requiredAction === 'jump');
+              }}
+              data-testid="nonla-runner.sim-jump"
+              title="Phím tắt: Phím Cách hoặc Mũi tên lên"
+            >
+              Thử Nhảy (Phím Cách)
+            </button>
+            <button
+              type="button"
+              className="nlr-chip"
+              onClick={() => {
+                if (physicsRef.current.state !== 'running') {
+                  void openMicAndStartRun();
+                  return;
+                }
+                triggerPhysicalAction('duck', challenge.requiredAction === 'duck');
+              }}
+              data-testid="nonla-runner.sim-duck"
+              title="Phím tắt: Mũi tên xuống"
+            >
+              Thử Cúi (Phím Xuống)
+            </button>
+          </div>
+        </div>
+      </details>
+
+      {/* 60 FPS Side-Scrolling Street & Village Canvas */}
+      <div className="nlr-canvas-stage">
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_W}
+          height={CANVAS_H}
+          className="nlr-runner-canvas"
+          data-testid="nonla-runner.canvas"
+        />
+        {countdownNum !== null ? (
+          <div className="nlr-countdown-overlay" role="status">
+            <strong>{countdownNum === 0 ? 'CHẠY!' : countdownNum}</strong>
+            <span>Mở mic sẵn sàng đọc rõ L / N</span>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Dual L/N Command Prompts: NHẢY QUA CỌC vs CÚI LƯỚT DÂY */}
+      <div className="nlr-prompts-card">
+        <div className="nlr-prompt-heading">
+          <span className="nlr-required-pill" data-action={challenge.requiredAction}>
+            <PopIcon
+              name={challenge.requiredAction === 'jump' ? 'rocket' : 'compass'}
+              size={15}
+            />
+            <span>{formatObstaclePromptCue(challenge.variant)}</span>
+          </span>
+          <span className="nlr-cue-badge" data-testid="nonla-runner.cue">
+            {cueBadgeLabel}
+          </span>
+        </div>
+
+        <div className="nlr-prompt-grid">
+          <div className={jumpCardClass} data-testid="nonla-runner.jump-card">
+            <div className="nlr-card-top-row">
+              {challenge.requiredAction === 'jump' ? (
+                <img
+                  src={challenge.thumbSrc}
+                  alt=""
+                  width={38}
+                  height={38}
+                  className="nlr-card-thumb"
+                />
+              ) : null}
+              <span className="nlr-command-tag nlr-tag-jump">
+                <PopIcon name="rocket" size={14} />
+                <span>
+                  {challenge.variant === 'ganh_hang_rong' ? 'NHẢY QUA GÁNH' : 'NHẢY QUA CỌC'}
+                </span>
+              </span>
+            </div>
+            <p className="nlr-phrase-text" data-testid="nonla-runner.jump-phrase">
+              {renderColoredLnPhrase(challenge.jumpPhrase, jumpSpokenCount)}
+            </p>
+          </div>
+
+          <div className={duckCardClass} data-testid="nonla-runner.duck-card">
+            <div className="nlr-card-top-row">
+              {challenge.requiredAction === 'duck' ? (
+                <img
+                  src={challenge.thumbSrc}
+                  alt=""
+                  width={38}
+                  height={38}
+                  className="nlr-card-thumb"
+                />
+              ) : null}
+              <span className="nlr-command-tag nlr-tag-duck">
+                <PopIcon name="compass" size={14} />
+                <span>
+                  {challenge.variant === 'cong_lang' ? 'CÚI QUA CỔNG' : 'CÚI LƯỚT DÂY'}
+                </span>
+              </span>
+            </div>
+            <p className="nlr-phrase-text" data-testid="nonla-runner.duck-phrase">
+              {renderColoredLnPhrase(challenge.duckPhrase, duckSpokenCount)}
+            </p>
+          </div>
+        </div>
+
+        {/* Shrinking Time-To-Contact Progress Track */}
+        <div
+          ref={timingTrackRef}
+          className="nlr-timing-track"
+          role="progressbar"
+          aria-label="Thời gian còn lại trước khi chạm chướng ngại"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(latestTimingRatioRef.current * 100)}
+        >
+          <span
+            ref={timingFillRef}
+            className="nlr-timing-fill"
+            style={{ transform: `scaleX(${latestTimingRatioRef.current.toFixed(3)})` }}
+          />
+        </div>
+      </div>
+
+      {/* Live Speech Strip + Action Controls + 1-Click AI Demo */}
+      <div className="nlr-controls-dock">
+        <div className="nlr-heard-box" data-testid="nonla-runner.heard">
+          <span
+            ref={micDotRef}
+            className={micDotClass}
+            style={{ transform: `scale(${(1 + latestMicLevelRef.current * 0.45).toFixed(2)})` }}
+            aria-hidden="true"
+          />
+          <div className="nlr-heard-copy">
+            <strong>
+              {heardTranscript
+                ? aiDemoActive
+                  ? `Giọng Mẫu AI đang đọc: “${heardTranscript}”`
+                  : `Máy nhận ngay lúc nói: “${heardTranscript}”`
+                : micReady
+                  ? 'Micro đang nghe trực tiếp từng tiếng...'
+                  : 'Gần tới cọc gió tự chậm lại chờ bé nói (L xanh · N cam)'}
+            </strong>
+            <small>{statusNotice}</small>
+          </div>
+        </div>
+
+        <div className="nlr-action-buttons">
+          {(runnerState === 'running' || runnerState === 'countdown') && !aiDemoActive ? (
+            <button
+              type="button"
+              className="secondary nlr-primary-btn"
+              onClick={pauseRun}
+              data-testid="nonla-runner.pause-btn"
+            >
+              <PopIcon name="pause" size={18} />
+              <span>Tạm dừng</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="pop-btn-primary nlr-primary-btn"
+              onClick={() => void openMicAndStartRun()}
+              data-testid="nonla-runner.start-btn"
+            >
+              <PopIcon name="play" size={18} />
+              <span>
+                {runnerState === 'crashed'
+                  ? 'Chạy lại ngay'
+                  : runnerState === 'paused'
+                    ? 'Tiếp tục chạy'
+                    : 'Bắt đầu Nói & Nhảy'}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={aiDemoBtnClass}
+            onClick={() => {
+              if (aiDemoActive && runnerState === 'running') {
+                pauseRun();
+                return;
+              }
+              startAiDemoRun();
+            }}
+            data-testid="nonla-runner.ai-demo-btn"
+          >
+            <PopIcon name={aiDemoActive ? 'pause' : 'sparkles'} size={16} />
+            <span>{aiDemoActive ? 'Dừng Mẫu AI' : 'Thử Giọng Mẫu AI'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="secondary nlr-mini-btn"
+            onClick={handlePlaySample}
+            data-testid="nonla-runner.sample-btn"
+          >
+            <PopIcon name="volume" size={16} />
+            <span>Nghe gợi ý</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

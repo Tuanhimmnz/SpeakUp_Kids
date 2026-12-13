@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Nàng tiên nhỏ">
+  <title>Nàng tiên nhỏ</title>
+  <rect width="240" height="240" rx="36" fill="#FDF2F8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F9A8D4" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <path d="M 82 126 C 52 102 58 154 88 144 Z M 158 126 C 188 102 182 154 152 144 Z" fill="#BAE6FD" stroke="#0284C7" stroke-width="2.5"/><circle cx="120" cy="92" r="24" fill="#FDE68A" stroke="#D97706" stroke-width="2.5"/><path d="M 104 68 L 112 52 L 120 64 L 128 52 L 136 68 Z" fill="#FACC15"/><path d="M 92 178 L 120 116 L 148 178 Z" fill="#EC4899" stroke="#BE185D" stroke-width="3"/>
+</svg>

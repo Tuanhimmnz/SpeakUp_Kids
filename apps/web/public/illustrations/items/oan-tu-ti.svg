@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Oẳn tù tì">
+  <title>Oẳn tù tì</title>
+  <rect width="240" height="240" rx="36" fill="#FAF5FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#D8B4FE" stroke-width="2" opacity="0.78"/>
+  <circle cx="120" cy="72" r="32" fill="#FDE047" stroke="#CA8A04" stroke-width="2.5"/>
+  <circle cx="120" cy="74" r="16" fill="#FDBA74"/>
+  <circle cx="72" cy="156" r="32" fill="#93C5FD" stroke="#2563EB" stroke-width="2.5"/>
+  <line x1="65" y1="168" x2="60" y2="142" stroke="#FDBA74" stroke-width="7" stroke-linecap="round"/>
+  <line x1="76" y1="168" x2="82" y2="142" stroke="#FDBA74" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="71" cy="168" r="10" fill="#FDBA74"/>
+  <circle cx="168" cy="156" r="32" fill="#86EFAC" stroke="#16A34A" stroke-width="2.5"/>
+  <rect x="156" y="146" width="24" height="22" rx="6" fill="#FDBA74"/>
+  <line x1="160" y1="146" x2="160" y2="134" stroke="#FDBA74" stroke-width="5" stroke-linecap="round"/>
+  <line x1="168" y1="146" x2="168" y2="132" stroke="#FDBA74" stroke-width="5" stroke-linecap="round"/>
+  <line x1="176" y1="146" x2="176" y2="134" stroke="#FDBA74" stroke-width="5" stroke-linecap="round"/>
+</svg>

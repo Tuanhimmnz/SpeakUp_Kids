@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Tam giác đều">
+  <title>Tam giác đều</title>
+  <rect width="240" height="240" rx="36" fill="#F0FDFA"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#5EEAD4" stroke-width="2" opacity="0.78"/>
+  <polygon points="120,48 190,170 50,170" fill="#14B8A6" stroke="#0F766E" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="120,76 164,154 76,154" fill="#99F6E4" opacity="0.6"/>
+  <line x1="78" y1="104" x2="92" y2="112" stroke="#FEF08A" stroke-width="4" stroke-linecap="round"/>
+  <line x1="162" y1="104" x2="148" y2="112" stroke="#FEF08A" stroke-width="4" stroke-linecap="round"/>
+  <line x1="120" y1="162" x2="120" y2="178" stroke="#FEF08A" stroke-width="4" stroke-linecap="round"/>
+</svg>

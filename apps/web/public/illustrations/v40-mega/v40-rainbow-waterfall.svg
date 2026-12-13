@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Thác nước trắng xóa và cầu vồng rực rỡ sau mưa">
+  <title>Thác nước trắng xóa và cầu vồng rực rỡ sau mưa</title>
+  <rect width="320" height="240" rx="32" fill="#EFF6FF"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#38BDF8" stroke-width="2.5" opacity="0.8"/>
+  <path d="M 48 148 A 112 96 0 0 1 272 148" fill="none" stroke="#EF4444" stroke-width="9"/>
+  <path d="M 57 148 A 103 87 0 0 1 263 148" fill="none" stroke="#FACC15" stroke-width="9"/>
+  <path d="M 66 148 A 94 78 0 0 1 254 148" fill="none" stroke="#22C55E" stroke-width="9"/>
+  <path d="M 75 148 A 85 69 0 0 1 245 148" fill="none" stroke="#3B82F6" stroke-width="9"/>
+  <rect x="28" y="106" width="84" height="86" rx="16" fill="#16A34A" stroke="#14532D" stroke-width="3"/>
+  <rect x="208" y="106" width="84" height="86" rx="16" fill="#16A34A" stroke="#14532D" stroke-width="3"/>
+  <rect x="112" y="104" width="96" height="86" rx="8" fill="#7DD3FC" stroke="#0284C7" stroke-width="2.5"/>
+  <line x1="138" y1="114" x2="138" y2="178" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+  <line x1="160" y1="110" x2="160" y2="182" stroke="#E0F2FE" stroke-width="5" stroke-linecap="round"/>
+  <line x1="182" y1="116" x2="182" y2="176" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="160" cy="194" rx="116" ry="22" fill="#38BDF8"/>
+  <circle cx="122" cy="186" r="12" fill="#FFFFFF"/><circle cx="160" cy="188" r="14" fill="#FFFFFF"/><circle cx="198" cy="186" r="12" fill="#FFFFFF"/>
+</svg>

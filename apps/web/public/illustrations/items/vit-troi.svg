@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Vịt trời">
+  <title>Vịt trời</title>
+  <rect width="240" height="240" rx="36" fill="#E0F2FE"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#7DD3FC" stroke-width="2" opacity="0.78"/>
+  <path d="M 20 170 Q 70 158 120 170 T 220 170 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#38BDF8" opacity="0.55"/>
+  <ellipse cx="114" cy="150" rx="48" ry="28" fill="#92400E" stroke="#451A03" stroke-width="3"/>
+  <ellipse cx="108" cy="148" rx="28" ry="15" fill="#B45309"/>
+  <rect x="132" y="114" width="18" height="8" rx="3" fill="#FFFFFF"/>
+  <circle cx="144" cy="96" r="24" fill="#059669" stroke="#065F46" stroke-width="3"/>
+  <path d="M 164 94 L 192 98 Q 194 108 164 106 Z" fill="#FACC15" stroke="#CA8A04" stroke-width="2.5"/>
+  <circle cx="150" cy="92" r="4.5" fill="#1E293B"/><circle cx="149" cy="90" r="1.8" fill="#FFFFFF"/>
+</svg>

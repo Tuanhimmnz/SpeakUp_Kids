@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Mầm lá non xanh mát">
+  <title>Mầm lá non xanh mát</title>
+  <rect width="240" height="240" rx="36" fill="#ECFDF5"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#34D399" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="68" ry="11" fill="#94A3B8" opacity="0.2"/>
+  <path d="M 62 178 C 66 108 118 58 182 54 C 176 118 134 168 62 178 Z" fill="#10B981" stroke="#047857" stroke-width="4"/><path d="M 64 176 Q 118 118 176 58" fill="none" stroke="#A7F3D0" stroke-width="3.5" stroke-linecap="round"/><circle cx="158" cy="108" r="7" fill="#BAE6FD"/>
+</svg>

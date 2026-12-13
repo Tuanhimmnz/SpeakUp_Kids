@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Hàm răng">
+  <title>Hàm răng</title>
+  <rect width="240" height="240" rx="36" fill="#FDF4F8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F1C8DA" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F4D5E3" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#C98FAD" opacity="0.32"/>
+  <path d="M 58 118 Q 120 96 182 118 Q 168 166 120 166 Q 72 166 58 118 Z" fill="#FB7185" stroke="#9F1239" stroke-width="3.5"/>
+  <path d="M 74 118 L 166 118 Q 160 146 120 146 Q 80 146 74 118 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <line x1="98" y1="118" x2="98" y2="143" stroke="#CBD5E1" stroke-width="2"/>
+  <line x1="120" y1="118" x2="120" y2="146" stroke="#CBD5E1" stroke-width="2"/>
+  <line x1="142" y1="118" x2="142" y2="143" stroke="#CBD5E1" stroke-width="2"/>
+</svg>

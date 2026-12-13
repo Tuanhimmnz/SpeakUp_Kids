@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Chiếc lông vũ mềm">
+  <title>Chiếc lông vũ mềm</title>
+  <rect width="240" height="240" rx="36" fill="#F0F9FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#7DD3FC" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <path d="M 68 178 C 78 118 124 68 176 58 C 168 112 132 158 68 178 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="3.5"/><path d="M 62 184 L 168 66" stroke="#E0F2FE" stroke-width="4" stroke-linecap="round"/>
+</svg>

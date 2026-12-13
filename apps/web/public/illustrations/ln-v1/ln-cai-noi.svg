@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cái nồi nấu canh">
+  <title>Cái nồi nấu canh</title>
+  <rect width="240" height="240" rx="36" fill="#F0FDFA"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#5EEAD4" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <rect x="64" y="102" width="112" height="74" rx="18" fill="#14B8A6" stroke="#0F766E" stroke-width="3.5"/><path d="M 46 120 L 64 120 M 176 120 L 194 120" stroke="#0F766E" stroke-width="7" stroke-linecap="round"/><path d="M 58 102 Q 120 78 182 102 Z" fill="#2DD4BF" stroke="#0F766E" stroke-width="3"/><circle cx="120" cy="80" r="8" fill="#F59E0B"/>
+</svg>

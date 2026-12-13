@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Mùa thu">
+  <title>Mùa thu</title>
+  <rect width="240" height="240" rx="36" fill="#EEFAF8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#B2E2DC" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#BAE6DF" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#6EB8AD" opacity="0.32"/>
+  <path d="M 68 172 Q 66 84 168 68 Q 162 164 68 172 Z" fill="#4ADE80" stroke="#15803D" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M 58 182 L 158 78 M 98 140 L 94 110 M 122 116 L 150 118" fill="none" stroke="#14532D" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

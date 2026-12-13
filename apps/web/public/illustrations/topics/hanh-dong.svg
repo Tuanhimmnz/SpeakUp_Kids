@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Hành động">
+  <title>Hành động</title>
+  <rect width="240" height="240" rx="36" fill="#F1FBF4"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#BBE8C8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#BDE8C6" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#7BC490" opacity="0.32"/>
+  <path d="M 68 152 Q 120 44 172 152" fill="none" stroke="#EC4899" stroke-width="4" stroke-dasharray="6 4"/>
+  <circle cx="120" cy="96" r="20" fill="#FED7AA" stroke="#9A3412" stroke-width="2.5"/>
+  <path d="M 102 92 Q 120 72 138 92 Z" fill="#451A03"/>
+  <path d="M 102 154 L 108 118 Q 120 114 132 118 L 138 154 Z" fill="#22C55E" stroke="#15803D" stroke-width="2.5"/>
+  <path d="M 106 126 L 72 146 M 134 126 L 168 146 M 112 154 L 104 176 M 128 154 L 136 176" stroke="#9A3412" stroke-width="6" stroke-linecap="round"/>
+</svg>

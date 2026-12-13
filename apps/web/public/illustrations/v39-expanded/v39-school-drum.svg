@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Trống trường đỏ thắm báo giờ vào lớp">
+  <title>Trống trường đỏ thắm báo giờ vào lớp</title>
+  <rect width="240" height="240" rx="36" fill="#FEF2F2"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F87171" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <line x1="68" y1="62" x2="54" y2="188" stroke="#92400E" stroke-width="7" stroke-linecap="round"/><line x1="172" y1="62" x2="186" y2="188" stroke="#92400E" stroke-width="7" stroke-linecap="round"/><line x1="56" y1="70" x2="184" y2="70" stroke="#78350F" stroke-width="8" stroke-linecap="round"/><rect x="76" y="92" width="88" height="68" rx="18" fill="#DC2626" stroke="#991B1B" stroke-width="3.5"/><ellipse cx="120" cy="126" rx="34" ry="32" fill="#FEF3C7" stroke="#B45309" stroke-width="3.5"/><circle cx="120" cy="126" r="12" fill="#EF4444"/><line x1="158" y1="146" x2="194" y2="168" stroke="#78350F" stroke-width="5" stroke-linecap="round"/><circle cx="156" cy="145" r="6" fill="#F59E0B"/>
+</svg>

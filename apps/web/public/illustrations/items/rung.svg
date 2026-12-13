@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Khu rừng">
+  <title>Khu rừng</title>
+  <rect width="240" height="240" rx="36" fill="#EEFAF8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#B2E2DC" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#BAE6DF" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#6EB8AD" opacity="0.32"/>
+  <rect x="68" y="140" width="14" height="44" fill="#78350F"/>
+  <polygon points="75,68 42,144 108,144" fill="#16A34A" stroke="#14532D" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="158" y="142" width="14" height="42" fill="#78350F"/>
+  <polygon points="165,76 134,146 196,146" fill="#15803D" stroke="#14532D" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="112" y="136" width="16" height="50" fill="#92400E"/>
+  <polygon points="120,52 80,140 160,140" fill="#22C55E" stroke="#14532D" stroke-width="3" stroke-linejoin="round"/>
+</svg>

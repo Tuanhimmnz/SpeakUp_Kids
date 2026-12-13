@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Mâm cơm gia đình ấm áp yêu thương">
+  <title>Mâm cơm gia đình ấm áp yêu thương</title>
+  <rect width="240" height="240" rx="36" fill="#FFFBEB"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F59E0B" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="68" ry="11" fill="#94A3B8" opacity="0.2"/>
+  <ellipse cx="120" cy="150" rx="76" ry="34" fill="#FDE68A" stroke="#D97706" stroke-width="3.5"/><path d="M 92 126 C 92 148 148 148 148 126 Z" fill="#EF4444" stroke="#991B1B" stroke-width="3"/><ellipse cx="120" cy="124" rx="28" ry="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/><path d="M 60 146 C 60 160 92 160 92 146 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="2.5"/><path d="M 148 146 C 148 160 180 160 180 146 Z" fill="#34D399" stroke="#059669" stroke-width="2.5"/><line x1="74" y1="168" x2="164" y2="168" stroke="#92400E" stroke-width="3.5" stroke-linecap="round"/><line x1="78" y1="174" x2="160" y2="174" stroke="#92400E" stroke-width="3.5" stroke-linecap="round"/><path d="M 110 104 Q 114 90 108 80 M 130 102 Q 134 88 128 78" fill="none" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+</svg>

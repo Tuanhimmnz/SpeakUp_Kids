@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Mũi tên bay lên mây">
+  <title>Mũi tên bay lên mây</title>
+  <rect width="240" height="240" rx="36" fill="#EFF6FF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#93C5FD" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <ellipse cx="86" cy="168" rx="34" ry="18" fill="#E0F2FE"/><ellipse cx="148" cy="168" rx="38" ry="20" fill="#BAE6FD"/><path d="M 120 156 L 120 68 M 88 98 L 120 64 L 152 98" fill="none" stroke="#2563EB" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

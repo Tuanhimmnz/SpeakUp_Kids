@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Đường sắt">
+  <title>Đường sắt</title>
+  <rect width="240" height="240" rx="36" fill="#F0FDF4"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#86EFAC" stroke-width="2" opacity="0.78"/>
+  <path d="M 20 110 Q 120 96 220 110 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#86EFAC"/>
+  <line x1="90" y1="96" x2="48" y2="210" stroke="#475569" stroke-width="8" stroke-linecap="round"/>
+  <line x1="150" y1="96" x2="192" y2="210" stroke="#475569" stroke-width="8" stroke-linecap="round"/>
+  <line x1="78" y1="118" x2="162" y2="118" stroke="#92400E" stroke-width="7" stroke-linecap="round"/>
+  <line x1="68" y1="146" x2="172" y2="146" stroke="#92400E" stroke-width="8" stroke-linecap="round"/>
+  <line x1="56" y1="178" x2="184" y2="178" stroke="#92400E" stroke-width="9" stroke-linecap="round"/>
+</svg>

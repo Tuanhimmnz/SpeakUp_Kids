@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Vỏ sò hồng bên bãi cát vàng sóng biển">
+  <title>Vỏ sò hồng bên bãi cát vàng sóng biển</title>
+  <rect width="240" height="240" rx="36" fill="#FFF7ED"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#38BDF8" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <path d="M 24 146 Q 84 132 142 146 T 216 142 L 216 198 L 24 198 Z" fill="#FDE68A"/><path d="M 24 118 Q 84 104 142 118 T 216 114 L 216 146 Q 156 158 96 144 T 24 148 Z" fill="#38BDF8"/><path d="M 78 148 C 74 102 166 102 162 148 L 138 168 L 102 168 Z" fill="#F472B6" stroke="#BE185D" stroke-width="3.5"/><line x1="120" y1="112" x2="120" y2="166" stroke="#FBCFE8" stroke-width="2.5"/><line x1="98" y1="118" x2="110" y2="166" stroke="#FBCFE8" stroke-width="2.5"/><line x1="142" y1="118" x2="130" y2="166" stroke="#FBCFE8" stroke-width="2.5"/>
+</svg>

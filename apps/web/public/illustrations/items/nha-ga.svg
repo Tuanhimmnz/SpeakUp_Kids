@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Nhà ga">
+  <title>Nhà ga</title>
+  <rect width="240" height="240" rx="36" fill="#FEFBEA"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F3E3A2" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F5E8B2" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#CBB65E" opacity="0.32"/>
+  <line x1="30" y1="180" x2="210" y2="180" stroke="#64748B" stroke-width="5" stroke-linecap="round"/>
+  <rect x="62" y="72" width="18" height="24" rx="4" fill="#334155"/>
+  <circle cx="72" cy="56" r="9" fill="#E2E8F0"/>
+  <circle cx="90" cy="46" r="12" fill="#E2E8F0"/>
+  <rect x="48" y="92" width="144" height="68" rx="12" fill="#0EA5E9" stroke="#0369A1" stroke-width="3"/>
+  <rect x="64" y="106" width="30" height="24" rx="5" fill="#E0F2FE"/>
+  <rect x="106" y="106" width="30" height="24" rx="5" fill="#E0F2FE"/>
+  <rect x="148" y="106" width="30" height="24" rx="5" fill="#FEF08A"/>
+  <circle cx="78" cy="164" r="15" fill="#1E293B"/><circle cx="120" cy="164" r="15" fill="#1E293B"/><circle cx="162" cy="164" r="15" fill="#1E293B"/>
+</svg>

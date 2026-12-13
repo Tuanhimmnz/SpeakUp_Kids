@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Múa lân">
+  <title>Múa lân</title>
+  <rect width="240" height="240" rx="36" fill="#FFF7F0"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F5D6BC" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F5DEC9" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#CFA480" opacity="0.32"/>
+  <line x1="120" y1="48" x2="120" y2="74" stroke="#B45309" stroke-width="4"/>
+  <rect x="98" y="72" width="44" height="10" rx="4" fill="#FBBF24"/>
+  <ellipse cx="120" cy="122" rx="48" ry="44" fill="#EF4444" stroke="#991B1B" stroke-width="3"/>
+  <ellipse cx="120" cy="122" rx="26" ry="42" fill="none" stroke="#FDE047" stroke-width="2.5"/>
+  <rect x="98" y="162" width="44" height="10" rx="4" fill="#FBBF24"/>
+  <line x1="112" y1="172" x2="110" y2="194" stroke="#EF4444" stroke-width="3"/>
+  <line x1="120" y1="172" x2="120" y2="196" stroke="#FBBF24" stroke-width="3"/>
+  <line x1="128" y1="172" x2="130" y2="194" stroke="#EF4444" stroke-width="3"/>
+</svg>

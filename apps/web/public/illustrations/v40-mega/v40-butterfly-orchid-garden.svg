@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Vườn hoa lan tím và đôi bướm vàng rực rỡ">
+  <title>Vườn hoa lan tím và đôi bướm vàng rực rỡ</title>
+  <rect width="320" height="240" rx="32" fill="#FAF5FF"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#C084FC" stroke-width="2.5" opacity="0.8"/>
+  <path d="M 76 206 Q 92 128 164 78" fill="none" stroke="#15803D" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 76 204 C 46 184 52 152 94 172 Z" fill="#22C55E" stroke="#166534" stroke-width="2.5"/>
+  <path d="M 82 204 C 122 194 134 164 90 176 Z" fill="#16A34A" stroke="#166534" stroke-width="2.5"/>
+  <g transform="translate(122,108)">
+    <circle cx="0" cy="-16" r="13" fill="#D8B4FE" stroke="#7E22CE" stroke-width="2.5"/>
+    <circle cx="-15" cy="-3" r="13" fill="#E9D5FF" stroke="#7E22CE" stroke-width="2.5"/>
+    <circle cx="15" cy="-3" r="13" fill="#E9D5FF" stroke="#7E22CE" stroke-width="2.5"/>
+    <circle cx="-9" cy="13" r="12" fill="#C084FC" stroke="#7E22CE" stroke-width="2.5"/>
+    <circle cx="9" cy="13" r="12" fill="#C084FC" stroke="#7E22CE" stroke-width="2.5"/>
+    <circle cx="0" cy="2" r="7" fill="#FACC15"/>
+  </g>
+  <g transform="translate(174,76)">
+    <circle cx="0" cy="-14" r="11" fill="#D8B4FE" stroke="#7E22CE" stroke-width="2.5"/>
+    <circle cx="-13" cy="-2" r="11" fill="#E9D5FF" stroke="#7E22CE" stroke-width="2.5"/>
+    <circle cx="13" cy="-2" r="11" fill="#E9D5FF" stroke="#7E22CE" stroke-width="2.5"/>
+    <circle cx="0" cy="10" r="11" fill="#C084FC" stroke="#7E22CE" stroke-width="2.5"/>
+    <circle cx="0" cy="1" r="6" fill="#FACC15"/>
+  </g>
+  <g transform="translate(234,116) rotate(-18)">
+    <ellipse cx="-16" cy="-8" rx="18" ry="13" fill="#FDE047" stroke="#CA8A04" stroke-width="2.5"/>
+    <ellipse cx="16" cy="-8" rx="18" ry="13" fill="#FDE047" stroke="#CA8A04" stroke-width="2.5"/>
+    <ellipse cx="-12" cy="10" rx="13" ry="10" fill="#FACC15" stroke="#CA8A04" stroke-width="2.5"/>
+    <ellipse cx="12" cy="10" rx="13" ry="10" fill="#FACC15" stroke="#CA8A04" stroke-width="2.5"/>
+    <rect x="-3" y="-16" width="6" height="32" rx="3" fill="#78350F"/>
+  </g>
+</svg>

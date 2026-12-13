@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Em bé">
+  <title>Em bé</title>
+  <rect width="240" height="240" rx="36" fill="#FDF2F8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F9A8D4" stroke-width="2" opacity="0.78"/>
+  <ellipse cx="120" cy="166" rx="44" ry="32" fill="#93C5FD" stroke="#2563EB" stroke-width="3"/>
+  <circle cx="120" cy="102" r="38" fill="#FFEDD5" stroke="#C2410C" stroke-width="3"/>
+  <path d="M 116 64 Q 128 52 128 68 Q 120 74 116 64" fill="none" stroke="#451A03" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="106" cy="102" r="5" fill="#1E293B"/><circle cx="134" cy="102" r="5" fill="#1E293B"/>
+  <circle cx="94" cy="114" r="7" fill="#FDA4AF" opacity="0.7"/><circle cx="146" cy="114" r="7" fill="#FDA4AF" opacity="0.7"/>
+  <circle cx="120" cy="118" r="9" fill="#F472B6"/>
+</svg>

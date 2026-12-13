@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cánh cổng">
+  <title>Cánh cổng</title>
+  <rect width="240" height="240" rx="36" fill="#F7F4FE"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#D7CCF8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#E1D8FA" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#9E8FD1" opacity="0.32"/>
+  <rect x="52" y="84" width="20" height="96" rx="4" fill="#D97706" stroke="#78350F" stroke-width="3"/>
+  <rect x="168" y="84" width="20" height="96" rx="4" fill="#D97706" stroke="#78350F" stroke-width="3"/>
+  <path d="M 72 176 L 72 104 Q 120 72 168 104 L 168 176 Z" fill="#93C5FD" stroke="#1E3A8A" stroke-width="3"/>
+  <line x1="120" y1="88" x2="120" y2="176" stroke="#1E3A8A" stroke-width="4"/>
+  <circle cx="110" cy="136" r="4" fill="#FBBF24"/>
+  <circle cx="130" cy="136" r="4" fill="#FBBF24"/>
+</svg>

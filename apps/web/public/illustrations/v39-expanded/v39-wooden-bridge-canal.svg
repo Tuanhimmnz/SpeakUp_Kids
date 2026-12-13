@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cây cầu gỗ nhỏ bắc qua dòng kênh xanh">
+  <title>Cây cầu gỗ nhỏ bắc qua dòng kênh xanh</title>
+  <rect width="240" height="240" rx="36" fill="#ECFEFF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#06B6D4" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <rect x="28" y="142" width="184" height="46" rx="14" fill="#38BDF8"/><path d="M 38 148 Q 120 92 202 148" fill="none" stroke="#B45309" stroke-width="14" stroke-linecap="round"/><path d="M 44 122 Q 120 68 196 122" fill="none" stroke="#78350F" stroke-width="4" stroke-linecap="round"/><line x1="76" y1="104" x2="76" y2="130" stroke="#78350F" stroke-width="4"/><line x1="120" y1="94" x2="120" y2="120" stroke="#78350F" stroke-width="4"/><line x1="164" y1="104" x2="164" y2="130" stroke="#78350F" stroke-width="4"/>
+</svg>

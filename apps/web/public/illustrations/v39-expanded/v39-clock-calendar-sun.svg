@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Đồng hồ tròn chỉ giờ buổi sáng nắng ấm">
+  <title>Đồng hồ tròn chỉ giờ buổi sáng nắng ấm</title>
+  <rect width="240" height="240" rx="36" fill="#FEFCE8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FBBF24" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <circle cx="176" cy="64" r="20" fill="#FDE047" stroke="#F59E0B" stroke-width="2.5"/><circle cx="114" cy="126" r="56" fill="#FFFFFF" stroke="#0284C7" stroke-width="5"/><circle cx="114" cy="80" r="3.5" fill="#0284C7"/><circle cx="114" cy="172" r="3.5" fill="#0284C7"/><circle cx="68" cy="126" r="3.5" fill="#0284C7"/><circle cx="160" cy="126" r="3.5" fill="#0284C7"/><line x1="114" y1="126" x2="114" y2="92" stroke="#1E293B" stroke-width="5" stroke-linecap="round"/><line x1="114" y1="126" x2="142" y2="126" stroke="#EF4444" stroke-width="4" stroke-linecap="round"/><circle cx="114" cy="126" r="5" fill="#0F172A"/>
+</svg>

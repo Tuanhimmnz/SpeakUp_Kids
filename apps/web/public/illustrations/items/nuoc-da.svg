@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Nước đá">
+  <title>Nước đá</title>
+  <rect width="240" height="240" rx="36" fill="#ECFEFF"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#67E8F9" stroke-width="2" opacity="0.78"/>
+  <ellipse cx="120" cy="178" rx="76" ry="16" fill="#BAE6FD" opacity="0.7"/>
+  <rect x="54" y="106" width="66" height="66" rx="14" fill="#E0F2FE" stroke="#0284C7" stroke-width="3.5"/>
+  <rect x="118" y="92" width="66" height="66" rx="14" fill="#BAE6FD" stroke="#0284C7" stroke-width="3.5"/>
+  <line x1="68" y1="122" x2="92" y2="122" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+  <line x1="132" y1="108" x2="156" y2="108" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="96" cy="70" r="5" fill="#38BDF8"/><circle cx="164" cy="64" r="4" fill="#38BDF8"/>
+</svg>

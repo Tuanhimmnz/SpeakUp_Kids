@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Hình khối">
+  <title>Hình khối</title>
+  <rect width="240" height="240" rx="36" fill="#FDF4F8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F1C8DA" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F4D5E3" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#C98FAD" opacity="0.32"/>
+  <polygon points="74,92 102,68 174,68 146,92" fill="#FDE047" stroke="#B45309" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="146,92 174,68 174,140 146,164" fill="#F59E0B" stroke="#B45309" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="74" y="92" width="72" height="72" fill="#FBBF24" stroke="#B45309" stroke-width="3"/>
+</svg>

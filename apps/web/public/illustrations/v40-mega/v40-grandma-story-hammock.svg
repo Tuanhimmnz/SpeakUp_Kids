@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Chiếc võng tre mát lành bên hiên nhà nghe kể chuyện">
+  <title>Chiếc võng tre mát lành bên hiên nhà nghe kể chuyện</title>
+  <rect width="320" height="240" rx="32" fill="#FFFBEB"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#FBBF24" stroke-width="2.5" opacity="0.8"/>
+  <path d="M 12 192 Q 108 176 208 190 T 308 188 L 308 232 L 12 232 Z" fill="#BBF7D0"/>
+  <rect x="44" y="48" width="16" height="150" rx="7" fill="#78350F"/>
+  <rect x="260" y="48" width="16" height="150" rx="7" fill="#78350F"/>
+  <circle cx="52" cy="52" r="28" fill="#22C55E" stroke="#15803D" stroke-width="3"/>
+  <circle cx="268" cy="52" r="28" fill="#22C55E" stroke="#15803D" stroke-width="3"/>
+  <path d="M 56 102 Q 160 184 264 102" fill="none" stroke="#F59E0B" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 60 106 Q 160 198 260 106 Q 160 162 60 106 Z" fill="#FDE68A" stroke="#B45309" stroke-width="3"/>
+  <polygon points="154,116 182,110 188,132 160,138" fill="#38BDF8" stroke="#0369A1" stroke-width="2.5"/>
+  <circle cx="136" cy="112" r="14" fill="#FDBA74" stroke="#9A3412" stroke-width="2.5"/>
+</svg>

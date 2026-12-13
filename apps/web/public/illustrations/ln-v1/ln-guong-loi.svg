@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Đồi nhô lồi">
+  <title>Đồi nhô lồi</title>
+  <rect width="240" height="240" rx="36" fill="#ECFDF5"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#6EE7B7" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <path d="M 32 178 Q 120 62 208 178 Z" fill="#34D399" stroke="#047857" stroke-width="3.5"/><path d="M 68 178 Q 120 104 172 178 Z" fill="#6EE7B7"/><circle cx="176" cy="72" r="20" fill="#FDE047"/>
+</svg>

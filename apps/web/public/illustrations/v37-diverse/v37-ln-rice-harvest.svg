@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bông lúa nếp chín vàng">
+  <title>Bông lúa nếp chín vàng</title>
+  <rect width="240" height="240" rx="36" fill="#FFFBEB"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FBBF24" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="68" ry="11" fill="#94A3B8" opacity="0.2"/>
+  <path d="M 86 186 Q 98 122 146 66" fill="none" stroke="#CA8A04" stroke-width="4.5" stroke-linecap="round"/><ellipse cx="112" cy="118" rx="12" ry="7" transform="rotate(-28 112 118)" fill="#FACC15" stroke="#B45309" stroke-width="2"/><ellipse cx="128" cy="98" rx="12" ry="7" transform="rotate(-28 128 98)" fill="#FACC15" stroke="#B45309" stroke-width="2"/><ellipse cx="144" cy="78" rx="12" ry="7" transform="rotate(-28 144 78)" fill="#FDE047" stroke="#B45309" stroke-width="2"/><ellipse cx="132" cy="122" rx="12" ry="7" transform="rotate(24 132 122)" fill="#FACC15" stroke="#B45309" stroke-width="2"/>
+</svg>

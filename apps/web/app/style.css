@@ -1,0 +1,9 @@
+/* SpeakUp Kids Modular Stylesheet Entry (ADR 0016 / UI-13) */
+@import './styles/tokens.css';
+@import './styles/base.css';
+@import './styles/primitives.css';
+@import './styles/guest.css';
+@import './styles/child.css';
+@import './styles/games.css';
+@import './styles/adult.css';
+@import './styles/pages.css';

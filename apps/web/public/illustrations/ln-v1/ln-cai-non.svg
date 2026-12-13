@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cái nón lá">
+  <title>Cái nón lá</title>
+  <rect width="240" height="240" rx="36" fill="#FFFBEB"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FCD34D" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <path d="M 38 164 L 120 62 L 202 164 Z" fill="#FDE68A" stroke="#B45309" stroke-width="4" stroke-linejoin="round"/><path d="M 65 130 Q 120 144 175 130" fill="none" stroke="#D97706" stroke-width="2.5"/><path d="M 50 149 Q 120 166 190 149" fill="none" stroke="#D97706" stroke-width="2.5"/><path d="M 74 165 Q 120 206 166 165" fill="none" stroke="#EC4899" stroke-width="4" stroke-linecap="round"/>
+</svg>

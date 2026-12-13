@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Mặc quần áo">
+  <title>Mặc quần áo</title>
+  <rect width="240" height="240" rx="36" fill="#FFF1F2"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDA4AF" stroke-width="2" opacity="0.78"/>
+  <path d="M 120 40 C 132 40 132 54 120 56 L 120 64" fill="none" stroke="#64748B" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="74,78 120,62 166,78" fill="none" stroke="#92400E" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M 78 78 L 52 102 L 68 120 L 84 106 L 84 152 L 156 152 L 156 106 L 172 120 L 188 102 L 162 78 Z" fill="#FB7185" stroke="#BE123C" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="120" cy="114" r="12" fill="#FDE047"/>
+  <path d="M 88 160 L 152 160 L 158 202 L 126 202 L 120 180 L 114 202 L 82 202 Z" fill="#38BDF8" stroke="#0369A1" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

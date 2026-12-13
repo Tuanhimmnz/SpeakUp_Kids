@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Tương thân tương ái">
+  <title>Tương thân tương ái</title>
+  <rect width="240" height="240" rx="36" fill="#FFF1F2"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FECDD3" stroke-width="2" opacity="0.78"/>
+  <circle cx="84" cy="108" r="24" fill="#FDBA74" stroke="#C2410C" stroke-width="2.5"/>
+  <circle cx="156" cy="108" r="24" fill="#FDE68A" stroke="#B45309" stroke-width="2.5"/>
+  <path d="M 54 192 Q 60 142 88 142 Q 112 142 118 192 Z" fill="#38BDF8"/>
+  <path d="M 122 192 Q 128 142 152 142 Q 180 142 186 192 Z" fill="#F472B6"/>
+  <path d="M 120 92 C 120 74 96 74 96 90 C 96 108 120 124 120 124 C 120 124 144 108 144 90 C 144 74 120 74 120 92 Z" fill="#EF4444" stroke="#B91C1C" stroke-width="2.5"/>
+</svg>

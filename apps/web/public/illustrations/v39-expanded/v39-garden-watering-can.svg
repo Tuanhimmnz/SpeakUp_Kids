@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bình tưới nước xanh chăm luống rau non">
+  <title>Bình tưới nước xanh chăm luống rau non</title>
+  <rect width="240" height="240" rx="36" fill="#F0FDF4"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#22C55E" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="70" ry="11" fill="#94A3B8" opacity="0.20"/>
+  <rect x="74" y="102" width="74" height="64" rx="14" fill="#10B981" stroke="#047857" stroke-width="3.5"/><path d="M 88 102 A 24 22 0 0 1 134 102" fill="none" stroke="#047857" stroke-width="6"/><path d="M 148 134 L 186 104" stroke="#047857" stroke-width="8" stroke-linecap="round"/><ellipse cx="190" cy="100" rx="8" ry="12" transform="rotate(35 190 100)" fill="#34D399" stroke="#047857" stroke-width="2.5"/><circle cx="198" cy="124" r="3" fill="#38BDF8"/><circle cx="190" cy="136" r="3" fill="#38BDF8"/><path d="M 42 184 Q 120 172 198 184" fill="none" stroke="#854D0E" stroke-width="6" stroke-linecap="round"/>
+</svg>

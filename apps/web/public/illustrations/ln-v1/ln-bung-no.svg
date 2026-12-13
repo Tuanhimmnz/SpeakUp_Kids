@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bụng ăn no">
+  <title>Bụng ăn no</title>
+  <rect width="240" height="240" rx="36" fill="#FFF7ED"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDBA74" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <circle cx="120" cy="84" r="30" fill="#FDE68A" stroke="#D97706" stroke-width="3"/><circle cx="110" cy="78" r="3.5" fill="#78350F"/><circle cx="130" cy="78" r="3.5" fill="#78350F"/><path d="M 108 92 Q 120 102 132 92" fill="none" stroke="#B45309" stroke-width="3" stroke-linecap="round"/><ellipse cx="120" cy="148" rx="46" ry="38" fill="#FB923C" stroke="#C2410C" stroke-width="3"/><ellipse cx="120" cy="150" rx="28" ry="24" fill="#FFEDD5"/>
+</svg>

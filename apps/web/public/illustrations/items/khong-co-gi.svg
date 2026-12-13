@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Không có gì">
+  <title>Không có gì</title>
+  <rect width="240" height="240" rx="36" fill="#ECFDF5"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#6EE7B7" stroke-width="2" opacity="0.78"/>
+  <circle cx="114" cy="106" r="36" fill="#FED7AA" stroke="#C2410C" stroke-width="2.5"/>
+  <path d="M 80 96 Q 114 64 148 96 Q 140 72 114 70 Q 88 72 80 96 Z" fill="#292524"/>
+  <path d="M 99 104 Q 104 98 109 104" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 119 104 Q 124 98 129 104" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 102 118 Q 114 129 126 118" fill="none" stroke="#9A3412" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 74 196 Q 82 146 114 146 Q 146 146 154 196 Z" fill="#34D399"/>
+  <path d="M 148 152 Q 178 128 182 98" fill="none" stroke="#FED7AA" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="182" cy="94" r="10" fill="#FED7AA"/>
+  <path d="M 194 78 Q 204 88 198 102" fill="none" stroke="#10B981" stroke-width="3" stroke-linecap="round"/>
+</svg>

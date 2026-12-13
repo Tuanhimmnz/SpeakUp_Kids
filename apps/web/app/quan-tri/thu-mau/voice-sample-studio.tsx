@@ -1,0 +1,339 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  ANONYMIZED_SPEAKER_ID_RE,
+  UserResponse,
+  VoiceSampleExportManifestResponse,
+  VoiceSampleListResponse,
+  VoiceSampleResponse,
+  isValidAnonymizedSpeakerId,
+  type VoiceSampleExportManifestResponseType,
+  type VoiceSampleListResponseType,
+} from '@speakup/contracts';
+import { PopIcon } from '../../_ui/icons';
+import {
+  getAppSession,
+  setAppSession,
+  subscribeMemorySession,
+  type SessionUser,
+} from '../../_ui/session-store';
+import { VoiceSampleDatasetPanel } from './voice-sample-dataset-panel';
+import { VoiceSampleRecorderPanel } from './voice-sample-recorder-panel';
+import {
+  startStudioWav16kCapture,
+  type ActiveStudioCaptureSession,
+  type StudioRecordedWavClip,
+} from './wav-16k-recorder';
+import { NORTHERN_WORD_PAIRS_100, type StudioTopGroupKey } from './word-pairs-catalog';
+
+const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+
+export function validateStudioSpeakerSlug(raw: string): { valid: boolean; reason: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { valid: false, reason: 'Vui lòng nhập mã ẩn danh (ví dụ: nguoidoc_01).' };
+  if (trimmed.includes('@') || /(?:gmail|yahoo|hotmail|outlook|icloud)/i.test(trimmed)) {
+    return { valid: false, reason: 'Không dùng địa chỉ email làm mã người đọc.' };
+  }
+  if (/(?:0|84)(?:[-_]?\d){8,10}/.test(trimmed) || /\d{8,}/.test(trimmed)) {
+    return { valid: false, reason: 'Không dùng số điện thoại làm mã người đọc.' };
+  }
+  if (!ANONYMIZED_SPEAKER_ID_RE.test(trimmed) || !isValidAnonymizedSpeakerId(trimmed)) {
+    return {
+      valid: false,
+      reason: 'Mã cần dài 3-32 ký tự chữ thường a-z, số 0-9, gạch dưới hoặc gạch ngang.',
+    };
+  }
+  return { valid: true, reason: 'Mã ẩn danh hợp lệ, không chứa thông tin định danh.' };
+}
+
+export interface VoiceSampleStudioProps {
+  apiBaseUrl?: string;
+  initialToken?: string;
+  initialUser?: SessionUser | null;
+  initialSampleList?: VoiceSampleListResponseType | null;
+  initialExportManifest?: VoiceSampleExportManifestResponseType | null;
+  autoFetch?: boolean;
+}
+
+export function VoiceSampleStudio({
+  apiBaseUrl = DEFAULT_API_URL,
+  initialToken,
+  initialUser,
+  initialSampleList = null,
+  initialExportManifest = null,
+  autoFetch = true,
+}: VoiceSampleStudioProps) {
+  const sessionSnap = getAppSession();
+  const [token, setToken] = useState<string>(() => initialToken ?? sessionSnap.token);
+  const [user, setUser] = useState<SessionUser | null>(
+    () => initialUser ?? sessionSnap.user ?? null,
+  );
+  const [speakerId, setSpeakerId] = useState('nguoidoc_01');
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
+  const [groupFilter, setGroupFilter] = useState<'all' | StudioTopGroupKey>('all');
+  const [selectedPairId, setSelectedPairId] = useState<string>(NORTHERN_WORD_PAIRS_100[0]!.id);
+  const [readingKind, setReadingKind] = useState<string>('dung');
+
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordedClip, setRecordedClip] = useState<StudioRecordedWavClip | null>(null);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState('');
+  const [sampleList, setSampleList] = useState<VoiceSampleListResponseType | null>(
+    initialSampleList,
+  );
+  const [exportManifest, setExportManifest] =
+    useState<VoiceSampleExportManifestResponseType | null>(initialExportManifest);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [refreshBusy, setRefreshBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const activeCaptureRef = useRef<ActiveStudioCaptureSession | null>(null);
+  const previewUrlRef = useRef('');
+
+  useEffect(() => {
+    if (initialToken !== undefined) return;
+    return subscribeMemorySession(() => {
+      const snap = getAppSession();
+      setToken(snap.token);
+      setUser(snap.user);
+    });
+  }, [initialToken]);
+
+  const revokePreviewUrl = useCallback(() => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = '';
+    }
+    setRecordedAudioUrl('');
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      activeCaptureRef.current?.cancel();
+      revokePreviewUrl();
+    };
+  }, [revokePreviewUrl]);
+
+  const isAuthorizedRole = user?.role === 'ADMIN' || user?.role === 'CONTENT_EDITOR';
+
+  const fetchStudioSamples = useCallback(
+    async (authToken: string) => {
+      if (!authToken) return;
+      setRefreshBusy(true);
+      try {
+        const headers = { Authorization: `Bearer ${authToken}` };
+        const [meRes, listRes] = await Promise.all([
+          fetch(`${apiBaseUrl}/me`, { headers, cache: 'no-store' }).catch(() => null),
+          fetch(`${apiBaseUrl}/admin/voice-samples`, { headers, cache: 'no-store' }),
+        ]);
+        if (meRes?.ok) {
+          const parsedMe = UserResponse.safeParse(await meRes.json().catch(() => null));
+          if (parsedMe.success) {
+            setUser(parsedMe.data);
+            setAppSession(authToken, parsedMe.data, true);
+          }
+        }
+        if (listRes.ok) {
+          const parsed = VoiceSampleListResponse.safeParse(await listRes.json().catch(() => null));
+          if (parsed.success) setSampleList(parsed.data);
+        }
+      } finally {
+        setRefreshBusy(false);
+      }
+    },
+    [apiBaseUrl],
+  );
+
+  useEffect(() => {
+    if (!autoFetch || !token || initialSampleList) return;
+    void fetchStudioSamples(token);
+  }, [autoFetch, token, initialSampleList, fetchStudioSamples]);
+
+  const filteredPairs = useMemo(
+    () =>
+      groupFilter === 'all'
+        ? NORTHERN_WORD_PAIRS_100
+        : NORTHERN_WORD_PAIRS_100.filter(p => p.group === groupFilter),
+    [groupFilter],
+  );
+  const selectedPair = useMemo(
+    () =>
+      filteredPairs.find(p => p.id === selectedPairId) ??
+      filteredPairs[0] ??
+      NORTHERN_WORD_PAIRS_100[0]!,
+    [filteredPairs, selectedPairId],
+  );
+  const speakerValidation = useMemo(() => validateStudioSpeakerSlug(speakerId), [speakerId]);
+  const canRecord = speakerValidation.valid && consentConfirmed;
+
+  async function handleStartRecord() {
+    if (!canRecord || isRecording) return;
+    setError('');
+    setNotice('');
+    revokePreviewUrl();
+    setRecordedClip(null);
+    try {
+      activeCaptureRef.current = await startStudioWav16kCapture();
+      setIsRecording(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không mở được micro.');
+    }
+  }
+
+  async function handleStopRecord() {
+    const active = activeCaptureRef.current;
+    if (!active) return;
+    activeCaptureRef.current = null;
+    setIsRecording(false);
+    try {
+      const clip = await active.stop();
+      const url = URL.createObjectURL(clip.blob);
+      previewUrlRef.current = url;
+      setRecordedClip(clip);
+      setRecordedAudioUrl(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể đóng gói WAV 16 kHz.');
+    }
+  }
+
+  async function handleSaveRecordedSample() {
+    if (!token || !recordedClip || !canRecord || saveBusy) return;
+    setSaveBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const createRes = await fetch(`${apiBaseUrl}/admin/voice-samples`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          speakerId: speakerId.trim(),
+          word: selectedPair.target,
+          pairGroup: selectedPair.pairGroup,
+          kind: readingKind,
+          consentConfirmed: true,
+        }),
+      });
+      if (!createRes.ok) throw new Error('Không tạo được bản ghi siêu dữ liệu mẫu giọng.');
+      const created = VoiceSampleResponse.parse(await createRes.json());
+
+      const uploadRes = await fetch(`${apiBaseUrl}/admin/voice-samples/${created.id}/audio`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'audio/wav' },
+        body: recordedClip.blob,
+      });
+      if (!uploadRes.ok) throw new Error('Tải tệp WAV 16 kHz lên kho mẫu chưa thành công.');
+      const uploaded = VoiceSampleResponse.parse(await uploadRes.json());
+      setNotice(
+        `Đã lưu mẫu "${uploaded.word}" (${uploaded.kind} · ${uploaded.durationSeconds ?? 0}s) cho ${uploaded.speakerId}.`,
+      );
+      await fetchStudioSamples(token);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không lưu được mẫu thu.');
+    } finally {
+      setSaveBusy(false);
+    }
+  }
+
+  async function handleExportDatasetJson() {
+    if (!token || exportBusy) return;
+    setExportBusy(true);
+    setError('');
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/voice-samples/export`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error('Chưa xuất được tệp JSON phân tập 60/20/20.');
+      const manifest = VoiceSampleExportManifestResponse.parse(await res.json());
+      setExportManifest(manifest);
+      if (typeof document !== 'undefined') {
+        const jsonBlob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
+        const dlUrl = URL.createObjectURL(jsonBlob);
+        const anchor = document.createElement('a');
+        anchor.href = dlUrl;
+        anchor.download = `speakup-voice-samples-60-20-20-${manifest.exportedAt.slice(0, 10)}.json`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(dlUrl);
+      }
+      setNotice('Đã xuất bộ dữ liệu JSON (60% Train / 20% Val / 20% Test tách theo người đọc).');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Lỗi khi xuất bộ dữ liệu.');
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  return (
+    <main className="tm-shell" data-testid="thu-mau.page">
+      <header className="tm-topbar">
+        <div className="tm-brand">
+          <PopIcon name="mic" size={22} />
+          <div>
+            <strong>SpeakUp Kids · Phòng Thu Mẫu Giọng Bắc (16 kHz PCM WAV)</strong>
+            <span className="tm-subtitle">100 cặp tối thiểu miền Bắc · Kiểm định tách biệt người đọc</span>
+          </div>
+        </div>
+        <nav className="tm-topbar-actions" aria-label="Điều hướng phòng thu mẫu">
+          <Link href="/workspace" className="tm-btn tm-btn-secondary">
+            <PopIcon name="sliders" size={16} /><span>Không gian Quản trị</span>
+          </Link>
+          <Link href="/phu-huynh" className="tm-btn tm-btn-secondary">
+            <PopIcon name="users" size={16} /><span>Trang Phụ huynh</span>
+          </Link>
+        </nav>
+      </header>
+
+      {!token || (user && !isAuthorizedRole) ? (
+        <section className="tm-card tm-gate-card" data-testid="thu-mau.auth-prompt">
+          <p className="tm-eyebrow">YÊU CẦU QUYỀN QUẢN TRỊ HOẶC BIÊN TẬP</p>
+          <h1 className="tm-title">Đăng nhập Quản trị viên hoặc Biên tập viên để mở Phòng thu mẫu</h1>
+          <p className="tm-subtitle">
+            Phòng thu mẫu giọng nói học thuật chỉ dành cho tài khoản ADMIN hoặc CONTENT_EDITOR đã xác thực.
+          </p>
+          <Link href="/workspace" className="tm-btn tm-btn-primary" data-testid="thu-mau.workspace-login-link">
+            <PopIcon name="lock" size={16} /><span>Đăng nhập tại /workspace</span>
+          </Link>
+        </section>
+      ) : (
+        <>
+          {notice && <p className="tm-notice">{notice}</p>}
+          {error && <p className="tm-error">{error}</p>}
+          <VoiceSampleRecorderPanel
+            speakerId={speakerId}
+            speakerReason={speakerValidation.reason}
+            consentConfirmed={consentConfirmed}
+            canRecord={canRecord}
+            groupFilter={groupFilter}
+            filteredPairs={filteredPairs}
+            selectedPair={selectedPair}
+            readingKind={readingKind}
+            isRecording={isRecording}
+            recordedClip={recordedClip}
+            recordedAudioUrl={recordedAudioUrl}
+            saveBusy={saveBusy}
+            onChangeSpeakerId={setSpeakerId}
+            onChangeConsent={setConsentConfirmed}
+            onSelectGroupFilter={setGroupFilter}
+            onSelectPairId={setSelectedPairId}
+            onSelectReadingKind={setReadingKind}
+            onStartRecord={() => void handleStartRecord()}
+            onStopRecord={() => void handleStopRecord()}
+            onSaveSample={() => void handleSaveRecordedSample()}
+          />
+          <VoiceSampleDatasetPanel
+            sampleList={sampleList}
+            exportManifest={exportManifest}
+            exportBusy={exportBusy}
+            refreshBusy={refreshBusy}
+            onRefreshList={() => void fetchStudioSamples(token)}
+            onExportManifest={() => void handleExportDatasetJson()}
+          />
+        </>
+      )}
+    </main>
+  );
+}

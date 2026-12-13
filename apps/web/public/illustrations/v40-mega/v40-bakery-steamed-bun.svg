@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Tiệm bánh nhỏ với xửng bánh bao thơm lừng">
+  <title>Tiệm bánh nhỏ với xửng bánh bao thơm lừng</title>
+  <rect width="320" height="240" rx="32" fill="#FFF7ED"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#FB923C" stroke-width="2.5" opacity="0.8"/>
+  <rect x="44" y="34" width="232" height="32" rx="12" fill="#EF4444" stroke="#991B1B" stroke-width="2.5"/>
+  <circle cx="72" cy="66" r="16" fill="#FEF2F2"/><circle cx="104" cy="66" r="16" fill="#FCA5A5"/>
+  <circle cx="136" cy="66" r="16" fill="#FEF2F2"/><circle cx="168" cy="66" r="16" fill="#FCA5A5"/>
+  <circle cx="200" cy="66" r="16" fill="#FEF2F2"/><circle cx="232" cy="66" r="16" fill="#FCA5A5"/>
+  <rect x="48" y="172" width="224" height="26" rx="10" fill="#D97706" stroke="#78350F" stroke-width="3"/>
+  <path d="M 118 96 Q 112 82 120 72 M 160 92 Q 154 78 162 68 M 202 96 Q 196 82 204 72" fill="none" stroke="#FDBA74" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M 88 142 C 88 112 138 112 138 142 Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2.5"/>
+  <path d="M 134 136 C 134 102 188 102 188 136 Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2.5"/>
+  <path d="M 182 142 C 182 112 232 112 232 142 Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2.5"/>
+  <rect x="74" y="138" width="172" height="34" rx="10" fill="#FBBF24" stroke="#92400E" stroke-width="3.5"/>
+  <line x1="78" y1="154" x2="242" y2="154" stroke="#B45309" stroke-width="2.5"/>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cá chép">
+  <title>Cá chép</title>
+  <rect width="240" height="240" rx="36" fill="#ECFAF9"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#AEE5DF" stroke-width="2" opacity="0.75"/>
+  <path d="M 16 172 Q 68 160 120 172 T 224 172 L 224 206 Q 224 224 206 224 L 34 224 Q 16 224 16 206 Z" fill="#9BE0D9" opacity="0.55"/>
+  <path d="M 38 190 Q 78 182 118 190 T 198 190" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <polygon points="168,124 206,96 198,124 206,152" fill="#FBBF24" stroke="#9A3412" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 104 90 Q 122 66 142 90 Z" fill="#F97316" stroke="#9A3412" stroke-width="2.5"/>
+  <path d="M 110 156 Q 126 176 142 156 Z" fill="#F97316" stroke="#9A3412" stroke-width="2.5"/>
+  <ellipse cx="116" cy="124" rx="58" ry="36" fill="#FBBF24" stroke="#9A3412" stroke-width="3"/>
+  <path d="M 94 96 Q 108 124 94 152" fill="none" stroke="#FED7AA" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M 122 104 Q 134 124 122 144 M 142 108 Q 152 124 142 140" fill="none" stroke="#FED7AA" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="80" cy="116" r="6" fill="#1E293B"/>
+  <circle cx="78" cy="114" r="2" fill="#FFFFFF"/>
+  <circle cx="50" cy="96" r="5" fill="#BAE6FD"/>
+  <circle cx="42" cy="78" r="7" fill="#BAE6FD"/>
+</svg>

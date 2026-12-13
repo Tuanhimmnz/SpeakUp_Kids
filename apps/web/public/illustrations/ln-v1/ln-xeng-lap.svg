@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Xẻng lấp cát vàng">
+  <title>Xẻng lấp cát vàng</title>
+  <rect width="240" height="240" rx="36" fill="#FFFBEB"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FCD34D" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <path d="M 48 180 Q 120 126 192 180 Z" fill="#FBBF24" stroke="#B45309" stroke-width="3"/><path d="M 142 66 L 106 132" stroke="#78350F" stroke-width="8" stroke-linecap="round"/><path d="M 88 126 L 122 142 L 104 166 L 78 152 Z" fill="#64748B" stroke="#334155" stroke-width="2.5"/>
+</svg>

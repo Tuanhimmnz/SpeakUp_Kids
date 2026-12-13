@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Cánh đồng">
+  <title>Cánh đồng</title>
+  <rect width="240" height="240" rx="36" fill="#F6FBE9"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#D3E8A8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#D4EBA6" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#96BE58" opacity="0.32"/>
+  <path d="M 68 182 Q 56 128 46 106 Q 74 128 84 182 Z" fill="#22C55E" stroke="#15803D" stroke-width="2.5"/>
+  <path d="M 98 182 Q 96 112 88 82 Q 112 118 116 182 Z" fill="#4ADE80" stroke="#15803D" stroke-width="2.5"/>
+  <path d="M 124 182 Q 134 106 148 78 Q 146 124 142 182 Z" fill="#22C55E" stroke="#15803D" stroke-width="2.5"/>
+  <path d="M 152 182 Q 168 128 190 104 Q 178 142 170 182 Z" fill="#4ADE80" stroke="#15803D" stroke-width="2.5"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Chùm sao lấp lánh">
+  <title>Chùm sao lấp lánh</title>
+  <rect width="240" height="240" rx="36" fill="#FEFCE8"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDE047" stroke-width="2.5" opacity="0.85"/>
+  <ellipse cx="120" cy="198" rx="68" ry="12" fill="#94A3B8" opacity="0.22"/>
+  <circle cx="84" cy="96" r="18" fill="#FACC15"/><circle cx="148" cy="88" r="22" fill="#F59E0B"/><circle cx="116" cy="146" r="24" fill="#EAB308"/><circle cx="68" cy="150" r="12" fill="#FDE047"/><circle cx="172" cy="146" r="14" fill="#FDE047"/>
+</svg>

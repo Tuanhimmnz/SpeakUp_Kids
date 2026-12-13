@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Đoàn tàu nhỏ lướt qua đèo núi mây trắng">
+  <title>Đoàn tàu nhỏ lướt qua đèo núi mây trắng</title>
+  <rect width="320" height="240" rx="32" fill="#EFF6FF"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#60A5FA" stroke-width="2.5" opacity="0.8"/>
+  <polygon points="24,186 108,74 192,186" fill="#4ADE80" stroke="#16A34A" stroke-width="3"/>
+  <polygon points="134,186 222,62 304,186" fill="#22C55E" stroke="#15803D" stroke-width="3"/>
+  <ellipse cx="92" cy="54" rx="28" ry="14" fill="#FFFFFF"/>
+  <ellipse cx="112" cy="56" rx="22" ry="12" fill="#FFFFFF"/>
+  <ellipse cx="246" cy="48" rx="26" ry="12" fill="#FFFFFF"/>
+  <rect x="20" y="178" width="280" height="16" rx="6" fill="#64748B"/>
+  <rect x="44" y="132" width="76" height="42" rx="10" fill="#38BDF8" stroke="#0369A1" stroke-width="3"/>
+  <rect x="56" y="142" width="22" height="16" rx="4" fill="#E0F2FE"/>
+  <rect x="86" y="142" width="22" height="16" rx="4" fill="#E0F2FE"/>
+  <rect x="132" y="126" width="112" height="48" rx="12" fill="#EF4444" stroke="#991B1B" stroke-width="3.5"/>
+  <rect x="218" y="106" width="16" height="22" rx="4" fill="#1E293B"/>
+  <rect x="148" y="138" width="28" height="18" rx="4" fill="#FEF08A"/>
+  <rect x="188" y="138" width="28" height="18" rx="4" fill="#FEF08A"/>
+  <circle cx="64" cy="178" r="10" fill="#1E293B"/><circle cx="100" cy="178" r="10" fill="#1E293B"/>
+  <circle cx="158" cy="178" r="11" fill="#1E293B"/><circle cx="218" cy="178" r="11" fill="#1E293B"/>
+</svg>

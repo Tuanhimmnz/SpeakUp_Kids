@@ -1,0 +1,198 @@
+'use client';
+
+import React from 'react';
+import type { LearnerProfileType, SyllableScoreType } from '@speakup/contracts';
+import { PopIcon } from '../_ui/icons';
+import {
+  EthnicFinalConsonantPanel,
+  EthnicToneTrajectoryPanel,
+  FINAL_CONSONANT_MOUTH_GUIDES,
+  TONE_TRAJECTORY_GUIDES,
+  detectFinalConsonantClosure,
+  formatToneDisplayVi,
+  resolveCanonicalTone,
+  type CanonicalViTone,
+  type FinalConsonantClosureKind,
+} from './ethnic-phonology-guides';
+import { sanitizeChildFeedbackText } from './hoc-preview-data';
+
+export {
+  FINAL_CONSONANT_MOUTH_GUIDES,
+  TONE_TRAJECTORY_GUIDES,
+  detectFinalConsonantClosure,
+  formatToneDisplayVi,
+  resolveCanonicalTone,
+};
+
+export interface SyllableColorFeedbackProps {
+  readonly syllables: readonly SyllableScoreType[];
+  readonly learnerProfile: LearnerProfileType;
+  readonly coachingHint?: string;
+  readonly phonologicalPair?: string;
+  readonly playingNorthernAudio?: boolean;
+  readonly onReplayNorthernModel?: () => void;
+}
+
+export function SyllableColorFeedback({
+  syllables,
+  learnerProfile,
+  coachingHint,
+  phonologicalPair = '',
+  playingNorthernAudio = false,
+  onReplayNorthernModel,
+}: SyllableColorFeedbackProps) {
+  const pairLower = phonologicalPair.trim().toLocaleLowerCase('vi-VN');
+  const isTonePractice =
+    learnerProfile === 'ETHNIC_MINORITY' ||
+    pairLower === 'tone' ||
+    pairLower === 'tones-6' ||
+    pairLower === 'hỏi/ngã' ||
+    syllables.some(syl => !syl.tone.ok);
+
+  const detectedClosures = syllables
+    .map(syl => detectFinalConsonantClosure(syl.rime.expected, syl.text))
+    .filter((k): k is FinalConsonantClosureKind => k !== null);
+
+  const isFinalConsonantPractice =
+    learnerProfile === 'ETHNIC_MINORITY' ||
+    pairLower.includes('final_coda') ||
+    pairLower === 'n/ng' ||
+    pairLower === 't/c' ||
+    pairLower === 'm/p' ||
+    syllables.some(
+      syl => !syl.rime.ok && detectFinalConsonantClosure(syl.rime.expected, syl.text) !== null,
+    );
+
+  const activeToneKeys = new Set<CanonicalViTone>(
+    syllables.map(syl => resolveCanonicalTone(syl.tone.expected, syl.text)),
+  );
+  const activeClosureKind: FinalConsonantClosureKind =
+    detectedClosures[0] ??
+    (pairLower === 'm/p'
+      ? 'lip_closure'
+      : pairLower === 't/c' || pairLower === 'n/ng'
+        ? 'velar_palatal'
+        : 'alveolar_stop');
+
+  const safeCoaching = coachingHint ? sanitizeChildFeedbackText(coachingHint) : '';
+
+  return (
+    <section
+      className="hoc-feedback-card"
+      aria-label="Phản hồi màu sắc từng phần âm tiết"
+      data-testid="hoc.syllable-feedback"
+    >
+      <div className="hoc-feedback-top">
+        <div className="hoc-feedback-heading">
+          <span className="hoc-feedback-kicker">Bản đồ âm sắc 3 phần</span>
+          <strong>
+            {safeCoaching || 'Cùng xem màu từng phần âm đầu, vần cuối và thanh điệu nhé!'}
+          </strong>
+        </div>
+        {onReplayNorthernModel && (
+          <button
+            type="button"
+            className="hoc-btn hoc-btn-secondary hoc-replay-northern-btn"
+            onClick={onReplayNorthernModel}
+            data-testid="hoc.feedback.replay-northern"
+          >
+            <PopIcon name={playingNorthernAudio ? 'stop' : 'volume-wave'} size={18} />
+            <span>
+              {playingNorthernAudio ? 'Đang phát mẫu Bắc Bộ' : 'Nghe lại mẫu giọng Bắc chuẩn'}
+            </span>
+          </button>
+        )}
+      </div>
+
+      <div className="hoc-syllable-list">
+        {syllables.map((syl, idx) => {
+          const initialDisplay = syl.initial.expected || 'âm mở';
+          const initialDetail = syl.initial.ok
+            ? initialDisplay
+            : `${syl.initial.heard || 'chưa rõ'} -> ${initialDisplay}`;
+          const rimeDetail = syl.rime.ok
+            ? syl.rime.expected
+            : `${syl.rime.heard || 'chưa khép'} -> ${syl.rime.expected}`;
+          const expToneVi = formatToneDisplayVi(syl.tone.expected, syl.text);
+          const heardToneVi = syl.tone.heard
+            ? formatToneDisplayVi(syl.tone.heard, syl.text)
+            : 'chưa rõ';
+          const toneDetail = syl.tone.ok ? expToneVi : `${heardToneVi} -> ${expToneVi}`;
+          const safeSylHint = sanitizeChildFeedbackText(syl.hint);
+
+          return (
+            <article
+              key={`${syl.text}-${idx}`}
+              className="hoc-syllable-item"
+              data-testid={`hoc.syllable.card.${idx}`}
+            >
+              <div className="hoc-syllable-word-row">
+                <strong className="hoc-syllable-word">{syl.text}</strong>
+                <span
+                  className={
+                    syl.verdict === 'CORRECT'
+                      ? 'hoc-verdict-pill hoc-verdict-ok'
+                      : 'hoc-verdict-pill hoc-verdict-warm'
+                  }
+                >
+                  {syl.verdict === 'CORRECT' ? 'Rõ nét cả tiếng' : 'Mình chỉnh nhẹ phần màu cam'}
+                </span>
+              </div>
+
+              <div className="hoc-syllable-parts">
+                <div
+                  className={
+                    syl.initial.ok ? 'hoc-part-chip hoc-part-ok' : 'hoc-part-chip hoc-part-warm'
+                  }
+                  data-part-status={syl.initial.ok ? 'ok' : 'warm'}
+                  data-testid={`hoc.syllable.${idx}.initial`}
+                >
+                  <span className="hoc-part-label">Âm đầu</span>
+                  <strong className="hoc-part-value">{initialDetail}</strong>
+                  <small className="hoc-part-note">
+                    {syl.initial.ok ? 'Khớp rõ nét' : 'Đặt lại vị trí lưỡi nhẹ'}
+                  </small>
+                </div>
+
+                <div
+                  className={
+                    syl.rime.ok ? 'hoc-part-chip hoc-part-ok' : 'hoc-part-chip hoc-part-warm'
+                  }
+                  data-part-status={syl.rime.ok ? 'ok' : 'warm'}
+                  data-testid={`hoc.syllable.${idx}.rime`}
+                >
+                  <span className="hoc-part-label">Vần &amp; Âm cuối</span>
+                  <strong className="hoc-part-value">{rimeDetail}</strong>
+                  <small className="hoc-part-note">
+                    {syl.rime.ok ? 'Khép vần trọn vẹn' : 'Giữ nhịp khép cuối từ'}
+                  </small>
+                </div>
+
+                <div
+                  className={
+                    syl.tone.ok ? 'hoc-part-chip hoc-part-ok' : 'hoc-part-chip hoc-part-warm'
+                  }
+                  data-part-status={syl.tone.ok ? 'ok' : 'warm'}
+                  data-testid={`hoc.syllable.${idx}.tone`}
+                >
+                  <span className="hoc-part-label">Thanh điệu</span>
+                  <strong className="hoc-part-value">{toneDetail}</strong>
+                  <small className="hoc-part-note">
+                    {syl.tone.ok ? 'Đúng đường cao độ' : 'Lượn tay theo đường thanh'}
+                  </small>
+                </div>
+              </div>
+
+              {safeSylHint && <p className="hoc-syllable-hint">{safeSylHint}</p>}
+            </article>
+          );
+        })}
+      </div>
+
+      {isTonePractice && <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />}
+      {isFinalConsonantPractice && (
+        <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />
+      )}
+    </section>
+  );
+}

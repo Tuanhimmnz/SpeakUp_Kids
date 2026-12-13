@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Mái nhà làng quê ấm áp">
+  <title>Mái nhà làng quê ấm áp</title>
+  <rect width="240" height="240" rx="36" fill="#FFF7ED"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#FDBA74" stroke-width="2.5" opacity="0.88"/>
+  <ellipse cx="120" cy="198" rx="68" ry="11" fill="#94A3B8" opacity="0.2"/>
+  <polygon points="120,56 48,112 192,112" fill="#EA580C" stroke="#9A3412" stroke-width="3.5"/><rect x="66" y="112" width="108" height="72" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="3"/><rect x="106" y="136" width="28" height="48" rx="6" fill="#D97706"/><circle cx="176" cy="68" r="14" fill="#FDE047"/>
+</svg>

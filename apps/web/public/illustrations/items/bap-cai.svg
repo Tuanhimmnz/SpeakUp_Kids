@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Bắp cải">
+  <title>Bắp cải</title>
+  <rect width="240" height="240" rx="36" fill="#FEFBEA"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F3E3A2" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F5E8B2" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#CBB65E" opacity="0.32"/>
+  <path d="M 120 156 C 84 148 68 106 94 74 C 118 92 126 122 120 156 Z" fill="#4ADE80" stroke="#15803D" stroke-width="3"/>
+  <path d="M 120 156 C 156 148 172 106 146 74 C 122 92 114 122 120 156 Z" fill="#22C55E" stroke="#15803D" stroke-width="3"/>
+  <path d="M 120 160 C 98 122 100 72 120 56 C 140 72 142 122 120 160 Z" fill="#86EFAC" stroke="#15803D" stroke-width="3"/>
+  <rect x="106" y="152" width="28" height="28" rx="8" fill="#DCFCE7" stroke="#15803D" stroke-width="2.5"/>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Tán cây mùa thu lá vàng rơi dịu dàng">
+  <title>Tán cây mùa thu lá vàng rơi dịu dàng</title>
+  <rect width="320" height="240" rx="32" fill="#FFFBEB"/>
+  <rect x="8" y="8" width="304" height="224" rx="26" fill="none" stroke="#F59E0B" stroke-width="2.5" opacity="0.8"/>
+  <path d="M 12 190 Q 108 172 204 188 T 308 186 L 308 232 L 12 232 Z" fill="#FDE68A"/>
+  <rect x="138" y="112" width="36" height="82" rx="10" fill="#92400E" stroke="#78350F" stroke-width="3"/>
+  <circle cx="156" cy="78" r="46" fill="#F59E0B" stroke="#B45309" stroke-width="3.5"/>
+  <circle cx="112" cy="94" r="32" fill="#FBBF24" stroke="#B45309" stroke-width="3"/>
+  <circle cx="200" cy="94" r="32" fill="#FB923C" stroke="#C2410C" stroke-width="3"/>
+  <ellipse cx="68" cy="140" rx="12" ry="7" transform="rotate(28 68 140)" fill="#F97316" stroke="#C2410C" stroke-width="2"/>
+  <ellipse cx="92" cy="172" rx="11" ry="6" transform="rotate(-18 92 172)" fill="#FACC15" stroke="#CA8A04" stroke-width="2"/>
+  <ellipse cx="238" cy="148" rx="12" ry="7" transform="rotate(-32 238 148)" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>
+  <ellipse cx="216" cy="182" rx="11" ry="6" transform="rotate(16 216 182)" fill="#FB923C" stroke="#C2410C" stroke-width="2"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Ghế ngồi">
+  <title>Ghế ngồi</title>
+  <rect width="240" height="240" rx="36" fill="#FFF7F0"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#F5D6BC" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#F5DEC9" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#CFA480" opacity="0.32"/>
+  <rect x="82" y="58" width="76" height="62" rx="10" fill="#F59E0B" stroke="#78350F" stroke-width="3"/>
+  <rect x="94" y="72" width="52" height="14" rx="4" fill="#FEF3C7"/>
+  <rect x="74" y="120" width="92" height="16" rx="6" fill="#D97706" stroke="#78350F" stroke-width="3"/>
+  <rect x="82" y="136" width="12" height="48" rx="4" fill="#78350F"/>
+  <rect x="146" y="136" width="12" height="48" rx="4" fill="#78350F"/>
+</svg>

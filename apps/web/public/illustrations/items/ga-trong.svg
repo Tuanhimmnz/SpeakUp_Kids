@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Gà trống">
+  <title>Gà trống</title>
+  <rect width="240" height="240" rx="36" fill="#F1FBF4"/>
+  <rect x="8" y="8" width="224" height="224" rx="30" fill="none" stroke="#BBE8C8" stroke-width="2" opacity="0.75"/>
+  <path d="M 20 186 Q 120 170 220 186 L 220 206 Q 220 222 204 222 L 36 222 Q 20 222 20 206 Z" fill="#BDE8C6" opacity="0.52"/>
+  <ellipse cx="120" cy="194" rx="64" ry="11" fill="#7BC490" opacity="0.32"/>
+  <path d="M 68 128 Q 44 106 58 88 Q 74 96 82 114" fill="#EA580C"/>
+  <ellipse cx="122" cy="138" rx="46" ry="40" fill="#FBBF24" stroke="#B45309" stroke-width="3"/>
+  <circle cx="146" cy="92" r="28" fill="#FCD34D" stroke="#B45309" stroke-width="3"/>
+  <path d="M 132 66 Q 136 48 146 60 Q 154 46 160 62 Q 170 52 166 68" fill="#EF4444" stroke="#B91C1C" stroke-width="2"/>
+  <polygon points="172,88 194,95 172,103" fill="#F97316"/>
+  <ellipse cx="168" cy="108" rx="6" ry="9" fill="#EF4444"/>
+  <circle cx="152" cy="88" r="5" fill="#1E293B"/>
+  <path d="M 96 134 Q 118 118 138 136 Q 120 158 96 134 Z" fill="#F59E0B"/>
+  <line x1="112" y1="176" x2="108" y2="196" stroke="#D97706" stroke-width="4" stroke-linecap="round"/>
+  <line x1="136" y1="176" x2="140" y2="196" stroke="#D97706" stroke-width="4" stroke-linecap="round"/>
+</svg>
