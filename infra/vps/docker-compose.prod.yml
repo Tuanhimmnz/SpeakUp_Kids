@@ -46,6 +46,7 @@ x-app-env: &app-env
   HOST: 0.0.0.0
   TRUST_PROXY: ${TRUST_PROXY:-loopback,linklocal,uniquelocal}
   LEGACY_PASSWORD_AUTH: ${LEGACY_PASSWORD_AUTH:-false}
+  ALLOW_PUBLIC_VOICE_LAB: ${ALLOW_PUBLIC_VOICE_LAB:-false}
   WEB_ORIGIN: https://${DEMO_DOMAIN}
   NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/v1}
   SPEECH_URL: http://speakup-speech-1:8001
