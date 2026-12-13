@@ -127,7 +127,7 @@ export function GuestLandingSections({
               <PopIcon name="gamepad" size={22} />
             </span>
             <span className="home-benefit-copy">
-              <strong>3 trò chơi điều khiển bằng giọng nói</strong>
+              <strong>5 trò chơi điều khiển bằng giọng nói</strong>
               <small>Bé cất tiếng nói để chơi, không cần bấm nhiều nút.</small>
             </span>
           </li>

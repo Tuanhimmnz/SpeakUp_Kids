@@ -7,13 +7,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   ChildResponse,
   DailyPathResponse,
+  Exercise,
   scanChildSurfaceTextForForbiddenTerms,
   scanTextForForbiddenUiTerms,
 } from '@speakup/contracts';
+import { ChildToolbarAndRoutine } from '../app/_home/child-toolbar-and-routine';
 import { resolveApiBaseUrl } from '../app/_ui/api-url';
 import { AdultWorkspaceView } from '../app/_ui/adult-workspace-view';
 import { resolveMediaHref } from '../app/_ui/media-url';
 import { OnboardingWizard } from '../app/_ui/onboarding-wizard';
+import { PUBLIC_CONTENT_STATS } from '../app/_ui/public-stats';
 import {
   clearAppSession,
   getActiveChildId,
@@ -22,6 +25,7 @@ import {
 } from '../app/_ui/session-store';
 import { inferSmartLibraryFiltersLocal } from '../app/_ui/vietnamese-voice-catalog';
 import { AboutProductShowcase } from '../app/about/page';
+import { SpeechGamesHub } from '../app/components/speech-games/hub';
 import { NonLaRunnerArcade } from '../app/components/speech-games/nonla-runner-arcade';
 import {
   WORD_RAIN_LEXICON,
@@ -33,6 +37,7 @@ import {
 import { DailyLessonPlayer } from '../app/hoc/daily-lesson-player';
 import {
   buildFallbackDailyPath,
+  focusOrPrependExerciseInPath,
   selectFallbackUnitLesson,
 } from '../app/hoc/hoc-preview-data';
 import { SyllableColorFeedback } from '../app/hoc/syllable-color-feedback';
@@ -517,4 +522,150 @@ test('W3-05: /workspace/specialist, OnboardingWizard selectors, /library -> /hoc
   assert.equal(aboutPlain.includes('G5-01'), false);
   assert.equal(aboutPlain.includes('G5-03'), false);
   assert.deepEqual(scanTextForForbiddenUiTerms(aboutPlain), []);
+});
+
+test('W3-06 (Wave B): PUBLIC_CONTENT_STATS parity, focusOrPrependExerciseInPath /library -> /hoc bridge, GuardianOverviewView opt-in unchecked default, SpeechGamesHub 5 games, Home dock /mua-chu, and adult-dark CSS contrast', () => {
+  // 1. PUBLIC_CONTENT_STATS & /about parity
+  assert.equal(PUBLIC_CONTENT_STATS.approvedExercisesLabel, '2.606');
+  assert.equal(PUBLIC_CONTENT_STATS.approvedExercisesExact, 2606);
+  assert.equal(PUBLIC_CONTENT_STATS.approvedExercisesFloor, 2600);
+  assert.equal(PUBLIC_CONTENT_STATS.modelAudioFilesExact, 3223);
+  assert.equal(PUBLIC_CONTENT_STATS.phonologicalPairGroups, 10);
+  assert.equal(PUBLIC_CONTENT_STATS.lnTrueMinimalPairs, 350);
+  assert.equal(PUBLIC_CONTENT_STATS.voiceGames, 5);
+
+  const aboutPageSrc = fs.readFileSync(path.join(APP_DIR, 'about', 'page.tsx'), 'utf8');
+  assert.equal(aboutPageSrc.includes('3 trò chơi'), false);
+  assert.equal(aboutPageSrc.includes('Phòng thử giọng 8 nhóm'), false);
+  const aboutHtml = renderToStaticMarkup(React.createElement(AboutProductShowcase, {}));
+  const aboutPlain = stripHtmlTags(aboutHtml);
+  assert.match(aboutHtml, /data-testid="about\.hero\.stats"[\s\S]*?<strong>5 trò chơi<\/strong>/);
+  assert.equal(aboutPlain.includes('Phòng thử giọng & Lộ trình 10 nhóm đối âm'), true);
+  assert.equal(aboutPlain.includes('Phòng thử giọng 8 nhóm'), false);
+
+  // 2. focusOrPrependExerciseInPath & /library -> /hoc 3-part phoneme bridge
+  const basePath = DailyPathResponse.parse(buildFallbackDailyPath('NORTH_STANDARD'));
+  const existingFocused = DailyPathResponse.parse(
+    focusOrPrependExerciseInPath(basePath, '00000000-0000-4000-8000-000000003512', 'ngôi sao'),
+  );
+  assert.equal(existingFocused.todayLesson.turns[0]?.exercise.id, '00000000-0000-4000-8000-000000003512');
+  assert.equal(existingFocused.todayLesson.turns[0]?.turnKind, 'LISTEN_REPEAT');
+
+  const customUuid = '12345678-1234-4234-8234-1234567890ab';
+  const prepended = DailyPathResponse.parse(
+    focusOrPrependExerciseInPath(basePath, customUuid, 'lúa nếp nương'),
+  );
+  assert.equal(prepended.todayLesson.turns[0]?.exercise.id, customUuid);
+  assert.equal(prepended.todayLesson.turns[0]?.exercise.targetText, 'lúa nếp nương');
+  assert.equal(prepended.todayLesson.turns[0]?.exercise.phonologicalPair, 'l/n');
+  assert.ok(prepended.todayLesson.turns.length <= 6);
+
+  // Non-UUID exerciseId falls back to a valid UUID while rejected unsafe query strings leave path unchanged
+  const nonUuidPrepended = DailyPathResponse.parse(
+    focusOrPrependExerciseInPath(basePath, 'c10k-word-01', 'tháp chàm'),
+  );
+  assert.equal(nonUuidPrepended.todayLesson.turns[0]?.exercise.targetText, 'tháp chàm');
+  const unsafeIgnored = focusOrPrependExerciseInPath(basePath, '', 'hack@123/script');
+  assert.equal(unsafeIgnored.todayLesson.turns[0]?.exercise.id, basePath.todayLesson.turns[0]?.exercise.id);
+
+  const libSample = Exercise.parse({
+    id: customUuid,
+    title: 'Lúa nếp nương',
+    targetText: 'lúa nếp nương',
+    acceptedAnswers: ['lúa nếp nương'],
+    contentUnit: 'PHRASE',
+    interactionMode: 'LISTEN_REPEAT',
+    version: 1,
+    maxAttempts: 3,
+    modelAudio: '/audio/curated-vi/lua-nep.wav',
+    promptImage: '/illustrations/items/bong-lua.svg',
+  });
+  const libWithCardHtml = renderToStaticMarkup(
+    React.createElement(VoiceLibraryShowcase, { initialExercises: [libSample], autoFetch: false }),
+  );
+  assert.equal(libWithCardHtml.includes(`data-testid="library.practice.${customUuid}"`), true);
+  assert.equal(libWithCardHtml.includes(`data-testid="library.practice-hoc.${customUuid}"`), true);
+  assert.equal(
+    libWithCardHtml.includes(
+      `/hoc?exerciseId=${encodeURIComponent(customUuid)}&amp;target=${encodeURIComponent('lúa nếp nương')}`,
+    ),
+    true,
+  );
+
+  // 3. GuardianOverviewView opt-in consent checkbox strictly unchecked (false) by default on initial render
+  const child = ChildResponse.parse({
+    id: '11111111-1111-4111-8111-111111111111',
+    nickname: 'Bé Bông',
+    ageBand: '4-6',
+    consentActive: true,
+    dataEpoch: 1,
+    learnerProfile: 'NORTH_STANDARD',
+    dailyGoalMinutes: 5,
+  });
+  const guardianHtml = renderToStaticMarkup(
+    React.createElement(GuardianOverviewView, {
+      initialToken: 'tok',
+      initialChildren: [child],
+      initialChildId: child.id,
+      autoFetch: false,
+    }),
+  );
+  const consentInputMatch = guardianHtml.match(/<input[^>]*data-testid="phu-huynh\.create-child-consent"[^>]*>/);
+  assert.ok(consentInputMatch, 'Expected create-child consent checkbox input in GuardianOverviewView');
+  assert.equal(
+    /\bchecked(?:=|\b)/.test(consentInputMatch[0]),
+    false,
+    'Guardian create-child consent checkbox must render unchecked by default (opt-in)',
+  );
+
+  // 4. SpeechGamesHub renders all 5 game cards (G1, G2, G3, WORD_RAIN, NONLA_JUMP) & Home dock renders /mua-chu
+  const hubHtml = renderToStaticMarkup(
+    React.createElement(SpeechGamesHub, {
+      apiUrl: 'http://localhost:4000/v1',
+      token: 'tok',
+      childId: child.id,
+      childNickname: 'Bé Bông',
+    }),
+  );
+  for (const cardTestId of [
+    'game-card-G1',
+    'game-card-G2',
+    'game-card-G3',
+    'game-card-WORD_RAIN',
+    'game-card-NONLA_JUMP',
+  ]) {
+    assert.equal(hubHtml.includes(`data-testid="${cardTestId}"`), true, `Missing ${cardTestId} in SpeechGamesHub`);
+  }
+  assert.equal(hubHtml.includes('data-testid="start-game-WORD_RAIN"'), true);
+  assert.equal(hubHtml.includes('href="/mua-chu"'), true);
+  assert.equal(hubHtml.includes('data-testid="start-game-NONLA_JUMP"'), true);
+  assert.equal(hubHtml.includes('href="/non-la-jump"'), true);
+  assert.deepEqual(scanChildSurfaceTextForForbiddenTerms(stripHtmlTags(hubHtml)), []);
+
+  const dockHtml = renderToStaticMarkup(
+    React.createElement(ChildToolbarAndRoutine, {
+      child,
+      childViewMode: 'overview',
+      unlockedStickerCount: 3,
+      routineDurationMin: 5,
+      routineSecondsLeft: null,
+      routineDoneOpen: false,
+      parentToolsDetailsRef: { current: null },
+      onSelectChildViewMode: () => {},
+      onToggleRoutineTimer: () => {},
+      onSelectRoutineDuration: () => {},
+      onRequestRoutineContinueGate: () => {},
+    }),
+  );
+  assert.equal(dockHtml.includes('data-testid="child.dock.daily-path"'), true);
+  assert.equal(dockHtml.includes('data-testid="child.dock.word-rain"'), true);
+  assert.equal(dockHtml.includes('href="/mua-chu"'), true);
+
+  // 5. adult-dark CSS high-contrast button & route-root guards
+  const phCss = fs.readFileSync(path.join(APP_DIR, 'phu-huynh', 'phu-huynh.css'), 'utf8');
+  const tmCss = fs.readFileSync(path.join(APP_DIR, 'quan-tri', 'thu-mau', 'thu-mau.css'), 'utf8');
+  assert.match(phCss, /\[data-theme="adult-dark"\]\s*\.ph-route-root/);
+  assert.match(phCss, /\.ph-btn-primary\s*\{\s*background:\s*#0f766e;\s*color:\s*#ffffff;/);
+  assert.match(tmCss, /\[data-theme="adult-dark"\]\s*\.tm-route-root/);
+  assert.match(tmCss, /\.tm-btn-primary\s*\{\s*background:\s*#0f766e;\s*color:\s*#ffffff;/);
 });

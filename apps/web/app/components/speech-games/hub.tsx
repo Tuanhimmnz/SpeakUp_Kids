@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   ADULT_HOLD_MS,
   CURRICULUM_STAGES,
@@ -1932,6 +1933,108 @@ export function SpeechGamesHub({
               <PopIcon name="play" size={20} />
               <span>{loadingContent ? 'Đang chuẩn bị…' : 'Chơi Truyện Kể Làng Quê'}</span>
             </button>
+          </div>
+
+          <div data-testid="game-card-WORD_RAIN" className="sg-game-card sg-game-card-g2">
+            <div className="sg-card-world-preview sg-card-world-g2" aria-hidden="true">
+              <img
+                src="/assets/4d/game-g2-crystal-garden-4d.png"
+                alt=""
+                className="sg-card-world-img"
+                loading="lazy"
+              />
+              <svg viewBox="0 0 280 64" fill="none" className="sg-card-world-svg">
+                <circle
+                  cx="128"
+                  cy="22"
+                  r="9"
+                  fill="rgba(167, 243, 208, 0.45)"
+                  stroke="#6ee7b7"
+                  strokeWidth="2"
+                />
+                <circle
+                  cx="188"
+                  cy="34"
+                  r="11"
+                  fill="rgba(253, 224, 71, 0.45)"
+                  stroke="#fde047"
+                  strokeWidth="2"
+                />
+                <circle
+                  cx="238"
+                  cy="22"
+                  r="8"
+                  fill="rgba(251, 207, 232, 0.45)"
+                  stroke="#fbcfe8"
+                  strokeWidth="2"
+                />
+              </svg>
+            </div>
+            <div className="sg-game-card-body">
+              <span className="sg-game-tag-g2 sg-arcade-sticker">
+                <PopIcon name="sparkles" size={14} />
+                <span>TRÒ CHƠI 4 · MƯA CHỮ 60FPS · CHẤM ÂM VỊ ONNX</span>
+              </span>
+              <h3 className="sg-game-card-title">
+                <PopIcon name="sparkles" size={22} />
+                <span>Mưa Chữ Tiếng Việt 60fps</span>
+              </h3>
+              <p>
+                Các đám mây từ vựng rơi nhẹ theo 3 mức tốc độ — bé đọc đúng âm đầu, vần cuối và thanh
+                điệu trước khi chạm mặt hồ.
+              </p>
+            </div>
+            <Link
+              href="/mua-chu"
+              data-testid="start-game-WORD_RAIN"
+              className="sg-start-btn-g2"
+            >
+              <PopIcon name="play" size={20} />
+              <span>Chơi Mưa Chữ 60fps</span>
+            </Link>
+          </div>
+
+          <div data-testid="game-card-NONLA_JUMP" className="sg-game-card sg-game-card-g1">
+            <div className="sg-card-world-preview sg-card-world-g1" aria-hidden="true">
+              <img
+                src="/assets/4d/game-g1-sky-4d.png"
+                alt=""
+                className="sg-card-world-img"
+                loading="lazy"
+              />
+              <svg viewBox="0 0 280 64" fill="none" className="sg-card-world-svg">
+                <path
+                  d="M36 48 Q112 12 184 44 T256 20"
+                  stroke="#fde047"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray="7 6"
+                />
+                <circle cx="184" cy="24" r="6" fill="#facc15" />
+              </svg>
+            </div>
+            <div className="sg-game-card-body">
+              <span className="sg-game-tag-g1 sg-arcade-sticker">
+                <PopIcon name="rocket" size={14} />
+                <span>TRÒ CHƠI 5 · NHẢY BẰNG GIỌNG NÓI · PHẢN XẠ NHANH</span>
+              </span>
+              <h3 className="sg-game-card-title">
+                <PopIcon name="star" size={22} />
+                <span>Nón Lá Vượt Đồng Lúa</span>
+              </h3>
+              <p>
+                Bé cất giọng đọc rõ từ mục tiêu để Nón Lá bật nhảy qua bờ ruộng và thu thập sao khích
+                lệ.
+              </p>
+            </div>
+            <Link
+              href="/non-la-jump"
+              data-testid="start-game-NONLA_JUMP"
+              className="sg-start-btn-g1"
+            >
+              <PopIcon name="rocket" size={18} />
+              <span>Chơi Nón Lá Vượt Đồng</span>
+            </Link>
           </div>
         </div>
       )}

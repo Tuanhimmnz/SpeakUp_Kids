@@ -2035,15 +2035,28 @@ export function VoiceLibraryShowcase({
                           </button>
                         ) : null}
                         {linkedPracticeId ? (
-                          <Link
-                            href={`/?exercise=${encodeURIComponent(linkedPracticeId)}`}
-                            className="button-link secondary library-practice-cta"
-                            onClick={event => event.stopPropagation()}
-                            data-testid={`library.practice.${item.id}`}
-                          >
-                            <PopIcon name="mic" size={15} />
-                            <span>Luyện từ này</span>
-                          </Link>
+                          <>
+                            <Link
+                              href={`/?exercise=${encodeURIComponent(linkedPracticeId)}`}
+                              className="button-link secondary library-practice-cta"
+                              onClick={event => event.stopPropagation()}
+                              data-testid={`library.practice.${item.id}`}
+                            >
+                              <PopIcon name="mic" size={15} />
+                              <span>Luyện từ này</span>
+                            </Link>
+                            {!hideAnswer ? (
+                              <Link
+                                href={`/hoc?exerciseId=${encodeURIComponent(linkedPracticeId)}&target=${encodeURIComponent(item.targetText)}`}
+                                className="button-link secondary library-practice-cta"
+                                onClick={event => event.stopPropagation()}
+                                data-testid={`library.practice-hoc.${item.id}`}
+                              >
+                                <PopIcon name="target" size={14} />
+                                <span>Chấm 3 âm vị</span>
+                              </Link>
+                            ) : null}
+                          </>
                         ) : (
                           <button
                             type="button"

@@ -20,6 +20,7 @@ import { DailyLessonPlayer } from './daily-lesson-player';
 import { DailyPathMap } from './daily-path-map';
 import {
   buildFallbackDailyPath,
+  focusOrPrependExerciseInPath,
   selectFallbackUnitLesson,
 } from './hoc-preview-data';
 
@@ -52,7 +53,22 @@ export function HocDailyPathScreen({
     initialDailyPath ?? null,
   );
   const [viewMode, setViewMode] = useState<'map' | 'lesson'>(initialMode);
+  const [queryFocus, setQueryFocus] = useState<{ exerciseId: string; target: string }>({
+    exerciseId: '',
+    target: '',
+  });
   const [loadingPath, setLoadingPath] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const exerciseId = (params.get('exerciseId') ?? '').trim();
+    const target = (params.get('target') ?? '').trim();
+    if (exerciseId || target) {
+      setQueryFocus({ exerciseId, target });
+      setViewMode('lesson');
+    }
+  }, []);
 
   useEffect(() => {
     return subscribeMemorySession(() => {
@@ -154,18 +170,23 @@ export function HocDailyPathScreen({
   }, [initialDailyPath, loadChildDailyPath, session.token]);
 
   const effectivePath = useMemo(() => {
-    if (liveDailyPath) {
-      return selectedUnitId && liveDailyPath.todayLesson.unitId !== selectedUnitId
+    const base = liveDailyPath
+      ? selectedUnitId && liveDailyPath.todayLesson.unitId !== selectedUnitId
         ? selectFallbackUnitLesson(liveDailyPath, selectedUnitId)
-        : liveDailyPath;
+        : liveDailyPath
+      : selectedUnitId
+        ? selectFallbackUnitLesson(buildFallbackDailyPath(previewProfile), selectedUnitId)
+        : buildFallbackDailyPath(previewProfile);
+    if (!selectedUnitId && (queryFocus.exerciseId || queryFocus.target)) {
+      return focusOrPrependExerciseInPath(base, queryFocus.exerciseId, queryFocus.target);
     }
-    const fallback = buildFallbackDailyPath(previewProfile);
-    return selectedUnitId ? selectFallbackUnitLesson(fallback, selectedUnitId) : fallback;
-  }, [liveDailyPath, previewProfile, selectedUnitId]);
+    return base;
+  }, [liveDailyPath, previewProfile, queryFocus.exerciseId, queryFocus.target, selectedUnitId]);
 
   const handleStartLesson = useCallback(
     (unitId?: string) => {
       const cleanUnitId = (unitId ?? '').trim();
+      setQueryFocus({ exerciseId: '', target: '' });
       setSelectedUnitId(cleanUnitId);
       const token = session.token.trim();
       if (activeChild?.id && token && cleanUnitId) {
@@ -299,7 +320,7 @@ export function HocDailyPathScreen({
           />
         ) : (
           <DailyLessonPlayer
-            key={effectivePath.todayLesson.unitId}
+            key={`${effectivePath.todayLesson.unitId}:${queryFocus.exerciseId}:${queryFocus.target}`}
             dailyPath={effectivePath}
             apiUrl={API_BASE}
             authToken={session.token}
@@ -308,6 +329,7 @@ export function HocDailyPathScreen({
             onExitToMap={() => {
               setViewMode('map');
               setSelectedUnitId('');
+              setQueryFocus({ exerciseId: '', target: '' });
               if (activeChild?.id && session.token) {
                 void loadChildDailyPath(activeChild.id, session.token);
               }

@@ -674,13 +674,13 @@ export const PERSONA_SHOWCASE_ITEMS: readonly PersonaShowcaseSpec[] = [
     id: 'child',
     tabLabel: 'Góc của Bé',
     tabIcon: 'star',
-    roleBadge: 'Bề mặt Trẻ em · 5 Quần Đảo & 3 Trò Chơi Giọng Nói',
-    headline: 'Quần đảo 5 Bậc tươi sáng, nút thu âm lớn và 3 trò chơi điều khiển bằng giọng nói',
+    roleBadge: 'Bề mặt Trẻ em · 5 Quần Đảo & 5 Trò Chơi Giọng Nói',
+    headline: 'Quần đảo 5 Bậc tươi sáng, nút thu âm lớn và 5 trò chơi điều khiển bằng giọng nói',
     summary:
       'Mọi lượt nói hợp lệ đều nhận lời khen ấm áp như nhau. Giao diện trẻ hoàn toàn tách biệt khỏi nhận xét chi tiết của người lớn, không đếm giây thu âm và luôn ẩn chữ ở bài gọi tên tranh.',
     highlights: [
       'Nút thu âm tròn lớn kèm vòng sóng âm theo nhịp giọng nói, tự khóa khi loa đang phát mẫu.',
-      'Bản đồ 5 Hòn Đảo theo 5 Bậc cùng 3 trò chơi giọng nói trực tiếp: Phi Đội Nón Lá, Vườn Pha Lê 6 Thanh và Truyện Kể Tương Tác.',
+      'Bản đồ 5 Hòn Đảo theo 5 Bậc cùng 5 trò chơi giọng nói trực tiếp: Phi Đội Nón Lá, Vườn Pha Lê 6 Thanh, Truyện Kể Tương Tác, Mưa Chữ 60fps và Nón Lá Vượt Đồng.',
       'Sưu tầm 12 nhãn dán khi hoàn thành phiên luyện, bảo vệ khu người lớn sau cổng phép tính giữ nút 3 giây.',
     ],
     mascotPose: 'happy',
@@ -703,7 +703,7 @@ export const PERSONA_SHOWCASE_ITEMS: readonly PersonaShowcaseSpec[] = [
       'Phụ huynh khởi tạo hồ sơ bằng biệt danh ở nhà, chọn bậc học trọng tâm cho con, cấp hoặc thu hồi quyền thu âm bất cứ lúc nào và xem lịch sử qua số lượt quan sát rõ ràng.',
     highlights: [
       'Khi bố mẹ rút lại đồng ý thu âm, mọi bản thu đang chờ xử lý của hồ sơ sẽ dừng lại ngay lập tức.',
-      'Chỉnh nhanh bậc ngôn ngữ hiện tại từ Bậc 1 đến Bậc 5, cặp âm ưu tiên và xem tóm tắt 3 trò chơi giọng nói cùng báo cáo 7, 14, 31 ngày.',
+      'Chỉnh nhanh bậc ngôn ngữ hiện tại từ Bậc 1 đến Bậc 5, cặp âm ưu tiên và xem tóm tắt 5 trò chơi giọng nói cùng báo cáo 7, 14, 31 ngày.',
       'Mã mời đồng hành một lần có thời hạn 24 giờ và quyền thu hồi kết nối ngay lập tức khi gia đình cần.',
     ],
     mascotPose: 'hello',
@@ -748,7 +748,7 @@ export const PERSONA_SHOWCASE_ITEMS: readonly PersonaShowcaseSpec[] = [
     summary:
       'Bảng Quản trị hệ thống hợp nhất điều phối tài khoản, theo dõi tiến độ 5 Bậc, kiểm duyệt bài học mới và giám sát vận hành ổn định.',
     highlights: [
-      'Theo dõi tiến độ từng bậc học, lịch sử hoạt động 3 trò chơi giọng nói và nhật ký truy cập bản thu có lưu vết minh bạch.',
+      'Theo dõi tiến độ từng bậc học, lịch sử hoạt động 5 trò chơi giọng nói và nhật ký truy cập bản thu có lưu vết minh bạch.',
       'Duyệt xuất bản hàng loạt học liệu 5 Bậc, quản lý vòng đời tài khoản và nhật ký gửi mã xác thực qua email.',
       'Giám sát thời gian phản hồi nhận diện giọng nói, trạng thái hàng đợi xử lý và nhật ký xóa dữ liệu đúng hạn.',
     ],

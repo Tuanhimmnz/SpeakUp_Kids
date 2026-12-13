@@ -965,7 +965,11 @@ async function main(): Promise<void> {
       await page.getByTestId('phu-huynh.goal-5').click();
       await page.getByTestId('phu-huynh.create-child-nickname').fill('Bé Minh Bắc');
       await page.getByTestId('phu-huynh.create-child-age').selectOption('4-6');
-      await page.getByTestId('phu-huynh.create-child-consent').uncheck();
+      assert.equal(
+        await page.getByTestId('phu-huynh.create-child-consent').isChecked(),
+        false,
+        'VNL-PDP-02: Guardian consent checkbox must default to unchecked (false)',
+      );
       assert.equal(await page.getByTestId('phu-huynh.create-child-submit').isDisabled(), true);
       await page.getByTestId('phu-huynh.create-child-consent').check();
       assert.equal(await page.getByTestId('phu-huynh.create-child-submit').isDisabled(), false);
@@ -1457,8 +1461,108 @@ async function main(): Promise<void> {
         path: join(SCREENSHOT_DIR, 'e2e_04_phu_huynh_progress.png'),
         fullPage: true,
       });
+
+      // =======================================================================
+      // FLOW 4B (v1.2.0): adult-dark Contrast, 7-8yo Consent Revoke/Re-Enable,
+      //                   /library -> /hoc Bridge & /voice-lab Live ONNX 3-Part Syllables
+      // =======================================================================
+      console.log('[e2e:flow4b] Verifying adult-dark WCAG contrast, 7-8yo consent revoke/re-enable, /library -> /hoc bridge, and /voice-lab ONNX 3-part breakdown...');
+      const phDarkContrast = await page.evaluate(() => {
+        document.documentElement.dataset.theme = 'adult-dark';
+        const btn = document.querySelector('[data-testid="phu-huynh.save-profile-btn"]') as HTMLElement | null;
+        if (!btn) return 0;
+        const st = getComputedStyle(btn);
+        const parseRgb = (s: string) => {
+          const m = s.match(/(\d+(?:\.\d+)?)/g);
+          return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [0, 0, 0];
+        };
+        const lum = (rgb: number[]) => {
+          const chan = (v: number) => {
+            const c = v / 255;
+            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * chan(rgb[0]!) + 0.7152 * chan(rgb[1]!) + 0.0722 * chan(rgb[2]!);
+        };
+        const l1 = lum(parseRgb(st.color));
+        const l2 = lum(parseRgb(st.backgroundColor));
+        delete document.documentElement.dataset.theme;
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      });
+      assert.ok(
+        phDarkContrast >= 4.5,
+        `Expected >= 4.5:1 WCAG AA contrast on /phu-huynh primary button in adult-dark, got ${phDarkContrast.toFixed(2)}`,
+      );
+
+      // Create 7-8 yo child -> revoke consent -> re-grant consent -> verify GET /daily-path returns 200
+      const createDrawerOpen = await page
+        .locator('details.ph-create-drawer')
+        .evaluate(el => (el as HTMLDetailsElement).open);
+      if (!createDrawerOpen) {
+        await page.locator('details.ph-create-drawer > summary').click();
+      }
+      assert.equal(
+        await page.getByTestId('phu-huynh.create-child-consent').isChecked(),
+        false,
+        'Consent checkbox must reset to false after creating a child',
+      );
+      await page.getByTestId('phu-huynh.create-child-nickname').fill('Bé Tiểu Học');
+      await page.getByTestId('phu-huynh.create-child-age').selectOption('7-8');
+      await page.getByTestId('phu-huynh.create-child-consent').check();
+      await page.getByTestId('phu-huynh.create-child-submit').click();
+      await page
+        .locator('[data-testid="phu-huynh.child-select"] option', { hasText: 'Bé Tiểu Học' })
+        .waitFor({ state: 'attached', timeout: 15_000 });
+
+      const child78Row = await db.childProfile.findFirst({
+        where: { guardianId: parentRow.id, nickname: 'Bé Tiểu Học', deletedAt: null },
+      });
+      assert.ok(child78Row, '7-8yo child must exist in PostgreSQL');
+      createdChildIds.push(child78Row.id);
+
+      await page.getByTestId('phu-huynh.child-select').selectOption(child78Row.id);
+      await page
+        .locator('[data-testid="phu-huynh.toggle-consent-btn"]', { hasText: 'Thu hồi đồng thuận thu âm' })
+        .waitFor({ state: 'visible', timeout: 10_000 });
+      await page.getByTestId('phu-huynh.toggle-consent-btn').click();
+      await page
+        .locator('[data-testid="phu-huynh.toggle-consent-btn"]', { hasText: 'Cấp đồng thuận thu âm' })
+        .waitFor({ state: 'visible', timeout: 15_000 });
+      await page.getByTestId('phu-huynh.toggle-consent-btn').click();
+      await page
+        .locator('[data-testid="phu-huynh.toggle-consent-btn"]', { hasText: 'Thu hồi đồng thuận thu âm' })
+        .waitFor({ state: 'visible', timeout: 15_000 });
+
+      const reenabled78PathRes = await fetch(`${API_BASE}/children/${child78Row.id}/daily-path`, {
+        headers: { Authorization: `Bearer ${capturedAuthToken}` },
+      });
+      assert.equal(
+        reenabled78PathRes.status,
+        200,
+        `Expected 200 on 7-8yo /daily-path after consent re-grant, got ${reenabled78PathRes.status}`,
+      );
+
+      // Verify /library -> /hoc?exerciseId=...&target=... direct 3-part phoneme bridge
+      await page.goto(`${WEB_BASE}/library`, { waitUntil: 'networkidle' });
+      await page.getByTestId('library.card-grid').waitFor({ state: 'visible', timeout: 15_000 });
+      const firstHocBridge = page.locator('[data-testid^="library.practice-hoc."]').first();
+      await firstHocBridge.waitFor({ state: 'visible', timeout: 10_000 });
+      await firstHocBridge.click();
+      await page.getByTestId('hoc.lesson.player').waitFor({ state: 'visible', timeout: 15_000 });
+
+      // Verify /voice-lab live 3-part ONNX syllable breakdown (wav2vec2-vi-north-pron-v2)
+      await page.goto(`${WEB_BASE}/voice-lab`, { waitUntil: 'networkidle' });
+      await page.getByTestId('voice-lab.test-sample-asr').waitFor({ state: 'visible', timeout: 15_000 });
+      await page.getByTestId('voice-lab.test-sample-asr').click();
+      await page.getByTestId('voice-lab.result').waitFor({ state: 'visible', timeout: 20_000 });
+      await page.getByTestId('voice-lab.onnx-syllables').waitFor({ state: 'visible', timeout: 10_000 });
+      const onnxText = await page.getByTestId('voice-lab.onnx-syllables').innerText();
+      assert.ok(
+        onnxText.includes('wav2vec2-vi-north-pron-v2') && onnxText.includes('Âm đầu'),
+        `Expected wav2vec2-vi-north-pron-v2 3-part breakdown in /voice-lab, got: ${onnxText}`,
+      );
+
       await guardianCtx.close();
-      console.log('[e2e:flow4] PASS — /phu-huynh Daily Goal ring, Streak, 7-day chart, 4 mastery levels (0 "%"), and separate Tone & Final-Consonant cards verified.');
+      console.log('[e2e:flow4] PASS — /phu-huynh Daily Goal ring, Streak, 7-day chart, 4 mastery levels (0 "%"), adult-dark contrast, 7-8yo consent re-grant, /library->/hoc bridge, and /voice-lab ONNX 3-part breakdown verified.');
 
       // =======================================================================
       // FLOW 5: Real Admin via createOrPromoteAdminAccount -> 2FA OTP Login ->
@@ -1624,6 +1728,31 @@ async function main(): Promise<void> {
         path: join(SCREENSHOT_DIR, 'e2e_05_quan_tri_thu_mau.png'),
         fullPage: true,
       });
+      const tmDarkContrast = await adminPage.evaluate(() => {
+        document.documentElement.dataset.theme = 'adult-dark';
+        const btn = document.querySelector('[data-testid="thu-mau.export-btn"]') as HTMLElement | null;
+        if (!btn) return 0;
+        const st = getComputedStyle(btn);
+        const parseRgb = (s: string) => {
+          const m = s.match(/(\d+(?:\.\d+)?)/g);
+          return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [0, 0, 0];
+        };
+        const lum = (rgb: number[]) => {
+          const chan = (v: number) => {
+            const c = v / 255;
+            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * chan(rgb[0]!) + 0.7152 * chan(rgb[1]!) + 0.0722 * chan(rgb[2]!);
+        };
+        const l1 = lum(parseRgb(st.color));
+        const l2 = lum(parseRgb(st.backgroundColor));
+        delete document.documentElement.dataset.theme;
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      });
+      assert.ok(
+        tmDarkContrast >= 4.5,
+        `Expected >= 4.5:1 WCAG AA contrast on /quan-tri/thu-mau export button in adult-dark, got ${tmDarkContrast.toFixed(2)}`,
+      );
       await adminCtx.close();
       console.log(
         `[e2e:flow5] PASS — Recorded & uploaded 5 16kHz WAV samples across 3 anonymized speakers; 60/20/20 export verified (train=${exportManifest.countsBySplit.train}, val=${exportManifest.countsBySplit.val}, test=${exportManifest.countsBySplit.test}, speakerDisjointVerified=true).`,

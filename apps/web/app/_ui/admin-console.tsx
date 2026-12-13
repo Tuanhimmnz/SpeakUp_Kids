@@ -654,7 +654,7 @@ export function AdminConsole({
   );
   const [createChildPairs, setCreateChildPairs] = useState<string[]>(['l/n', 'tr/ch']);
   const [createChildNotes, setCreateChildNotes] = useState('');
-  const [createChildConsent, setCreateChildConsent] = useState(true);
+  const [createChildConsent, setCreateChildConsent] = useState(false);
 
   useEffect(() => {
     if (!createChildGuardianId && parentUsers.length > 0) {
@@ -2330,6 +2330,7 @@ export function AdminConsole({
                   if (ok !== false) {
                     setCreateChildNickname('');
                     setCreateChildNotes('');
+                    setCreateChildConsent(false);
                     setShowCreateChildForm(false);
                   }
                 })();
@@ -3148,11 +3149,11 @@ export function AdminConsole({
                 </div>
               )}
 
-              {/* 4. Lịch sử Chơi 3 Trò Chơi Giọng Nói */}
+              {/* 4. Lịch sử Chơi 5 Trò Chơi Giọng Nói */}
               {(dossierTab === 'all' || dossierTab === 'games') && (
                 <div className="cms-dossier-block" data-testid="admin.child360.games-section">
                   <strong>
-                    4. Lịch sử Chơi 3 Trò Chơi Giọng Nói ({selectedChild360.recentGames.length} ván gần nhất)
+                    4. Lịch sử Chơi 5 Trò Chơi Giọng Nói ({selectedChild360.recentGames.length} ván gần nhất)
                   </strong>
                   {selectedChild360.recentGames.length === 0 ? (
                     <p className="muted">Bé chưa tham gia ván trò chơi giọng nói nào.</p>

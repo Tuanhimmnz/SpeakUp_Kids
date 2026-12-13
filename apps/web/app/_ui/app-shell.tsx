@@ -922,7 +922,7 @@ export function AppFooter({
       <div className="app-footer-bottom">
         <p className="app-footer-ethics" data-testid="app.footer.ethics-copy">
           <strong>SpeakUp Kids</strong> · Công cụ giáo dục phi lâm sàng đồng hành cùng gia đình
-          trên lộ trình 5 Bậc ngôn ngữ và 3 trò chơi giọng nói. Không chấm độ chuẩn phát âm.
+          trên lộ trình 5 Bậc ngôn ngữ và 5 trò chơi giọng nói. Không chấm độ chuẩn phát âm.
         </p>
         <p className="app-footer-legal" data-testid="app.footer.legal-copy">
           Tuân thủ Luật BVDLCN 91/2025/QH15 · Nghị định 356/2025/NĐ-CP · Luật Trẻ em 102/2016/QH13 ·

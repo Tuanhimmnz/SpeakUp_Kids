@@ -64,7 +64,7 @@ export function GuardianOverviewView({
   const [showEthnicCardManual, setShowEthnicCardManual] = useState(false);
   const [newNickname, setNewNickname] = useState('');
   const [newAgeBand, setNewAgeBand] = useState<'4-6' | '7-8'>('4-6');
-  const [createConsentChecked, setCreateConsentChecked] = useState(true);
+  const [createConsentChecked, setCreateConsentChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -193,6 +193,7 @@ export function GuardianOverviewView({
         grantConsent: createConsentChecked,
       });
       setNewNickname('');
+      setCreateConsentChecked(false);
       setActiveChildId(created.id);
       setNotice(`Đã tạo hồ sơ "${created.nickname}" với mục tiêu ${draftGoalMinutes} phút mỗi ngày.`);
       await loadChildrenAndData(token, created.id);

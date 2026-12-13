@@ -1,7 +1,12 @@
 import {
   analyzeVietnameseText,
+  deriveCodaMinimalFoil,
+  deriveLnMinimalFoil,
+  detectPhonologicalPairGroup,
+  normalizeVietnameseText,
   type DailyMasteryLevelType,
   type DailyPathResponseType,
+  type DailyPathTurnType,
   type LearnerProfileType,
   type PronunciationScoreResponseType,
   type PronunciationVerdictType,
@@ -133,114 +138,106 @@ export function selectFallbackUnitLesson(
   };
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UNSAFE_QUERY_TARGET_RE = /[0-9@"'`/\\<>]/;
+
+export function focusOrPrependExerciseInPath(
+  path: DailyPathResponseType,
+  queryExerciseId: string,
+  queryTargetText: string,
+): DailyPathResponseType {
+  const cleanId = queryExerciseId.trim();
+  const normTarget = normalizeVietnameseText(queryTargetText).trim().replace(/\s+/g, ' ');
+  if (!cleanId && !normTarget) return path;
+
+  const targetLower = normTarget.toLocaleLowerCase('vi-VN');
+  const parsedTarget =
+    normTarget.length > 0 && normTarget.length <= 80 && !UNSAFE_QUERY_TARGET_RE.test(normTarget)
+      ? analyzeVietnameseText(normTarget)
+      : null;
+  const isTargetSafe = Boolean(parsedTarget?.valid);
+
+  const existingIdx = path.todayLesson.turns.findIndex(
+    turn =>
+      (cleanId.length > 0 && turn.exercise.id === cleanId) ||
+      (isTargetSafe &&
+        normalizeVietnameseText(turn.exercise.targetText).toLocaleLowerCase('vi-VN') === targetLower),
+  );
+
+  if (existingIdx >= 0) {
+    const matched = path.todayLesson.turns[existingIdx]!;
+    const focusedFirst: DailyPathTurnType = {
+      ...matched,
+      turnIndex: 0,
+      turnKind: 'LISTEN_REPEAT',
+    };
+    const rest = path.todayLesson.turns.filter((_, idx) => idx !== existingIdx);
+    const reordered = [focusedFirst, ...rest].map((turn, idx) => ({ ...turn, turnIndex: idx }));
+    return { ...path, todayLesson: { ...path.todayLesson, turns: reordered } };
+  }
+
+  if (!isTargetSafe || !parsedTarget) return path;
+
+  const fallbackUuid =
+    path.todayLesson.turns[0]?.exercise.id ?? '00000000-0000-4000-8000-000000003501';
+  const resolvedId = UUID_PATTERN.test(cleanId) ? cleanId : fallbackUuid;
+  const detectedPair = detectPhonologicalPairGroup(normTarget);
+  const codaFoil = deriveCodaMinimalFoil(normTarget);
+  const lnFoil = deriveLnMinimalFoil(normTarget);
+  const pairGroup = detectedPair !== 'other' ? detectedPair : (codaFoil?.codaPair ?? 'l/n');
+  const sylCount = parsedTarget.syllables.length;
+  const contentUnit = sylCount <= 1 ? 'WORD' : sylCount <= 3 ? 'PHRASE' : 'SENTENCE';
+  const title = normTarget.charAt(0).toLocaleUpperCase('vi-VN') + normTarget.slice(1);
+
+  const prependedTurn: DailyPathTurnType = {
+    turnIndex: 0,
+    turnKind: 'LISTEN_REPEAT',
+    sourceBucket: 'NEW',
+    exercise: {
+      id: resolvedId,
+      title,
+      targetText: normTarget,
+      acceptedAnswers: [normTarget],
+      contentUnit,
+      interactionMode: 'LISTEN_REPEAT',
+      minimalPairText: lnFoil?.foilText ?? codaFoil?.foilText ?? null,
+      minimalPairImage: null,
+      minimalPairAudio: null,
+      modelAudio: null,
+      promptImage: null,
+      phonologicalPair: pairGroup,
+      tones: parsedTarget.syllables.map(s => s.tone),
+      articulatoryHint:
+        'Bé đọc rõ từng tiếng để Chim Chích tô màu âm đầu, vần cuối và thanh điệu nhé.',
+      slowPlaybackDefault: path.learnerProfile === 'ETHNIC_MINORITY',
+    },
+  };
+
+  const nextTurns = [prependedTurn, ...path.todayLesson.turns]
+    .slice(0, 6)
+    .map((turn, idx) => ({ ...turn, turnIndex: idx }));
+
+  return { ...path, todayLesson: { ...path.todayLesson, turns: nextTurns } };
+}
+
 export function buildFallbackDailyPath(
   learnerProfile: LearnerProfileType = 'NORTH_STANDARD',
 ): DailyPathResponseType {
   const isEthnic = learnerProfile === 'ETHNIC_MINORITY';
   const units = isEthnic
     ? [
-        {
-          unitId: 'unit-ethnic-1-tones',
-          pairGroup: 'tone',
-          title: '6 Thanh điệu tiếng Việt',
-          subtitle: 'Nghe chọn và giữ vững đường nét 6 thanh điệu Bắc Bộ ở tốc độ 0,8×',
-          lessonsTotal: 5,
-          lessonsCompleted: 1,
-          masteryLevel: 'GROWING' as const,
-          unlocked: true,
-        },
-        {
-          unitId: 'unit-ethnic-2-coda',
-          pairGroup: 'final_coda',
-          title: 'Âm cuối -p, -t, -c, -ng, -nh',
-          subtitle: 'Lắng nghe và khép gọn âm cuối không bị rơi cuối từ',
-          lessonsTotal: 5,
-          lessonsCompleted: 0,
-          masteryLevel: 'NEEDS_REVIEW' as const,
-          unlocked: true,
-        },
-        {
-          unitId: 'unit-ethnic-3-ln',
-          pairGroup: 'l/n',
-          title: 'Đầu lưỡi L & N',
-          subtitle: 'Nghe chọn trước rồi bật rõ đầu lưỡi L, ngân mũi N',
-          lessonsTotal: 5,
-          lessonsCompleted: 0,
-          masteryLevel: 'UNEXPLORED' as const,
-          unlocked: false,
-        },
-        {
-          unitId: 'unit-ethnic-4-sx',
-          pairGroup: 's/x',
-          title: 'Gió nhẹ S & X',
-          subtitle: 'Nghe chọn trước rồi thổi hơi nhẹ cho S và X',
-          lessonsTotal: 5,
-          lessonsCompleted: 0,
-          masteryLevel: 'UNEXPLORED' as const,
-          unlocked: false,
-        },
-        {
-          unitId: 'unit-ethnic-5-trch',
-          pairGroup: 'tr/ch',
-          title: 'Uốn lưỡi TR & CH',
-          subtitle: 'Nghe chọn trước rồi uốn lưỡi TR và hạ mặt lưỡi CH',
-          lessonsTotal: 5,
-          lessonsCompleted: 0,
-          masteryLevel: 'UNEXPLORED' as const,
-          unlocked: false,
-        },
+        { unitId: 'unit-ethnic-1-tones', pairGroup: 'tone', title: '6 Thanh điệu tiếng Việt', subtitle: 'Nghe chọn và giữ vững đường nét 6 thanh điệu Bắc Bộ ở tốc độ 0,8×', lessonsTotal: 5, lessonsCompleted: 1, masteryLevel: 'GROWING' as const, unlocked: true },
+        { unitId: 'unit-ethnic-2-coda', pairGroup: 'final_coda', title: 'Âm cuối -p, -t, -c, -ng, -nh', subtitle: 'Lắng nghe và khép gọn âm cuối không bị rơi cuối từ', lessonsTotal: 5, lessonsCompleted: 0, masteryLevel: 'NEEDS_REVIEW' as const, unlocked: true },
+        { unitId: 'unit-ethnic-3-ln', pairGroup: 'l/n', title: 'Đầu lưỡi L & N', subtitle: 'Nghe chọn trước rồi bật rõ đầu lưỡi L, ngân mũi N', lessonsTotal: 5, lessonsCompleted: 0, masteryLevel: 'UNEXPLORED' as const, unlocked: false },
+        { unitId: 'unit-ethnic-4-sx', pairGroup: 's/x', title: 'Gió nhẹ S & X', subtitle: 'Nghe chọn trước rồi thổi hơi nhẹ cho S và X', lessonsTotal: 5, lessonsCompleted: 0, masteryLevel: 'UNEXPLORED' as const, unlocked: false },
+        { unitId: 'unit-ethnic-5-trch', pairGroup: 'tr/ch', title: 'Uốn lưỡi TR & CH', subtitle: 'Nghe chọn trước rồi uốn lưỡi TR và hạ mặt lưỡi CH', lessonsTotal: 5, lessonsCompleted: 0, masteryLevel: 'UNEXPLORED' as const, unlocked: false },
       ]
     : [
-        {
-          unitId: 'unit-north-1-ln',
-          pairGroup: 'l/n',
-          title: 'Đầu lưỡi L & N',
-          subtitle: 'Phân biệt âm bên L và âm mũi N qua cặp từ gần gũi',
-          lessonsTotal: 5,
-          lessonsCompleted: 2,
-          masteryLevel: 'GROWING' as const,
-          unlocked: true,
-        },
-        {
-          unitId: 'unit-north-2-sx',
-          pairGroup: 's/x',
-          title: 'Gió nhẹ S & X',
-          subtitle: 'Cảm nhận luồng hơi cong lưỡi S và mỉm môi nhẹ X',
-          lessonsTotal: 5,
-          lessonsCompleted: 5,
-          masteryLevel: 'STEADY' as const,
-          unlocked: true,
-        },
-        {
-          unitId: 'unit-north-3-trch',
-          pairGroup: 'tr/ch',
-          title: 'Uốn lưỡi TR & CH',
-          subtitle: 'Tập uốn đầu lưỡi TR đối chiếu mặt lưỡi êm CH',
-          lessonsTotal: 5,
-          lessonsCompleted: 1,
-          masteryLevel: 'NEEDS_REVIEW' as const,
-          unlocked: true,
-        },
-        {
-          unitId: 'unit-north-4-coda',
-          pairGroup: 'n/ng,t/c,m/p',
-          title: 'Âm cuối khép gọn',
-          subtitle: 'Giữ trọn nhịp khép âm cuối -n/-ng, -t/-c, -m/-p',
-          lessonsTotal: 5,
-          lessonsCompleted: 0,
-          masteryLevel: 'UNEXPLORED' as const,
-          unlocked: true,
-        },
-        {
-          unitId: 'unit-north-5-tone',
-          pairGroup: 'hỏi/ngã',
-          title: 'Dấu thanh trầm bổng',
-          subtitle: 'Luyện đường lượn cao độ thanh hỏi và thanh ngã',
-          lessonsTotal: 5,
-          lessonsCompleted: 0,
-          masteryLevel: 'UNEXPLORED' as const,
-          unlocked: false,
-        },
+        { unitId: 'unit-north-1-ln', pairGroup: 'l/n', title: 'Đầu lưỡi L & N', subtitle: 'Phân biệt âm bên L và âm mũi N qua cặp từ gần gũi', lessonsTotal: 5, lessonsCompleted: 2, masteryLevel: 'GROWING' as const, unlocked: true },
+        { unitId: 'unit-north-2-sx', pairGroup: 's/x', title: 'Gió nhẹ S & X', subtitle: 'Cảm nhận luồng hơi cong lưỡi S và mỉm môi nhẹ X', lessonsTotal: 5, lessonsCompleted: 5, masteryLevel: 'STEADY' as const, unlocked: true },
+        { unitId: 'unit-north-3-trch', pairGroup: 'tr/ch', title: 'Uốn lưỡi TR & CH', subtitle: 'Tập uốn đầu lưỡi TR đối chiếu mặt lưỡi êm CH', lessonsTotal: 5, lessonsCompleted: 1, masteryLevel: 'NEEDS_REVIEW' as const, unlocked: true },
+        { unitId: 'unit-north-4-coda', pairGroup: 'n/ng,t/c,m/p', title: 'Âm cuối khép gọn', subtitle: 'Giữ trọn nhịp khép âm cuối -n/-ng, -t/-c, -m/-p', lessonsTotal: 5, lessonsCompleted: 0, masteryLevel: 'UNEXPLORED' as const, unlocked: true },
+        { unitId: 'unit-north-5-tone', pairGroup: 'hỏi/ngã', title: 'Dấu thanh trầm bổng', subtitle: 'Luyện đường lượn cao độ thanh hỏi và thanh ngã', lessonsTotal: 5, lessonsCompleted: 0, masteryLevel: 'UNEXPLORED' as const, unlocked: false },
       ];
 
   const baseItems = [

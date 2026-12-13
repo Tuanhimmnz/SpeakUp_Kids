@@ -4,15 +4,15 @@
  * Live, exact counts are shown only on the admin console (read from the database).
  */
 export const PUBLIC_CONTENT_STATS = {
-  /** Exact seeded APPROVED catalog (582 base 5-stage items + 28 L/N minimal-pair items in V35 = 610). */
-  approvedExercisesLabel: '610',
-  approvedExercisesExact: 610,
-  approvedExercisesFloor: 600,
-  modelAudioFilesExact: 565,
+  /** Exact seeded APPROVED catalog across 5 stages, 10 contrast groups & 320 dual-dialect items. */
+  approvedExercisesLabel: '2.606',
+  approvedExercisesExact: 2606,
+  approvedExercisesFloor: 2600,
+  modelAudioFilesExact: 3223,
   curriculumStages: 5,
-  phonologicalPairGroups: 7,
-  lnTrueMinimalPairs: 12,
-  voiceGames: 3,
+  phonologicalPairGroups: 10,
+  lnTrueMinimalPairs: 350,
+  voiceGames: 5,
   /** Three audiences: child, parent/speech specialist, administrator. */
   audienceGroups: 3,
   audienceGroupsLabel: 'bé · phụ huynh và chuyên viên · quản trị',

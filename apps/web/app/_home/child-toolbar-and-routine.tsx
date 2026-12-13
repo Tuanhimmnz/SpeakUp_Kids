@@ -126,6 +126,15 @@ export function ChildToolbarAndRoutine({
             </span>
           </button>
 
+          <Link
+            href="/mua-chu"
+            className="child-daily-routine-btn"
+            data-testid="child.dock.word-rain"
+          >
+            <PopIcon name="sparkles" size={16} />
+            <span>Mưa chữ</span>
+          </Link>
+
           <details ref={parentToolsDetailsRef} className="child-parent-tools-menu">
             <summary className="child-parent-tools-summary">
               <PopIcon name="sliders" size={16} />

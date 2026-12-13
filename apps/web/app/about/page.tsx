@@ -35,7 +35,7 @@ const HERO_STAT_PILLS: ReadonlyArray<{
   { value: '2.606 bài', label: 'Đã duyệt qua 10 nhóm đối âm & 320 bài Bắc – Nam' },
   { value: '5 chặng', label: 'Từ âm đơn đến kể chuyện trên 5 hòn đảo' },
   { value: '3 vai trò', label: 'Phụ huynh · Chuyên viên · Quản trị đồng hành' },
-  { value: '3 trò chơi', label: 'Điều khiển trực tiếp bằng giọng nói' },
+  { value: '5 trò chơi', label: 'Điều khiển trực tiếp bằng giọng nói' },
 ];
 
 const ABOUT_TOC_ITEMS: ReadonlyArray<{
@@ -67,10 +67,10 @@ const JOURNEY_STEPS: ReadonlyArray<{
   },
   {
     step: 'Bước 02',
-    title: 'Cất lời tự nhiên qua Kho Bé 5 Thế Giới, 3 trò chơi giọng nói & Sổ nhãn dán 12 huy hiệu tương tác',
+    title: 'Cất lời tự nhiên qua Kho Bé 5 Thế Giới, 5 trò chơi giọng nói & Sổ nhãn dán 12 huy hiệu tương tác',
     mode: 'Luyện tập tương tác · Phản hồi tức thì',
     description:
-      'Khi phụ huynh bật đồng ý thu âm, micro đón nhận giọng nói của trẻ trong Kho Bé 5 Thế Giới (Bản đồ 5 hòn đảo, Khởi động môi lưỡi, Đoàn tàu tách tiếng), 3 trò chơi tương tác và Sổ nhãn dán 12 huy hiệu tương tác ấm áp.',
+      'Khi phụ huynh bật đồng ý thu âm, micro đón nhận giọng nói của trẻ trong Kho Bé 5 Thế Giới (Bản đồ 5 hòn đảo, Khởi động môi lưỡi, Đoàn tàu tách tiếng), 5 trò chơi tương tác và Sổ nhãn dán 12 huy hiệu tương tác ấm áp.',
   },
   {
     step: 'Bước 03',
@@ -84,7 +84,7 @@ const JOURNEY_STEPS: ReadonlyArray<{
     title: 'Đối chiếu từng âm tiết & theo dõi tiến độ minh bạch cho bố mẹ',
     mode: 'Phụ huynh · Chuyên viên · Quản trị',
     description:
-      'Người lớn mở xem đối chiếu từng âm tiết tại Phòng thử giọng 8 nhóm đối âm, nghe lại bản thu qua cổng bảo mật và điều chỉnh kế hoạch luyện tập 5 chặng tại nhà.',
+      'Người lớn mở xem đối chiếu từng âm tiết tại Phòng thử giọng & Lộ trình 10 nhóm đối âm, nghe lại bản thu qua cổng bảo mật và điều chỉnh kế hoạch luyện tập 5 chặng tại nhà.',
   },
 ];
 
@@ -103,7 +103,7 @@ const ARCHITECTURE_PILLARS: ReadonlyArray<{
     badge: 'Phân định trách nhiệm AI',
     title: 'Lắng nghe tiếng Việt & Gợi ý mẹo tập chỉ gửi từ vựng',
     description:
-      'Bộ nhận diện lời nói tiếng Việt trên Phòng thử giọng 8 nhóm đối âm và trợ lý gợi ý trò chơi cho phụ huynh luôn gắn nhãn "Do AI tạo · Có thể chưa chính xác" tham chiếu Luật 134/2025/QH15; phần gợi ý trò chơi chỉ gửi từ vựng văn bản công khai, tuyệt đối không gửi giọng nói hay thông tin của bé.',
+      'Bộ nhận diện lời nói tiếng Việt trên Phòng thử giọng & Lộ trình 10 nhóm đối âm và trợ lý gợi ý trò chơi cho phụ huynh luôn gắn nhãn "Do AI tạo · Có thể chưa chính xác" tham chiếu Luật 134/2025/QH15; phần gợi ý trò chơi chỉ gửi từ vựng văn bản công khai, tuyệt đối không gửi giọng nói hay thông tin của bé.',
   },
   {
     badge: 'Riêng tư trên thiết bị chung',
@@ -178,7 +178,7 @@ const ABOUT_FAQ_ITEMS: ReadonlyArray<{
     id: 'purpose',
     question: 'SpeakUp Kids đóng vai trò gì trong hành trình tập nói tiếng Việt của bé?',
     answer:
-      'SpeakUp Kids là công cụ giáo dục phi lâm sàng hỗ trợ bé luyện nói tiếng Việt mỗi ngày theo lộ trình 5 chặng từ âm đơn đến kể chuyện và 3 trò chơi điều khiển bằng giọng nói cùng gia đình. Ứng dụng tập trung tạo thói quen giao tiếp vui vẻ, không đặt nặng thang đo hay xếp hạng.',
+      'SpeakUp Kids là công cụ giáo dục phi lâm sàng hỗ trợ bé luyện nói tiếng Việt mỗi ngày theo lộ trình 5 chặng từ âm đơn đến kể chuyện và 5 trò chơi điều khiển bằng giọng nói cùng gia đình. Ứng dụng tập trung tạo thói quen giao tiếp vui vẻ, không đặt nặng thang đo hay xếp hạng.',
   },
   {
     id: 'child-surface',
@@ -267,7 +267,7 @@ export function AboutProductShowcase({
             </h1>
             <p className="muted about-editorial-prose">
               Đồng hành cùng bé 4–8 tuổi qua 2.606 bài luyện nói đã duyệt, giọng đọc đa vùng miền ấm
-              áp, 3 trò chơi điều khiển bằng giọng nói và không gian hai bề mặt an toàn cho cả gia
+              áp, 5 trò chơi điều khiển bằng giọng nói và không gian hai bề mặt an toàn cho cả gia
               đình.
             </p>
 
@@ -534,7 +534,7 @@ export function AboutProductShowcase({
               <div className="actions">
                 <Link href="/voice-lab" className="secondary nav-switch-link">
                   <PopIcon name="mic" size={18} />
-                  <span>Mở Phòng thử giọng 8 nhóm âm</span>
+                  <span>Mở Phòng thử giọng &amp; Lộ trình 10 nhóm đối âm</span>
                 </Link>
               </div>
             </div>

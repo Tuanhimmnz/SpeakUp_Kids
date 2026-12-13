@@ -341,7 +341,7 @@ export function DailyLessonPlayer({
         <SyllableColorFeedback
           syllables={scoreResult.syllables} learnerProfile={dailyPath.learnerProfile}
           coachingHint={scoreResult.coachingHint} phonologicalPair={currentTurn.exercise.phonologicalPair}
-          playingNorthernAudio={playingModel} onReplayNorthernModel={playNorthernModel}
+          playingNorthernAudio={playingModel} onReplayNorthernModel={currentTurn.exercise.modelAudio ? playNorthernModel : undefined}
         />
       )}
 

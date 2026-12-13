@@ -35,6 +35,8 @@ export async function runVnLawAudit(): Promise<{
     onboardingWizardSrc,
     childPracticeViewSrc,
     webPageSrc,
+    authenticatedHomeBodySrc,
+    guardianOverviewSrc,
     aboutPageSrc,
     mobileAppSrc,
     platformSrc,
@@ -51,6 +53,8 @@ export async function runVnLawAudit(): Promise<{
     readFile(join(ROOT, 'apps/web/app/_ui/onboarding-wizard.tsx'), 'utf8'),
     readFile(join(ROOT, 'apps/web/app/_ui/child-practice-view.tsx'), 'utf8'),
     readFile(join(ROOT, 'apps/web/app/page.tsx'), 'utf8'),
+    readFile(join(ROOT, 'apps/web/app/_home/authenticated-home-body.tsx'), 'utf8').catch(() => ''),
+    readFile(join(ROOT, 'apps/web/app/phu-huynh/guardian-overview-view.tsx'), 'utf8'),
     readFile(join(ROOT, 'apps/web/app/about/page.tsx'), 'utf8'),
     readFile(join(ROOT, 'apps/mobile/App.tsx'), 'utf8'),
     readFile(join(ROOT, 'apps/api/src/platform.ts'), 'utf8'),
@@ -101,10 +105,18 @@ export async function runVnLawAudit(): Promise<{
   });
 
   // 2. VNL-PDP-02: Unchecked Guardian Opt-in across Web and Mobile
+  const guardianOverviewUncheckedOptIn =
+    guardianOverviewSrc.includes(
+      'const [createConsentChecked, setCreateConsentChecked] = useState(false)',
+    ) &&
+    !guardianOverviewSrc.includes(
+      'const [createConsentChecked, setCreateConsentChecked] = useState(true)',
+    );
   const webUncheckedOptIn =
     onboardingWizardSrc.includes('useState(false)') &&
     onboardingWizardSrc.includes('data-testid="onboarding.consent-checkbox"') &&
-    onboardingWizardSrc.includes('disabled={busy || consentBusy || !consentChecked}');
+    onboardingWizardSrc.includes('disabled={busy || consentBusy || !consentChecked}') &&
+    guardianOverviewUncheckedOptIn;
   const mobileUncheckedOptIn =
     mobileAppSrc.includes('const [consentConfirmed, setConsentConfirmed] = useState(false)') &&
     mobileAppSrc.includes('testID="guardian-consent-checkbox"') &&
@@ -122,12 +134,17 @@ export async function runVnLawAudit(): Promise<{
       webUncheckedOptIn && mobileUncheckedOptIn && !readinessCheck.canGrantGuardianConsent
         ? 'GREEN_PASS'
         : 'RED_FIX_NOW',
-    fileRefs: ['apps/web/app/_ui/onboarding-wizard.tsx', 'apps/mobile/App.tsx'],
+    fileRefs: [
+      'apps/web/app/_ui/onboarding-wizard.tsx',
+      'apps/web/app/phu-huynh/guardian-overview-view.tsx',
+      'apps/mobile/App.tsx',
+    ],
     detail:
       'Hộp kiểm đồng ý thu âm mặc định bỏ trống (false) trên cả Web và Mobile; chặn nút cấp quyền khi chưa tích chọn.',
   });
 
   // 3. VNL-PDP-03: Two-tier Child Assent for children aged >= 7 (ageBand === '7-8')
+  const homePageCombinedSrc = webPageSrc + '\n' + authenticatedHomeBodySrc;
   const apiHasAssent =
     platformSrc.includes('async childAssent(') &&
     platformSrc.includes('CHILD_ASSENT_GRANTED') &&
@@ -137,7 +154,7 @@ export async function runVnLawAudit(): Promise<{
     childPracticeViewSrc.includes('data-testid="child.assent-card"') &&
     childPracticeViewSrc.includes('data-testid="child.assent-grant"') &&
     childPracticeViewSrc.includes('data-testid="child.assent-decline"') &&
-    webPageSrc.includes('childAssentGrantedAt={child?.assentGrantedAt ?? null}');
+    homePageCombinedSrc.includes('childAssentGrantedAt={child?.assentGrantedAt ?? null}');
   const mobileHasAssent =
     mobileAppSrc.includes('testID="mobile-child-assent-card"') &&
     mobileAppSrc.includes("'/assent', 'PUT'");
@@ -151,6 +168,7 @@ export async function runVnLawAudit(): Promise<{
       'apps/web/app/_ui/onboarding-wizard.tsx',
       'apps/web/app/_ui/child-practice-view.tsx',
       'apps/web/app/page.tsx',
+      'apps/web/app/_home/authenticated-home-body.tsx',
       'apps/mobile/App.tsx',
     ],
     detail:
