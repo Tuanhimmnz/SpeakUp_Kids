@@ -11,6 +11,7 @@ import {
   type CurriculumStageType,
   type ExerciseSnapshot,
 } from '@speakup/contracts';
+import { resolveApiBaseUrl } from './api-url';
 import { PopIcon, type PopIconName } from './icons';
 import { configureCrossOriginSampleAudio } from './kinetic-primitives';
 import { resolveMediaHref } from './media-url';
@@ -25,7 +26,7 @@ import {
 } from './vietnamese-voice-catalog';
 import { resumeSharedMediaAudioContext } from './voice-visualizer';
 
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
+const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export type LandingShowcaseTabId =
   | 'catalog'
@@ -177,18 +178,18 @@ export const DEFAULT_GUEST_SHOWCASE_DECK: readonly ExerciseSnapshot[] = [
   },
   {
     id: '00000000-0000-4000-8000-000000004104',
-    title: 'Ngọn lửa',
-    targetText: 'ngọn lửa',
-    acceptedAnswers: ['ngọn lửa'],
+    title: 'Bắp cải',
+    targetText: 'bắp cải',
+    acceptedAnswers: ['bắp cải'],
     contentUnit: 'WORD',
     interactionMode: 'PICTURE_NAMING',
     curriculumStage: 'STAGE_3_WORD_POSITION',
-    phonologicalPair: 'l/n',
-    topic: 'thiên nhiên',
+    phonologicalPair: 'm/p',
+    topic: 'rau củ',
     version: 1,
     maxAttempts: 3,
-    modelAudio: '/audio/ln-v1/ln-mp-l-nua-lua.wav',
-    promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg',
+    modelAudio: '/audio/v40-mega/v40-mp-053-bap-cai.wav',
+    promptImage: '/illustrations/items/bap-cai.svg',
   },
 ];
 
@@ -251,7 +252,11 @@ function extractExactNfcRhyme(tonelessWord: string, asciiInitial: string): strin
   }
   if (asciiInitial === 'gi' && tonelessWord.startsWith('gi')) {
     const rest = tonelessWord.slice(2);
-    return rest.length > 0 ? rest : 'i';
+    return rest.length > 0
+      ? rest.startsWith('ê') || !/^[aăâeêioôơuưy]/u.test(rest)
+        ? 'i' + rest
+        : rest
+      : 'i';
   }
   if (asciiInitial === 'qu' && tonelessWord.startsWith('qu')) {
     return tonelessWord.slice(2);
@@ -265,14 +270,205 @@ function splitRhymeNucleusAndCoda(rhyme: string): { nucleus: string; coda: strin
   return { nucleus: match[1], coda: match[2] };
 }
 
-function areCodaContrastRhymes(rhymeA: string, rhymeB: string): boolean {
+function areCodaContrastRhymes(rhymeA: string, rhymeB: string, pairTag?: string): boolean {
   if (rhymeA === rhymeB) return false;
   const partA = splitRhymeNucleusAndCoda(rhymeA);
   const partB = splitRhymeNucleusAndCoda(rhymeB);
   if (!partA || !partB || partA.nucleus !== partB.nucleus || partA.coda === partB.coda) {
     return false;
   }
+  if (pairTag === 'n/ng') {
+    const nasalSet = VALID_CODA_CONTRAST_SETS[0]!;
+    return nasalSet.has(partA.coda) && nasalSet.has(partB.coda);
+  }
+  if (pairTag === 't/c') {
+    const stopSet = VALID_CODA_CONTRAST_SETS[1]!;
+    return stopSet.has(partA.coda) && stopSet.has(partB.coda);
+  }
+  if (pairTag === 'm/p') {
+    const bilabialSet = VALID_CODA_CONTRAST_SETS[2]!;
+    return bilabialSet.has(partA.coda) && bilabialSet.has(partB.coda);
+  }
+  if (pairTag) {
+    return false;
+  }
   return VALID_CODA_CONTRAST_SETS.some(set => set.has(partA.coda) && set.has(partB.coda));
+}
+
+const VALID_INITIAL_CONTRAST_SETS: ReadonlyArray<ReadonlySet<string>> = [
+  new Set(['l', 'n']),
+  new Set(['tr', 'ch']),
+  new Set(['s', 'x']),
+  new Set(['r', 'd', 'gi']),
+];
+
+interface AnalyzedNfcSyllable {
+  valid: boolean;
+  normalized: string;
+  initial: string;
+  rhyme: string;
+  tone: string;
+  nfcToneless: string;
+}
+
+function areSingleFeatureMinimalPairSyllables(
+  sA: AnalyzedNfcSyllable,
+  sB: AnalyzedNfcSyllable,
+  pairTag: string,
+): boolean {
+  if (sA.normalized === sB.normalized) return false;
+  const iniA = canonicalizeVietnameseInitial(sA.initial);
+  const iniB = canonicalizeVietnameseInitial(sB.initial);
+  const exactRhymeA = extractExactNfcRhyme(sA.nfcToneless, sA.initial);
+  const exactRhymeB = extractExactNfcRhyme(sB.nfcToneless, sB.initial);
+
+  // 1. Initial consonant contrast (exact NFC vowel+coda rhyme + identical tone + valid opposing initial pair)
+  if (iniA !== iniB && exactRhymeA === exactRhymeB && sA.tone === sB.tone) {
+    const isKnownInitialPair = VALID_INITIAL_CONTRAST_SETS.some(
+      set => set.has(sA.initial) && set.has(sB.initial) && sA.initial !== sB.initial,
+    );
+    if (!isKnownInitialPair) return false;
+    if (!pairTag) return true;
+    if (pairTag === 'l/n' && ['l', 'n'].includes(sA.initial) && ['l', 'n'].includes(sB.initial)) {
+      return true;
+    }
+    if (
+      pairTag === 'tr/ch' &&
+      ['tr', 'ch'].includes(sA.initial) &&
+      ['tr', 'ch'].includes(sB.initial)
+    ) {
+      return true;
+    }
+    if (pairTag === 's/x' && ['s', 'x'].includes(sA.initial) && ['s', 'x'].includes(sB.initial)) {
+      return true;
+    }
+    if (
+      pairTag === 'r/d/gi' &&
+      ['r', 'd', 'gi'].includes(sA.initial) &&
+      ['r', 'd', 'gi'].includes(sB.initial)
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  // 2. Tone contrast (identical phoneme initial + exact NFC rhyme + hỏi/ngã)
+  if (iniA === iniB && exactRhymeA === exactRhymeB && sA.tone !== sB.tone) {
+    const tones = new Set([sA.tone, sB.tone]);
+    const hasHoi = tones.has('hỏi') || tones.has('hoi');
+    const hasNga = tones.has('ngã') || tones.has('nga');
+    if (pairTag === 'hỏi/ngã') {
+      return hasHoi && hasNga;
+    }
+    if (!pairTag && hasHoi && hasNga) {
+      return true;
+    }
+    return false;
+  }
+
+  // 3. Final coda contrast (-n/-ng, -t/-c, -m/-p: identical phoneme initial + exact NFC nuclear vowel + tone)
+  if (iniA === iniB && sA.tone === sB.tone && areCodaContrastRhymes(exactRhymeA, exactRhymeB, pairTag)) {
+    return !pairTag || ['n/ng', 't/c', 'm/p'].includes(pairTag);
+  }
+
+  return false;
+}
+
+function parseValidatedPairSyllables(
+  targetText?: string | null,
+  minimalPairText?: string | null,
+  phonologicalPair?: string | null,
+): { sylsA: AnalyzedNfcSyllable[]; sylsB: AnalyzedNfcSyllable[]; pairTag: string } | null {
+  if (!targetText || !minimalPairText) return null;
+  const strippedA = stripShowcaseEditorialPrefix(targetText);
+  const strippedB = stripShowcaseEditorialPrefix(minimalPairText);
+  if (!strippedA || !strippedB) return null;
+  const cleanA = normalizeVietnameseText(strippedA).toLocaleLowerCase('vi-VN').trim();
+  const cleanB = normalizeVietnameseText(strippedB).toLocaleLowerCase('vi-VN').trim();
+  if (!cleanA || !cleanB || cleanA === cleanB) return null;
+
+  const pairTag = (phonologicalPair ?? '').trim().toLocaleLowerCase('vi-VN');
+  if (pairTag === 'ng/ngh' || pairTag === 'c/k/q' || pairTag === 'g/gh') {
+    return null;
+  }
+
+  const tokensA = cleanA.split(/\s+/).filter(Boolean);
+  const tokensB = cleanB.split(/\s+/).filter(Boolean);
+  if (tokensA.length === 0 || tokensB.length === 0 || tokensA.length > 3 || tokensB.length > 3) {
+    return null;
+  }
+
+  const sylsA: AnalyzedNfcSyllable[] = tokensA.map(tok => ({
+    ...analyzeVietnameseSyllable(tok),
+    nfcToneless: stripVietnameseToneMarksOnly(tok),
+  }));
+  const sylsB: AnalyzedNfcSyllable[] = tokensB.map(tok => ({
+    ...analyzeVietnameseSyllable(tok),
+    nfcToneless: stripVietnameseToneMarksOnly(tok),
+  }));
+  if (!sylsA.every(s => s.valid) || !sylsB.every(s => s.valid)) {
+    return null;
+  }
+
+  return { sylsA, sylsB, pairTag };
+}
+
+export function isCarrierSyllableContrastPair(
+  targetText?: string | null,
+  minimalPairText?: string | null,
+  phonologicalPair?: string | null,
+): boolean {
+  const parsed = parseValidatedPairSyllables(targetText, minimalPairText, phonologicalPair);
+  if (!parsed) return false;
+  const { sylsA, sylsB, pairTag } = parsed;
+  for (const sA of sylsA) {
+    for (const sB of sylsB) {
+      if (areSingleFeatureMinimalPairSyllables(sA, sB, pairTag)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function isStrictWholePhraseMinimalPair(
+  targetText?: string | null,
+  minimalPairText?: string | null,
+  phonologicalPair?: string | null,
+): boolean {
+  const parsed = parseValidatedPairSyllables(targetText, minimalPairText, phonologicalPair);
+  if (!parsed) return false;
+  const { sylsA, sylsB, pairTag } = parsed;
+  if (sylsA.length !== sylsB.length) return false;
+
+  const diffIndices: number[] = [];
+  for (let i = 0; i < sylsA.length; i += 1) {
+    if (sylsA[i]!.normalized !== sylsB[i]!.normalized) {
+      diffIndices.push(i);
+    }
+  }
+
+  // 1-syllable minimal pair OR multi-syllable phrase where all non-contrasting positions match identically
+  if (diffIndices.length === 1) {
+    const idx = diffIndices[0]!;
+    return areSingleFeatureMinimalPairSyllables(sylsA[idx]!, sylsB[idx]!, pairTag);
+  }
+
+  // 2-syllable L/N metathesis (e.g. "lá non" <-> "ná lon")
+  if (
+    sylsA.length === 2 &&
+    diffIndices.length === 2 &&
+    (!pairTag || pairTag === 'l/n') &&
+    areSingleFeatureMinimalPairSyllables(sylsA[0]!, sylsB[0]!, 'l/n') &&
+    areSingleFeatureMinimalPairSyllables(sylsA[1]!, sylsB[1]!, 'l/n') &&
+    sylsA[0]!.initial !== sylsA[1]!.initial &&
+    sylsA[0]!.initial === sylsB[1]!.initial &&
+    sylsA[1]!.initial === sylsB[0]!.initial
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 export function isGenuinePhonologicalMinimalPair(
@@ -280,103 +476,7 @@ export function isGenuinePhonologicalMinimalPair(
   minimalPairText?: string | null,
   phonologicalPair?: string | null,
 ): boolean {
-  if (!targetText || !minimalPairText) return false;
-  const strippedA = stripShowcaseEditorialPrefix(targetText);
-  const strippedB = stripShowcaseEditorialPrefix(minimalPairText);
-  if (!strippedA || !strippedB) return false;
-  const cleanA = normalizeVietnameseText(strippedA).toLocaleLowerCase('vi-VN').trim();
-  const cleanB = normalizeVietnameseText(strippedB).toLocaleLowerCase('vi-VN').trim();
-  if (!cleanA || !cleanB || cleanA === cleanB) return false;
-
-  const pairTag = (phonologicalPair ?? '').trim().toLocaleLowerCase('vi-VN');
-  if (pairTag === 'ng/ngh' || pairTag === 'c/k/q' || pairTag === 'g/gh') {
-    return false;
-  }
-
-  const tokensA = cleanA.split(/\s+/).filter(Boolean);
-  const tokensB = cleanB.split(/\s+/).filter(Boolean);
-  if (tokensA.length === 0 || tokensB.length === 0 || tokensA.length > 3 || tokensB.length > 3) {
-    return false;
-  }
-
-  const sylsA = tokensA.map(tok => ({
-    ...analyzeVietnameseSyllable(tok),
-    nfcToneless: stripVietnameseToneMarksOnly(tok),
-  }));
-  const sylsB = tokensB.map(tok => ({
-    ...analyzeVietnameseSyllable(tok),
-    nfcToneless: stripVietnameseToneMarksOnly(tok),
-  }));
-  if (!sylsA.every(s => s.valid) || !sylsB.every(s => s.valid)) {
-    return false;
-  }
-
-  const VALID_INITIAL_CONTRAST_SETS: ReadonlyArray<ReadonlySet<string>> = [
-    new Set(['l', 'n']),
-    new Set(['tr', 'ch']),
-    new Set(['s', 'x']),
-    new Set(['r', 'd', 'gi']),
-  ];
-
-  for (const sA of sylsA) {
-    const iniA = canonicalizeVietnameseInitial(sA.initial);
-    const exactRhymeA = extractExactNfcRhyme(sA.nfcToneless, sA.initial);
-    for (const sB of sylsB) {
-      if (sA.normalized === sB.normalized) continue;
-      const iniB = canonicalizeVietnameseInitial(sB.initial);
-      const exactRhymeB = extractExactNfcRhyme(sB.nfcToneless, sB.initial);
-
-      // 1. Initial consonant contrast (exact NFC vowel+coda rhyme + identical tone + valid opposing initial pair)
-      if (iniA !== iniB && exactRhymeA === exactRhymeB && sA.tone === sB.tone) {
-        const isKnownInitialPair = VALID_INITIAL_CONTRAST_SETS.some(
-          set => set.has(sA.initial) && set.has(sB.initial) && sA.initial !== sB.initial,
-        );
-        if (!isKnownInitialPair) continue;
-        if (!pairTag) return true;
-        if (pairTag === 'l/n' && ['l', 'n'].includes(sA.initial) && ['l', 'n'].includes(sB.initial)) {
-          return true;
-        }
-        if (
-          pairTag === 'tr/ch' &&
-          ['tr', 'ch'].includes(sA.initial) &&
-          ['tr', 'ch'].includes(sB.initial)
-        ) {
-          return true;
-        }
-        if (pairTag === 's/x' && ['s', 'x'].includes(sA.initial) && ['s', 'x'].includes(sB.initial)) {
-          return true;
-        }
-        if (
-          pairTag === 'r/d/gi' &&
-          ['r', 'd', 'gi'].includes(sA.initial) &&
-          ['r', 'd', 'gi'].includes(sB.initial)
-        ) {
-          return true;
-        }
-      }
-
-      // 2. Tone contrast (identical phoneme initial + exact NFC rhyme + hỏi/ngã or distinct tone)
-      if (iniA === iniB && exactRhymeA === exactRhymeB && sA.tone !== sB.tone) {
-        const tones = new Set([sA.tone, sB.tone]);
-        const hasHoi = tones.has('hỏi' as typeof sA.tone) || tones.has('hoi' as typeof sA.tone);
-        const hasNga = tones.has('ngã' as typeof sA.tone) || tones.has('nga' as typeof sA.tone);
-        if (pairTag === 'hỏi/ngã') {
-          if (hasHoi && hasNga) return true;
-        } else if (!pairTag && hasHoi && hasNga) {
-          return true;
-        }
-      }
-
-      // 3. Final coda contrast (-n/-ng, -t/-c, -m/-p: identical phoneme initial + exact NFC nuclear vowel + tone)
-      if (iniA === iniB && sA.tone === sB.tone && areCodaContrastRhymes(exactRhymeA, exactRhymeB)) {
-        if (!pairTag || ['n/ng', 't/c', 'm/p'].includes(pairTag)) {
-          return true;
-        }
-      }
-    }
-  }
-
-  return false;
+  return isStrictWholePhraseMinimalPair(targetText, minimalPairText, phonologicalPair);
 }
 
 export function selectDiverseShowcaseCards(
@@ -647,35 +747,35 @@ const SEGMENT_TABS: ReadonlyArray<{
   icon: PopIconName;
   label: string;
 }> = [
-    {
-      id: 'child',
-      testId: 'home.segment.child',
-      legacyTestId: 'landing.tab.catalog',
-      icon: 'book',
-      label: 'Góc của bé',
-    },
-    {
-      id: 'guardian',
-      testId: 'home.segment.guardian',
-      legacyTestId: 'landing.tab.tones',
-      icon: 'users',
-      label: 'Phụ huynh',
-    },
-    {
-      id: 'specialist',
-      testId: 'home.segment.specialist',
-      legacyTestId: 'landing.tab.roles',
-      icon: 'gamepad',
-      label: 'Trò chơi giọng nói',
-    },
-    {
-      id: 'council',
-      testId: 'home.segment.council',
-      legacyTestId: 'landing.tab.architecture',
-      icon: 'shield',
-      label: 'An toàn & Riêng tư',
-    },
-  ];
+  {
+    id: 'child',
+    testId: 'home.segment.child',
+    legacyTestId: 'landing.tab.catalog',
+    icon: 'book',
+    label: 'Góc của bé',
+  },
+  {
+    id: 'guardian',
+    testId: 'home.segment.guardian',
+    legacyTestId: 'landing.tab.tones',
+    icon: 'users',
+    label: 'Phụ huynh',
+  },
+  {
+    id: 'specialist',
+    testId: 'home.segment.specialist',
+    legacyTestId: 'landing.tab.roles',
+    icon: 'gamepad',
+    label: 'Trò chơi giọng nói',
+  },
+  {
+    id: 'council',
+    testId: 'home.segment.council',
+    legacyTestId: 'landing.tab.architecture',
+    icon: 'shield',
+    label: 'An toàn & Riêng tư',
+  },
+];
 
 export interface LandingSegmentedShowcaseProps {
   exercises?: ExerciseSnapshot[];
@@ -792,13 +892,21 @@ export function LandingSegmentedShowcase({
   const effectiveSelectedId =
     selectedExerciseId ?? exerciseId ?? (localSelectedId || previewDeck[0]?.id || '');
 
-  const effectivePlayingId =
+  const externalPlayingId =
     playingPreviewId !== undefined
       ? playingModelAudio === false
         ? null
         : playingPreviewId
-      : internalPlayingId;
+      : null;
+  const effectivePlayingId = internalPlayingId ?? externalPlayingId;
   const isAnyAudioPlaying = Boolean(playingModelAudio) || Boolean(internalPlayingId);
+
+  useEffect(() => {
+    if (externalPlayingId) {
+      samplePlaybackRef.current?.invalidate();
+      setInternalPlayingId(null);
+    }
+  }, [externalPlayingId]);
 
   function handleSelectSegment(nextSegment: NormalizedSegmentId) {
     if (nextSegment !== activeSegment) {
@@ -851,6 +959,10 @@ export function LandingSegmentedShowcase({
     handleSelectCard(targetItem.id);
     if (!targetItem.modelAudio || targetItem.interactionMode === 'PICTURE_NAMING') return;
 
+    if (onPlayExercise || onPlaySample || onPlayModelPrompt) {
+      samplePlaybackRef.current?.invalidate();
+      setInternalPlayingId(null);
+    }
     if (onPlayExercise) {
       onPlayExercise(targetItem);
       return;
@@ -864,6 +976,12 @@ export function LandingSegmentedShowcase({
       return;
     }
     playInternalAudio(targetItem.id, targetItem.modelAudio);
+  }
+
+  function handlePlaySouthernExerciseItem(targetItem: ExerciseSnapshot) {
+    handleSelectCard(targetItem.id);
+    if (!targetItem.southernModelAudio || targetItem.interactionMode === 'PICTURE_NAMING') return;
+    playInternalAudio(`${targetItem.id}:south`, targetItem.southernModelAudio);
   }
 
   function handleTabListKeyDown(event: React.KeyboardEvent<HTMLElement>) {
@@ -1005,127 +1123,180 @@ export function LandingSegmentedShowcase({
         >
           {activeSegment === 'child' && previewDeck.length > 0
             ? previewDeck.map((item, idx) => {
-              const selected = item.id === effectiveSelectedId;
-              const hideAnswer = item.interactionMode === 'PICTURE_NAMING';
-              const isPlayingThis = effectivePlayingId === item.id && isAnyAudioPlaying;
-              const topicMeta = getExerciseTopicMeta(item);
-              const modeLabel =
-                item.interactionMode === 'CHOICE_SPEAK'
-                  ? 'Chọn từ'
-                  : hideAnswer
-                    ? 'Nhìn hình'
-                    : 'Nghe nhắc lại';
-              const cleanTargetHeading = stripShowcaseEditorialPrefix(
-                item.targetText?.trim() || item.title?.trim() || '',
-              );
-              const cardTitle = hideAnswer
-                ? `Hình đố vui #${idx + 1}`
-                : cleanTargetHeading || `Bài mẫu #${idx + 1}`;
-              const cleanTargetForPair = stripShowcaseEditorialPrefix(
-                item.targetText ?? '',
-              ).toLocaleLowerCase('vi-VN');
-              const cleanFoilForPair = stripShowcaseEditorialPrefix(
-                item.minimalPairText ?? '',
-              ).toLocaleLowerCase('vi-VN');
-              const showMinimalPairCaption =
-                !hideAnswer &&
-                Boolean(cleanTargetForPair && cleanFoilForPair) &&
-                isGenuinePhonologicalMinimalPair(
-                  cleanTargetForPair,
-                  cleanFoilForPair,
-                  item.phonologicalPair,
+                const selected = item.id === effectiveSelectedId;
+                const hideAnswer = item.interactionMode === 'PICTURE_NAMING';
+                const isPlayingThis = effectivePlayingId === item.id && isAnyAudioPlaying;
+                const isPlayingSouth =
+                  effectivePlayingId === `${item.id}:south` && isAnyAudioPlaying;
+                const topicMeta = getExerciseTopicMeta(item);
+                const modeLabel =
+                  item.interactionMode === 'CHOICE_SPEAK'
+                    ? 'Chọn từ'
+                    : hideAnswer
+                      ? 'Nhìn hình'
+                      : 'Nghe nhắc lại';
+                const cleanTargetHeading = stripShowcaseEditorialPrefix(
+                  item.targetText?.trim() || item.title?.trim() || '',
                 );
-              const resolvedThumbHref = item.promptImage
-                ? resolveMediaHref(apiUrl, item.promptImage)
-                : '';
+                const cardTitle = hideAnswer
+                  ? `Đố vui tranh · ${topicMeta.label}`
+                  : cleanTargetHeading || `Bài mẫu #${idx + 1}`;
+                const cleanTargetForPair = stripShowcaseEditorialPrefix(
+                  item.targetText ?? '',
+                ).toLocaleLowerCase('vi-VN');
+                const cleanFoilForPair = stripShowcaseEditorialPrefix(
+                  item.minimalPairText ?? '',
+                ).toLocaleLowerCase('vi-VN');
+                const showMinimalPairCaption =
+                  !hideAnswer &&
+                  Boolean(cleanTargetForPair && cleanFoilForPair) &&
+                  isStrictWholePhraseMinimalPair(
+                    cleanTargetForPair,
+                    cleanFoilForPair,
+                    item.phonologicalPair,
+                  );
+                const resolvedThumbHref = item.promptImage
+                  ? resolveMediaHref(apiUrl, item.promptImage)
+                  : '';
 
-              return (
-                <article
-                  key={item.id}
-                  className={
-                    selected
-                      ? 'home-bento-card tone-card tone-card-active'
-                      : 'home-bento-card tone-card'
-                  }
-                  onClick={() => handleSelectCard(item.id)}
-                  data-testid={`home.guest.lesson-card.${item.id}`}
-                >
-                  <div className="home-bento-card-top">
-                    <span
-                      className="showcase-card-thumb-wrap"
-                      data-testid={`home.guest.thumb.${item.id}`}
-                    >
-                      {resolvedThumbHref && !brokenThumbs[item.id] ? (
-                        <img
-                          src={resolvedThumbHref}
-                          alt={
-                            hideAnswer
-                              ? 'Tranh đố vui cho bé gọi tên'
-                              : `Minh họa ${cardTitle}`
-                          }
-                          width={44}
-                          height={44}
-                          loading="lazy"
-                          className="showcase-card-thumb-img"
-                          onError={() =>
-                            setBrokenThumbs(prev =>
-                              prev[item.id] ? prev : { ...prev, [item.id]: true },
-                            )
-                          }
-                        />
-                      ) : (
-                        <ShowcaseFallbackThumbSvg index={idx} />
-                      )}
-                    </span>
-                    <div className="showcase-card-head-badges">
-                      <span className="badge tone-card-badge tone-teal">{modeLabel}</span>
-                      <span className="tone-card-unit-text">
-                        {item.southernModelAudio && !hideAnswer
-                          ? `${CONTENT_UNIT_SHORT_LABELS[item.contentUnit]} · Bắc–Nam`
-                          : CONTENT_UNIT_SHORT_LABELS[item.contentUnit]}
+                return (
+                  <article
+                    key={item.id}
+                    className={
+                      selected
+                        ? 'home-bento-card tone-card tone-card-active'
+                        : 'home-bento-card tone-card'
+                    }
+                    onClick={() => handleSelectCard(item.id)}
+                    data-testid={`home.guest.lesson-card.${item.id}`}
+                  >
+                    <div className="home-bento-card-top">
+                      <span
+                        className="showcase-card-thumb-wrap"
+                        data-testid={`home.guest.thumb.${item.id}`}
+                      >
+                        {resolvedThumbHref && !brokenThumbs[item.id] ? (
+                          <img
+                            src={resolvedThumbHref}
+                            alt={
+                              hideAnswer
+                                ? 'Tranh đố vui cho bé gọi tên'
+                                : `Minh họa ${cardTitle}`
+                            }
+                            width={44}
+                            height={44}
+                            loading="lazy"
+                            className="showcase-card-thumb-img"
+                            onError={() =>
+                              setBrokenThumbs(prev =>
+                                prev[item.id] ? prev : { ...prev, [item.id]: true },
+                              )
+                            }
+                          />
+                        ) : (
+                          <ShowcaseFallbackThumbSvg index={idx} />
+                        )}
                       </span>
+                      <div className="showcase-card-head-badges">
+                        <span className="badge tone-card-badge tone-teal">{modeLabel}</span>
+                        <span className="tone-card-unit-text">
+                          {item.southernModelAudio && !hideAnswer
+                            ? `${CONTENT_UNIT_SHORT_LABELS[item.contentUnit]} · Bắc–Nam`
+                            : CONTENT_UNIT_SHORT_LABELS[item.contentUnit]}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <strong className="tone-card-word">{cardTitle}</strong>
-                  <span className="tone-card-meta">
-                    {hideAnswer
-                      ? 'Ẩn đáp án để bé nhìn tranh tự gọi tên.'
-                      : showMinimalPairCaption
-                        ? `Đối âm: “${cleanTargetForPair}” ↔ “${cleanFoilForPair}”`
-                        : `Chủ đề ${topicMeta.label} · Nghe chậm 0.8x & 1.0x`}
-                  </span>
-                  {item.modelAudio && !hideAnswer && (
-                    <button
-                      type="button"
-                      className={
-                        isPlayingThis
-                          ? 'secondary tone-card-play-btn active'
-                          : 'secondary tone-card-play-btn'
-                      }
-                      aria-pressed={isPlayingThis}
-                      onClick={event => {
-                        event.stopPropagation();
-                        handlePlayExerciseItem(item);
-                      }}
-                      data-testid={`home.guest.play-card.${item.id}`}
-                    >
-                      <PopIcon name={isPlayingThis ? 'stop' : 'volume'} size={15} />
-                      <span>{isPlayingThis ? 'Đang phát…' : 'Nghe mẫu'}</span>
-                    </button>
-                  )}
-                </article>
-              );
-            })
+                    <strong className="tone-card-word">{cardTitle}</strong>
+                    <span className="tone-card-meta">
+                      {hideAnswer
+                        ? 'Ẩn đáp án để bé nhìn tranh tự gọi tên.'
+                        : showMinimalPairCaption
+                          ? `Đối âm: “${cleanTargetForPair}” ↔ “${cleanFoilForPair}”`
+                          : `Chủ đề ${topicMeta.label} · Nghe chậm 0.8x & 1.0x`}
+                    </span>
+                    {hideAnswer ? (
+                      <a
+                        href="#home-auth-section"
+                        className="secondary tone-card-play-btn"
+                        onClick={event => event.stopPropagation()}
+                        data-testid={`home.guest.open-picture.${item.id}`}
+                      >
+                        <PopIcon name="sparkles" size={15} />
+                        <span>Cùng bé mở tranh</span>
+                      </a>
+                    ) : item.southernModelAudio ? (
+                      <div className="showcase-dual-play-row">
+                        {item.modelAudio && (
+                          <button
+                            type="button"
+                            className={
+                              isPlayingThis
+                                ? 'secondary tone-card-play-btn active'
+                                : 'secondary tone-card-play-btn'
+                            }
+                            aria-pressed={isPlayingThis}
+                            onClick={event => {
+                              event.stopPropagation();
+                              handlePlayExerciseItem(item);
+                            }}
+                            data-testid={`home.guest.play-card.${item.id}`}
+                          >
+                            <PopIcon name={isPlayingThis ? 'stop' : 'volume'} size={15} />
+                            <span>{isPlayingThis ? 'Đang phát…' : 'Giọng Bắc'}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={
+                            isPlayingSouth
+                              ? 'secondary tone-card-play-btn active'
+                              : 'secondary tone-card-play-btn'
+                          }
+                          aria-pressed={isPlayingSouth}
+                          onClick={event => {
+                            event.stopPropagation();
+                            handlePlaySouthernExerciseItem(item);
+                          }}
+                          data-testid={`home.guest.play-south.${item.id}`}
+                        >
+                          <PopIcon name={isPlayingSouth ? 'stop' : 'volume-wave'} size={15} />
+                          <span>{isPlayingSouth ? 'Đang phát…' : 'Giọng Nam'}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      item.modelAudio && (
+                        <button
+                          type="button"
+                          className={
+                            isPlayingThis
+                              ? 'secondary tone-card-play-btn active'
+                              : 'secondary tone-card-play-btn'
+                          }
+                          aria-pressed={isPlayingThis}
+                          onClick={event => {
+                            event.stopPropagation();
+                            handlePlayExerciseItem(item);
+                          }}
+                          data-testid={`home.guest.play-card.${item.id}`}
+                        >
+                          <PopIcon name={isPlayingThis ? 'stop' : 'volume'} size={15} />
+                          <span>{isPlayingThis ? 'Đang phát…' : 'Nghe mẫu'}</span>
+                        </button>
+                      )
+                    )}
+                  </article>
+                );
+              })
             : SEGMENT_BENTO_CARDS[activeSegment].map(card => (
-              <article key={card.id} className="home-bento-card tone-card">
-                <div className="home-bento-card-top">
-                  <span className="badge badge-done">{card.badge}</span>
-                  <PopIcon name={card.icon} size={18} />
-                </div>
-                <strong className="tone-card-word">{card.title}</strong>
-                <span className="tone-card-meta">{card.description}</span>
-              </article>
-            ))}
+                <article key={card.id} className="home-bento-card tone-card">
+                  <div className="home-bento-card-top">
+                    <span className="badge badge-done">{card.badge}</span>
+                    <PopIcon name={card.icon} size={18} />
+                  </div>
+                  <strong className="tone-card-word">{card.title}</strong>
+                  <span className="tone-card-meta">{card.description}</span>
+                </article>
+              ))}
         </div>
       </div>
     </section>
