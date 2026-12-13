@@ -2218,6 +2218,197 @@ class ContrastScoringTests(unittest.TestCase):
         finally:
             service.app.state.engine = prev_engine
 
+    def test_pronunciation_pre_multipart_concurrency_guard_and_vps_resource_limits(self):
+        import asyncio
+        from fastapi.testclient import TestClient
+
+        import app as service
+
+        prev_engine = getattr(service.app.state, "engine", None)
+        prev_pron_scorer = getattr(service.app.state, "pron_scorer", None)
+        prev_inflight_tr = getattr(service.app.state, "in_flight_transcriptions", 0)
+        prev_inflight_pron = getattr(service.app.state, "in_flight_pronunciations", 0)
+        client = TestClient(service.app)
+
+        observed_inflight_during_score = []
+
+        class StubPronScorer:
+            model_id = "wav2vec2-vi-north-pron-v2"
+            thresholds = SimpleNamespace(calibrated=True)
+
+            def __init__(self, should_fail: bool = False):
+                self.should_fail = should_fail
+
+            def score_payload(self, payload, target_text, profile):
+                observed_inflight_during_score.append(int(getattr(service.app.state, "in_flight_pronunciations", 0)))
+                if self.should_fail:
+                    raise RuntimeError("simulated-onnx-error")
+                return {
+                    "targetText": target_text,
+                    "learnerProfile": profile,
+                    "overallVerdict": "CORRECT",
+                    "coachingHint": "Con đọc rõ tiếng rồi!",
+                    "syllables": [],
+                    "latencyMs": 12.5,
+                    "modelId": self.model_id,
+                    "calibrated": True,
+                }
+
+            def score_quick_payload(self, payload, norm_target, cand_list, profile, max_dur):
+                observed_inflight_during_score.append(int(getattr(service.app.state, "in_flight_pronunciations", 0)))
+                if self.should_fail:
+                    raise RuntimeError("simulated-onnx-error")
+                eval_target = norm_target or (cand_list[0] if cand_list else "nón")
+                return {
+                    "matchedText": eval_target,
+                    "matchedIndex": 0,
+                    "targetText": eval_target,
+                    "verdict": "CORRECT",
+                    "syllables": [],
+                    "coachingHint": "Con đọc rõ tiếng rồi!",
+                    "latencyMs": 10.2,
+                    "modelId": self.model_id,
+                    "calibrated": True,
+                }
+
+        try:
+            service.app.state.engine = pipeline(FakeAsr(["nón lá"]), FakeVad(SPEECH))
+            service.app.state.pron_scorer = StubPronScorer()
+            service.app.state.in_flight_transcriptions = 0
+            service.app.state.in_flight_pronunciations = 0
+
+            # 1. Normal execution claims slot (=1 during call) and resets cleanly to 0 in finally
+            ok_score = client.post(
+                "/pronunciation/score",
+                files={"file": ("clip.wav", wav_bytes(tone(0.6)), "audio/wav")},
+                data={"target_text": "nón lá", "learner_profile": "NORTH_STANDARD"},
+            )
+            self.assertEqual(ok_score.status_code, 200)
+            self.assertEqual(observed_inflight_during_score[-1], 1)
+            self.assertEqual(service.app.state.in_flight_pronunciations, 0)
+
+            ok_quick = client.post(
+                "/pronunciation/quick",
+                files={"file": ("clip.wav", wav_bytes(tone(0.6)), "audio/wav")},
+                data={"candidates": json.dumps(["nón", "lón"], ensure_ascii=False)},
+            )
+            self.assertEqual(ok_quick.status_code, 200)
+            self.assertEqual(observed_inflight_during_score[-1], 1)
+            self.assertEqual(service.app.state.in_flight_pronunciations, 0)
+
+            # Reset in finally even when downstream scorer raises an exception (500 MODEL_ERROR)
+            service.app.state.pron_scorer = StubPronScorer(should_fail=True)
+            err_score = client.post(
+                "/pronunciation/score",
+                files={"file": ("clip.wav", wav_bytes(tone(0.6)), "audio/wav")},
+                data={"target_text": "nón lá"},
+            )
+            self.assertEqual(err_score.status_code, 500)
+            self.assertEqual(service.app.state.in_flight_pronunciations, 0)
+            service.app.state.pron_scorer = StubPronScorer(should_fail=False)
+
+            # 2. Default SPEECH_MAX_INFLIGHT_PRON=2: in_flight_pronunciations == 2 rejects both /pronunciation/score and /pronunciation/quick with 503 MODEL_BUSY
+            service.app.state.in_flight_pronunciations = 2
+            for path, form_data in (
+                ("/pronunciation/score", {"target_text": "nón lá"}),
+                ("/pronunciation/quick", {"candidates": json.dumps(["nón", "lón"], ensure_ascii=False)}),
+            ):
+                busy_res = client.post(
+                    path,
+                    files={"file": ("clip.wav", wav_bytes(tone(0.6)), "audio/wav")},
+                    data=form_data,
+                )
+                self.assertEqual(busy_res.status_code, 503, path)
+                self.assertEqual(busy_res.json()["code"], "MODEL_BUSY", path)
+                self.assertEqual(busy_res.headers.get("Connection"), "close", path)
+                self.assertEqual(service.app.state.in_flight_pronunciations, 2, path)
+
+            # 3. Direct ASGI proof that PayloadLimitMiddleware rejects BEFORE reading any multipart body bytes
+            async def verify_pre_body_rejection(path: str):
+                sent_messages = []
+
+                async def fail_receive():
+                    raise AssertionError("Multipart body receive() must NOT be called when MODEL_BUSY")
+
+                async def capture_send(msg):
+                    sent_messages.append(msg)
+
+                mw = service.PayloadLimitMiddleware(
+                    lambda *a, **k: (_ for _ in ()).throw(AssertionError("Downstream app must not run")),
+                    max_bytes=service.MAX_PAYLOAD_BYTES + service.MULTIPART_OVERHEAD_BYTES,
+                )
+                scope = {
+                    "type": "http",
+                    "method": "POST",
+                    "path": path,
+                    "headers": [
+                        (b"content-type", b"multipart/form-data; boundary=----testboundary"),
+                        (b"content-length", b"4096"),
+                    ],
+                    "app": service.app,
+                }
+                await mw(scope, fail_receive, capture_send)
+                self.assertEqual(sent_messages[0]["status"], 503)
+                body_bytes = b"".join(m.get("body", b"") for m in sent_messages if m["type"] == "http.response.body")
+                parsed = json.loads(body_bytes.decode("utf-8"))
+                self.assertEqual(parsed["code"], "MODEL_BUSY")
+
+            asyncio.run(verify_pre_body_rejection("/pronunciation/score"))
+            asyncio.run(verify_pre_body_rejection("/pronunciation/quick"))
+
+            # 4. SPEECH_MAX_INFLIGHT_PRON=1 enforces single-slot limit
+            service.app.state.in_flight_pronunciations = 1
+            with patch.dict("os.environ", {"SPEECH_MAX_INFLIGHT_PRON": "1"}, clear=False):
+                for path, form_data in (
+                    ("/pronunciation/score", {"target_text": "nón lá"}),
+                    ("/pronunciation/quick", {"candidates": json.dumps(["nón", "lón"], ensure_ascii=False)}),
+                ):
+                    one_slot_busy = client.post(
+                        path,
+                        files={"file": ("clip.wav", wav_bytes(tone(0.6)), "audio/wav")},
+                        data=form_data,
+                    )
+                    self.assertEqual(one_slot_busy.status_code, 503, path)
+                    self.assertEqual(one_slot_busy.json()["code"], "MODEL_BUSY", path)
+            service.app.state.in_flight_pronunciations = 0
+
+            # 5. SPEECH_FALLBACK_WHISPER=1 checks Whisper engine_lock and in_flight_transcriptions >= 1
+            with patch.dict("os.environ", {"SPEECH_FALLBACK_WHISPER": "1"}, clear=False):
+                service.app.state.in_flight_transcriptions = 1
+                try:
+                    fb_busy_res = client.post(
+                        "/pronunciation/score",
+                        files={"file": ("clip.wav", wav_bytes(tone(0.6)), "audio/wav")},
+                        data={"target_text": "nón lá"},
+                    )
+                    self.assertEqual(fb_busy_res.status_code, 503)
+                    self.assertEqual(fb_busy_res.json()["code"], "MODEL_BUSY")
+                finally:
+                    service.app.state.in_flight_transcriptions = 0
+
+                service.app.state.engine.lock.acquire()
+                try:
+                    fb_lock_res = client.post(
+                        "/pronunciation/quick",
+                        files={"file": ("clip.wav", wav_bytes(tone(0.6)), "audio/wav")},
+                        data={"candidates": json.dumps(["nón", "lón"], ensure_ascii=False)},
+                    )
+                    self.assertEqual(fb_lock_res.status_code, 503)
+                    self.assertEqual(fb_lock_res.json()["code"], "MODEL_BUSY")
+                finally:
+                    service.app.state.engine.lock.release()
+                self.assertEqual(service.app.state.in_flight_pronunciations, 0)
+
+            # 6. VPS resource compose pins SPEECH_MAX_INFLIGHT_PRON="1" and SPEECH_PRON_THREADS="2"
+            vps_compose = (ROOT / "infra" / "vps" / "docker-compose.resources.yml").read_text(encoding="utf-8")
+            self.assertIn('SPEECH_MAX_INFLIGHT_PRON: "1"', vps_compose)
+            self.assertIn('SPEECH_PRON_THREADS: "2"', vps_compose)
+        finally:
+            service.app.state.engine = prev_engine
+            service.app.state.pron_scorer = prev_pron_scorer
+            service.app.state.in_flight_transcriptions = prev_inflight_tr
+            service.app.state.in_flight_pronunciations = prev_inflight_pron
+
 
 if __name__ == "__main__":
     unittest.main()

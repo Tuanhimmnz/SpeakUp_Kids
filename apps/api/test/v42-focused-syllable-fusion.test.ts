@@ -422,6 +422,12 @@ test('V42.3: derivePhonologicalMinimalFoil10Group covers all 10 Vietnamese contr
         return;
       }
 
+      if (req.url?.startsWith('/pronunciation/')) {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ code: 'NOT_FOUND', message: 'NOT_FOUND' }));
+        return;
+      }
+
       transcriptionFallbackCount += 1;
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(

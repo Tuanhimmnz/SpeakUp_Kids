@@ -14,7 +14,9 @@ import {
   deriveLnMinimalFoil,
   detectPhonologicalPairGroup,
   evaluateTranscript,
+  normalizeVietnameseText,
   selectCompanionDisplayTips,
+  type PronunciationScoreResponseType,
 } from '@speakup/contracts';
 import { type ApiRequest, SafeErrorFilter } from './http.js';
 import { speechTimeoutMs } from './lifecycle.js';
@@ -27,6 +29,7 @@ import {
 } from './ln-contrast-fusion.js';
 import { Platform } from './platform.js';
 import { authenticateClaims } from './security.js';
+import { normalizeUpstreamPronunciationPayload } from './voice-samples.js';
 
 const ALLOWLISTED_MEDIA_SLUG = /^[a-z0-9-]+\.(svg|wav|png|jpg|jpeg|webp)$/;
 
@@ -678,6 +681,50 @@ export function configureHttpSurface(
           return;
         }
 
+        let pronunciationScore: PronunciationScoreResponseType | null = null;
+        if (!fastPartial && targetText && analyzeVietnameseText(targetText).valid) {
+          const normalizedTargetForPron = normalizeVietnameseText(targetText);
+          const pronTimeoutMs = Math.min(2500, speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS));
+          try {
+            const pronForm = new FormData();
+            pronForm.append(
+              'file',
+              new Blob([new Uint8Array(buf)], {
+                type: baseMime === 'application/octet-stream' ? 'audio/webm' : baseMime,
+              }),
+              'voice-lab-recording',
+            );
+            pronForm.append('target_text', normalizedTargetForPron);
+            pronForm.append('learner_profile', 'NORTH_STANDARD');
+            const pronRes = await fetch(`${speechBase}/pronunciation/score`, {
+              method: 'POST',
+              body: pronForm,
+              headers: { 'X-Correlation-ID': correlationId },
+              signal: AbortSignal.timeout(pronTimeoutMs),
+            });
+            if (pronRes.status === 200) {
+              const rawPronJson = (await pronRes.json()) as unknown;
+              if (
+                rawPronJson &&
+                typeof rawPronJson === 'object' &&
+                Array.isArray((rawPronJson as Record<string, unknown>).syllables) &&
+                (typeof (rawPronJson as Record<string, unknown>).overallVerdict === 'string' ||
+                  typeof (rawPronJson as Record<string, unknown>).verdict === 'string')
+              ) {
+                pronunciationScore = normalizeUpstreamPronunciationPayload(
+                  rawPronJson as Record<string, unknown>,
+                  normalizedTargetForPron,
+                  'NORTH_STANDARD',
+                );
+              }
+            } else {
+              await pronRes.arrayBuffer().catch(() => undefined);
+            }
+          } catch {
+            pronunciationScore = null;
+          }
+        }
+
         const {
           speech,
           targetLogProb,
@@ -745,7 +792,7 @@ export function configureHttpSurface(
               })
             : null;
 
-        const resolvedFocusVerdict =
+        let resolvedFocusVerdict: 'TARGET_HEARD' | 'FOIL_HEARD' | 'UNSURE' | 'NO_SPEECH' | null =
           fastPartial && fastEval
             ? fastEval.isTargetHeard
               ? ('TARGET_HEARD' as const)
@@ -772,6 +819,23 @@ export function configureHttpSurface(
           matchedSide = 'PRIMARY';
         } else if (contrastEval?.feedbackCode === 'TARGET_MATCHED') {
           matchedSide = 'CONTRAST';
+        }
+
+        if (pronunciationScore && speech.quality.speechDetected && pronunciationScore.calibrated) {
+          if (
+            pronunciationScore.overallVerdict === 'CONFUSED' &&
+            resolvedFocusVerdict === 'TARGET_HEARD'
+          ) {
+            resolvedFocusVerdict = effectiveContrast ? 'FOIL_HEARD' : 'UNSURE';
+            matchedSide = effectiveContrast ? 'CONTRAST' : 'NEITHER';
+          } else if (
+            pronunciationScore.overallVerdict === 'CORRECT' &&
+            (resolvedFocusVerdict === 'UNSURE' || resolvedFocusVerdict === null) &&
+            matchedSide === 'NEITHER'
+          ) {
+            resolvedFocusVerdict = 'TARGET_HEARD';
+            matchedSide = 'PRIMARY';
+          }
         }
 
         const effectiveRef = targetText || transcriptStr;
@@ -841,7 +905,9 @@ export function configureHttpSurface(
               }
               : null,
           },
-          calibrated: false,
+          pronunciationScore: pronunciationScore ?? null,
+          pronunciationModel: pronunciationScore?.modelId ?? null,
+          calibrated: Boolean(pronunciationScore?.calibrated),
           aiBadge: 'Do AI tạo',
           disclaimer: 'Có thể chưa chính xác',
         });

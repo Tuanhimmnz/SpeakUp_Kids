@@ -148,6 +148,8 @@ def load_pronunciation_scorer() -> Optional[PronunciationScorer]:
 async def lifespan(app: FastAPI):
     app.state.engine = None
     app.state.pron_scorer = None
+    app.state.in_flight_transcriptions = 0
+    app.state.in_flight_pronunciations = 0
     app.state.not_ready_code = "MODEL_LOADING"
     if "unittest" not in os.sys.modules and "pytest" not in os.sys.modules:
         _load_repo_dotenv()
@@ -214,14 +216,24 @@ class PayloadLimitMiddleware:
                 await resp(scope, receive, send)
                 return
 
-        is_transcription_post = (
+        content_type_lower = headers.get(b"content-type", b"").lower()
+        is_multipart_post = (
             scope.get("method") == "POST"
-            and scope.get("path") in ("/v1/transcriptions", "/v1/contrast-scores")
-            and headers.get(b"content-type", b"").lower().startswith(b"multipart/form-data")
+            and content_type_lower.startswith(b"multipart/form-data")
         )
-        scope_app = scope.get("app") if is_transcription_post else None
+        req_path = scope.get("path")
+        is_transcription_post = is_multipart_post and req_path in (
+            "/v1/transcriptions",
+            "/v1/contrast-scores",
+        )
+        is_pronunciation_post = is_multipart_post and req_path in (
+            "/pronunciation/score",
+            "/pronunciation/quick",
+        )
+        scope_app = scope.get("app") if (is_transcription_post or is_pronunciation_post) else None
         state = getattr(scope_app, "state", None) if scope_app is not None else None
         claimed_inflight_slot = False
+        claimed_pron_slot = False
 
         if is_transcription_post and state is not None:
             active_engine = getattr(state, "engine", None)
@@ -238,6 +250,36 @@ class PayloadLimitMiddleware:
                 return
             state.in_flight_transcriptions = in_flight + 1
             claimed_inflight_slot = True
+
+        if is_pronunciation_post and state is not None:
+            raw_max_pron = os.getenv("SPEECH_MAX_INFLIGHT_PRON", "2") or "2"
+            try:
+                parsed_max_pron = int(raw_max_pron)
+            except ValueError:
+                parsed_max_pron = 2
+            max_pron = max(1, min(4, parsed_max_pron))
+            in_flight_pron = int(getattr(state, "in_flight_pronunciations", 0) or 0)
+            whisper_fallback_busy = False
+            if os.getenv("SPEECH_FALLBACK_WHISPER", "0") == "1":
+                active_engine = getattr(state, "engine", None)
+                engine_lock = getattr(active_engine, "lock", None) if active_engine is not None else None
+                in_flight_tr = int(getattr(state, "in_flight_transcriptions", 0) or 0)
+                is_locked = bool(
+                    engine_lock is not None
+                    and callable(getattr(engine_lock, "locked", None))
+                    and engine_lock.locked()
+                )
+                whisper_fallback_busy = is_locked or in_flight_tr >= 1
+            if in_flight_pron >= max_pron or whisper_fallback_busy:
+                resp = JSONResponse(
+                    status_code=503,
+                    content={"code": "MODEL_BUSY", "message": "MODEL_BUSY", "correlationId": cid},
+                    headers={"X-Correlation-ID": cid, "Connection": "close"},
+                )
+                await resp(scope, receive, send)
+                return
+            state.in_flight_pronunciations = in_flight_pron + 1
+            claimed_pron_slot = True
 
         received_bytes = 0
         exceeded = False
@@ -269,7 +311,11 @@ class PayloadLimitMiddleware:
             exceeded = True
         finally:
             if claimed_inflight_slot and state is not None:
-                state.in_flight_transcriptions = max(0, int(getattr(state, "in_flight_transcriptions", 1)) - 1)
+                cur_tr = getattr(state, "in_flight_transcriptions", None)
+                state.in_flight_transcriptions = max(0, (int(cur_tr) if cur_tr is not None else 1) - 1)
+            if claimed_pron_slot and state is not None:
+                cur_pron = getattr(state, "in_flight_pronunciations", None)
+                state.in_flight_pronunciations = max(0, (int(cur_pron) if cur_pron is not None else 1) - 1)
 
         if exceeded and not downstream_started:
             resp = JSONResponse(

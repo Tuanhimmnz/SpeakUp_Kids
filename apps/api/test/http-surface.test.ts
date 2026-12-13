@@ -1,10 +1,13 @@
 import 'reflect-metadata';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Module, Post } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { HealthResponse } from '@speakup/contracts';
+import { buildDeterministicWav16kMono } from '../src/content-media.js';
 import { ApiController } from '../src/http.js';
 import { configureHttpSurface } from '../src/http-surface.js';
 import { Platform } from '../src/platform.js';
@@ -178,5 +181,251 @@ test('T1.2: live ApiController returns clean /v1/health without demo flags and 4
     }
   } finally {
     await app.close();
+  }
+});
+
+test('Wave A: /voice-lab/transcribe enriches with ONNX 3-part pronunciationScore, guards Whisper false-praise, rescues UNSURE via Child-VTLN, and degrades cleanly on 404/503', async () => {
+  let pronMode: 'CALIBRATED_CONFUSED' | 'CALIBRATED_CORRECT' | 'UNCALIBRATED_CONFUSED' | 'HTTP_404' | 'HTTP_503' =
+    'CALIBRATED_CONFUSED';
+  let whisperMode: 'FALSE_PRAISE_TARGET' | 'UNSURE_CLOSE' = 'FALSE_PRAISE_TARGET';
+  let lastPronBodyText = '';
+
+  const mockSpeech = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', ch => chunks.push(ch as Buffer));
+    req.on('end', () => {
+      const bodyStr = Buffer.concat(chunks).toString('utf8');
+      if (req.url?.startsWith('/v1/contrast-scores')) {
+        const m = /name="candidates"\r\n\r\n(\[[^\r\n]+\])/.exec(bodyStr);
+        const cands = m ? (JSON.parse(m[1]!) as string[]) : ['nón lá', 'lón lá'];
+        const candidatesPayload = cands.map(text => {
+          const isTarget = text === 'nón lá';
+          if (whisperMode === 'FALSE_PRAISE_TARGET') {
+            return {
+              text,
+              meanLogProb: isTarget ? -0.22 : -1.35,
+              minTokenProb: isTarget ? 0.82 : 0.21,
+              tokenCount: 4,
+              wordLogProbs: isTarget ? [-0.2, -0.24] : [-1.9, -0.8],
+            };
+          }
+          // UNSURE_CLOSE: weak ambiguous margin between target and foil
+          return {
+            text,
+            meanLogProb: isTarget ? -0.62 : -0.58,
+            minTokenProb: 0.45,
+            tokenCount: 4,
+            wordLogProbs: isTarget ? [-0.64, -0.6] : [-0.56, -0.6],
+          };
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            schemaVersion: 1,
+            transcript: whisperMode === 'FALSE_PRAISE_TARGET' ? 'nón lá' : 'món lá',
+            recognitionConfidence: null,
+            confidenceKind: null,
+            calibrated: false,
+            candidates: candidatesPayload,
+            quality: {
+              durationSeconds: 1.1,
+              rms: 0.09,
+              clippingRatio: 0,
+              speechDetected: true,
+              code: 'OK',
+            },
+            provenance: {
+              provider: 'local-faster-whisper',
+              model: 'phowhisper-small',
+              revision: '0123456789abcdef0123456789abcdef01234567',
+              engine: 'faster-whisper-ct2',
+              preprocessingVersion: 'vi-vad-v2',
+              language: 'vi',
+              promptUsed: false,
+            },
+            asrOutcome: 'TRANSCRIBED',
+            latencyMs: 78.5,
+            rawSignals: { decodePasses: 1 },
+          }),
+        );
+        return;
+      }
+
+      if (req.url === '/pronunciation/score') {
+        lastPronBodyText = bodyStr;
+        if (pronMode === 'HTTP_404') {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ code: 'NOT_FOUND', message: 'NOT_FOUND' }));
+          return;
+        }
+        if (pronMode === 'HTTP_503') {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ code: 'MODEL_BUSY', message: 'MODEL_BUSY' }));
+          return;
+        }
+        const isCorrect = pronMode === 'CALIBRATED_CORRECT';
+        const isCalibrated = pronMode !== 'UNCALIBRATED_CONFUSED';
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            schemaVersion: 2,
+            targetText: 'nón lá',
+            learnerProfile: 'NORTH_STANDARD',
+            overallVerdict: isCorrect ? 'CORRECT' : 'CONFUSED',
+            coachingHint: isCorrect
+              ? 'Tuyệt vời! Con phát âm rõ cả âm đầu, vần và thanh điệu!'
+              : 'Tiếng "nón" đang nghiêng sang âm đầu l-, mình ngân nhẹ mũi n- nhé!',
+            syllables: [
+              {
+                text: 'nón',
+                initial: {
+                  expected: 'n',
+                  heard: isCorrect ? 'n' : 'l',
+                  gop: isCorrect ? -0.12 : -2.4,
+                  margin: isCorrect ? 1.15 : -0.82,
+                  ok: isCorrect,
+                },
+                rime: { expected: 'on', heard: 'on', gop: -0.1, margin: 1.2, ok: true },
+                tone: { expected: 'sắc', heard: 'sắc', gop: -0.08, margin: 1.3, ok: true },
+                verdict: isCorrect ? 'CORRECT' : 'CONFUSED',
+                hint: isCorrect ? 'Con đọc rõ tiếng "nón" rồi!' : 'Ngân nhẹ mũi n- ở tiếng "nón" nhé!',
+                startMs: 30,
+                endMs: 360,
+              },
+              {
+                text: 'lá',
+                initial: { expected: 'l', heard: 'l', gop: -0.11, margin: 1.1, ok: true },
+                rime: { expected: 'a', heard: 'a', gop: -0.09, margin: 1.4, ok: true },
+                tone: { expected: 'sắc', heard: 'sắc', gop: -0.07, margin: 1.35, ok: true },
+                verdict: 'CORRECT',
+                hint: 'Con đọc rõ tiếng "lá" rồi!',
+                startMs: 370,
+                endMs: 680,
+              },
+            ],
+            latencyMs: 28.4,
+            modelId: 'wav2vec2-vi-north-pron-v2',
+            calibrated: isCalibrated,
+          }),
+        );
+        return;
+      }
+
+      res.writeHead(404);
+      res.end();
+    });
+  });
+
+  await new Promise<void>(resolveListen => mockSpeech.listen(0, '127.0.0.1', () => resolveListen()));
+  const speechPort = (mockSpeech.address() as AddressInfo).port;
+  const prevSpeechUrl = process.env.SPEECH_URL;
+  process.env.SPEECH_URL = `http://127.0.0.1:${speechPort}`;
+
+  const app = await NestFactory.create(TransportProbeModule, { logger: false });
+  configureHttpSurface(app);
+  await app.listen(0, '127.0.0.1');
+  const apiPort = (app.getHttpServer().address() as AddressInfo).port;
+  const wavBuf = buildDeterministicWav16kMono(600, 320);
+
+  try {
+    // 1. Calibrated ONNX CONFUSED blocks Whisper false-praise and returns 3-part syllables
+    whisperMode = 'FALSE_PRAISE_TARGET';
+    pronMode = 'CALIBRATED_CONFUSED';
+    const confusedRes = await fetch(`http://127.0.0.1:${apiPort}/voice-lab/transcribe`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'audio/wav',
+        'X-Adult-Voice-Consent': 'confirmed',
+        'X-Target-Text': encodeURIComponent('nón lá'),
+        'X-Contrast-Text': encodeURIComponent('lón lá'),
+      },
+      body: new Uint8Array(wavBuf),
+    });
+    assert.equal(confusedRes.status, 200);
+    const confusedBody = (await confusedRes.json()) as Record<string, any>;
+    assert.match(lastPronBodyText, /NORTH_STANDARD/);
+    assert.equal(confusedBody.calibrated, true);
+    assert.equal(confusedBody.pronunciationModel, 'wav2vec2-vi-north-pron-v2');
+    assert.ok(confusedBody.pronunciationScore);
+    assert.equal(confusedBody.pronunciationScore.overallVerdict, 'CONFUSED');
+    assert.equal(confusedBody.pronunciationScore.syllables.length, 2);
+    assert.equal(confusedBody.pronunciationScore.syllables[0].initial.expected, 'n');
+    assert.equal(confusedBody.pronunciationScore.syllables[0].initial.heard, 'l');
+    assert.equal(confusedBody.pronunciationScore.syllables[0].initial.ok, false);
+    assert.equal(confusedBody.focusVerdict, 'FOIL_HEARD');
+    assert.equal(confusedBody.matchedSide, 'CONTRAST');
+    assert.equal(confusedBody.evaluation.targetMatched, false);
+    assert.equal(confusedBody.evaluation.contrastMatched, true);
+
+    // 2. Calibrated ONNX CORRECT rescues Whisper UNSURE via Child-VTLN rescue
+    whisperMode = 'UNSURE_CLOSE';
+    pronMode = 'CALIBRATED_CORRECT';
+    const rescuedRes = await fetch(`http://127.0.0.1:${apiPort}/voice-lab/transcribe`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'audio/wav',
+        'X-Adult-Voice-Consent': 'confirmed',
+        'X-Target-Text': encodeURIComponent('nón lá'),
+        'X-Contrast-Text': encodeURIComponent('lón lá'),
+      },
+      body: new Uint8Array(wavBuf),
+    });
+    assert.equal(rescuedRes.status, 200);
+    const rescuedBody = (await rescuedRes.json()) as Record<string, any>;
+    assert.equal(rescuedBody.calibrated, true);
+    assert.equal(rescuedBody.pronunciationScore.overallVerdict, 'CORRECT');
+    assert.equal(rescuedBody.focusVerdict, 'TARGET_HEARD');
+    assert.equal(rescuedBody.matchedSide, 'PRIMARY');
+    assert.equal(rescuedBody.evaluation.targetMatched, true);
+    assert.equal(rescuedBody.evaluation.contrastMatched, false);
+
+    // 3. Uncalibrated ONNX response keeps calibrated: false and does not override Whisper verdict
+    whisperMode = 'FALSE_PRAISE_TARGET';
+    pronMode = 'UNCALIBRATED_CONFUSED';
+    const uncalRes = await fetch(`http://127.0.0.1:${apiPort}/voice-lab/transcribe`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'audio/wav',
+        'X-Adult-Voice-Consent': 'confirmed',
+        'X-Target-Text': encodeURIComponent('nón lá'),
+        'X-Contrast-Text': encodeURIComponent('lón lá'),
+      },
+      body: new Uint8Array(wavBuf),
+    });
+    assert.equal(uncalRes.status, 200);
+    const uncalBody = (await uncalRes.json()) as Record<string, any>;
+    assert.equal(uncalBody.calibrated, false);
+    assert.equal(uncalBody.focusVerdict, 'TARGET_HEARD');
+    assert.equal(uncalBody.matchedSide, 'PRIMARY');
+
+    // 4. Upstream 404 (and 503) on /pronunciation/score degrades cleanly with pronunciationScore: null & calibrated: false
+    for (const fallbackMode of ['HTTP_404', 'HTTP_503'] as const) {
+      pronMode = fallbackMode;
+      const degRes = await fetch(`http://127.0.0.1:${apiPort}/voice-lab/transcribe`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'audio/wav',
+          'X-Adult-Voice-Consent': 'confirmed',
+          'X-Target-Text': encodeURIComponent('nón lá'),
+          'X-Contrast-Text': encodeURIComponent('lón lá'),
+        },
+        body: new Uint8Array(wavBuf),
+      });
+      assert.equal(degRes.status, 200);
+      const degBody = (await degRes.json()) as Record<string, any>;
+      assert.equal(degBody.pronunciationScore, null);
+      assert.equal(degBody.pronunciationModel, null);
+      assert.equal(degBody.calibrated, false);
+      assert.equal(degBody.focusVerdict, 'TARGET_HEARD');
+      assert.equal(degBody.matchedSide, 'PRIMARY');
+    }
+  } finally {
+    await app.close();
+    if (prevSpeechUrl === undefined) {
+      delete process.env.SPEECH_URL;
+    } else {
+      process.env.SPEECH_URL = prevSpeechUrl;
+    }
+    await new Promise<void>(resolveClose => mockSpeech.close(() => resolveClose()));
   }
 });

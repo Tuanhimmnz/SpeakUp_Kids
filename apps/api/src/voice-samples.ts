@@ -814,7 +814,7 @@ function buildFallbackSyllableScores(params: {
   return { syllables, coachingHint };
 }
 
-function normalizeUpstreamPronunciationPayload(
+export function normalizeUpstreamPronunciationPayload(
   raw: Record<string, unknown>,
   fallbackTargetText: string,
   learnerProfile: LearnerProfileType,

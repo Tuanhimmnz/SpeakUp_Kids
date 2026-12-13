@@ -30,6 +30,9 @@ services:
   speech:
     mem_limit: 896m
     cpus: 1.5
+    environment:
+      SPEECH_MAX_INFLIGHT_PRON: "1"
+      SPEECH_PRON_THREADS: "2"
   ai:
     mem_limit: 320m
     cpus: 0.5

@@ -1317,10 +1317,64 @@ function resolveCardMouthAsset(
 interface VoiceLabReadyState {
   status: 'checking' | 'ready' | 'offline';
   model: string;
+  pronReady?: boolean;
+  pronModel?: string | null;
 }
 
 type VoiceLabFocusVerdict = 'TARGET_HEARD' | 'FOIL_HEARD' | 'UNSURE' | 'NO_SPEECH';
 type VoiceLabAudioSource = 'live-mic' | 'bundled-target' | 'bundled-mispronounced';
+
+export type VoiceLabPronunciationUnitScore =
+  | {
+      expected: string;
+      observed: string;
+      isCorrect: boolean;
+      heard?: string;
+      ok?: boolean;
+      gop?: number;
+      margin?: number;
+    }
+  | {
+      expected: string;
+      heard: string;
+      ok: boolean;
+      gop?: number;
+      margin?: number;
+      observed?: string;
+      isCorrect?: boolean;
+    };
+
+export interface VoiceLabPronunciationScore {
+  overallVerdict: 'CORRECT' | 'CONFUSED' | 'UNCLEAR';
+  coachingHint: string;
+  modelId: string;
+  calibrated?: boolean;
+  latencyMs: number;
+  syllables: Array<{
+    text: string;
+    verdict: 'CORRECT' | 'CONFUSED' | 'UNCLEAR';
+    hint: string;
+    initial: VoiceLabPronunciationUnitScore;
+    rime: VoiceLabPronunciationUnitScore;
+    tone: VoiceLabPronunciationUnitScore;
+  }>;
+}
+
+function isPronUnitCorrect(unit: VoiceLabPronunciationUnitScore): boolean {
+  if (typeof unit.isCorrect === 'boolean') return unit.isCorrect;
+  if (typeof unit.ok === 'boolean') return unit.ok;
+  return false;
+}
+
+function resolvePronUnitObserved(unit: VoiceLabPronunciationUnitScore): string {
+  const raw =
+    typeof unit.observed === 'string'
+      ? unit.observed
+      : typeof unit.heard === 'string'
+        ? unit.heard
+        : '';
+  return raw.trim();
+}
 
 interface VoiceLabTranscribeResult {
   rawTranscript: string;
@@ -1331,6 +1385,8 @@ interface VoiceLabTranscribeResult {
   latencyMs: number;
   modelName: string;
   calibrated: boolean;
+  pronunciationScore?: VoiceLabPronunciationScore | null;
+  pronunciationModel?: string | null;
   targetText?: string | null;
   contrastText?: string | null;
   matchedSide?: 'PRIMARY' | 'CONTRAST' | 'NEITHER' | 'NO_SPEECH';
@@ -1599,17 +1655,39 @@ export function NonLaVoiceLab({
     const baseUrl = resolveVoiceLabBaseUrl(apiUrl);
     fetch(`${baseUrl}/voice-lab/ready`, { signal: AbortSignal.timeout(6000) })
       .then(async res => {
-        const body = (await res.json().catch(() => ({}))) as { ready?: boolean; model?: string };
+        const body = (await res.json().catch(() => ({}))) as {
+          ready?: boolean;
+          model?: string;
+          pronReady?: boolean;
+          pronModel?: string | null;
+        };
         if (cancelled) return;
+        const pronReady = Boolean(body.pronReady);
+        const pronModel = typeof body.pronModel === 'string' ? body.pronModel : null;
         if (res.ok && body.ready) {
-          setAsrReady({ status: 'ready', model: body.model || 'phowhisper-base-vi' });
+          setAsrReady({
+            status: 'ready',
+            model: body.model || 'phowhisper-base-vi',
+            pronReady,
+            pronModel,
+          });
         } else {
-          setAsrReady({ status: 'offline', model: body.model || 'phowhisper-base-vi' });
+          setAsrReady({
+            status: 'offline',
+            model: body.model || 'phowhisper-base-vi',
+            pronReady,
+            pronModel,
+          });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setAsrReady({ status: 'offline', model: 'phowhisper-base-vi' });
+          setAsrReady({
+            status: 'offline',
+            model: 'phowhisper-base-vi',
+            pronReady: false,
+            pronModel: null,
+          });
         }
       });
     return () => {
@@ -1792,7 +1870,13 @@ export function NonLaVoiceLab({
         return;
       }
       setResult(data);
-      setAsrReady({ status: 'ready', model: data.modelName || asrReady.model });
+      setAsrReady(prev => ({
+        status: 'ready',
+        model: data.modelName || prev.model,
+        pronReady: Boolean(data.pronunciationModel || data.pronunciationScore || prev.pronReady),
+        pronModel:
+          data.pronunciationModel ?? data.pronunciationScore?.modelId ?? prev.pronModel ?? null,
+      }));
       if (source !== 'live-mic') {
         setBundledSampleNote('Đang gửi tệp mẫu tổng hợp có sẵn — không bật micro');
       }
@@ -2279,10 +2363,13 @@ export function NonLaVoiceLab({
           <div className="voice-lab-badges-row">
             <span
               className={asrReady.status === 'ready' ? 'badge badge-done' : 'badge badge-info'}
+              title={asrReady.pronModel ?? undefined}
               data-testid="voice-lab.asr-badge"
             >
               {asrReady.status === 'ready'
-                ? '● Bộ nhận diện giọng nói sẵn sàng'
+                ? asrReady.pronReady
+                  ? `● Bộ nhận diện giọng nói sẵn sàng (${asrReady.model.toLowerCase().includes('phowhisper') ? 'phowhisper' : asrReady.model} + wav2vec2-onnx)`
+                  : '● Bộ nhận diện giọng nói sẵn sàng'
                 : asrReady.status === 'checking'
                   ? '● Đang kiểm tra bộ nhận diện giọng nói…'
                   : '◐ Chế độ chờ kết nối bộ nhận diện'}
@@ -3008,6 +3095,111 @@ export function NonLaVoiceLab({
               </ul>
             </div>
           </div>
+
+          {result.pronunciationScore && result.pronunciationScore.syllables.length > 0 && (
+            <div
+              className="voice-lab-alignment-box"
+              role="region"
+              aria-label="Chấm âm vị 3 thành phần ONNX"
+              data-testid="voice-lab.onnx-syllables"
+            >
+              <div className="voice-lab-card-top">
+                <span className="eyebrow">
+                  CHẤM ÂM VỊ 3 THÀNH PHẦN ONNX (ÂM ĐẦU · VẦN &amp; ÂM CUỐI · THANH ĐIỆU)
+                </span>
+                <span className="badge badge-info">
+                  {result.pronunciationModel || result.pronunciationScore.modelId} ·{' '}
+                  {Math.round(result.pronunciationScore.latencyMs)}ms
+                </span>
+              </div>
+
+              <div className="voice-lab-syllable-chips" role="list">
+                {result.pronunciationScore.syllables.map((syl, idx) => {
+                  const verdictLabel =
+                    syl.verdict === 'CORRECT'
+                      ? 'Chuẩn'
+                      : syl.verdict === 'CONFUSED'
+                        ? 'Cần chỉnh'
+                        : 'Chưa rõ';
+                  const verdictBadgeClass =
+                    syl.verdict === 'CORRECT'
+                      ? 'badge badge-done'
+                      : syl.verdict === 'CONFUSED'
+                        ? 'badge badge-review'
+                        : 'badge badge-info';
+                  const iniOk = isPronUnitCorrect(syl.initial);
+                  const rimeOk = isPronUnitCorrect(syl.rime);
+                  const toneOk = isPronUnitCorrect(syl.tone);
+                  const iniExpected = syl.initial.expected.trim() || '∅';
+                  const rimeExpected = syl.rime.expected.trim() || '∅';
+                  const toneExpected = syl.tone.expected.trim() || 'ngang';
+
+                  return (
+                    <div
+                      key={`${idx}-${syl.text}`}
+                      role="listitem"
+                      className="voice-lab-alignment-box"
+                      data-testid={`voice-lab.onnx-syllable.${idx}`}
+                    >
+                      <div className="voice-lab-badges-row">
+                        <strong>{syl.text}</strong>
+                        <span className={verdictBadgeClass}>{verdictLabel}</span>
+                      </div>
+                      <div className="voice-lab-syllable-chips">
+                        <span
+                          className={
+                            iniOk
+                              ? 'voice-lab-syllable-chip syllable-exact'
+                              : 'voice-lab-syllable-chip syllable-retry'
+                          }
+                        >
+                          <strong>Âm đầu</strong>
+                          <small>
+                            {iniOk
+                              ? `${iniExpected} · Chuẩn`
+                              : `${iniExpected} → ${resolvePronUnitObserved(syl.initial) || '∅'}`}
+                          </small>
+                        </span>
+                        <span
+                          className={
+                            rimeOk
+                              ? 'voice-lab-syllable-chip syllable-exact'
+                              : 'voice-lab-syllable-chip syllable-retry'
+                          }
+                        >
+                          <strong>Vần/cuối</strong>
+                          <small>
+                            {rimeOk
+                              ? `${rimeExpected} · Chuẩn`
+                              : `${rimeExpected} → ${resolvePronUnitObserved(syl.rime) || '∅'}`}
+                          </small>
+                        </span>
+                        <span
+                          className={
+                            toneOk
+                              ? 'voice-lab-syllable-chip syllable-exact'
+                              : 'voice-lab-syllable-chip syllable-retry'
+                          }
+                        >
+                          <strong>Thanh</strong>
+                          <small>
+                            {toneOk
+                              ? `${toneExpected} · Chuẩn`
+                              : `${toneExpected} → ${resolvePronUnitObserved(syl.tone) || '∅'}`}
+                          </small>
+                        </span>
+                      </div>
+                      {syl.hint && <small className="muted">{syl.hint}</small>}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {result.pronunciationScore.coachingHint && (
+                <p className="muted">{result.pronunciationScore.coachingHint}</p>
+              )}
+            </div>
+          )}
 
           {utteranceAlignment && (
             <div className="voice-lab-alignment-row">
