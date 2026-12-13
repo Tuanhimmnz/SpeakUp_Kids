@@ -1,5 +1,6 @@
 import asyncio
 import json
+import math
 import os
 import re
 import time
@@ -616,10 +617,33 @@ def _whisper_fallback_score(
         "overallVerdict": overall,
         "coachingHint": hint,
         "syllables": syl_dicts,
+        "audioQuality": {
+            "durationSeconds": round(float(decoded.duration), 3),
+            "rms": round(float(decoded.rms), 6),
+            "clippingRatio": round(float(decoded.clipping_ratio), 6),
+        },
         "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
         "modelId": f"whisper-fallback:{getattr(engine, 'name', 'whisper')}",
         "calibrated": False,
     }
+
+
+def _attach_audio_quality_if_missing(res: dict, payload: bytes) -> None:
+    if "audioQuality" in res and isinstance(res["audioQuality"], dict):
+        return
+    try:
+        dec = decode_audio(payload)
+        res["audioQuality"] = {
+            "durationSeconds": round(float(dec.duration), 3),
+            "rms": round(float(dec.rms), 6),
+            "clippingRatio": round(float(dec.clipping_ratio), 6),
+        }
+    except Exception:
+        res["audioQuality"] = {
+            "durationSeconds": float(res.get("durationSeconds", 0.0) or 0.0),
+            "rms": 0.0,
+            "clippingRatio": 0.0,
+        }
 
 
 async def _read_bounded_audio_upload(request: Request, file: UploadFile) -> bytes:
@@ -681,6 +705,7 @@ async def pronunciation_score(
     try:
         res = await asyncio.to_thread(pron_scorer.score_payload, payload, norm_target, profile)
         res["schemaVersion"] = 2
+        _attach_audio_quality_if_missing(res, payload)
         return res
     except InvalidAudioError as err:
         err_code = "AUDIO_TOO_LONG" if getattr(err, "code", "") == "TOO_LONG" else "INVALID_AUDIO"
@@ -698,11 +723,20 @@ async def pronunciation_quick(
     candidates: Optional[str] = Form(None),
     target_text: Optional[str] = Form(None),
     learner_profile: str = Form("NORTH_STANDARD"),
+    max_duration_seconds: float = Form(1.5),
 ):
     payload = await _read_bounded_audio_upload(request, file)
     profile = (learner_profile or "NORTH_STANDARD").strip().upper()
     if profile not in LEARNER_PROFILES:
         raise HTTPException(400, "INVALID_REQUEST")
+
+    try:
+        raw_max_dur = float(max_duration_seconds)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "INVALID_REQUEST")
+    if not math.isfinite(raw_max_dur):
+        raise HTTPException(400, "INVALID_REQUEST")
+    max_dur = max(0.4, min(15.0, raw_max_dur))
 
     try:
         cand_list = _parse_quick_candidates(candidates)
@@ -722,7 +756,14 @@ async def pronunciation_quick(
     if use_whisper_fallback and engine is not None:
         try:
             eval_target = norm_target or (cand_list[0] if cand_list else "")
-            fb = await asyncio.to_thread(_whisper_fallback_score, engine, payload, eval_target, profile, 1.55)
+            fb = await asyncio.to_thread(
+                _whisper_fallback_score,
+                engine,
+                payload,
+                eval_target,
+                profile,
+                max_dur + 0.05,
+            )
             first_syl = fb["syllables"][0] if fb["syllables"] else None
             return {
                 "schemaVersion": 2,
@@ -733,6 +774,7 @@ async def pronunciation_quick(
                 "syllableScore": first_syl,
                 "syllables": fb["syllables"],
                 "coachingHint": fb["coachingHint"],
+                "audioQuality": fb["audioQuality"],
                 "latencyMs": fb["latencyMs"],
                 "modelId": fb["modelId"],
                 "calibrated": False,
@@ -761,10 +803,11 @@ async def pronunciation_quick(
             norm_target,
             cand_list,
             profile,
-            1.5,
+            max_dur,
         )
         res["schemaVersion"] = 2
         res["syllableScore"] = res["syllables"][0] if res.get("syllables") else None
+        _attach_audio_quality_if_missing(res, payload)
         return res
     except InvalidAudioError as err:
         err_code = "AUDIO_TOO_LONG" if getattr(err, "code", "") == "TOO_LONG" else "INVALID_AUDIO"

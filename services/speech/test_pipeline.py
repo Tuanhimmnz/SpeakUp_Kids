@@ -2231,6 +2231,7 @@ class ContrastScoringTests(unittest.TestCase):
         client = TestClient(service.app)
 
         observed_inflight_during_score = []
+        observed_quick_max_durs = []
 
         class StubPronScorer:
             model_id = "wav2vec2-vi-north-pron-v2"
@@ -2256,6 +2257,7 @@ class ContrastScoringTests(unittest.TestCase):
 
             def score_quick_payload(self, payload, norm_target, cand_list, profile, max_dur):
                 observed_inflight_during_score.append(int(getattr(service.app.state, "in_flight_pronunciations", 0)))
+                observed_quick_max_durs.append(max_dur)
                 if self.should_fail:
                     raise RuntimeError("simulated-onnx-error")
                 eval_target = norm_target or (cand_list[0] if cand_list else "nón")
@@ -2294,6 +2296,28 @@ class ContrastScoringTests(unittest.TestCase):
             )
             self.assertEqual(ok_quick.status_code, 200)
             self.assertEqual(observed_inflight_during_score[-1], 1)
+            self.assertAlmostEqual(observed_quick_max_durs[-1], 1.5, places=3)
+            self.assertIn("audioQuality", ok_quick.json())
+            self.assertIn("audioQuality", ok_score.json())
+            self.assertEqual(service.app.state.in_flight_pronunciations, 0)
+
+            # Verify max_duration_seconds clamping [0.4, 15.0] and 400 INVALID_REQUEST on NaN
+            for raw_val, expected_clamped in (("4.5", 4.5), ("25.0", 15.0), ("0.1", 0.4)):
+                flex_q = client.post(
+                    "/pronunciation/quick",
+                    files={"file": ("clip.wav", wav_bytes(tone(0.6)), "audio/wav")},
+                    data={"target_text": "nón lá", "max_duration_seconds": raw_val},
+                )
+                self.assertEqual(flex_q.status_code, 200)
+                self.assertAlmostEqual(observed_quick_max_durs[-1], expected_clamped, places=3)
+
+            bad_nan_q = client.post(
+                "/pronunciation/quick",
+                files={"file": ("clip.wav", wav_bytes(tone(0.6)), "audio/wav")},
+                data={"target_text": "nón lá", "max_duration_seconds": "nan"},
+            )
+            self.assertEqual(bad_nan_q.status_code, 400)
+            self.assertEqual(bad_nan_q.json()["code"], "INVALID_REQUEST")
             self.assertEqual(service.app.state.in_flight_pronunciations, 0)
 
             # Reset in finally even when downstream scorer raises an exception (500 MODEL_ERROR)

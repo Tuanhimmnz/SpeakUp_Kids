@@ -19,13 +19,17 @@ if str(SPEECH_DIR) not in sys.path:
     sys.path.insert(0, str(SPEECH_DIR))
 
 from audio import InvalidAudioError, decode_audio
-from pron.f0_contour import extract_syllable_f0_features, track_utterance_f0, wav2vec2_num_frames
-from pron.g2p_north import PHONEME_TO_ID, PHONEME_VOCAB, g2p_phrase
+from pron.f0_contour import extract_syllable_f0_features, extract_syllable_tone_cues, track_utterance_f0, wav2vec2_num_frames
+from pron.g2p_north import PHONEME_TO_ID, PHONEME_VOCAB, g2p_phrase, g2p_syllable
 from pron.scorer import (
     PronunciationScorer,
     PronunciationThresholds,
     SyllableScore,
     UnitScore,
+    _apply_northern_tone_cues_fusion,
+    _compute_coda_dsp_cues,
+    _count_detected_vowel_clusters,
+    _estimate_vocal_tract_f_scale,
     compute_rime_span,
     ctc_forward_log_likelihood,
     ctc_viterbi_forced_align,
@@ -275,7 +279,8 @@ class PronunciationScorerUnitTests(unittest.TestCase):
             self.assertEqual(b_quick["matchedIndex"], 1)
             self.assertEqual(b_quick["syllableScore"]["verdict"], "CORRECT")
 
-            # 4. /pronunciation/quick rejects > 1.5s audio with 422 AUDIO_TOO_LONG
+            # 4. /pronunciation/quick rejects > 1.5s audio with 422 AUDIO_TOO_LONG by default,
+            #    accepts it when max_duration_seconds=4.5, clamps [0.4, 15.0], and rejects NaN/Inf with 400
             r_long = client.post(
                 "/pronunciation/quick",
                 data={"target_text": "xôi"},
@@ -283,6 +288,39 @@ class PronunciationScorerUnitTests(unittest.TestCase):
             )
             self.assertEqual(r_long.status_code, 422)
             self.assertEqual(r_long.json()["code"], "AUDIO_TOO_LONG")
+
+            r_flex_ok = client.post(
+                "/pronunciation/quick",
+                data={"target_text": "xôi", "max_duration_seconds": "4.5"},
+                files={"file": ("long.wav", long_payload, "audio/wav")},
+            )
+            self.assertEqual(r_flex_ok.status_code, 200)
+            b_flex = r_flex_ok.json()
+            self.assertEqual(b_flex["verdict"], "CORRECT")
+            self.assertIn("audioQuality", b_flex)
+            self.assertAlmostEqual(b_flex["audioQuality"]["durationSeconds"], 2.1, delta=0.05)
+            self.assertGreater(b_flex["audioQuality"]["rms"], 0.05)
+            self.assertIn("clippingRatio", b_flex["audioQuality"])
+            self.assertIn("audioQuality", b_conf)
+
+            # Clamped lower bound 0.4s rejects 0.85s clip
+            r_clamp_low = client.post(
+                "/pronunciation/quick",
+                data={"target_text": "xôi", "max_duration_seconds": "0.1"},
+                files={"file": ("clip.wav", wav_payload, "audio/wav")},
+            )
+            self.assertEqual(r_clamp_low.status_code, 422)
+            self.assertEqual(r_clamp_low.json()["code"], "AUDIO_TOO_LONG")
+
+            # Non-finite NaN / Inf max_duration_seconds -> 400 INVALID_REQUEST
+            for bad_dur in ("nan", "inf", "-inf"):
+                r_nan = client.post(
+                    "/pronunciation/quick",
+                    data={"target_text": "xôi", "max_duration_seconds": bad_dur},
+                    files={"file": ("clip.wav", wav_payload, "audio/wav")},
+                )
+                self.assertEqual(r_nan.status_code, 400)
+                self.assertEqual(r_nan.json()["code"], "INVALID_REQUEST")
 
             # 5. Invalid learner_profile -> 400 INVALID_REQUEST
             r_bad = client.post(
@@ -527,6 +565,113 @@ class PronunciationScorerUnitTests(unittest.TestCase):
         quick_res = sc.score_quick_payload(wav_payload, candidates=["nón", "lá", "cá"])
         self.assertIn(quick_res["verdict"], ("CORRECT", "CONFUSED", "UNCLEAR"))
         self.assertLess(quick_res["latencyMs"], 300.0)
+
+    def test_nga_mid_rime_glottal_bridge_and_creaky_single_syllable_carrier_guard(self):
+        # Construct Northern ngã [32ʔ4] (0.64s): falling [225 -> 178 Hz], 2-frame (40 ms) [ʔ] closure,
+        # then strong post-glottal [4] rising tail [205 -> 262 Hz]
+        n = int(0.64 * RATE)
+        t = np.arange(n, dtype=np.float64) / RATE
+        f0_curve = np.where(t < 0.30, 225.0 - 155.0 * (t / 0.30), 195.0 + 210.0 * ((t - 0.30) / 0.34))
+        phase = 2.0 * np.pi * np.cumsum(f0_curve) / RATE
+        sig = (0.24 * np.sin(phase) + 0.12 * np.sin(2.0 * phase) + 0.06 * np.sin(3.0 * phase)).astype(np.float32)
+        # Carve a 2-frame (~42 ms) mid-syllable glottal stop [ʔ] around 0.28..0.322s
+        sig[int(0.280 * RATE) : int(0.322 * RATE)] *= 0.01
+
+        f0_track = track_utterance_f0(sig)
+        T = int(f0_track.f0_hz.size)
+        V = len(PHONEME_VOCAB)
+        logits = np.full((T, V), -9.0, dtype=np.float32)
+        logits[:, 0] = 0.0
+        logits[2:4, PHONEME_TO_ID["m"]] = 5.0
+        # Two creaky vowel spikes across the 2-frame glottal gap (frames 9 and 13, inter_gap = 3 < 4, no consonant)
+        logits[9:10, PHONEME_TO_ID["a"]] = 4.5
+        logits[13:14, PHONEME_TO_ID["a"]] = 4.5
+        max_l = np.max(logits, axis=-1, keepdims=True)
+        ctc_lp = (logits - max_l) - np.log(np.sum(np.exp(logits - max_l), axis=-1, keepdims=True))
+
+        # 1. Creaky single syllable must NOT trigger multi-word carrier_mode (vowel clusters == 1)
+        self.assertEqual(_count_detected_vowel_clusters(ctc_lp), 1)
+        # Whereas an intervening consonant peak ("l" at frame 11) splits into 2 syllable clusters
+        logits_2syl = logits.copy()
+        logits_2syl[11, PHONEME_TO_ID["l"]] = 4.5
+        max_l2 = np.max(logits_2syl, axis=-1, keepdims=True)
+        ctc_lp_2syl = (logits_2syl - max_l2) - np.log(np.sum(np.exp(logits_2syl - max_l2), axis=-1, keepdims=True))
+        self.assertEqual(_count_detected_vowel_clusters(ctc_lp_2syl), 2)
+
+        # 2. Force early e_frame right before the glottal stop (frame 13) and verify compute_rime_span
+        #    bridges across the 2-frame unvoiced [ʔ] gap to recover the [4] rising tail up to ~frame 21+
+        syl_ma = g2p_syllable("mã")
+        _, per_toks = ctc_viterbi_forced_align(ctc_lp, [syl_ma])
+        early_e = int(0.285 * RATE) // 320
+        r_start, r_end = compute_rime_span(
+            syl_ma,
+            2,
+            early_e,
+            per_toks[0],
+            ctc_log_probs=ctc_lp,
+            f0_track=f0_track,
+        )
+        self.assertGreater(r_end, early_e + 4)
+        cues = extract_syllable_tone_cues(f0_track, r_start, r_end)
+        self.assertGreater(cues.late_rise_st, 3.0)
+
+    def test_low_tone_child_vtln_f_scale_guard_prevents_downward_band_compression(self):
+        # Dipping hỏi contour where >55% of frames sit in the 182 Hz pitch trough (median < 190 Hz),
+        # while onset/offset frames reach 236 Hz (p85 >= 225 Hz) and child F3/F4 resonates at 3500 Hz.
+        n = int(0.70 * RATE)
+        t = np.arange(n, dtype=np.float64) / RATE
+        f0_dip = np.where((t >= 0.14) & (t <= 0.52), 182.0, 236.0)
+        phase = 2.0 * np.pi * np.cumsum(f0_dip) / RATE
+        child_low_tone = (
+            0.22 * np.sin(phase)
+            + 0.11 * np.sin(2.0 * phase)
+            + 0.08 * np.sin(2.0 * np.pi * 3550.0 * t)
+        ).astype(np.float32)
+        f0_child = track_utterance_f0(child_low_tone)
+        self.assertLess(f0_child.ref_f0_hz, 195.0)
+        f_scale_child = _estimate_vocal_tract_f_scale(f0_child, child_low_tone)
+        self.assertGreaterEqual(f_scale_child, 1.00)
+
+        # Adult male low voice (115..135 Hz) still scales down (< 0.92)
+        male_wav = make_harmonic_speech_like(0.70, f0_start=135.0, f0_end=115.0)
+        f0_male = track_utterance_f0(male_wav)
+        self.assertLess(_estimate_vocal_tract_f_scale(f0_male, male_wav), 0.92)
+
+    def test_back_vowel_coda_locus_direction_and_palatal_steady_state_s0_anchor(self):
+        # Build two /u/ rimes (0.60s, r_start=2, coda_start=18, r_end=24):
+        #   - alveolar "bùn": steady F2=880 Hz shifting UP to 1220 Hz at closure [frames 17..22]
+        #   - velar    "bùng": steady F2=880 Hz dropping DOWN to 660 Hz at closure [frames 17..22]
+        n = int(0.60 * RATE)
+        t = np.arange(n, dtype=np.float64) / RATE
+        base_voice = 0.16 * np.sin(2.0 * np.pi * 210.0 * t) + 0.08 * np.sin(2.0 * np.pi * 420.0 * t)
+        in_closure = t >= (16.5 * 320 / RATE)
+
+        f2_alv = np.where(in_closure, 1220.0, 880.0)
+        f2_vel = np.where(in_closure, 660.0, 880.0)
+        wav_bun = (base_voice + 0.14 * np.sin(2.0 * np.pi * np.cumsum(f2_alv) / RATE)).astype(np.float32)
+        wav_bung = (base_voice + 0.14 * np.sin(2.0 * np.pi * np.cumsum(f2_vel) / RATE)).astype(np.float32)
+
+        syl_bun = g2p_syllable("bùn")
+        f0_bun = track_utterance_f0(wav_bun)
+        f0_bung = track_utterance_f0(wav_bung)
+        cues_bun = _compute_coda_dsp_cues(wav_bun, 1.0, syl_bun, 2, 24, 18, f0_bun, 24)
+        cues_bung = _compute_coda_dsp_cues(wav_bung, 1.0, syl_bun, 2, 24, 18, f0_bung, 24)
+
+        self.assertEqual(cues_bun["active"], 1.0)
+        self.assertGreater(cues_bun["mur_back_alv_db"], cues_bung["mur_back_alv_db"] + 6.0)
+        self.assertGreater(cues_bun["f2_pre"], cues_bung["f2_pre"] + 150.0)
+
+        # Palatal nh- onset burst (2850 Hz in initial 20% of rime [frames 2..5]) must NOT contaminate
+        # steady-state s0 [0.25 .. 0.55] where vowel /a/ holds F2=1650 Hz -> delta_cent near 0!
+        in_palatal_onset = t < (5.0 * 320 / RATE)
+        f2_nha = np.where(in_palatal_onset, 2850.0, 1650.0)
+        wav_nhan = (
+            base_voice
+            + 0.10 * np.sin(2.0 * np.pi * 920.0 * t)
+            + 0.12 * np.sin(2.0 * np.pi * np.cumsum(f2_nha) / RATE)
+        ).astype(np.float32)
+        cues_nhan = _compute_coda_dsp_cues(wav_nhan, 1.0, g2p_syllable("nhạn"), 2, 26, 20, track_utterance_f0(wav_nhan), 26)
+        self.assertLess(abs(cues_nhan["delta_cent"]), 120.0)
 
 
 if __name__ == "__main__":

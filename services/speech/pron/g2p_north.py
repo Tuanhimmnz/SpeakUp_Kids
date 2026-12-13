@@ -708,11 +708,12 @@ def get_confusion_competitors(
 
     Covers:
       1. Northern initial confusions: ``l ↔ n``, ``s ↔ x``, ``tr ↔ ch``, ``r ↔ d/gi``
-         (plus aspiration/voicing confusions ``th ↔ t``, ``đ ↔ t``, ``ph ↔ b`` for ``ETHNIC_MINORITY``).
+         (plus Northern mountainous L1 transfer confusions ``b -> p``, ``nh -> n``, ``th -> t``,
+         ``đ -> t``, ``ph -> b``, ``kh -> k``, ``v -> b`` for ``ETHNIC_MINORITY``).
       2. Final consonant confusions & deletions: ``-n ↔ -ng``, ``-t ↔ -c``, ``-m ↔ -p``
          and coda deletion ``-p/-t/-c/-m/-n/-ng/-nh/-ch -> ""`` (prioritized for ``ETHNIC_MINORITY``).
-      3. Tone confusions: ``hỏi(4) ↔ ngã(5) ↔ nặng(6)``, ``sắc(3) ↔ huyền(2)``, plus flat
-         ``ngang(1)`` prioritized for ``ETHNIC_MINORITY``.
+      3. Tone confusions: ``hỏi(4) ↔ ngã(5) ↔ nặng(6)``, ``sắc(3) ↔ huyền(2)``, checked-stop
+         ``sắc(3) ↔ nặng(6)`` on ``-p/-t/-c/-ch``, plus flat ``ngang(1)`` for ``ETHNIC_MINORITY``.
     """
     profile = learner_profile.strip().upper() if learner_profile else "NORTH_STANDARD"
     if profile not in LEARNER_PROFILES:
@@ -822,6 +823,8 @@ def get_confusion_competitors(
 
     if is_ethnic:
         _ethnic_ini_map: dict[str, tuple[str, str, str]] = {
+            "b": ("p", "p", "Âm 'b': mím nhẹ hai môi rồi rung dây thanh tạo tiếng vang hữu thanh, đừng đọc vô thanh cứng thành 'p' nhé!"),
+            "nh": ("n", "n", "Âm 'nh': nâng mặt lưỡi chạm sát vòm cứng để tiếng ngân mềm, đừng đưa đầu lưỡi ra lợi trên thành 'n' nhé!"),
             "th": ("t", "t", "Âm 'th': bật hơi mạnh ra ngoài đầu lưỡi rõ hơn âm 't' nhé!"),
             "d_": ("t", "t", "Âm 'đ': rung dây thanh tạo tiếng vang hữu thanh, đừng đọc vô thanh thành 't' nhé!"),
             "f": ("b", "b", "Âm 'ph': răng trên chạm nhẹ môi dưới rồi thổi hơi êm ra ngoài nhé!"),
@@ -913,11 +916,11 @@ def get_confusion_competitors(
                 expected=TONE_NAMES[tone],
                 competitor=TONE_NAMES[other_tone],
                 syllable=build_modified_syllable(syllable, tone=other_tone),
-                prior_weight=0.85,
+                prior_weight=0.96 if is_ethnic else 0.85,
                 hint=(
-                    "Thanh sắc: nâng cao giọng dứt khoát ở cuối tiếng nhé!"
+                    "Thanh sắc ở vần khép: nâng cao giọng sáng và dứt gọn âm cuối, đừng hạ trầm thành thanh nặng nhé!"
                     if tone == 3
-                    else "Thanh nặng: hạ thấp giọng trầm và gọn ở cuối tiếng nhé!"
+                    else "Thanh nặng ở vần khép: hạ thấp giọng trầm và dứt gọn âm cuối, đừng vút cao thành thanh sắc nhé!"
                 ),
             )
         )

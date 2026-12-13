@@ -28,7 +28,7 @@ from typing import Any, Callable, Literal, Mapping, Sequence
 
 import numpy as np
 
-from audio import MAX_DECODED_SAMPLES, SAMPLE_RATE, InvalidAudioError, decode_audio
+from audio import CLIPPING_LEVEL, MAX_DECODED_SAMPLES, SAMPLE_RATE, InvalidAudioError, decode_audio
 from .f0_contour import (
     WAV2VEC2_HOP_SAMPLES,
     SyllableToneCues,
@@ -67,8 +67,11 @@ _MEDIAL_IDS: np.ndarray = np.array([23], dtype=np.int32)
 _NUCLEUS_IDS: np.ndarray = np.array([idx for idx in range(24, 38)], dtype=np.int32)
 _CODA_IDS: np.ndarray = np.array([idx for idx in range(38, 48)], dtype=np.int32)
 _CONSONANT_CODA_IDS: np.ndarray = np.array([idx for idx in range(38, 46)], dtype=np.int32)
+_INTER_CLUSTER_CONS_IDS: np.ndarray = np.concatenate([_ONSET_IDS, _CONSONANT_CODA_IDS])
 
 _FRONT_VOWELS: frozenset[str] = frozenset({"i", "e", "ê", "iê"})
+_BACK_ROUNDED_VOWELS: frozenset[str] = frozenset({"u", "ô", "o", "uô"})
+_LOW_A_VOWELS: frozenset[str] = frozenset({"a", "ă"})
 _VELAR_PINCH_VOWELS: frozenset[str] = frozenset({"i", "e", "ê", "iê", "a", "ă", "â", "ơ", "ươ"})
 _NASAL_CODAS: frozenset[str] = frozenset({"m", "n", "ng", "nh"})
 _VELAR_CODAS: frozenset[str] = frozenset({"ng", "c", "nh", "ch"})
@@ -415,19 +418,37 @@ class AlignedTokenSpan:
 
 
 def _count_detected_vowel_clusters(ctc_log_probs: np.ndarray) -> int:
-    """Count distinct spoken syllable nuclei in ``ctc_log_probs`` to detect extra carrier words."""
+    """Count distinct spoken syllable nuclei in ``ctc_log_probs`` to detect extra carrier words.
+
+    Merges a brief ``1–3`` frame non-vowel dip when the same/neighboring vowel nucleus resumes
+    without an intervening consonant peak (protecting single creaky ``ngã`` syllables from
+    spurious ``carrier_mode = True``), while still splitting multi-word zero-onset hiatuses
+    (e.g. ``"bé ăn"``) across distinct vowel groups.
+    """
     if ctc_log_probs.shape[0] == 0:
         return 0
-    nuc_max = np.max(ctc_log_probs[:, _NUCLEUS_IDS], axis=1)
+    nuc_slice = ctc_log_probs[:, _NUCLEUS_IDS]
+    nuc_arg = np.argmax(nuc_slice, axis=1)
+    nuc_max = nuc_slice[np.arange(ctc_log_probs.shape[0]), nuc_arg]
     active = nuc_max > -2.2
     if not np.any(active):
         return 0
     idx = np.flatnonzero(active)
-    # Merge vowel frames separated by <= 2 frames (single-syllable diphthong jitter)
     clusters = 1
     for i in range(1, int(idx.size)):
-        if int(idx[i] - idx[i - 1]) > 2:
+        prev_f = int(idx[i - 1])
+        curr_f = int(idx[i])
+        inter_gap = curr_f - prev_f - 1
+        if inter_gap <= 0:
+            continue
+        has_cons_peak = float(np.max(ctc_log_probs[prev_f + 1 : curr_f, _INTER_CLUSTER_CONS_IDS])) > -1.85
+        if inter_gap >= 4 or has_cons_peak:
             clusters += 1
+        elif inter_gap >= 2:
+            prev_nid = int(_NUCLEUS_IDS[int(nuc_arg[prev_f])])
+            curr_nid = int(_NUCLEUS_IDS[int(nuc_arg[curr_f])])
+            if curr_nid not in _broad_class_for_id(prev_nid, tight=True):
+                clusters += 1
     return clusters
 
 
@@ -585,6 +606,7 @@ def compute_rime_span(
     ctc_log_probs: np.ndarray | None = None,
     f0_track: UtteranceF0Track | None = None,
     next_syl_start_frame: int | None = None,
+    next_syl_zero_onset: bool = False,
 ) -> tuple[int, int]:
     """Recover full voiced rime span ``[r_start, r_end)`` across CTC ``<pad>``-held vowel frames.
 
@@ -593,7 +615,8 @@ def compute_rime_span(
          80%+ of the voiced vowel held in ``<pad>`` frames and collapsed ``curvature = 0.0``), advancing
          at most 1–2 frames if still unvoiced and the onset posterior dominates the vowel posterior.
       2. ``r_end`` extends across contiguous voiced ``<pad>`` vowel-tail frames up to ``next_syl_start_frame``
-         so late tonal trajectories (``ngã``/``hỏi`` late rise vs ``nặng`` glottal cutoff) are preserved.
+         so late tonal trajectories (``ngã``/``hỏi`` late rise vs ``nặng`` glottal cutoff) are preserved,
+         and bridges a brief ``1–3`` frame mid-rime glottal closure ``[ʔ]`` on open/glide rimes.
     """
     if syl.initial != "∅" and len(toks) >= 2:
         r_start = min(e_frame - 1, max(s_frame, int(toks[0].end_frame)))
@@ -619,17 +642,84 @@ def compute_rime_span(
     if ctc_log_probs is not None and f0_track is not None and toks:
         T_lp = min(int(ctc_log_probs.shape[0]), int(f0_track.voiced.size))
         ceiling = T_lp if next_syl_start_frame is None else min(T_lp, int(next_syl_start_frame))
-        ceiling = min(ceiling, r_end + 8)
+        if next_syl_zero_onset:
+            ceiling = min(ceiling, e_frame + 1)
+        else:
+            ceiling = min(ceiling, r_end + 8)
         last_tid = int(toks[-1].token_id)
         base_rms_slice = f0_track.rms[r_start:r_end]
         pk_rms = float(np.max(base_rms_slice)) if base_rms_slice.size > 0 else 0.0
-        while r_end < ceiling and bool(f0_track.voiced[r_end]) and float(f0_track.rms[r_end]) >= 0.16 * pk_rms:
-            top_tok = int(np.argmax(ctc_log_probs[r_end]))
-            if top_tok not in (0, last_tid):
+        allow_glottal_bridge = (syl.coda not in CONSONANT_CODAS) and (not next_syl_zero_onset)
+        while r_end < ceiling:
+            if bool(f0_track.voiced[r_end]) and float(f0_track.rms[r_end]) >= 0.16 * pk_rms:
+                top_tok = int(np.argmax(ctc_log_probs[r_end]))
+                if top_tok not in (0, last_tid):
+                    break
+                r_end += 1
+                continue
+
+            # Bridge brief 1..3 frame (20..60 ms) mid-syllable glottal closure [ʔ] (Northern ngã [32ʔ4])
+            # strictly on open/semivowel rimes when halted mid-syllable (never past consonant codas).
+            bridged = False
+            if allow_glottal_bridge and (r_end - r_start) <= 12:
+                max_gap = min(3, ceiling - r_end - 1)
+                for gap in range(1, max_gap + 1):
+                    probe = r_end + gap
+                    if not all(int(np.argmax(ctc_log_probs[g])) in (0, last_tid) for g in range(r_end, probe)):
+                        break
+                    if (
+                        bool(f0_track.voiced[probe])
+                        and float(f0_track.rms[probe]) >= 0.15 * pk_rms
+                        and int(np.argmax(ctc_log_probs[probe])) in (0, last_tid)
+                    ):
+                        r_end = probe + 1
+                        bridged = True
+                        break
+            if not bridged:
                 break
-            r_end += 1
 
     return r_start, max(r_start + 1, r_end)
+
+
+def _estimate_vocal_tract_f_scale(
+    f0_track: UtteranceF0Track,
+    trimmed: np.ndarray | None = None,
+) -> float:
+    """Estimate vocal-tract frequency scale ``f_scale`` without low-tone pitch-trough compression.
+
+    On dipping/low Northern tones (``hỏi``, ``huyền``, ``nặng``), raw median ``ref_f0_hz`` sits inside
+    the pitch trough (~184–195 Hz even on upward-warped child speech), which previously compressed
+    DSP bands down to ``0.85`` (-15%). Using the 85th-percentile voiced F0 (clamped against extreme
+    single-syllable ``sắc`` excursion) plus an upper-formant child vocal-tract guard prevents
+    downward band compression on low-tone child speech while keeping adult male scaling intact.
+    """
+    vf = f0_track.f0_hz[f0_track.voiced & (f0_track.f0_hz > 0.0)]
+    if vf.size >= 2:
+        p85_f0 = float(np.percentile(vf, 85))
+    elif vf.size == 1:
+        p85_f0 = float(vf[0])
+    else:
+        p85_f0 = float(f0_track.ref_f0_hz)
+
+    eff_f0 = min(p85_f0, float(f0_track.ref_f0_hz) * 1.15)
+    f_scale = float(np.clip(eff_f0 / 225.0, 0.88, 1.22))
+
+    # Child vocal-tract upper-formant guard: when F3/F4 energy in [3000..4400 Hz] is strong
+    # and voiced pitch is above baritone range, never compress formant/fricative bands below 1.0.
+    if f_scale < 1.00 and p85_f0 >= 200.0 and trimmed is not None and trimmed.size >= 512:
+        mid_s = int(0.25 * trimmed.size)
+        mid_seg = trimmed[mid_s : min(trimmed.size, mid_s + 512)]
+        if mid_seg.size >= 256:
+            x = mid_seg.astype(np.float64)
+            x[1:] = x[1:] - 0.95 * x[:-1]
+            sp = np.abs(np.fft.rfft(x * np.hamming(x.size), n=512)) ** 2
+            e_hi_fmt = float(np.sum(sp[(_FREQS_512 >= 3000.0) & (_FREQS_512 <= 4400.0)]))
+            e_mid_fmt = float(np.sum(sp[(_FREQS_512 >= 1200.0) & (_FREQS_512 < 3000.0)])) + 1e-12
+            if (e_hi_fmt / e_mid_fmt) >= 0.22:
+                f_scale = max(f_scale, 1.00)
+    if p85_f0 >= 218.0 and float(f0_track.ref_f0_hz) >= 175.0:
+        f_scale = max(f_scale, 1.00)
+    return f_scale
 
 
 def _compute_sibilant_sber_llr(
@@ -668,7 +758,7 @@ def _compute_sibilant_sber_llr(
     spec2 = np.abs(np.fft.rfft(wins * _HANN_256, n=256, axis=1)) ** 2
     tot_e = float(np.mean(np.sum(spec2[:, 1:], axis=1))) + 1e-12
 
-    f_scale = float(np.clip(f0_track.ref_f0_hz / 220.0, 0.85, 1.28))
+    f_scale = _estimate_vocal_tract_f_scale(f0_track, trimmed)
     low_mask = (_FREQS_256 >= 1700.0 * f_scale) & (_FREQS_256 <= 3900.0 * f_scale)
     hi_mask = (_FREQS_256 >= 4300.0 * f_scale) & (_FREQS_256 <= min(7880.0, 7800.0 * f_scale))
 
@@ -714,7 +804,7 @@ def _compute_affricate_trch_llr(
     spec2 = np.abs(np.fft.rfft(wins * _HANN_256, n=256, axis=1)) ** 2
     tot_e = float(np.mean(np.sum(spec2[:, 1:], axis=1))) + 1e-12
 
-    f_scale = float(np.clip(f0_track.ref_f0_hz / 220.0, 0.85, 1.28))
+    f_scale = _estimate_vocal_tract_f_scale(f0_track, trimmed)
     low_mask = (_FREQS_256 >= 1600.0 * f_scale) & (_FREQS_256 <= 3300.0 * f_scale)
     hi_mask = (_FREQS_256 >= 3500.0 * f_scale) & (_FREQS_256 <= min(7800.0, 7200.0 * f_scale))
     e_low = float(np.mean(np.sum(spec2[:, low_mask], axis=1))) + 1e-12
@@ -728,29 +818,53 @@ def _compute_affricate_trch_llr(
     return (-ch_minus_tr if expected_ini == "tr" else ch_minus_tr), True
 
 
-def _spectral_centroid_and_lpc8_f2(seg: np.ndarray, f_scale: float, sr: int = SAMPLE_RATE) -> tuple[float, float, float]:
-    """Compute pre-emphasized ``[1000–2700 Hz]`` centroid, 8-order LPC ``F2``, and upper-band energy ratio."""
+def _spectral_centroid_and_lpc12_formants(
+    seg: np.ndarray,
+    f_scale: float,
+    *,
+    is_back_vowel: bool = False,
+    is_low_a: bool = False,
+    sr: int = SAMPLE_RATE,
+) -> tuple[float, float, float, float, float, float, float]:
+    """Compute pre-emphasized 512-FFT centroids, 8-order LPC ``(F2, F3)``, locus band ratios, and upper-band presence."""
+    default_f2 = (960.0 if is_back_vowel else 1600.0) * f_scale
+    default_f3 = 2700.0 * f_scale
     if seg.size < 140:
-        return 1600.0 * f_scale, 1600.0 * f_scale, 0.0
+        return default_f2, default_f2, default_f2, default_f3, 0.0, 0.0, 0.0
 
     x = np.empty(seg.size, dtype=np.float64)
     x[0] = float(seg[0])
     x[1:] = seg[1:].astype(np.float64) - 0.95 * seg[:-1].astype(np.float64)
     w = x * np.hamming(x.size)
     if float(np.dot(w, w)) < 1e-10:
-        return 1600.0 * f_scale, 1600.0 * f_scale, 0.0
+        return default_f2, default_f2, default_f2, default_f3, 0.0, 0.0, 0.0
 
+    # Use 512-sample pre-closure spectrum so post-closure stop silence / burst tails never invert delta_cent
     sp = np.abs(np.fft.rfft(w, n=512)) ** 2
     tot_sp = float(np.sum(sp[1:])) + 1e-12
-    band = (_FREQS_512 >= 1000.0 * f_scale) & (_FREQS_512 <= min(3500.0, 2700.0 * f_scale))
     upper_ratio = float(np.sum(sp[_FREQS_512 >= 750.0])) / tot_sp
-    sc_hz = float(np.sum(_FREQS_512[band] * sp[band]) / (float(np.sum(sp[band])) + 1e-12))
 
-    # 8-order Levinson-Durbin LPC root F2 estimation
+    mid_band = (_FREQS_512 >= 1000.0 * f_scale) & (_FREQS_512 <= min(3500.0, 2700.0 * f_scale))
+    back_band = (_FREQS_512 >= 620.0 * f_scale) & (_FREQS_512 <= min(2300.0, 1750.0 * f_scale))
+    sc_mid = float(np.sum(_FREQS_512[mid_band] * sp[mid_band]) / (float(np.sum(sp[mid_band])) + 1e-12))
+    sc_back = float(np.sum(_FREQS_512[back_band] * sp[back_band]) / (float(np.sum(sp[back_band])) + 1e-12))
+
+    # Sub-band locus ratios:
+    #   b0 [480..930 Hz] (back-vowel velar F2 / pharyngeal murmur)
+    #   b1 [930..1450 Hz] (back-vowel alveolar F2 locus)
+    #   b2 [1450..2080 Hz] (canonical ~1750 Hz alveolar stop/nasal locus)
+    e_b0 = float(np.sum(sp[(_FREQS_512 >= 480.0 * f_scale) & (_FREQS_512 < 930.0 * f_scale)])) + 1e-12
+    e_b1 = float(np.sum(sp[(_FREQS_512 >= 930.0 * f_scale) & (_FREQS_512 < 1450.0 * f_scale)])) + 1e-12
+    e_b2 = float(np.sum(sp[(_FREQS_512 >= 1450.0 * f_scale) & (_FREQS_512 <= min(3400.0, 2080.0 * f_scale))])) + 1e-12
+    back_alv_db = 10.0 * math.log10(e_b1 / e_b0)
+    alv_locus_db = 10.0 * math.log10(e_b2 / e_b0)
+
+    # 8-order Levinson-Durbin LPC root F2 + F3 estimation across full window w
     order = 8
     r = np.array([float(np.dot(w[: w.size - k], w[k:])) for k in range(order + 1)], dtype=np.float64)
     if r[0] <= 1e-10:
-        return sc_hz, sc_hz, upper_ratio
+        sc_ref = sc_back if is_back_vowel else sc_mid
+        return sc_mid, sc_back, sc_ref, default_f3, back_alv_db, alv_locus_db, upper_ratio
     a = np.zeros(order + 1, dtype=np.float64)
     a[0] = 1.0
     err = r[0]
@@ -766,20 +880,28 @@ def _spectral_centroid_and_lpc8_f2(seg: np.ndarray, f_scale: float, sr: int = SA
     roots = np.roots(a)
     roots = roots[np.imag(roots) >= 0.01]
     if roots.size == 0:
-        return sc_hz, sc_hz, upper_ratio
+        sc_ref = sc_back if is_back_vowel else sc_mid
+        return sc_mid, sc_back, sc_ref, default_f3, back_alv_db, alv_locus_db, upper_ratio
     angs = np.arctan2(np.imag(roots), np.real(roots)) * (float(sr) / (2.0 * np.pi))
     bws = -0.5 * (float(sr) / (2.0 * np.pi)) * np.log(np.maximum(np.abs(roots), 1e-6))
     formants = sorted(
         [float(f) for f, bw in zip(angs.tolist(), bws.tolist()) if (250.0 <= f <= 3500.0 and bw < 700.0)]
     )
-    f2_pool = [f for f in formants if 820.0 * f_scale <= f <= 2950.0 * f_scale]
-    if len(formants) >= 2 and formants[0] < 920.0 * f_scale:
+
+    f2_floor = (740.0 if is_back_vowel else 820.0) * f_scale
+    f2_max = (2100.0 if is_back_vowel else 2950.0) * f_scale
+    f2_pool = [f for f in formants if 820.0 * f_scale <= f <= f2_max]
+    if len(formants) >= 2 and formants[0] < 920.0 * f_scale and formants[1] <= f2_max:
         f2_hz = formants[1]
     elif f2_pool:
         f2_hz = f2_pool[0]
     else:
-        f2_hz = sc_hz
-    return sc_hz, f2_hz, upper_ratio
+        back_pool = [f for f in formants if f2_floor <= f <= f2_max] if is_back_vowel else []
+        f2_hz = back_pool[0] if back_pool else (sc_back if is_back_vowel else sc_mid)
+
+    higher_f3 = [f for f in formants if f >= max(1950.0 * f_scale, f2_hz + 160.0 * f_scale)]
+    f3_hz = higher_f3[0] if higher_f3 else max(f2_hz + 1000.0 * f_scale, default_f3)
+    return sc_mid, sc_back, f2_hz, f3_hz, back_alv_db, alv_locus_db, upper_ratio
 
 
 def _compute_coda_dsp_cues(
@@ -790,31 +912,67 @@ def _compute_coda_dsp_cues(
     r_end: int,
     coda_start_frame: int,
     f0_track: UtteranceF0Track,
+    coda_end_bound_frame: int | None = None,
 ) -> dict[str, float]:
-    """Compute lightweight DSP final-coda cues (stop RMS cliff, Nasal Murmur Ratio, pre-closure F2/centroid)."""
-    neutral = {"active": 0.0, "stop_cliff": 0.0, "nasal_murmur": 0.0, "delta_cent": 0.0, "f2_pre": 1600.0, "delta_f2": 0.0}
+    """Compute lightweight DSP final-coda cues with steady-state anchor, LPC-12 F2/F3 pinch, and closure locus."""
+    neutral = {
+        "active": 0.0,
+        "stop_cliff": 0.0,
+        "nasal_murmur": 0.0,
+        "delta_cent": 0.0,
+        "delta_back_cent": 0.0,
+        "f2_pre": 1600.0,
+        "delta_f2": 0.0,
+        "pinch_hz": 1100.0,
+        "mur_back_alv_db": 0.0,
+        "delta_back_alv_db": 0.0,
+        "mur_alv_locus_db": 0.0,
+    }
     if trimmed is None or trimmed.size < 400:
         return neutral
 
     hop_raw = float(WAV2VEC2_HOP_SAMPLES) * float(frame_time_scale)
-    f_scale = float(np.clip(f0_track.ref_f0_hz / 220.0, 0.86, 1.26))
+    f_scale = _estimate_vocal_tract_f_scale(f0_track, trimmed)
     T_f0 = int(f0_track.rms.size)
+    is_back = syl.nucleus in _BACK_ROUNDED_VOWELS
+    is_low_a = syl.nucleus in _LOW_A_VOWELS
 
-    # Check real speech upper-formant presence (guards synthetic 3-harmonic unit test waveforms)
+    # Anchor s0 in the steady-state middle [0.25 .. 0.55] when onset is palatal/retroflex (nh-, ch-, tr-)
+    # so high initial palatal F2 (~2800 Hz) never bleeds into s0, while preserving full pre-pinch
+    # vowel baseline on non-palatal syllables.
     v_end = max(r_start + 1, min(r_end, coda_start_frame))
-    mid_frame = (r_start + v_end) // 2
-    s0_start = max(0, int(round(r_start * hop_raw)))
-    s0_end = min(int(trimmed.size), max(s0_start + 256, int(round(mid_frame * hop_raw + 180.0 * frame_time_scale))))
+    v_span = float(v_end - r_start)
+    if syl.initial in ("nh", "ch", "tr"):
+        s0_start = max(0, int(round((r_start + 0.25 * v_span) * hop_raw)))
+        s0_end = min(int(trimmed.size), max(s0_start + 256, int(round((r_start + 0.55 * v_span) * hop_raw + 120.0 * frame_time_scale))))
+    else:
+        mid_frame = (r_start + v_end) // 2
+        s0_start = max(0, int(round(r_start * hop_raw)))
+        s0_end = min(int(trimmed.size), max(s0_start + 256, int(round(mid_frame * hop_raw + 180.0 * frame_time_scale))))
+
     s1_start = max(s0_start, int(round(max(r_start, coda_start_frame - 2) * hop_raw)))
     s1_end = min(int(trimmed.size), max(s1_start + 220, int(round(coda_start_frame * hop_raw + 200.0 * frame_time_scale))))
+    bound_f = max(r_end, coda_start_frame + 1) if coda_end_bound_frame is None else max(coda_start_frame + 1, coda_end_bound_frame)
+    mur_start = max(s1_start, int(round(max(float(r_start) + 1.0, float(coda_start_frame) - 0.2) * hop_raw)))
+    mur_end = min(int(trimmed.size), max(mur_start + 240, int(round(min(float(bound_f) + 0.6, float(coda_start_frame) + 2.6) * hop_raw))))
 
-    sc0, f2_0, up_ratio = _spectral_centroid_and_lpc8_f2(trimmed[s0_start:s0_end], f_scale)
+    sc0, scb0, f2_0, _f3_0, badb0, _aldb0, up_ratio = _spectral_centroid_and_lpc12_formants(
+        trimmed[s0_start:s0_end], f_scale, is_back_vowel=is_back, is_low_a=is_low_a
+    )
     if up_ratio < 0.002:
         return neutral
-    sc1, f2_1, _ = _spectral_centroid_and_lpc8_f2(trimmed[s1_start:s1_end], f_scale)
+    sc1, scb1, f2_1, f3_1, badb1, aldb1, _ = _spectral_centroid_and_lpc12_formants(
+        trimmed[s1_start:s1_end], f_scale, is_back_vowel=is_back, is_low_a=is_low_a
+    )
+    if mur_end - mur_start >= 140:
+        _scm, _scbm, _f2m, _f3m, mur_back_alv_db, mur_alv_locus_db, _ = _spectral_centroid_and_lpc12_formants(
+            trimmed[mur_start:mur_end], f_scale, is_back_vowel=is_back, is_low_a=is_low_a
+        )
+    else:
+        mur_back_alv_db, mur_alv_locus_db = badb1, aldb1
 
     # (a) Stop closure post-peak RMS decay cliff
-    rms_win = f0_track.rms[max(0, min(T_f0 - 1, r_start)) : min(T_f0, r_end + 3)]
+    rms_win = f0_track.rms[max(0, min(T_f0 - 1, r_start)) : min(T_f0, min(bound_f, r_end) + 3)]
     if rms_win.size >= 2:
         pk_i = int(np.argmax(rms_win))
         pk_v = float(rms_win[pk_i]) + 1e-7
@@ -827,7 +985,7 @@ def _compute_coda_dsp_cues(
 
     # (b) Nasal Murmur Energy Ratio (180–480 Hz vs 750–2500 Hz in final 45% of rime)
     nm_s = max(0, int(round((r_start + 0.55 * max(1, r_end - r_start)) * hop_raw)))
-    nm_e = min(int(trimmed.size), max(nm_s + 256, int(round(r_end * hop_raw))))
+    nm_e = min(int(trimmed.size), max(nm_s + 256, int(round(min(bound_f, r_end) * hop_raw))))
     nm_seg = trimmed[nm_s:nm_e]
     if nm_seg.size >= 160:
         n_fft_nm = max(512, _next_fast_fft_len(int(nm_seg.size)))
@@ -845,8 +1003,13 @@ def _compute_coda_dsp_cues(
         "stop_cliff": stop_cliff,
         "nasal_murmur": nasal_murmur,
         "delta_cent": (sc1 - sc0) / f_scale,
+        "delta_back_cent": (scb1 - scb0) / f_scale,
         "f2_pre": f2_1 / f_scale,
         "delta_f2": (f2_1 - f2_0) / f_scale,
+        "pinch_hz": max(80.0, (f3_1 - f2_1) / f_scale),
+        "mur_back_alv_db": mur_back_alv_db,
+        "delta_back_alv_db": mur_back_alv_db - badb0,
+        "mur_alv_locus_db": mur_alv_locus_db,
     }
 
 
@@ -854,6 +1017,7 @@ def _apply_northern_tone_cues_fusion(
     raw_tone_lp: np.ndarray,
     cues: SyllableToneCues,
     is_checked_coda: bool,
+    f0_feat: np.ndarray | None = None,
 ) -> np.ndarray:
     """Sharpen ``hỏi (4)`` vs ``ngã (5)`` vs ``nặng (6)`` log-probs using deterministic acoustic cues.
 
@@ -864,9 +1028,15 @@ def _apply_northern_tone_cues_fusion(
     if is_checked_coda or cues.voiced_frames < 5:
         return adj.astype(np.float32)
 
-    # 1. Strong terminal cutoff with short voiced span, monotonic low fall & zero late rise -> nặng(6) [21ʔ]
-    #    (catches spoken "vẹ"/"cựa"/"mạ" against target "vẻ"/"cửa"/"mả" while protecting [31] hỏi >= 11 frames)
-    if cues.late_rise_st <= 0.25 and cues.end_minus_start_st <= -2.2 and cues.final_glottal_cutoff >= 0.20:
+    curvature = float(f0_feat[2]) if (f0_feat is not None and f0_feat.size >= 5) else 0.0
+    min_pos = float(f0_feat[3]) if (f0_feat is not None and f0_feat.size >= 5) else 0.5
+    glottal_drop = float(f0_feat[4]) if (f0_feat is not None and f0_feat.size >= 5) else 0.0
+
+    # 1. Strong terminal cutoff with short voiced span, monotonic low fall & zero late rise -> nặng(6) [21ʔ].
+    #    Guard long sonorant huyền (voiced_frames > 10 without strong final_glottal_cutoff >= 0.32, e.g. "nồi")
+    #    from receiving spurious nặng boost.
+    cutoff_min = 0.20 if cues.voiced_frames <= 10 else 0.32
+    if cues.late_rise_st <= 0.25 and cues.end_minus_start_st <= -2.2 and cues.final_glottal_cutoff >= cutoff_min:
         short_gate = 1.25 if cues.voiced_frames <= 10 else 0.70
         nang_boost = min(
             1.65,
@@ -882,10 +1052,19 @@ def _apply_northern_tone_cues_fusion(
         adj[5] -= rise_ev
 
     # 3. Genuine mid-syllable periodicity creak (< 0.58 dip + recovery) favors ngã(5);
-    #    smooth modal U-dip (creak <= 0.14) with clear dip-and-rise favors hỏi(4)
+    #    smooth modal dipping [313] (voiced_frames >= 10, clear U-curvature, low mid_creak_jitter & low glottal_drop,
+    #    returning near onset register rather than high [5] overshoot) favors hỏi(4) over ngã(5).
     if cues.mid_creak_jitter >= 0.24 and cues.late_rise_st >= 1.8:
         adj[4] += min(0.75, 1.10 * (cues.mid_creak_jitter - 0.18))
-    elif cues.mid_creak_jitter <= 0.14 and cues.late_rise_st >= 2.2:
+    elif (
+        cues.voiced_frames >= 10
+        and cues.late_rise_st >= 2.4
+        and cues.mid_creak_jitter <= 0.08
+        and (f0_feat is None or (curvature >= 0.55 and glottal_drop <= 0.26 and cues.end_minus_start_st <= 2.25))
+    ):
+        adj[3] += 1.05
+        adj[4] -= 1.35
+    elif cues.mid_creak_jitter <= 0.14 and cues.late_rise_st >= 2.2 and (f0_feat is None or curvature >= 0.45):
         adj[3] += 0.45
 
     # Renormalize in log-probability space
@@ -1094,6 +1273,7 @@ class PronunciationScorer:
             s_frame, e_frame = syl_spans[s_idx]
             toks = per_syl_tokens[s_idx]
             next_start = per_syl_tokens[s_idx + 1][0].start_frame if (s_idx + 1 < n_syl) else None
+            next_zero = (s_idx + 1 < n_syl) and (syllables[s_idx + 1].initial == "∅")
             r_start, r_end = compute_rime_span(
                 syl,
                 s_frame,
@@ -1102,6 +1282,7 @@ class PronunciationScorer:
                 ctc_log_probs=ctc_log_probs,
                 f0_track=f0_track,
                 next_syl_start_frame=next_start,
+                next_syl_zero_onset=next_zero,
             )
             rime_spans.append((r_start, r_end))
             pooled_list.append(pool_tone_span_numpy(tone_hidden, r_start, r_end))
@@ -1155,6 +1336,10 @@ class PronunciationScorer:
 
         if precomputed_alignment is not None:
             syllables, syl_spans, per_syl_tokens, rime_spans, cues_list, tone_log_probs_mat = precomputed_alignment
+            f0_mat = np.stack(
+                [extract_syllable_f0_features(f0_track, rs, re_) for (rs, re_) in rime_spans],
+                axis=0,
+            )
         else:
             syllables = g2p_phrase(target_text)
             if not syllables:
@@ -1363,6 +1548,10 @@ class PronunciationScorer:
                 c_lp = ctc_log_probs[c_s:c_e]
 
                 coda_start_f = coda_tok_span.start_frame if coda_tok_span is not None else max(r_start + 1, r_end - 2)
+                next_syl_bound = (
+                    per_syl_tokens[s_idx + 1][0].start_frame if (s_idx + 1 < len(syllables)) else T
+                )
+                coda_end_bound = min(next_syl_bound, max(e_frame, r_end))
                 dsp_coda = _compute_coda_dsp_cues(
                     trimmed_samples,
                     eff_time_scale,
@@ -1371,6 +1560,7 @@ class PronunciationScorer:
                     r_end,
                     coda_start_f,
                     f0_track,
+                    coda_end_bound_frame=coda_end_bound,
                 )
                 dsp_active = dsp_coda["active"] > 0.5
 
@@ -1400,14 +1590,35 @@ class PronunciationScorer:
                             exp_c = syl.coda
                             cmp_c = comp.syllable.coda
                             dsp_bonus = 0.0
-                            # (c1) Velar pinch (-ng/-c) vs Alveolar (-n/-t) pre-closure spectral transition
+                            # (c1) Velar (-ng/-c) vs Alveolar (-n/-t): split back rounded vowels (inverted locus!)
+                            #      from low /a, ă/ & front/central velar-pinch vowels.
                             if (exp_c in _VELAR_CODAS and cmp_c in _ALVEOLAR_CODAS) or (
                                 exp_c in _ALVEOLAR_CODAS and cmp_c in _VELAR_CODAS
                             ):
-                                velar_ev = float(np.clip((dsp_coda["delta_cent"] - 70.0) / 150.0, -1.5, 1.5))
-                                if syl.nucleus in _VELAR_PINCH_VOWELS:
-                                    velar_ev += 0.35 * float(np.clip((dsp_coda["f2_pre"] - 1900.0) / 360.0, -1.0, 1.0))
-                                dsp_bonus = 0.75 * velar_ev if (exp_c in _VELAR_CODAS) else -0.75 * velar_ev
+                                is_nasal_pair = (exp_c in _NASAL_CODAS) and (cmp_c in _NASAL_CODAS)
+                                if syl.nucleus in _BACK_ROUNDED_VOWELS:
+                                    # Back rounded vowels (/u, ô, o, uô/): locus sign inversion! Rising/higher F2 &
+                                    # centroid transition favors alveolar -n/-t; low/falling F2 favors velar -ng/-c.
+                                    f2_low_ev = float(np.clip((1060.0 - dsp_coda["f2_pre"]) / 240.0, -1.0, 1.0))
+                                    dc_fall_ev = float(np.clip((-60.0 - dsp_coda["delta_cent"]) / 180.0, -1.0, 1.0))
+                                    df2_fall_ev = float(np.clip((-60.0 - dsp_coda["delta_f2"]) / 240.0, -1.0, 1.0))
+                                    velar_ev = 0.45 * f2_low_ev + 0.30 * dc_fall_ev + 0.25 * df2_fall_ev
+                                    if syl.nucleus == "u" and is_nasal_pair:
+                                        velar_ev += 1.35 * float(
+                                            np.clip((-9.0 - dsp_coda["mur_back_alv_db"]) / 2.8, -1.1, 1.4)
+                                        )
+                                    dsp_bonus = 0.72 * velar_ev if (exp_c in _VELAR_CODAS) else -0.72 * velar_ev
+                                else:
+                                    velar_ev = float(np.clip((dsp_coda["delta_cent"] - 70.0) / 150.0, -1.5, 1.5))
+                                    if syl.nucleus in _VELAR_PINCH_VOWELS:
+                                        velar_ev += 0.35 * float(
+                                            np.clip((dsp_coda["f2_pre"] - 1900.0) / 360.0, -1.0, 1.0)
+                                        )
+                                        if dsp_coda["f2_pre"] >= 1800.0:
+                                            velar_ev += 0.22 * float(
+                                                np.clip((1080.0 - dsp_coda["pinch_hz"]) / 350.0, -0.7, 0.7)
+                                            )
+                                    dsp_bonus = 0.75 * velar_ev if (exp_c in _VELAR_CODAS) else -0.75 * velar_ev
                             # (c2) Labial (-m/-p) vs Alveolar (-n/-t) falling F2 transition (e.g. "hộp" vs "hột")
                             elif (exp_c in _LABIAL_CODAS and cmp_c in _ALVEOLAR_CODAS) or (
                                 exp_c in _ALVEOLAR_CODAS and cmp_c in _LABIAL_CODAS
@@ -1500,6 +1711,7 @@ class PronunciationScorer:
                 tone_log_probs_mat[s_idx],
                 cues_list[s_idx],
                 is_checked_coda=(syl.coda in CHECKED_CODAS),
+                f0_feat=f0_mat[s_idx],
             )
             exp_t_idx = syl.tone - 1
             exp_t_lp = float(t_lp[exp_t_idx])
@@ -1513,8 +1725,15 @@ class PronunciationScorer:
                 for comp in tone_comps:
                     c_t_idx = comp.syllable.tone - 1
                     diff = exp_t_lp - float(t_lp[c_t_idx])
-                    if is_ethnic and comp.syllable.tone == 1 and syl.tone != 1:
-                        diff -= thr.ethnic_tone_prior_boost
+                    if is_ethnic:
+                        if comp.syllable.tone == 1 and syl.tone != 1:
+                            diff -= thr.ethnic_tone_prior_boost
+                        elif (
+                            syl.coda in CHECKED_CODAS
+                            and {syl.tone, comp.syllable.tone} == {3, 6}
+                            and thr.tone_margin_min < 0.50
+                        ):
+                            diff -= 0.50 * thr.ethnic_tone_prior_boost
                     if diff < best_t_diff:
                         best_t_diff = diff
                         worst_t_comp = comp
@@ -1624,7 +1843,13 @@ class PronunciationScorer:
             raise InvalidAudioError("TOO_LONG")
 
         rms = float(np.sqrt(np.mean(x.astype(np.float64) ** 2)))
+        clipping_ratio = float(np.count_nonzero(np.abs(x) >= CLIPPING_LEVEL) / x.size)
         duration = float(x.size) / float(SAMPLE_RATE)
+        audio_quality = {
+            "durationSeconds": round(duration, 3),
+            "rms": round(rms, 6),
+            "clippingRatio": round(clipping_ratio, 6),
+        }
         if duration < 0.20 or rms < 0.0015:
             syls = g2p_phrase(target_text)
             if not syls:
@@ -1651,6 +1876,7 @@ class PronunciationScorer:
                 "calibrated": bool(self.thresholds.calibrated),
                 "modelId": self.model_id,
                 "durationSeconds": round(duration, 3),
+                "audioQuality": audio_quality,
                 "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
@@ -1695,6 +1921,7 @@ class PronunciationScorer:
             "calibrated": bool(self.thresholds.calibrated),
             "modelId": self.model_id,
             "durationSeconds": round(duration, 3),
+            "audioQuality": audio_quality,
             "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
@@ -1711,6 +1938,11 @@ class PronunciationScorer:
             raise InvalidAudioError("TOO_LONG")
         res = self.score_samples(decoded.samples, target_text=target_text, learner_profile=learner_profile)
         res["qualityCode"] = decoded.code
+        res["audioQuality"] = {
+            "durationSeconds": round(float(decoded.duration), 3),
+            "rms": round(float(decoded.rms), 6),
+            "clippingRatio": round(float(decoded.clipping_ratio), 6),
+        }
         res["latencyMs"] = round((time.perf_counter() - t0) * 1000.0, 2)
         res.pop("syllableObjects", None)
         return res
@@ -1723,7 +1955,7 @@ class PronunciationScorer:
         learner_profile: str = "NORTH_STANDARD",
         max_duration_seconds: float = 1.5,
     ) -> dict[str, Any]:
-        """Ultra-fast single-pass ONNX scorer for ``/pronunciation/quick`` (WordRain <= 1.5s).
+        """Ultra-fast single-pass ONNX scorer for ``/pronunciation/quick`` (default <= 1.5s, configurable 0.4..15.0s).
 
         Runs the Wav2Vec2 ONNX encoder **once** and batches ``tone_session`` **once** across all
         candidates simultaneously for < 75 ms CPU P50 latency!
@@ -1734,6 +1966,11 @@ class PronunciationScorer:
             raise InvalidAudioError("TOO_LONG")
         if decoded.duration > max_duration_seconds + 0.05:
             raise ValueError("QUICK_AUDIO_TOO_LONG")
+        audio_quality = {
+            "durationSeconds": round(float(decoded.duration), 3),
+            "rms": round(float(decoded.rms), 6),
+            "clippingRatio": round(float(decoded.clipping_ratio), 6),
+        }
 
         cand_list: list[str] = []
         if candidates:
@@ -1763,6 +2000,7 @@ class PronunciationScorer:
                 "calibrated": bool(self.thresholds.calibrated),
                 "modelId": self.model_id,
                 "durationSeconds": decoded.duration,
+                "audioQuality": audio_quality,
                 "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
@@ -1882,5 +2120,6 @@ class PronunciationScorer:
             "calibrated": bool(self.thresholds.calibrated),
             "modelId": self.model_id,
             "durationSeconds": decoded.duration,
+            "audioQuality": audio_quality,
             "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
         }

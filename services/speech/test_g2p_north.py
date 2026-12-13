@@ -356,6 +356,27 @@ class NorthernG2PTests(unittest.TestCase):
         tone_comps_ethnic = [c.competitor for c in get_confusion_competitors(ma_hoi, "ETHNIC_MINORITY") if c.kind == "tone"]
         self.assertIn("ngang", tone_comps_ethnic)
 
+        # 3. Northern mountainous ETHNIC_MINORITY L1 transfer: b -> p devoicing, nh -> n depalatalization,
+        #    and elevated checked-stop sắc <-> nặng tone confusion awareness
+        ban = g2p_syllable("bàn")
+        self.assertFalse(any(c.kind == "initial" and c.competitor == "p" for c in get_confusion_competitors(ban, "NORTH_STANDARD")))
+        ban_eth_ini = [c for c in get_confusion_competitors(ban, "ETHNIC_MINORITY") if c.kind == "initial" and c.competitor == "p"]
+        self.assertEqual(len(ban_eth_ini), 1)
+        self.assertEqual(ban_eth_ini[0].syllable.text, "pàn")
+
+        nha = g2p_syllable("nhà")
+        self.assertFalse(any(c.kind == "initial" and c.competitor == "n" for c in get_confusion_competitors(nha, "NORTH_STANDARD")))
+        nha_eth_ini = [c for c in get_confusion_competitors(nha, "ETHNIC_MINORITY") if c.kind == "initial" and c.competitor == "n"]
+        self.assertEqual(len(nha_eth_ini), 1)
+        self.assertEqual(nha_eth_ini[0].syllable.text, "nà")
+
+        hoc = g2p_syllable("học")
+        hoc_t_north = next(c for c in get_confusion_competitors(hoc, "NORTH_STANDARD") if c.kind == "tone")
+        hoc_t_ethnic = next(c for c in get_confusion_competitors(hoc, "ETHNIC_MINORITY") if c.kind == "tone")
+        self.assertEqual(hoc_t_ethnic.competitor, "sắc")
+        self.assertEqual(hoc_t_ethnic.syllable.text, "hóc")
+        self.assertGreater(hoc_t_ethnic.prior_weight, hoc_t_north.prior_weight)
+
 
 if __name__ == "__main__":
     unittest.main()

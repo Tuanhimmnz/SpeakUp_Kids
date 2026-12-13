@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-12-13T11:42:21.014637+00:00",
+  "updatedAt": "2026-12-13T16:29:01.802981+00:00",
   "defaultPronunciationModelId": "wav2vec2-vi-north-pron-v2",
   "fallbackTranscriptionModelId": "phowhisper-base-vi-5stage-v4",
   "models": [
@@ -38,8 +38,8 @@
           "sizeBytes": 779
         },
         "calibration.json": {
-          "sha256": "76fc43927a11d28cc3455ed19016c29c200ba6e48197ef9e8988df38fef7aced",
-          "sizeBytes": 1058
+          "sha256": "30e483c236ffbb560a91f5c4904a43dadbcbc02eb3f6e506af046cbadb89ae1e",
+          "sizeBytes": 1019
         }
       },
       "training": {
@@ -51,18 +51,18 @@
       },
       "heldOutMetrics": {
         "per": 0.0995,
-        "northernToneAccuracy": 0.9121,
-        "overallMispronunciationF1": 0.8759,
+        "northernToneAccuracy": 0.9125,
+        "overallMispronunciationF1": 0.8986,
         "lnMinimalPairF1": 1.0,
         "sxMinimalPairF1": 0.8571,
         "trChMinimalPairF1": 1.0,
-        "finalCodaF1": 0.8421,
+        "finalCodaF1": 0.9231,
         "toneMinimalPairF1": 0.8163,
-        "falsePraiseRate": 0.0476,
-        "quickCpuP50Ms": 44.23,
-        "quickCpuP95Ms": 46.94,
-        "scoreCpuP50Ms": 29.11,
-        "scoreCpuP95Ms": 40.97
+        "falsePraiseRate": 0.0159,
+        "quickCpuP50Ms": 46.43,
+        "quickCpuP95Ms": 51.45,
+        "scoreCpuP50Ms": 29.87,
+        "scoreCpuP95Ms": 42.55
       },
       "calibrated": true,
       "calibrationDataset": "val_eval_speaker_and_family_disjoint",
