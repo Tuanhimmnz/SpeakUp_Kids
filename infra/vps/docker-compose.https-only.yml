@@ -1,0 +1,26 @@
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  s3proxy:
+    ports: !reset []
+  api:
+    ports: !reset []
+    environment:
+      ALLOW_DEMO_ADMIN_SANDBOX: "true"
+  web:
+    ports: !reset []
+  speech:
+    ports: !reset []
+    environment:
+      SPEECH_CPU_THREADS: ${SPEECH_CPU_THREADS:-2}
+      SPEECH_BEAM_SIZE: "1"
+  ai:
+    ports: !reset []
+  caddy:
+    ports: !override
+      - "443:443"
+    volumes:
+      - ./Caddyfile.https-only:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile.routes:ro

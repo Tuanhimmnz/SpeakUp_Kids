@@ -1,0 +1,13 @@
+{
+  "at": "2026-10-23T18:40:37.520Z",
+  "status": "PASS",
+  "checks": [
+    "portal-1320-pin-save-conflict-explicit-reload-layout-and-no-persistence",
+    "portal-390-pin-save-conflict-explicit-reload-layout-and-no-persistence",
+    "late-login-after-synthetic-visibility-event-does-not-authenticate",
+    "practice-select-and-late-recommendation-after-logout-discarded"
+  ],
+  "data": "synthetic guardian profile, real HTTP API, no child audio",
+  "visibilityTest": "synthetic browser visibility event, not a physical mobile lifecycle test",
+  "independentReview": false
+}

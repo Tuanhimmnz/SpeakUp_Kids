@@ -1,0 +1,28 @@
+{
+  "at": "2026-10-23T08:58:00.000Z",
+  "localDate": "2026-10-23",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "purpose": "Restore root package.json and package-lock.json metadata after root file loss prior to session, resolving F-04 and F-05 from docs/reviews/2026-10-23-uncommitted-changes-review.md",
+  "restoredDependencies": {
+    "dependencies": {
+      "jsonwebtoken": "9.0.2"
+    },
+    "devDependencies": {
+      "@types/jsonwebtoken": "9.0.10"
+    },
+    "overrides": {
+      "deepmerge-ts": "8.0.2",
+      "react": "19.2.3",
+      "react-dom": "19.2.3",
+      "@types/react": "19.2.4",
+      "@types/react-dom": "19.2.3",
+      "react-native-reanimated": "4.5.1",
+      "react-native-worklets": "0.10.1"
+    }
+  },
+  "verification": {
+    "command": "npm ls jsonwebtoken react-native-worklets react-native-reanimated deepmerge-ts",
+    "exitCode": 0,
+    "elsProblems": 0
+  }
+}

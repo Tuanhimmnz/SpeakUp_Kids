@@ -1,0 +1,14 @@
+{
+  "at": "2026-10-15T16:57:31.119Z",
+  "status": "PASS",
+  "profile": "real HTTP/PostgreSQL, synthetic profiles, no ASR evidence",
+  "checks": [
+    "finish-read-replay-and-closed-reservation",
+    "busy-finish-cancel-pending-replay-ownership",
+    "cancel-preserves-completed-and-fences-late-worker-fake-provider",
+    "persisted-expiry-fences-late-worker-synthetic-db-clock-fixture",
+    "eligible-quota-closes-session-fake-provider-not-child-accuracy",
+    "pending-reservations-block-extra-slot-without-premature-completion",
+    "twenty-technical-attempts-close-without-counting-as-child-failure"
+  ]
+}

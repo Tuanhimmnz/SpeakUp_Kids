@@ -1,0 +1,362 @@
+# CHƯƠNG 3: PHÂN TÍCH, THIẾT KẾ HỆ THỐNG, BẢO MẬT DỮ LIỆU TRẺ EM VÀ CƠ CHẾ TRÒ CHƠI TƯƠNG TÁC GIỌNG NÓI
+
+Từ nền tảng ngữ âm học tiếng Việt và mô hình nhận dạng `PhoWhisper` đã xác lập tại [Chương 2](./CHUONG-2-CO-SO-LY-THUYET-NGU-AM-VA-PHOWHISPER.md), chương này trình bày chi tiết phân tích và thiết kế kiến trúc tổng thể của hệ thống **SpeakUp Kids**: kiến trúc Monorepo đa dịch vụ, mô hình phân quyền tinh gọn 3 vai trò thực tế gắn với Hệ thống Quản trị Học liệu & Hồ sơ, thiết kế cơ sở dữ liệu quan hệ cùng Lộ trình Khoa học 5 Bậc, thiết kế cơ chế điều khiển giọng nói thời gian thực `VOICE_AI_LIVE` cho 3 trò chơi tương tác giọng nói và kiến trúc bảo mật Zero-PII tuân thủ pháp luật Việt Nam giai đoạn 2025–2026.
+
+---
+
+## 3.1. Thiết Kế Kiến Trúc Tổng Thể Monorepo và Ranh Giới Dịch Vụ
+
+Hệ thống được thiết kế theo kiến trúc **Modular Monolith cho miền nghiệp vụ cốt lõi kết hợp các dịch vụ xử lý tín hiệu Python phi trạng thái cô lập trên mạng nội bộ (`127.0.0.1`)** ([Thiết kế hệ thống](../architecture/system-design.md), [ADR-0017](../adr/0017-v30-unified-cms-5stage-and-4d-voice-games.md)):
+
+```mermaid
+flowchart TB
+    subgraph Clients["Tầng Giao Diện Người Dùng (Client Layer)"]
+        WEB["Web App (apps/web) · Next.js 16 + React 19 + Canvas 60fps · Góc Bé 4D | Phụ Huynh | Admin CMS 360"]
+        MOB["Mobile App (apps/mobile) · Expo / React Native · withLocalPrivacy + Đồng bộ Điểm Khích Lệ"]
+    end
+
+    subgraph Contracts["Tầng Hợp Đồng Dùng Chung (Shared Contracts)"]
+        ZOD["@speakup/contracts · 90 OpenAPI Schemas | Ngữ âm 5 Bậc | Needleman-Wunsch | Guardrails"]
+    end
+
+    subgraph Backend["Tầng Nghiệp Vụ & Điều Phối (apps/api - NestJS :4000)"]
+        HTTP["API Controller & Media Proxy · Auth/OTP/2FA | RBAC 3 Vai trò | Audio Range/No-Store"]
+        CORE["Platform Core Service · Khóa FOR UPDATE + dataEpoch | Outbox Dispatch | Admin 360"]
+        WRK["BullMQ Worker (concurrency = 1) · Lease 90s | Đối sánh NFC & Căn chỉnh Âm tiết"]
+    end
+
+    subgraph DataInfra["Tầng Lưu Trữ & Hàng Đợi Nội Bộ (Portable / VPS Infra)"]
+        PG[("PostgreSQL 17 · 22 Models + Tombstone Ledger")]
+        RD[("Redis + BullMQ · Hàng đợi Xử lý Âm thanh")]
+        S3[("S3Proxy Nội Bộ · Lưu Audio Thô <= 30 ngày")]
+    end
+
+    subgraph LocalAI["Tầng Trí Tuệ Nhân Tạo Nội Bộ (Loopback 127.0.0.1)"]
+        ASR["Speech Service (:8001) · Zero-Disk | Zero-PyAV 0.34ms | Child-VTLN 245-540Hz | 400-Frame Fast-Partial 105ms | base-vi-5stage-v4 int8"]
+        AIB["AI Service (:8002) · ChildDataFirewall (Zero-PII) | vi_10k_brain_v1 (6-Head STE-FP16) + Qwen ONNX + Gemini Hybrid"]
+    end
+
+    WEB --> HTTP
+    MOB --> HTTP
+    WEB -.-> ZOD
+    MOB -.-> ZOD
+    HTTP -.-> ZOD
+    HTTP --> CORE
+    CORE --> PG
+    CORE --> S3
+    CORE --> RD
+    RD --> WRK
+    WRK --> PG
+    WRK --> S3
+    WRK --> ASR
+    HTTP --> ASR
+    CORE --> AIB
+```
+
+### Bảng phân định trách nhiệm các phân hệ trong Monorepo
+
+| Phân hệ | Đường dẫn kho mã | Công nghệ chủ đạo | Trách nhiệm thiết kế & Ranh giới bảo mật |
+|---|---|---|---|
+| **Giao diện Web trực quan & CMS** | `apps/web` | Next.js `16.4.2`, React `19.2.3`, HTML5 Canvas, WebAudio | Phục vụ Trang chủ trực quan, Quần đảo 5 Bậc, Phòng Khẩu hình + Gương soi cục bộ, 3 Trò chơi Giọng nói `VOICE_AI_LIVE`, Góc Phụ huynh và Hệ thống Quản trị Học liệu & Hồ sơ. Lưu JWT thuần trong RAM. |
+| **Ứng dụng Di động** | `apps/mobile` | Expo / React Native, TypeScript | Trải nghiệm luyện nói và trò chơi trên iOS/Android, cưỡng chế `allowBackup=false`, tự động xóa tệp ghi âm tạm khi xuống nền hoặc đăng xuất. |
+| **Gói Hợp đồng & Ngữ âm** | `packages/contracts` | TypeScript `5.9.3`, Zod | Nguồn sự thật duy nhất sinh tự động `openapi.json` (`90` operations), bộ phân tích âm tiết NFC, căn chỉnh `analyzeVietnameseUtteranceAlignment`, máy trạng thái game và rào từ cấm. |
+| **Backend API & Worker** | `apps/api` | NestJS `11.2.7`, Prisma `6.19.3`, BullMQ `5.81.5` | Kiểm soát độc quyền cơ sở dữ liệu PostgreSQL, xác thực OTP/TOTP, phân quyền RBAC, khóa dòng `FOR UPDATE` + `dataEpoch`, Transactional Outbox và proxy phát âm thanh có ghi vết kiểm toán. |
+| **Dịch vụ Tiếng nói Nội bộ** | `services/speech` | Python FastAPI, Zero-PyAV RIFF / `PyAV`, Child-VTLN Sinc, `Silero VAD`, `faster-whisper` (`int8`) | Bộ xử lý tín hiệu phi trạng thái tại `127.0.0.1:8001`: giải mã `16 kHz PCM WAV` trực tiếp trên RAM (`Zero-PyAV 0.341 ms`), chuẩn hóa thanh đạo mù mục tiêu (`245–540 Hz → 232 Hz`), cửa sổ Mel động `400` frames cho `fast_partial=1` (`104.88 ms`), chạy `PhoWhisper` ghim `SHA-256` với `promptUsed = false` + `wordLogProbs`, **không kết nối DB**. |
+| **Dịch vụ Trợ lý AI Sư phạm** | `services/ai` | Python FastAPI, NumPy `float16`, ONNX, Gemini Hybrid | Hoạt động tại `127.0.0.1:8002`: chặn cứng mọi trường dữ liệu trẻ em (`422 AI_FORBIDDEN_INPUT_FIELD`) trước khi cung cấp gợi ý lọc chủ đề, tóm tắt tuần cho phụ huynh và nháp học liệu cho biên tập viên. |
+
+---
+
+## 3.2. Thiết Kế Mô Hình Phân Quyền 3 Vai Trò Thực Tế và Hàng Rào `dataEpoch`
+
+### 3.2.1. Tinh gọn mô hình phân quyền 3 vai trò gắn với Hệ thống Quản trị Học liệu & Hồ sơ
+
+Trong các phiên bản thử nghiệm trước, hệ thống chia nhỏ tới 7 vai trò người lớn (`PARENT`, `CO_GUARDIAN`, `SPECIALIST`, `SUPERVISOR`, `CONTENT_EDITOR`, `AUDITOR`, `ADMIN`), dẫn đến sự phân mảnh giao diện nghiêm trọng và nghịch lý vận hành: quản trị viên cao nhất (`ADMIN`) lại bị chặn `403/404` không thể xem danh sách trẻ, không kiểm tra được lịch sử bản thu hay hỗ trợ gán lộ trình bài học ([AUDIT.md](../overnight/20261127/AUDIT.md) — `GAP-04`).
+
+Theo quyết định kiến trúc [ADR-0017](../adr/0017-v30-unified-cms-5stage-and-4d-voice-games.md), hệ thống tinh gọn bề mặt sản phẩm về đúng **3 vai trò vận hành thực tế** (trong khi tầng `apps/api/src/security.ts` vẫn duy trì bảng ánh xạ `ROLE_ALIASES` để tương thích ngược tuyệt đối với dữ liệu lịch sử):
+
+| Vai trò chính | Tên hiển thị sản phẩm | Tập quyền hạn (`PermissionName` trong `security.ts`) | Phạm vi thao tác & Cơ chế kiểm soát |
+|---|---|---|---|
+| **`PARENT`** | **Gia đình & Bé** | `CHILD_READ_OWNED`, `CHILD_WRITE_OWNED`, `CHILD_DELETE_OWNED` | Tạo và quản lý hồ sơ con ruột, cấp/thu hồi đồng ý thu âm, đồng hành cùng bé luyện 5 Bậc & chơi 3 Trò chơi Giọng nói, mở thẻ chấm khích lệ 1 chạm, xem báo cáo 14 ngày và xuất/xóa dữ liệu của con. |
+| **`CONTENT_EDITOR`** | **Biên tập Học liệu** | `CONTENT_EDIT` | Truy cập Studio Học liệu để biên soạn bài tập theo 5 Bậc, gắn cặp âm tối thiểu, cấu hình mẹo khẩu hình trực quan, kiểm tra tệp giọng mẫu `.wav` / tranh `.svg` và gửi vào hàng đợi chờ duyệt. Tuyệt đối không truy cập dữ liệu trẻ em. |
+| **`ADMIN`** | **Quản trị viên Tổng (Master CMS toàn diện)** | `CHILD_ADMIN_ALL`, `ACCOUNT_ADMIN`, `CONTENT_EDIT`, `CONTENT_APPROVE`, `AUDIT_READ_SYSTEM`, `OPS_METRICS_READ` | Quản trị toàn diện hệ thống trên `/workspace/admin`: quản lý tài khoản người dùng, xem/cập nhật hồ sơ chi tiết của tất cả các bé, nghe lại bản thu kiểm tra chất lượng, gán kế hoạch bài học riêng, phê duyệt hàng loạt học liệu 5 Bậc và giám sát nhật ký kiểm toán. |
+
+**Ràng buộc kiểm toán bất biến, Khóa Fail-Closed Sandbox & Tối ưu Truy vấn Gộp `O(1)` (`V31`)**:
+- **Không vượt rào đồng ý gia đình**: Quyền quản trị tổng của `ADMIN` không vượt qua quyền tự quyết của gia đình. Khi phụ huynh chưa cấp đồng ý hoặc đã thu hồi đồng ý (`consentActive = false`), ngay cả `ADMIN` cũng bị từ chối phát âm thanh (`409 CONSENT_REQUIRED`) vì bản thu đã bị hủy theo kỷ nguyên dữ liệu. Mọi thao tác đọc chi tiết hồ sơ chi tiết, sửa lộ trình học hoặc phát lại âm thanh từ Master Admin CMS đều bắt buộc ghi bản ghi bất biến vào bảng `SystemAuditEvent` và `AuditEvent`.
+- **Chốt chặn Fail-Closed cho `demoSandboxLogin('ADMIN')` & Bảo vệ Hồ sơ Mẫu**: Endpoint đăng nhập nhanh Sandbox cho vai trò `ADMIN` kiểm tra nghiêm ngặt cả 4 nguồn địa chỉ mạng (`req.ip`, `socket.remoteAddress`, `x-forwarded-for`, `x-real-ip`) chỉ cho phép kết nối nội bộ loopback (`127.0.0.1` / `::1`) trừ khi biến môi trường `ALLOW_DEMO_ADMIN_SANDBOX=true` được bật tường minh; đồng thời 3 hồ sơ trẻ mẫu chuẩn (`PROTECTED_DEMO_CHILD_IDS`) được khóa bảo vệ chống xóa hoặc thu hồi nhầm từ trang quản trị để đảm bảo tính sẵn sàng tuyệt đối cho kịch bản Bảo vệ Đồ án.
+- **Khử truy vấn N+1 bằng 3 Truy vấn Gộp `O(1)` An toàn Kỷ nguyên (`adminListChildren`) & 6 Chỉ mục Tổ hợp**: Thay vì lặp $4N + 2$ câu truy vấn theo từng trẻ (lên tới `452` câu truy vấn với 150 hồ sơ), hệ thống gộp toàn bộ thống kê lượt luyện, phiên chơi Trò chơi Giọng nói và lịch sử đồng ý mới nhất về **đúng 3 truy vấn SQL `$queryRaw` độ phức tạp `O(1)`**, kết nối chặt qua điều kiện `JOIN "ChildProfile" c ON c.id = a."childId" AND c."consentActive" = true AND c."dataEpoch" = a."dataEpoch"` kết hợp `LEFT JOIN LATERAL` và bộ **6 chỉ mục tổ hợp PostgreSQL** (`migrations/20261127235000_v31_composite_indexes`), đảm bảo không một bản ghi của kỷ nguyên cũ nào lọt vào thống kê quản trị.
+
+### 3.2.2. Kiểm soát tương tranh bi quan `SELECT ... FOR UPDATE` và hàng rào `dataEpoch`
+
+Để giải quyết triệt để bài toán đua đồng thời (*Race Condition*) khi Phụ huynh bấm **"Thu hồi đồng ý"** đúng vào khoảnh khắc Worker vừa chạy xong mô hình `PhoWhisper` và chuẩn bị ghi kết quả xuống cơ sở dữ liệu, hệ thống thiết kế cơ chế khóa dòng bi quan kết hợp kỷ nguyên dữ liệu đơn điệu `dataEpoch`:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as "Phụ huynh (Web/Mobile)"
+    participant API as "NestJS API (Platform)"
+    participant DB as "PostgreSQL (FOR UPDATE)"
+    participant W as "BullMQ Worker"
+    participant ASR as "PhoWhisper (:8001)"
+
+    W->>DB: BEGIN · SELECT ChildProfile FOR UPDATE (epoch = 1)
+    DB-->>W: Cấp leaseToken (TTL 90s), status = PROCESSING · COMMIT
+    W->>ASR: POST /v1/transcriptions (audio bytes trong RAM)
+    Note over P,DB: Trong lúc ASR đang suy luận, Phụ huynh bấm Thu hồi đồng ý!
+    P->>API: PUT /v1/children/:id/consent (granted = false)
+    API->>DB: BEGIN · SELECT ChildProfile FOR UPDATE
+    API->>DB: Tăng dataEpoch = 2, consentActive = false, assentGrantedAt = null
+    API->>DB: Xóa speech/evaluation cũ, leaseToken = null, tạo CleanupTask xóa S3 · COMMIT
+    API-->>P: 200 OK (Đã thu hồi tức thời)
+    ASR-->>W: Trả về transcript tiếng Việt
+    W->>DB: BEGIN · SELECT ChildProfile FOR UPDATE (xin khóa lại trước khi ghi)
+    DB-->>W: Đọc thấy consentActive = false & child.dataEpoch (2) != attempt.dataEpoch (1)
+    Note over W: canFinalizeResult() == false -> Vứt bỏ hoàn toàn transcript!
+    W->>DB: COMMIT (0 byte transcript được ghi xuống đĩa)
+```
+
+---
+
+## 3.3. Thiết Kế Cơ Sở Dữ Liệu Quan Hệ và Lộ Trình Khoa Học 5 Bậc
+
+### 3.3.1. Sơ đồ thực thể liên kết (ERD) trọng tâm
+
+Cơ sở dữ liệu PostgreSQL (`apps/api/prisma/schema.prisma`) gồm **22 models** được chuẩn hóa chặt chẽ với khóa ngoại UUID, chỉ mục tổ hợp phục vụ truy vấn độ trễ thấp và ràng buộc duy nhất chống ghi trùng. Sơ đồ dưới đây thể hiện các thực thể cốt lõi của luồng:
+
+```mermaid
+erDiagram
+    USER ||--o{ CHILD_PROFILE : "quản hộ (guardianId)"
+    USER ||--o{ AUDIT_EVENT : "thực hiện (actorId)"
+    USER ||--o{ SYSTEM_AUDIT_EVENT : "kiểm toán (actorId)"
+    CHILD_PROFILE ||--o{ CONSENT_EVENT : "lịch sử đồng ý"
+    CHILD_PROFILE ||--o{ PRACTICE_SESSION : "tham gia phiên học"
+    CHILD_PROFILE ||--o{ PRACTICE_ATTEMPT : "ghi nhận lượt nói"
+    CHILD_PROFILE ||--o{ PRACTICE_PLAN_REVISION : "lộ trình bài học"
+    CHILD_PROFILE ||--o{ GAME_SESSION : "chơi game 4D"
+    CHILD_PROFILE ||--o{ STICKER_UNLOCK : "nhận huy hiệu"
+    EXERCISE ||--o{ PRACTICE_SESSION : "áp dụng học liệu"
+    PRACTICE_SESSION ||--o{ PRACTICE_ATTEMPT : "chứa các lượt thu"
+    PRACTICE_ATTEMPT ||--o{ REVIEW_REVISION : "nhận xét người lớn"
+    PRACTICE_ATTEMPT ||--o{ AUDIT_EVENT : "ghi vết nghe lại audio"
+
+    USER {
+        uuid id PK
+        string email UK
+        string role "PARENT | CONTENT_EDITOR | ADMIN"
+        int tokenVersion
+        boolean totpEnabled
+    }
+    CHILD_PROFILE {
+        uuid id PK
+        uuid guardianId FK
+        string nickname
+        string ageBand "4-6 | 7-8"
+        string currentStage "STAGE_1..STAGE_5"
+        string_array focusPhonemePairs
+        boolean consentActive
+        int dataEpoch
+        datetime assentGrantedAt
+    }
+    EXERCISE {
+        uuid id PK
+        string slug UK
+        string targetText
+        string contentUnit "WORD | PHRASE | SENTENCE"
+        string curriculumStage "STAGE_1..STAGE_5"
+        string phonologicalPair "l/n | tr/ch | s/x | ..."
+        string minimalPairText
+        json articulatoryCue
+        string dialoguePrompt
+        boolean approved
+    }
+    PRACTICE_ATTEMPT {
+        uuid id PK
+        uuid childId FK
+        uuid sessionId FK
+        int dataEpoch
+        uuid idempotencyKey
+        enum status "10 trạng thái JobStatus"
+        string objectKey
+        json speech
+        json evaluation
+    }
+    GAME_SESSION {
+        uuid id PK
+        uuid childId FK
+        int dataEpoch
+        uuid clientSessionKey
+        string gameType "G1 | G2 | G3"
+        string mode "VOICE_AI_LIVE | ADULT_CONFIRM | SOLO_EFFORT"
+        int starsEarned
+        int aiExactCount
+        int aiCloseCount
+        string curriculumStage
+    }
+```
+
+### 3.3.2. Thiết kế Lộ trình Ngữ âm Khoa học 5 Bậc (`CurriculumStage`)
+
+Toàn bộ kho học liệu, bản đồ quần đảo trực quan của bé và lộ trình gợi ý bài học được tổ chức thống nhất theo **5 Bậc khoa học** (`packages/contracts/src/vietnamese.ts`):
+
+| Mã Bậc (`CurriculumStage`) | Bậc | Tên hiển thị & Bản đồ Quần đảo 5 Chặng | Cơ sở Âm ngữ học | Độ dài mục tiêu | Trò chơi Giọng nói gắn kết |
+|---|---|---|---|---|---|
+| **`STAGE_1_ARTICULATION`** | Bậc 1 | **Đảo Khẩu Hình & Âm Vị** (`island-stage1-mouth-4d.png`) | *Isolation & Articulatory Placement*: Đặt đúng vị trí đầu lưỡi, môi và luồng hơi trước khi ghép vần | 1 âm tiết mở / âm khởi động | `G1` — Phi Đội Nón Lá |
+| **`STAGE_2_SYLLABLE_TONE`** | Bậc 2 | **Đảo Đánh Vần & 6 Thanh** (`island-stage2-tones-4d.png`) | *Syllable Blending & Minimal Contrast*: Ghép Âm đầu + Vần + 6 Thanh điệu, đối lập cặp tối thiểu | 1–2 âm tiết cặp đối lập (`minimalPairText`) | `G2` — Vườn Pha Lê 6 Thanh |
+| **`STAGE_3_WORD_POSITION`** | Bậc 3 | **Đảo Từ Đơn & Từ Ghép** (`island-stage3-words-4d.png`) | *Lexical Stabilization*: Ổn định âm mục tiêu ở đầu từ, giữa từ ghép và từ láy hai tiếng theo 30 chủ đề | 1–2 âm tiết từ vựng chủ đề | `G1` — Phi Đội Nón Lá |
+| **`STAGE_4_PHRASE_CARRIER`** | Bậc 4 | **Đảo Cụm Từ & Câu Khung** (`island-stage4-phrases-4d.png`) | *Carrier Phrases & Connected Prosody*: Nối hơi liên tục, giữ thanh điệu ổn định trong cụm từ & câu ngắn | 3–8 âm tiết cụm từ / câu khung | `G3` — Truyện Kể trực quan |
+| **`STAGE_5_DIALOGUE_STORY`** | Bậc 5 | **Đảo Hội Thoại & Truyện Kể** (`island-stage5-story-4d.png`) | *Pragmatic Generalization*: Nghe câu hỏi tình huống (`dialoguePrompt`) của Chim Chích và phản xạ trả lời trọn câu | 4–10 âm tiết hội thoại ngữ cảnh | `G3` — Truyện Kể trực quan |
+
+### 3.3.3. Máy trạng thái 10 bước của lượt luyện tập (`PracticeAttempt`)
+
+Mỗi lượt thu âm trong phòng luyện nói tuân theo máy trạng thái hữu hạn 10 bước, tách biệt rạch ròi giữa **lỗi kỹ thuật / chất lượng thu âm** (`UPLOAD_FAILED`, `REJECTED`, `FAILED`, `TIMED_OUT` — hoàn toàn không trừ lượt luyện hợp lệ của trẻ) và **kết quả đã đánh giá** (`COMPLETED`):
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING_UPLOAD: POST /v1/attempts (Idempotency-Key)
+    PENDING_UPLOAD --> QUEUED: PUT /v1/attempts/{id}/audio (Lưu S3 thành công)
+    PENDING_UPLOAD --> UPLOAD_FAILED: Lỗi kết nối S3 (HTTP 503 - cho phép gửi lại)
+    UPLOAD_FAILED --> QUEUED: Client tải lại thành công
+    PENDING_UPLOAD --> EXPIRED: Quá hạn uploadDeadline
+    PENDING_UPLOAD --> CANCELLED: Thu hồi đồng ý / Đóng phiên
+    QUEUED --> PROCESSING: Worker claim() + cấp leaseToken 90s
+    QUEUED --> CANCELLED: Thu hồi đồng ý (tăng dataEpoch)
+    PROCESSING --> COMPLETED: VAD có tiếng nói & ASR hoàn tất
+    PROCESSING --> REJECTED: NO_SPEECH / TOO_QUIET / CLIPPED (Giữ nguyên lượt)
+    PROCESSING --> TIMED_OUT: Quá hạn leaseUntil / MODEL_TIMEOUT
+    PROCESSING --> FAILED: SPEECH_UNAVAILABLE / STALE_LEASE
+    PROCESSING --> CANCELLED: Lệch dataEpoch khi finalize()
+```
+
+---
+
+## 3.4. Thiết Kế Cơ Chế Điều Khiển Giọng Nói Thời Gian Thực (`VOICE_AI_LIVE`) và 3 Trò chơi Giọng nói
+
+### 3.4.1. Kiến trúc luồng tương tác giọng nói độ trễ thấp cho Trò chơi Giọng nói
+
+Khác với phòng luyện nói truyền thống sử dụng hàng đợi bất đồng bộ để lưu trữ bản thu dài hạn, một trò chơi tương tác giọng nói trực quan đòi hỏi **phản hồi thị giác tức thì ở 60fps trong lúc bé đang phát âm** và **kết quả chấm âm vị trả về ngay sau khi bé dứt lời (< 1 giây)** để phóng tia sáng, nổ pháo hoa hoặc mở cổng truyện. Do đó, hệ thống thiết kế đường ống đồng bộ chuyên biệt `VOICE_AI_LIVE` kết hợp `VoiceTurnRecorder` và endpoint `POST /v1/children/:id/game-voice-turn`:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Child as "Trẻ & Phụ huynh"
+    participant Canvas as "Sân khấu Canvas 60fps (G1 / G2 / G3)"
+    participant Rec as "VoiceTurnRecorder (WebAudio RMS + F0)"
+    participant API as "NestJS API (POST /game-voice-turn)"
+    participant ASR as "PhoWhisper (:8001 int8 + Silero VAD)"
+
+    Canvas->>Child: Phát giọng mẫu câu mục tiêu (LISTEN_PROMPT)
+    Canvas->>Rec: armTurn(target, ANTI_ECHO_MUTE_MS = 180ms)
+    Note over Rec: Mở lắng nghe ngay sau 180ms (không cắt phụ âm đầu)
+    Child->>Rec: Cất tiếng đọc vào Microphone
+    loop Mỗi khung hình ~16.6ms (60fps)
+        Rec->>Canvas: onTelemetry({ rms, normalizedEnergy, pitchHz, isSpeaking })
+        Canvas->>Canvas: Nâng độ cao tàu Nón Lá / Vẽ vệt cao độ F0 6 thanh
+    end
+    Note over Rec: Phát hiện ngắt hơi cuối câu (620ms từ đơn / 850ms câu dài)
+    Rec->>API: POST /v1/children/:id/game-voice-turn (WebM/Opus hoặc WAV 16kHz)
+    API->>API: Kiểm tra quyền, consentActive & đồng thuận trẻ 7-8 tuổi
+    API->>ASR: Gửi buffer âm thanh trong RAM (Zero-Disk)
+    ASR-->>API: Transcript NFC + thông số VAD/chất lượng
+    API->>API: Chạy analyzeVietnameseUtteranceAlignment(target, transcript, ageBand)
+    API-->>Rec: GameVoiceTurnResponse (BULLSEYE / CLOSE_HIT / EFFORT_RETRY + syllables[])
+    Rec->>Canvas: Kích hoạt hiệu ứng thắng / Mẹo khẩu hình 4D + Cộng Sao khích lệ
+```
+
+### 3.4.2. Máy trạng thái phối hợp giữa Bộ thu `VoiceTurnRecorder` và Lượt chơi `GameTurnMachine`
+
+```mermaid
+stateDiagram-v2
+    state "IDLE (Chờ mở phiên)" as IDLE
+    state "MUTED_ECHO_GUARD (Chắn vọng loa 180ms)" as MUTE
+    state "LISTENING_READY (Đo nền nhiễu & chờ giọng nói)" as READY
+    state "CAPTURING_VOICE (Thu âm + Truyền RMS & F0 60fps)" as CAPTURE
+    state "ANALYZING_AI (Gửi PhoWhisper & Căn chỉnh Âm tiết)" as ANALYZE
+    state "PAUSED (Tạm dừng an toàn / Hủy request đang bay)" as PAUSED
+    state "MIC_ERROR (Tự động mở Bảng hỗ trợ Phụ huynh)" as ERR
+
+    [*] --> IDLE
+    IDLE --> MUTE: armTurn() sau khi phát mẫu
+    MUTE --> READY: Hết 180ms chống vọng
+    READY --> CAPTURE: Năng lượng vượt nền nhiễu + 12dB (>= 150ms)
+    CAPTURE --> ANALYZE: Ngắt hơi 620ms/850ms hoặc bấm Phóng tia sáng
+    ANALYZE --> MUTE: Chuyển sang mục tiêu kế tiếp
+    READY --> PAUSED: Người dùng tạm dừng
+    CAPTURE --> PAUSED: Người dùng tạm dừng
+    IDLE --> ERR: Thiết bị từ chối quyền Micro
+```
+
+Thiết kế này đảm bảo **khả năng suy giảm duyên dáng (*Graceful Degradation*)**: mặc định trò chơi luôn khởi chạy ở `VOICE_AI_LIVE`, nhưng nếu máy tính để bàn không gắn microphone (`MIC_ERROR`), hệ thống tự động thông báo nhẹ nhàng và mở thanh xác nhận cho bố mẹ bấm cùng bé (`ADULT_CONFIRM`, nhấn giữ `600 ms` kèm cửa sổ hoàn tác `UNDO_WINDOW_MS = 3000 ms`) mà không bao giờ làm sập phiên chơi của trẻ. Mỗi phiên chơi giới hạn tối đa `8` mục tiêu hoặc `6` phút (`MAX_SESSION_DURATION_MS = 360_000 ms`) để bảo vệ sức khỏe giọng nói và thị lực cho trẻ 4–8 tuổi.
+
+Đặc biệt, để xóa bỏ hoàn toàn độ trễ cảm nhận trên cả Sân khấu Luyện nói lẫn Đấu trường Trò chơi 60fps, phiên bản **V42** thiết kế **Kiến trúc Giao diện Zero-Lag 5 Tầng**:
+1. **Mở thu Microphone tức thì `0 ms` sau `getUserMedia()`**: Thay vì tuần tự chờ chuỗi 3 lời gọi HTTP (`PUT /assent` → `POST /sessions` → `POST /attempts`, tốn `180–350 ms` khiến trẻ nói sớm bị mất tiếng đầu), trình duyệt bắt đầu ghi mẫu PCM ngay lập tức tại `0 ms` khi có luồng micro trong khi khởi tạo phiên/lượt chạy song song dưới nền; khi bấm Dừng, bộ lọc hạ mẫu `16 kHz WAV FIR` chạy song song và giao diện chuyển sang trạng thái `'UPLOADING'` trong `< 16 ms` (1 khung hình màn hình).
+2. **Ngắt câu VAD cục bộ co giãn theo độ dài âm tiết**: Tự động chốt lượt sau `350 ms` khoảng lặng cho bài 1 tiếng, `560 ms` cho bài 2–3 tiếng và `840 ms` cho câu từ 4 tiếng trở lên — vừa nhạy bén trên từ đơn vừa không cắt ngang nhịp lấy hơi tự nhiên của trẻ ở câu dài.
+3. **Thăm dò kết quả Worker lũy tiến & Làm mới song song không chặn**: Thay thế chu kỳ hỏi cố định `120 ms` bằng vi trễ khởi đầu `30 ms` nối tiếp dãy khoảng cách lũy tiến `[35, 55, 75, 95, 120, 150, 190, 240] ms`, đồng thời dùng `Promise.allSettled` cho các truy vấn làm mới thống kê sau lượt nói để kết quả hiển thị ngay khi Worker vừa hoàn tất.
+4. **Đưa nhiễu cập nhật React Telemetry về `0 Hz` khi nghỉ & Biến đổi DOM/SVG qua `ref` ở `60fps`**: Ngắt hoàn toàn việc phát sự kiện cập nhật state React khi bộ thu ở trạng thái chờ, tạm dừng hoặc đang chờ AI chấm (`0 Hz`, giảm từ `20–60 Hz` trước V42; khi đang nói thực tế chỉ đồng bộ state nhẹ ở `15.6 Hz` cho `G1/G3` và `25 Hz` cho đường cao độ `G2`), trong khi chuyển động vật lý mượt `60fps` trên `NonLaRunnerArcade` và `MouthGymWarmup` cập nhật trực tiếp thuộc tính `transform` trên phần tử DOM/SVG qua `useRef`, triệt tiêu chi phí so khớp cây Virtual DOM mỗi khung hình.
+5. **Bộ đệm nạp trước âm mẫu giới hạn `18` mục (`LRU preloadAudioUrls`) nhường băng thông**: Tự động nạp trước các tệp WAV giọng mẫu sắp tới theo cơ chế Least-Recently-Used tối đa `18` mục, và tự động tạm dừng mọi lượt tải nạp trước ngay khi trẻ đang thu âm hoặc đang tải bản thu lên máy chủ để đảm bảo `0` tranh chấp băng thông mạng.
+
+### 3.4.3. Thiết kế 4 bậc sư phạm sửa ngọng `L / N` và Chấm đối chiếu mù (`ADR-0018`)
+
+Trên thực tế, khi trẻ 4–8 tuổi nói ngọng phụ âm đầu `l <-> n` (ví dụ nói *"lón lá"* thay cho *"nón lá"*), mô hình ngôn ngữ bên trong bộ giải mã tự do của `PhoWhisper` có xu hướng tự "sửa hộ" chuỗi âm vô nghĩa *"lón"* về từ có nghĩa phổ biến *"nón"*. Để giải quyết triệt để bài toán này mà không vi phạm bất biến `promptUsed = false`, hệ thống thiết kế kiến trúc **Căn chỉnh cưỡng bức xáo trộn ứng viên mù kết hợp vùng từ chối chấm `UNSURE`** ([ADR-0018](../adr/0018-contrastive-ln-minimal-pair-scoring.md)):
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Browser as "Trình duyệt (G1 Nón Lá L/N)"
+    participant API as "NestJS API (ln-contrast-fusion)"
+    participant Speech as "PhoWhisper (:8001 /v1/contrast-scores)"
+    participant Dock as "Khay Xác nhận Phụ huynh"
+
+    Browser->>API: POST /game-voice-turn (audio, target="no", foil="lo")
+    API->>API: Sinh ứng viên đối xứng & xáo trộn thứ tự CSPRNG
+    API->>Speech: Gửi RAM buffer + candidates=["lo","no"] (promptUsed=false)
+    Speech->>Speech: Zero-PyAV 0.34ms + Child-VTLN (245-540Hz) + encode(400/3000 frames) + align()
+    Speech-->>API: transcript + avgLogProb + wordLogProbs[] từng ứng viên
+    API->>API: Hợp nhất trọng tâm Δ_eff = 0.75·Δ_focus + 0.25·Δ_mean & BPE Prior Guard
+    alt Δ >= +0.28 và âm đầu khớp mục tiêu
+        API-->>Browser: focusVerdict = TARGET_HEARD (Trao sao khích lệ)
+    else Δ <= -0.22 hoặc nghe rõ vế đối L <-> N
+        API-->>Browser: focusVerdict = FOIL_HEARD (0 sao · Mẹo đặt lưỡi N/L)
+    else -0.22 < Δ < +0.28 (Vùng biên chưa chắc chắn)
+        API-->>Browser: focusVerdict = UNSURE, requiresAdultConfirm = true
+        Browser->>Dock: Mở khay mời bố mẹ nghe lại & xác nhận 1 chạm
+    end
+```
+
+Trên nền tảng chấm đối chiếu đó, trò chơi trọng tâm **`G1` — Phi Đội Nón Lá `L / N`** được tổ chức thành **4 bậc tiến triển âm ngữ học** nối tiếp nhau:
+- **Bậc `L0` — Tai Tinh (`L0_DISCRIMINATION`)**: Trẻ nghe máy đọc 1 từ và chạm chọn 1 trong 2 tranh lớn không cần biết chữ (`Cái nón` cho âm `N` hay `Chiếc lá` cho âm `L`) để xây dựng nhận thức thính giác trước khi tập phát âm.
+- **Bậc `L1` — Một Tiếng Rõ (`L1_WORD`)**: Tập bật rõ từng từ đơn mang âm `N` hoặc `L` kèm hướng dẫn đặt đầu lưỡi chạm lợi trên (`L`) hoặc hạ nhẹ luồng hơi qua mũi (`N`).
+- **Bậc `L2` — Hai Hình Khác Nghĩa (`L2_MINIMAL_PAIR`)**: Hiển thị song song **12 cặp tối thiểu có nghĩa thật** (`na/la`, `no/lo`, `nửa/lửa`, `nồi/lồi`, `nàng/làng`, `nên/lên`, `nông/lông`, `nạc/lạc`, `năm/lăm`, `nặng/lặng`, `nấp/lấp`, `nối/lối`) để khi trẻ nói nhầm sang vế kia, hệ thống chỉ nhẹ nhàng vào bức tranh tương ứng thay vì chê trách.
+- **Bậc `L3` — Cụm Ngắn Đổi Lưỡi (`L3_PHRASE`)**: Luyện chuyển vị trí lưỡi liên tiếp giữa `N` và `L` trong cùng cụm ngắn (*"nón lá"*, *"lá non"*, *"bé đội nón lá"*) với quy tắc khóa chặt mọi âm tiết trọng tâm `L/N`.
+
+### 3.4.4. Thiết kế cơ chế tương tác chuyên biệt của 3 Trò chơi Giọng nói
+
+1. **`G1` — Phi Đội Nón Lá `L / N` (`SkyNonLaCanvas`)**:
+ - **Mục tiêu sư phạm**: Rèn phân biệt thính giác và sửa ngọng trực tiếp cặp phụ âm đầu `L / N` qua 4 bậc `L0 -> L3`.
+ - **Cơ chế phản hồi hệ quả tự nhiên 60fps (`computeShipVerdictTrajectory`)**: Tách biệt hoàn toàn quỹ đạo tàu khỏi độ to tiếng hét để trẻ không cố gào to gây khàn giọng — trong lúc lắng nghe tàu bay lơ lửng êm ở giữa khung hình; chỉ khi `focusVerdict = TARGET_HEARD` tàu mới lướt lên cổng sao vàng phía trên trao sao, còn khi `FOIL_HEARD` tàu đáp nhẹ xuống đám mây đối ứng bên dưới (không bắn pháo hoa, `0` sao) kèm hình minh họa vị trí đầu lưỡi và nút nghe đối chiếu `Nghe mẫu rồi nghe con`.
+2. **`G2` — Vườn Pha Lê 6 Thanh Điệu (`ToneCrystalCanvas`)**:
+ - **Mục tiêu sư phạm**: Trực quan hóa đường lượn cao độ $F_0$ của 6 thanh điệu tiếng Việt và cặp thanh `hỏi/ngã` (Bậc 2 & Bậc 3).
+ - **Cơ chế điều khiển giọng nói 60fps**: Hệ thống phân tích chuỗi thanh điệu của từ/cụm mục tiêu qua `analyzeVietnameseText`, dựng đường ray ánh sáng chuẩn `sampleVietnameseToneContour(tones, t)` đính các viên kim cương pha lê dọc theo chiều ngang sân khấu. Khi trẻ phát âm, cao độ $F_0$ thực tế của trẻ vẽ nên dải đuôi sao chổi thời gian thực (`PitchTrailPoint[]`) dẫn Chim Chích lướt dọc đường ray thu thập kim cương pha lê.
+3. **`G3` — Sân Khấu Truyện Kể Tương Tác (`StoryQuestStage`)**:
+ - **Mục tiêu sư phạm**: Rèn nói nối hơi cụm từ ngắn (ưu tiên `<= 3` tiếng cho lứa tuổi `4–6`), câu khung giao tiếp (Bậc 4) và phản xạ hội thoại theo tình huống (Bậc 5).
+ - **Cơ chế điều khiển giọng nói 60fps**: Trên phông nền làng quê đêm có đàn đom đóm phát sáng rực lên theo nhịp năng lượng giọng nói của bé, Chim Chích đặt câu hỏi ngữ cảnh trong bong bóng hội thoại (`dialoguePrompt`). Phía dưới là **Dải thẻ âm tiết Karaoke** (`sg-g3-karaoke-strip`): ngay khi bé nói xong câu, từng tiếng được tô màu khích lệ theo kết quả căn chỉnh Needleman–Wunsch đi kèm hình minh họa khẩu hình giúp bé điều chỉnh nhẹ nhàng.
+
+---
+
+## 3.5. Thiết Kế Bảo Mật Zero-PII và Tuân Thủ Pháp Luật Việt Nam 2025–2026
+
+Toàn bộ kiến trúc lưu trữ, truyền tải và xử lý AI của SpeakUp Kids được thiết kế theo nguyên tắc **Privacy-by-Design**, đối chiếu trực tiếp và kiểm chứng tự động qua `scripts/vn-law-audit.ts` trên các văn bản pháp luật Việt Nam đang có hiệu lực thi hành trong giai đoạn 2025–2026:
+
+| Mã kiểm toán | Văn bản pháp luật Việt Nam hiện hành | Yêu cầu pháp lý cốt lõi | Thiết kế kỹ thuật cưỡng chế trong hệ thống |
+|---|---|---|---|
+| **`VNL-PDP-01`** | **Luật Bảo vệ dữ liệu cá nhân số `91/2025/QH15`** (Điều 24, hiệu lực `01/01/2026`) & **Nghị định số `356/2025/NĐ-CP`** (hiệu lực `01/01/2026`) | Bảo vệ đặc biệt dữ liệu cá nhân của trẻ em và dữ liệu âm thanh sinh trắc học nhạy cảm | Định danh cứng loại dữ liệu là `SENSITIVE_CHILD_PERSONAL_DATA` trong `VN_DATA_PROTECTION_COMPLIANCE`; công bố đầy đủ mục đích xử lý phi thương mại trước khi thu thập. |
+| **`VNL-PDP-02`** | **Luật BVDLCN `91/2025/QH15`** & **Nghị định `356/2025/NĐ-CP`** | Sự đồng ý của người giám hộ phải tự nguyện, rõ ràng, khẳng định chủ động (không gán sẵn dấu tích) | Hộp kiểm đồng ý trên cả Web (`onboarding.consent-checkbox`) và Mobile (`guardian-consent-checkbox`) khởi tạo cứng `false`; khóa hoàn toàn API tạo phiên/thu âm khi `consentActive = false`. |
+| **`VNL-PDP-03`** | **Luật Trẻ em số `102/2016/QH13`** (Điều 21, Điều 54), **Nghị định `56/2017/NĐ-CP`** & **Luật `91/2025/QH15`** | Trẻ em từ đủ 7 tuổi trở lên phải được hỏi ý kiến đồng thuận song song với sự đồng ý của cha mẹ | Cưỡng chế đồng thuận hai tầng cho nhóm `ageBand === '7-8'` qua `PUT /v1/children/:id/assent` và thẻ `child.assent-card` (*"Con sẵn sàng!"* / *"Để lúc khác nhé"*) trên cả Luyện nói lẫn Trò chơi Giọng nói. |
+| **`VNL-PDP-04` & `05`** | **Luật BVDLCN `91/2025/QH15`** & **Nghị định `356/2025/NĐ-CP`** ([ADR-0009](../adr/0009-audit-retention-and-child-assent.md)) | Quyền rút lại sự đồng ý bất kỳ lúc nào, giới hạn thời gian lưu trữ và quyền xuất/xóa dữ liệu | Thu hồi tức thời dưới khóa `SELECT ... FOR UPDATE` + tăng `dataEpoch`; tự động hết hạn và dọn bản thu thô sau **30 ngày** (`rawAudioRetentionDays = 30`); xuất JSON sạch URL công khai (`GET /v1/children/:id/export`); đối chiếu **Tombstone Ledger** sau sao lưu. |
+| **`VNL-CYB-01`..`03`** | **Luật An ninh mạng số `24/2018/QH14` & `116/2025/QH15`** (kèm **Nghị định `53/2022/NĐ-CP` & `333/2026/NĐ-CP`**) | Nội địa hóa/cô lập dữ liệu nhạy cảm, kiểm soát truy cập chặt chẽ và chống rò rỉ thông tin định danh trong log | Xử lý giọng nói trẻ em 100% nội bộ tại `127.0.0.1:8001` (`zeroThirdPartyCloudTransfer = true`), ghim `SHA-256` 14 mô hình, lưu `SystemAuditEvent` **90 ngày** chỉ chứa UUID kỹ thuật, quét che tự động bằng `scanLogTextForSensitiveData`. |
+| **`VNL-AI-01`** | **Luật Công nghiệp công nghệ số / Trí tuệ nhân tạo số `134/2025/QH15`** (kèm **Nghị định `142/2026/NĐ-CP`**) | Minh bạch nội dung do AI tạo sinh, kiểm soát rủi ro và không mạo danh chẩn đoán y tế | Tường lửa `ChildDataFirewall` chặn cứng dữ liệu trẻ em trước `GeminiHybridGenerator`; gắn nhãn rõ ràng `"Do AI tạo"` và `"Có thể chưa chính xác"`; công bố rào minh định phi lâm sàng `about.evidence-fence`. |
+| **`VNL-ADS-01`** | **Luật Quảng cáo sửa đổi số `75/2025/QH15`**, **Nghị định `342/2025/NĐ-CP`** & **Luật Trẻ em `102/2016/QH13`** | Nghiêm cấm theo dõi hành vi để nhắm mục tiêu quảng cáo thương mại tới trẻ em | Tuyệt đối không nhúng trình theo dõi bên thứ ba (`0` Google Analytics / Meta Pixel / TikTok Pixel / Hotjar), tắt proxy ảnh từ xa (`remotePatterns: []`). |
+
+---
+
+## 3.6. Tiểu Kết Chương 3
+
+Chương 3 đã đặc tả toàn diện thiết kế kiến trúc của **SpeakUp Kids**, giải quyết trọn vẹn bài toán kết hợp giữa tương tác đồ họa giọng nói thời gian thực (`VOICE_AI_LIVE` 60fps trên 3 Trò chơi Giọng nói), cấu trúc sư phạm 5 Bậc, quản trị tập trung Hệ thống Quản trị Học liệu & Hồ sơ và hàng rào an toàn dữ liệu trẻ em cấp giao dịch cơ sở dữ liệu. Chương tiếp theo ([Chương 4](./CHUONG-4-HIEN-THUC-HOA-SAN-PHAM-VA-ADMIN-CMS.md)) trình bày chi tiết kỹ thuật hiện thực hóa từng phân hệ trong mã nguồn thực tế.

@@ -1,0 +1,28 @@
+{
+  "checkedAt": "2026-10-11T19:41:25.182Z",
+  "review": "Same-agent visual inspection after final production web tests",
+  "profile": "Chromium virtual adult WAV microphone; no physical microphone/native/child evidence",
+  "files": [
+    {
+      "file": "guardian-desktop.png",
+      "sha256": "480eff6ef5f593c09f7c5f37b27949954f42349b6435c6b83a3d9605e6fe802a",
+      "width": 1320,
+      "height": 1536,
+      "checked": "No clipped Vietnamese text, horizontal overflow or child data visible; synthetic profile only"
+    },
+    {
+      "file": "guardian-390.png",
+      "sha256": "57a00867e359a75c83f1090d42c20b319e14ab5de6918dc472faaa2d862202b7",
+      "width": 390,
+      "height": 2539,
+      "checked": "No clipped Vietnamese text, horizontal overflow or child data visible; synthetic profile only"
+    },
+    {
+      "file": "microphone-denied.png",
+      "sha256": "a1908964ad8ae0c1f1a18620d3f245e49d64f7c8bc587b720d7e29329f4c79a1",
+      "width": 390,
+      "height": 1912,
+      "checked": "No clipped Vietnamese text, horizontal overflow or child data visible; synthetic profile only"
+    }
+  ]
+}

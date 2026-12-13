@@ -1,0 +1,25 @@
+{
+  "checkedAt": "2026-10-11T18:25:55.511Z",
+  "source": "Official Docker Registry manifest HEAD API",
+  "images": [
+    {
+      "image": "library/postgres",
+      "tag": "17.11-alpine",
+      "status": 200,
+      "digest": "sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24"
+    },
+    {
+      "image": "library/redis",
+      "tag": "7.4.11-alpine",
+      "status": 200,
+      "digest": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
+    },
+    {
+      "image": "andrewgaul/s3proxy",
+      "tag": "4.1.1",
+      "status": 200,
+      "digest": "sha256:87662b2a5afcdfa5f478a1c61650bae4c87bbd15f6ff2823236bcfd66ef7fe04"
+    }
+  ],
+  "scope": "Tags/digests exist; this is not Docker runtime evidence"
+}

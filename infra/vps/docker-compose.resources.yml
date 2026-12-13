@@ -1,0 +1,37 @@
+# Giới hạn tài nguyên cho VPS dùng chung 2 vCPU / 3.8 GiB RAM (160.250.133.168) — ADR 0014.
+# Ngân sách RAM (MiB, trần cứng mem_limit): postgres 320 + redis 128 + s3proxy 256 + api 512 + worker 384
+#   + web 384 + speech 896 + ai 320 + caddy 128 = 3.328 MiB trần; tiêu thụ thực đo ~1.7 GiB.
+# Hệ điều hành + dockerd/containerd + nginx + tg-relay (dịch vụ khác, không đụng tới) giữ ~400–500 MiB,
+# cộng swapfile 2 GiB (/swapfile-speakup, vm.swappiness=10) làm lưới an toàn chống OOM-killer cho cả máy.
+# speech giới hạn 1.5 vCPU để luôn chừa CPU cho dịch vụ khác trên host.
+services:
+  postgres:
+    mem_limit: 320m
+  redis:
+    mem_limit: 128m
+  s3proxy:
+    mem_limit: 256m
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms32m -Xmx160m"
+  migrate:
+    mem_limit: 768m
+  api:
+    mem_limit: 512m
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=384"
+  worker:
+    mem_limit: 384m
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=256"
+  web:
+    mem_limit: 384m
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=256"
+  speech:
+    mem_limit: 896m
+    cpus: 1.5
+  ai:
+    mem_limit: 320m
+    cpus: 0.5
+  caddy:
+    mem_limit: 128m

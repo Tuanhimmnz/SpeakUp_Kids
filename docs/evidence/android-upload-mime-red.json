@@ -1,0 +1,9 @@
+{
+  "at": "2026-10-13T18:41:30.979Z",
+  "status": "FAIL",
+  "checks": [
+    "standalone-release-apk-login-real-api",
+    "native-system-permission-denial-no-attempt"
+  ],
+  "error": "UI_NOT_FOUND: FEEDBACK"
+}

@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "scope": "Unauthenticated web screen on real Chromium, not native/mobile microphone E2E",
+  "results": [
+    {
+      "viewport": {
+        "width": 1320,
+        "height": 1000
+      },
+      "actual": {
+        "viewport": 1320,
+        "scrollWidth": 1320,
+        "title": "Một lời nói nhỏ.Một lần kết nối."
+      },
+      "pageErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "actual": {
+        "viewport": 390,
+        "scrollWidth": 390,
+        "title": "Một lời nói nhỏ.Một lần kết nối."
+      },
+      "pageErrors": []
+    }
+  ]
+}

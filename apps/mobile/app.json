@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "SpeakUp Kids",
+    "slug": "speakup-kids",
+    "scheme": "speakup-local",
+    "version": "0.4.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "vn.speakupkids.practice",
+      "buildNumber": "4",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "SpeakUp kết nối máy chủ luyện nói trong mạng nội bộ do người lớn quản lý.",
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+      }
+    },
+    "android": {
+      "package": "vn.speakupkids.practice",
+      "versionCode": 4,
+      "allowBackup": false,
+      "permissions": ["android.permission.RECORD_AUDIO"],
+      "blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.FOREGROUND_SERVICE_MICROPHONE"]
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-audio", {"microphonePermission": "SpeakUp cần mic khi bạn chủ động luyện nói.", "enableBackgroundRecording": false, "enableBackgroundPlayback": false}],
+      ["expo-build-properties", {"android": {"usesCleartextTraffic": false}, "ios": {"deploymentTarget": "16.4"}}],
+      "./plugins/withLocalPrivacy.cjs"
+    ],
+    "updates": {"enabled": false}
+  }
+}

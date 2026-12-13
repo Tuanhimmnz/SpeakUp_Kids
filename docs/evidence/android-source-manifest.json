@@ -1,0 +1,64 @@
+{
+  "at": "2026-10-13T19:42:03.281Z",
+  "artifact": "artifacts/android/SpeakUp-Kids-0.3.0-local-demo.apk",
+  "sourceHashes": [
+    {
+      "path": "apps/mobile/App.tsx",
+      "sha256": "15ae6d13892cf4843d875c4b744cb0d3f73aa6f8350ae703d1dc2bbb03a7f130"
+    },
+    {
+      "path": "apps/mobile/app.json",
+      "sha256": "e445658a02604adf29aed1055ce9db49c698a127d3301a302f285a55968615c1"
+    },
+    {
+      "path": "apps/mobile/package.json",
+      "sha256": "6e46d919a02a7caf1ca4d594e9f3cb55aa156fd1d58a632e4597098ed7ba7ff0"
+    },
+    {
+      "path": "apps/mobile/plugins/withLocalPrivacy.cjs",
+      "sha256": "0b0debc7147fa62add11d92cdda346916bebee4fceda36f1d5880bf1b2b75482"
+    },
+    {
+      "path": "apps/mobile/src/PracticePanel.tsx",
+      "sha256": "1d89bcc15ebb8a1afe95713910611c5a272937fc4e65d1bb280fe7e7c2192b22"
+    },
+    {
+      "path": "apps/mobile/src/practice.ts",
+      "sha256": "d03b76326f444ad2411f7ed20805c8c7eba00df1e2de96c7bc39aef3f415ecff"
+    },
+    {
+      "path": "apps/mobile/src/api.ts",
+      "sha256": "be7ff00b4ab060154ca3969727dc36cf3f1d4ddc121c14fd5aa122c85dd9a942"
+    },
+    {
+      "path": "apps/mobile/src/messages.ts",
+      "sha256": "ea14e0a83735900f56e576d9b3fa3d921ea94f3661dd2ca8c64aa1f1ce1becff"
+    },
+    {
+      "path": "apps/mobile/src/styles.ts",
+      "sha256": "92c088e68a774f1b6602fb3033962558e7deec69ee11ff3c21faff74429020a3"
+    },
+    {
+      "path": "apps/mobile/src/ui.tsx",
+      "sha256": "4ce61b4b1147eb81ccd115f5bf7bcf3be7496e84deb9994fde5f6969bd32d377"
+    },
+    {
+      "path": "apps/mobile/src/app/index.tsx",
+      "sha256": "a8890293f54756b72caefb23f8f4146415c8d2dc8b35f7869a2321c554572441"
+    },
+    {
+      "path": "apps/mobile/src/app/_layout.tsx",
+      "sha256": "338e8a7d89f0ad28f3f3de47968fb512e37fc5a3b3d0d3de45247415fdd6fd13"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "682a3da26b45f5b63536fa9fa70ef0b4df72a818b1d75e1e6bd4e8cb0430cc99"
+    },
+    {
+      "path": "packages/contracts/src/index.ts",
+      "sha256": "aa101a55c71c09ff74e924b4c9ea3a4e0fb5ddec13a3abab4b303ea61a540e86"
+    }
+  ],
+  "note": "Application source frozen after verified native smoke; dependency lock may include development lint dependencies not shipped in APK.",
+  "notes": "No git commit; hashes correspond to authored source/config. Generated Android folder is not the canonical edit surface."
+}

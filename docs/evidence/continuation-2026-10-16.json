@@ -1,0 +1,107 @@
+{
+  "at": "2026-10-15T17:22:02.347Z",
+  "localDate": "2026-10-16",
+  "timeZone": "Asia/Ho_Chi_Minh",
+  "status": "VERIFIED_LOCAL_NOT_RELEASE_READY",
+  "previousThreadRecovered": true,
+  "previousChatFailureCause": "UNKNOWN_NOT_DIAGNOSED",
+  "feature": "G4-02 practice plan, pin and explainable recommendations",
+  "artifact": "artifacts/android/SpeakUp-Kids-0.4.0-local-demo.apk",
+  "verification": "docs/evidence/verification-2026-10-16.json",
+  "checks": [
+    {
+      "command": "npm run test:recommendations",
+      "exitCode": 0,
+      "evidence": "recommendations.json",
+      "scenarios": 9,
+      "type": "REAL_HTTP_DB_STORAGE_FAKE_PROVIDER"
+    },
+    {
+      "command": "npm run test:specialist",
+      "exitCode": 0,
+      "evidence": "specialist-review.json",
+      "scenarios": 8,
+      "type": "REAL_HTTP_DB_STORAGE_FAKE_PROVIDER"
+    },
+    {
+      "command": "npm run test:sessions",
+      "exitCode": 0,
+      "evidence": "session-lifecycle.json",
+      "scenarios": 7,
+      "type": "REAL_HTTP_DB_FAKE_PROVIDER"
+    },
+    {
+      "command": "npm run test:web:recommendations",
+      "exitCode": 0,
+      "evidence": "recommendations-web.json",
+      "scenarios": 4,
+      "type": "BROWSER_REAL_HTTP_SYNTHETIC_PROFILES"
+    },
+    {
+      "command": "node scripts/android-smoke.mjs",
+      "exitCode": 0,
+      "evidence": "android-smoke.json",
+      "scenarios": 7,
+      "type": "NATIVE_EMULATOR_SILENCE_REAL_DECODER"
+    },
+    {
+      "command": "npm run test:live",
+      "exitCode": 0,
+      "evidence": "live-integration.json",
+      "type": "REAL_MODEL_ADULT_ENGLISH_FIXTURE"
+    },
+    {
+      "command": "npm run test:web:audio",
+      "exitCode": 0,
+      "evidence": "web-audio.json",
+      "type": "REAL_MODEL_VIRTUAL_BROWSER_MICROPHONE"
+    },
+    {
+      "command": "npm run test:web:layout",
+      "exitCode": 0,
+      "evidence": "web-responsive.json",
+      "type": "BROWSER_DESKTOP_MOBILE_VIEWPORT"
+    },
+    {
+      "command": "npm run test:privacy",
+      "exitCode": 0,
+      "evidence": "privacy-races.json",
+      "scenarios": 4,
+      "type": "REAL_STORAGE_QUEUE_FENCING"
+    },
+    {
+      "command": "node node_modules/tsx/dist/cli.mjs scripts/workspace-smoke.ts",
+      "exitCode": 0,
+      "evidence": "workspace-web.json",
+      "type": "AUTHENTICATED_BROWSER_REAL_API_REGRESSION"
+    }
+  ],
+  "resolvedTestIssues": [
+    "HTTP suites sharing rate-limit window initially returned429; rerun in isolated window without weakening limiter",
+    "Browser select locator exact label differed from accessible combobox name; selector fixed, value assertion retained"
+  ],
+  "independentReview": false,
+  "subagentResult": "Unknown model ngol; sequential role review only",
+  "privacy": "No real child data used; no cloud ASR; original proposal and BONG workspace unchanged",
+  "security": {
+    "audit": "dependency-audit-2026-10-16.json",
+    "high": 18,
+    "moderate": 10,
+    "critical": 0,
+    "releaseGate": "NOT_CLEARED"
+  },
+  "remaining": [
+    "Protected specialist audio playback",
+    "Approved content admin and both interaction modes",
+    "Retention and backup erasure",
+    "Physical microphone, call and Bluetooth",
+    "iOS build",
+    "Vietnamese child benchmark and calibration",
+    "Load/P95 and human usability",
+    "Independent review, production security and DOCX/defense"
+  ],
+  "runtimeShutdown": {
+    "evidence": "runtime-shutdown-2026-10-16.json",
+    "status": "STOPPED_VERIFIED"
+  }
+}

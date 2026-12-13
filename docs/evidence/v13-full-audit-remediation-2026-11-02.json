@@ -1,0 +1,187 @@
+{
+  "evidenceType": "v13-full-audit-remediation-and-chrome-e2e",
+  "runId": "20261102-174500-a1334371-v13fix",
+  "generatedAt": "2026-11-02T11:45:00.000Z",
+  "gitHead": "a1334371c498421e1e04ab45c1ac18e0b237976e",
+  "evidenceClass": "fake-provider-test + real-model-smoke + browser-automation (synthetic adult CC0 audio only; NOT child-data benchmark)",
+  "remediationSummary": {
+    "totalFindingsClosed": 83,
+    "uniqueFindingsClosed": 68,
+    "axes": {
+      "devPersonaChrome": {
+        "range": "DEV-01..DEV-10",
+        "closed": 10
+      },
+      "webStandards": {
+        "range": "WEB-STD-01..WEB-STD-31",
+        "closed": 31
+      },
+      "backendMobilePythonStandards": {
+        "range": "BE-STD-01..BE-STD-18",
+        "closed": 18
+      },
+      "specEthicsDocsHonesty": {
+        "range": "SPEC-01..SPEC-24",
+        "closed": 24
+      }
+    }
+  },
+  "chromeReverification": {
+    "buildCommand": "npm run build:web (standard build without custom NEXT_PUBLIC_* build-time env vars)",
+    "reports": [
+      "artifacts/dev-persona-20261102/guest-report.json",
+      "artifacts/dev-persona-20261102/parent-report.json",
+      "artifacts/dev-persona-20261102/roles-report.json",
+      "artifacts/dev-persona-20261102/dev-persona-report.md"
+    ],
+    "keyVerifications": {
+      "DEV-01_parentGateBackLock": {
+        "urlAfterBack": "/workspace/guardian",
+        "dashboardVisible": false,
+        "parentGateModalVisible": true,
+        "screenshot": "artifacts/dev-persona-20261102/screenshots/child-08c-after-browser-back.png"
+      },
+      "WEB-STD-01_onboardingHashGuard": {
+        "hashGateVisible": true,
+        "onboardingOpenedWithoutGate": false,
+        "hashAfter": ""
+      },
+      "DEV-02_runtimeDemoConfigOnStandardBuild": {
+        "demoBannerVisibleAcross16RouteViewports": true,
+        "demoSandboxQuickLoginEnabled": true,
+        "screenshot": "artifacts/dev-persona-20261102/screenshots/guest-home-1440-viewport.png"
+      },
+      "DEV-03_sessionKeepaliveCancelAndTabPreservation": {
+        "reloadDuringRecordingAttemptStatus": "CANCELLED",
+        "reloadDuringRecordingErrorCode": "SESSION_CANCELLED",
+        "tabOpsPreservedAfterAdmin2fa": true
+      },
+      "DEV-04_speechGamesViewportFit": {
+        "G1_1440x900": {
+          "stageBottom": 622,
+          "dockBottom": 544,
+          "viewportHeight": 900,
+          "scrollHeight": 900,
+          "overflowX": 0,
+          "screenshot": "artifacts/dev-persona-20261102/screenshots/game-G1-1440x900.png"
+        },
+        "G1_1024x768": {
+          "stageBottom": 701,
+          "dockBottom": 623,
+          "viewportHeight": 768,
+          "overflowX": 0,
+          "screenshot": "artifacts/dev-persona-20261102/screenshots/game-G1-1024x768.png"
+        },
+        "G2_1024x768": {
+          "stageBottom": 701,
+          "dockBottom": 623,
+          "viewportHeight": 768,
+          "overflowX": 0,
+          "screenshot": "artifacts/dev-persona-20261102/screenshots/game-G2-1024x768.png"
+        }
+      },
+      "DEV-06_zeroConsole404": {
+        "iconRoute": "/icon.svg",
+        "guestHttp4xx5xxCount": 0,
+        "guestConsoleErrorsCount": 0,
+        "guestPageErrorsCount": 0
+      },
+      "DEV-07_prefersReducedMotion": {
+        "homeInfiniteAnimations": 0,
+        "aboutInfiniteAnimations": 0,
+        "libraryInfiniteAnimations": 0,
+        "defenseDemoInfiniteAnimations": 0,
+        "importantCssCount": 0
+      },
+      "DEV-08_touchTargets": {
+        "small24CountAcrossAllGuestRoutes": 0
+      },
+      "DEV-09_childProgressSummaryHiddenWhenLocked": {
+        "hiddenInLockedChildMode": true,
+        "visibleWhenGuardianUnlocked": true
+      },
+      "DEV-10_adminConsoleCatalogPaginationAndAudio": {
+        "catalogPaginationPresent": 1,
+        "pagedChanged": true,
+        "queuePage1Note": "roles-report.json:96 shows previewAudio='no-button' on page 1 of server-side /v1/admin/content-review/items because the first 4 unreviewed rows are starter-* items with modelAudio=null; audio-backed items render <audio controls> in admin.catalog.section and are sorted first within the loaded page by prioritizedQueue",
+        "screenshot": "artifacts/dev-persona-20261102/screenshots/roles-admin-console-1440.png"
+      },
+      "edgeSpeechDownNote": {
+        "baselineRun": "PASS (killed owned .cache speech PID -> FAILED / SPEECH_UNAVAILABLE -> restarted readyMs=5104ms)",
+        "postRemediationRun": "SKIPPED_SAFELY_SPEECH_NOT_OWNED (speech server was started by Integrator from .venv\\Scripts\\python.exe prior to parent.ts execution; parent.ts:385 updated to prefer root .venv)"
+      }
+    }
+  },
+  "environmentMetadata": {
+    "rootPythonVenv": ".venv\\Scripts\\python.exe (Python 3.13.12 with services/speech/requirements.txt installed)",
+    "portablePostgresPort": "15432 (automatic fallback from 55432 when Windows Hyper-V excludedportrange reserves 55391-55490)",
+    "vpsDeploymentState": "Historical VPS evidence at docs/evidence/vps-deployment-2026-10-23.json (commit dc032f6) and V10 sync (2026-10-29); local HEAD a1334371 + V11-V13 dirty worktree verified locally (VERIFIED_LOCAL) without VPS redeploy per safety rules"
+  },
+  "verificationBreakdown": {
+    "chromeE2EAsserted": [
+      "DEV-01",
+      "DEV-02",
+      "DEV-03",
+      "DEV-04",
+      "DEV-06",
+      "DEV-07",
+      "DEV-08",
+      "DEV-09",
+      "DEV-10",
+      "WEB-STD-01",
+      "WEB-STD-02",
+      "WEB-STD-12",
+      "WEB-STD-15",
+      "WEB-STD-29"
+    ],
+    "unitAndStaticRegressionCovered": [
+      "DEV-05",
+      "WEB-STD-03..11",
+      "WEB-STD-13..14",
+      "WEB-STD-16..28",
+      "WEB-STD-30..31",
+      "BE-STD-01..18",
+      "SPEC-01..24"
+    ]
+  },
+  "independentCrossReview": {
+    "independentReview": true,
+    "executedAfterDocsAndEvidenceWrite": true,
+    "reviewers": {
+      "RS_V13": {
+        "conversationId": "c77ab6b6-0134-4cad-8fe7-1b4f8a56b8dd",
+        "role": "Independent Post-Remediation Standards Security WebAudio CSS and Backend Reviewer RS-V13",
+        "round1": "94/100 (0 P0, 0 P1, 1 P2, 4 P3)",
+        "round2": "100/100 (0 P0, 0 P1, 0 P2, 0 P3 — 5/5 Round 1 items closed)",
+        "verdict": "APPROVE"
+      },
+      "RP_V13": {
+        "conversationId": "9459c9c7-36de-413f-bd5b-26cea3dc16e0",
+        "role": "Independent Post-Remediation Spec Ethics Docs Honesty and Evidence Reviewer RP-V13",
+        "round1": "91/100 (0 P0, 2 P1, 3 P2, 1 P3)",
+        "round2": "100/100 (0 P0, 0 P1, 0 P2, 0 P3 — 6/6 Round 1 items closed)",
+        "verdict": "APPROVE"
+      }
+    }
+  },
+  "automatedGates": {
+    "contractsExport": "PASS",
+    "typecheck": "PASS (0 errors)",
+    "typecheckMobile": "PASS (0 errors)",
+    "npmTest": "PASS (121/121 pass, including 26/26 in review-findings-regression.test.ts and 12/12 in ui-regression.test.ts)",
+    "testMobile": "PASS (37/37 pass)",
+    "pythonUnittest": "PASS (92 tests across 6 suites via .\\.venv\\Scripts\\python.exe, 0 failures, 1 optional torch skip)",
+    "buildWeb": "PASS",
+    "audioVerify": "PASS (159/159 WAV SHA-256 verified)",
+    "validateDocs": "PASS (714 local links verified)",
+    "testPrepush": "PASS (7/7 pass)",
+    "checkPrepush": "PASS"
+  },
+  "honestyBoundaries": {
+    "curatedCc0HumanListeningAttestation": "CẦN_XÁC_MINH (A4.1-A4.3 pending independent human listening sign-off; 187 CURATED_CC0 items tagged with [seed:curated-cc0-vad-verified; human-attestation:pending-a4])",
+    "physicalSpeakerEchoTest": "CẦN_XÁC_MINH (A4.4 physical mobile speaker-to-mic acoustic echo pending real device measurement)",
+    "childDataBenchmark": "NOT_CLAIMED (G5-01 & G5-03 NOT_VERIFIED; all benchmark and smoke runs use adult/synthetic audio only)",
+    "realAndroidDevice": "NOT_CLAIMED (mobile verification is unit/contract + emulator/smoke only)"
+  }
+}
+

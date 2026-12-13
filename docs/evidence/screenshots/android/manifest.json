@@ -1,0 +1,41 @@
+{
+  "at": "2026-10-13T18:51:33.249Z",
+  "profile": "AOSP36 x86_64 real standalone APK UI, synthetic profile/silence only",
+  "reviewed": [
+    "login",
+    "microphone-denied",
+    "feedback",
+    "background-return"
+  ],
+  "images": [
+    {
+      "file": "login.png",
+      "width": 1080,
+      "height": 2400,
+      "sha256": "4442dec6fd39a16c483c2b8d1846b90b7db475b880f834fa322dd0f43db1b5a4"
+    },
+    {
+      "file": "microphone-denied.png",
+      "width": 1080,
+      "height": 2400,
+      "sha256": "e93bc526e3c91e9978f89f2be3a46b423a0c97dcc9e7c511da3505d502d7910b"
+    },
+    {
+      "file": "feedback.png",
+      "width": 1080,
+      "height": 2400,
+      "sha256": "79984adccd74ccbf46dbbadff06730bd40c0c36b65fddda45758f1ad3362b261"
+    },
+    {
+      "file": "background-return.png",
+      "width": 1080,
+      "height": 2400,
+      "sha256": "291d3723fdbb7b778fe8fd33d7932ec4c42e97fb69f57235247655af2d419588"
+    }
+  ],
+  "historical": [
+    "first-launch.png",
+    "failure.png"
+  ],
+  "note": "Historical failure is not the final app state; no physical-device proof."
+}

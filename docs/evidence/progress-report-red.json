@@ -1,0 +1,11 @@
+{
+  "at": "2026-10-13T19:03:31.393Z",
+  "status": "FAIL",
+  "checks": [
+    "guardian-only-assignment-and-live-specialist-role",
+    "immutable-review-replay-and-preserved-automatic-evaluation",
+    "role-cannot-be-self-selected-and-conflicting-revision-race",
+    "pending-or-technical-attempt-is-not-reviewable"
+  ],
+  "error": "Expected values to be strictly equal:\n\n404 !== 200\n"
+}

@@ -1,0 +1,41 @@
+{
+  "at": "2026-10-23T08:58:00.000Z",
+  "localDate": "2026-10-23",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "incidentSummary": "At 14:37:45 when the session started, root-level files (AGENTS.md, README.md, GLOSSARY.md, package.json, package-lock.json, tsconfig.base.json, .gitignore, .env, .env.example, skills-lock.json, .dockerignore) and .agents/ were already missing from workspace root (root directory LastWriteTime 14:32:53). Per user confirmation at 15:05:46, root files were reconstructed from workspace artifacts (.local/portable, node_modules/.package-lock.json, docs, scripts), and then audited/fixed against docs/reviews/2026-10-23-uncommitted-changes-review.md.",
+  "filesCreatedOrUpdated": [
+    "AGENTS.md",
+    "README.md",
+    "GLOSSARY.md",
+    ".gitignore",
+    ".env.example",
+    ".env",
+    "tsconfig.base.json",
+    "package.json",
+    "package-lock.json",
+    "scripts/prepush-check.mjs",
+    "scripts/prepush-check.test.mjs",
+    "apps/mobile/plugins/withLocalPrivacy.cjs",
+    "apps/mobile/src/plugin-privacy.test.ts",
+    "docs/agents/completion-prompts.md",
+    "docs/evidence/dependency-change-2026-10-23.json",
+    "docs/evidence/change-log-2026-10-23.json"
+  ],
+  "findingsAddressed": {
+    "F-01": "PENDING_USER_CONFIRMATION (.agents/, skills-lock.json, .dockerignore missing prior to 14:37; awaiting user Recycle Bin check or approval to reinstall via skills@1.7.2)",
+    "F-02": "REPORTED (.env was recreated at 15:12 when missing; not modified further; awaiting user confirmation on SPEECH_TIMEOUT_MS)",
+    "F-03": "CLOSED (restored --tsconfig apps/api/tsconfig.json in npm test; 26/26 PASS)",
+    "F-04": "CLOSED (restored jsonwebtoken@9.0.2 and @types/jsonwebtoken@9.0.10)",
+    "F-05": "CLOSED (restored overrides deepmerge-ts@8.0.2, react-native-reanimated@4.5.1, react-native-worklets@0.10.1; npm ls exitCode 0)",
+    "F-06": "CLOSED (restored tsc --noEmit -p apps/mobile/tsconfig.json; typecheck:mobile exitCode 0)",
+    "F-07": "PENDING_USER_CONFIRMATION (confirming A vs B for iPhone LAN networking)",
+    "F-08": "CLOSED (added __pycache__/, *.pyc, .pytest_cache/, .next/, .expo/ to .gitignore and prepush-check.mjs with RED->GREEN test)",
+    "F-09": "CLOSED (restored sections a-h in README.md)",
+    "F-10": "CLOSED (restored dev:api, dev:worker, engines.node >=22, version 0.1.0)",
+    "F-11": "PENDING_USER_CONFIRMATION (confirming whether to delete apps/mobile/eas.json or document ADR)",
+    "F-12": "CLOSED (restored all Windows safety rules in AGENTS.md section 4)",
+    "F-13": "CLOSED (clarified FOR UPDATE lock scope in AGENTS.md section 3)",
+    "F-14": "CLOSED (added build-time EXPO_PUBLIC_API_BASE_URL validation in plugins/withLocalPrivacy.cjs with RED->GREEN test in plugin-privacy.test.ts)",
+    "F-15": "CLOSED (recorded change-log-2026-10-23.json and updated handoff.md / project-status.md)"
+  }
+}

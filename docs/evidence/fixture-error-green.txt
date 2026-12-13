@@ -1,0 +1,8 @@
+test_mismatched_source_is_rejected_without_overwriting (test_fixture.FixtureCommandTests) ... ok
+test_missing_fixture_does_not_download_in_verify_only_mode (test_fixture.FixtureCommandTests) ... ok
+test_output_directory_cannot_escape_workspace (test_fixture.FixtureCommandTests) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.217s
+
+OK

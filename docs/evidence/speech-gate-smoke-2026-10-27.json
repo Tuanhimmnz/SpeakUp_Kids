@@ -1,0 +1,665 @@
+{
+  "generatedAt": "2026-10-27T20:57:09+0700",
+  "evidenceClass": "REAL_MODEL_SMOKE",
+  "notEvidenceOf": [
+    "child-data benchmark",
+    "Vietnamese accuracy",
+    "pronunciation correctness",
+    "production latency SLO"
+  ],
+  "data": "Deterministic synthetic negatives (seed 20261027) + public-domain adult English JFK fixture; no child audio, no Vietnamese corpus.",
+  "serviceLanguage": "vi",
+  "hardware": {
+    "cpuThreads": 4,
+    "computeType": "int8",
+    "device": "cpu"
+  },
+  "runs": {
+    "candidate": {
+      "engineDir": "services\\speech",
+      "model": "tiny",
+      "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+      "loadMs": 3101.8,
+      "rows": [
+        {
+          "id": "digital-silence",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "d303811b8c84619667cd0501342f84ec6cbe69f7aa3856dcf52fabda374c92b8",
+          "qualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 18.8,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "NO_SPEECH",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.0,
+            "decodePasses": 0,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 18.771,
+              "vad": 0.0,
+              "asr": 0.0
+            }
+          }
+        },
+        {
+          "id": "room-noise-white-45dBFS",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "0af731b245e5f05063ace304d2ebab656ab52f54100a062908e54220b68aa806",
+          "qualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 22.6,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 12.0,
+            "decodePasses": 0,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 13.769,
+              "vad": 8.737,
+              "asr": 0.0
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 0,
+              "speechSeconds": 0.0
+            }
+          }
+        },
+        {
+          "id": "fan-brown-noise-30dBFS",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "57d4add1150539ffa4fd928babbaff9c445445ab4d7d41b05d7078c31da1c71f",
+          "qualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 22.6,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.7904,
+            "decodePasses": 0,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 13.651,
+              "vad": 8.881,
+              "asr": 0.0
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 0,
+              "speechSeconds": 0.0
+            }
+          }
+        },
+        {
+          "id": "keyboard-taps",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "7fb61a00534fc7ea00bc161e696bffb48af5ed52339789f4dc2b172dc5226dfc",
+          "qualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 22.8,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.0748,
+            "decodePasses": 0,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 13.847,
+              "vad": 8.78,
+              "asr": 0.0
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 0,
+              "speechSeconds": 0.0
+            }
+          }
+        },
+        {
+          "id": "pure-tone-440Hz",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "648a3d89d3461b382d167b430e199cf369534ecdd29a79d84fe541ca36127f11",
+          "qualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 22.9,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.6005,
+            "decodePasses": 0,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 14.089,
+              "vad": 8.744,
+              "asr": 0.0
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 0,
+              "speechSeconds": 0.0
+            }
+          }
+        },
+        {
+          "id": "music-like-chord",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "8c25f1ceca2389d2f0273edb680b3e55bf862c319dacf19787f7349f064cec3c",
+          "qualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 23.1,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.6004,
+            "decodePasses": 0,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 14.259,
+              "vad": 8.715,
+              "asr": 0.0
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 0,
+              "speechSeconds": 0.0
+            }
+          }
+        },
+        {
+          "id": "hum-50Hz-harmonics",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "367c087cbc2e86db5b282361d306870c1b19716c5e7c55b0181720bb3dfadfbf",
+          "qualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 22.4,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 2.6679,
+            "decodePasses": 0,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 13.769,
+              "vad": 8.511,
+              "asr": 0.0
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 0,
+              "speechSeconds": 0.0
+            }
+          }
+        },
+        {
+          "id": "jfk-full-adult-en",
+          "kind": "positive-adult-public-domain",
+          "expectSpeech": true,
+          "payloadSha256": "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 756.4,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.0,
+            "decodePasses": 1,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 21.353,
+              "vad": 29.806,
+              "asr": 705.161
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 4,
+              "speechSeconds": 9.792
+            },
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk-short-1.5s",
+          "kind": "positive-adult-public-domain",
+          "expectSpeech": true,
+          "payloadSha256": "911c8a0d722492f8c212c510250ba89cf41948f0ae0db2c3dd351108ee7923b3",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so my fellow",
+          "latencyMs": 504.9,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.0,
+            "decodePasses": 1,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 13.233,
+              "vad": 4.448,
+              "asr": 487.125
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 1,
+              "speechSeconds": 1.5
+            },
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk-quiet-rms0.01",
+          "kind": "positive-adult-public-domain",
+          "expectSpeech": true,
+          "payloadSha256": "577979880a8494a7f6ab40c12f7c6be97d6170432feab4c56a3985ab96a37d1f",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 697.6,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 8.0069,
+            "decodePasses": 1,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 20.767,
+              "vad": 31.418,
+              "asr": 645.154
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 4,
+              "speechSeconds": 9.76
+            },
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk-too-quiet-rms0.002",
+          "kind": "quiet-adult-public-domain",
+          "expectSpeech": null,
+          "payloadSha256": "59e91c882550877216b2f9fe1517a5260db681c1815f3bc8ff3a16303d430606",
+          "qualityCode": "TOO_QUIET",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 23.4,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "TOO_QUIET",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.0,
+            "decodePasses": 0,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 23.427,
+              "vad": 0.0,
+              "asr": 0.0
+            }
+          }
+        },
+        {
+          "id": "jfk-over-fan-noise",
+          "kind": "positive-adult-public-domain",
+          "expectSpeech": true,
+          "payloadSha256": "0b6067c883b0b2bc660bb1b199084ecd81138ae1e0402b563f5b27299de4a607",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 696.3,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.0,
+            "decodePasses": 1,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 35.927,
+              "vad": 36.192,
+              "asr": 624.129
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 4,
+              "speechSeconds": 9.728
+            },
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk_48k.webm",
+          "kind": "positive-adult-public-domain-codec",
+          "expectSpeech": true,
+          "payloadSha256": "cef13d3907b00441b5aefd66339365d54aaabce756e7bd2a352c75cf894d385b",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 712.1,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.0,
+            "decodePasses": 1,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 86.899,
+              "vad": 31.281,
+              "asr": 593.822
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 4,
+              "speechSeconds": 9.792
+            },
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk_44k.mp4",
+          "kind": "positive-adult-public-domain-codec",
+          "expectSpeech": true,
+          "payloadSha256": "32b6b338c897005b870742a2f05ee62f5f937d14ae24876c77140650577d25ea",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 717.2,
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=701005704fa4",
+          "rawSignals": {
+            "rawQualityCode": "OK",
+            "configFingerprint": "701005704fa4",
+            "inputGain": 1.0,
+            "decodePasses": 1,
+            "fallbackUsed": false,
+            "timingMs": {
+              "decode": 47.917,
+              "vad": 32.207,
+              "asr": 637.004
+            },
+            "speechActivity": {
+              "detector": "silero-vad",
+              "regions": 4,
+              "speechSeconds": 9.792
+            },
+            "languageProbability": 1.0
+          }
+        }
+      ],
+      "summary": {
+        "negativeUsableTranscript": {
+          "numerator": 0,
+          "denominator": 7
+        },
+        "positiveUsableTranscript": {
+          "numerator": 6,
+          "denominator": 6
+        }
+      }
+    },
+    "baseline": {
+      "engineDir": ".cache\\speech-ablation-head",
+      "model": "tiny",
+      "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+      "loadMs": 257.7,
+      "rows": [
+        {
+          "id": "digital-silence",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "d303811b8c84619667cd0501342f84ec6cbe69f7aa3856dcf52fabda374c92b8",
+          "qualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 10.7,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {}
+        },
+        {
+          "id": "room-noise-white-45dBFS",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "0af731b245e5f05063ace304d2ebab656ab52f54100a062908e54220b68aa806",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "Bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ",
+          "latencyMs": 5145.5,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "fan-brown-noise-30dBFS",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "57d4add1150539ffa4fd928babbaff9c445445ab4d7d41b05d7078c31da1c71f",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "Bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ",
+          "latencyMs": 1643.5,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "keyboard-taps",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "7fb61a00534fc7ea00bc161e696bffb48af5ed52339789f4dc2b172dc5226dfc",
+          "qualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "hasTranscript": false,
+          "transcript": null,
+          "latencyMs": 453.6,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "pure-tone-440Hz",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "648a3d89d3461b382d167b430e199cf369534ecdd29a79d84fe541ca36127f11",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "Bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ...",
+          "latencyMs": 428.9,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "music-like-chord",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "8c25f1ceca2389d2f0273edb680b3e55bf862c319dacf19787f7349f064cec3c",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "Bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ",
+          "latencyMs": 1198.3,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "hum-50Hz-harmonics",
+          "kind": "negative-synthetic",
+          "expectSpeech": false,
+          "payloadSha256": "367c087cbc2e86db5b282361d306870c1b19716c5e7c55b0181720bb3dfadfbf",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "Bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ, bây giờ",
+          "latencyMs": 1783.5,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk-full-adult-en",
+          "kind": "positive-adult-public-domain",
+          "expectSpeech": true,
+          "payloadSha256": "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 570.9,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk-short-1.5s",
+          "kind": "positive-adult-public-domain",
+          "expectSpeech": true,
+          "payloadSha256": "911c8a0d722492f8c212c510250ba89cf41948f0ae0db2c3dd351108ee7923b3",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so my fellow",
+          "latencyMs": 439.9,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk-quiet-rms0.01",
+          "kind": "positive-adult-public-domain",
+          "expectSpeech": true,
+          "payloadSha256": "577979880a8494a7f6ab40c12f7c6be97d6170432feab4c56a3985ab96a37d1f",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 608.1,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk-too-quiet-rms0.002",
+          "kind": "quiet-adult-public-domain",
+          "expectSpeech": null,
+          "payloadSha256": "59e91c882550877216b2f9fe1517a5260db681c1815f3bc8ff3a16303d430606",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 565.0,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk-over-fan-noise",
+          "kind": "positive-adult-public-domain",
+          "expectSpeech": true,
+          "payloadSha256": "0b6067c883b0b2bc660bb1b199084ecd81138ae1e0402b563f5b27299de4a607",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 596.6,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk_48k.webm",
+          "kind": "positive-adult-public-domain-codec",
+          "expectSpeech": true,
+          "payloadSha256": "cef13d3907b00441b5aefd66339365d54aaabce756e7bd2a352c75cf894d385b",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 630.9,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        },
+        {
+          "id": "jfk_44k.mp4",
+          "kind": "positive-adult-public-domain-codec",
+          "expectSpeech": true,
+          "payloadSha256": "32b6b338c897005b870742a2f05ee62f5f937d14ae24876c77140650577d25ea",
+          "qualityCode": "OK",
+          "speechDetected": true,
+          "hasTranscript": true,
+          "transcript": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "latencyMs": 578.1,
+          "preprocessingVersion": "decode-mono16k-quality-v1",
+          "rawSignals": {
+            "languageProbability": 1.0
+          }
+        }
+      ],
+      "summary": {
+        "negativeUsableTranscript": {
+          "numerator": 5,
+          "denominator": 7
+        },
+        "positiveUsableTranscript": {
+          "numerator": 6,
+          "denominator": 6
+        }
+      }
+    }
+  }
+}

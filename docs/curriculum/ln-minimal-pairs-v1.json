@@ -1,0 +1,882 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-05T09:56:06.912522+00:00",
+  "childData": false,
+  "syntheticAudioDisclosure": "Mẫu giọng tổng hợp TTS tiếng Việt 16kHz mono PCM phục vụ bài tập cặp tối thiểu L/N; cần chuyên viên âm ngữ duyệt lại trước khi dùng lâm sàng.",
+  "mediaSource": "VERIFIED_VI_STUDIO_V30",
+  "mediaLicense": "PROJECT-STUDIO-V30-1.0",
+  "totalPairs": 12,
+  "totalItems": 28,
+  "pairs": [
+    {
+      "pairId": "na-la",
+      "nWord": "na",
+      "nLabel": "Quả na",
+      "nImage": "/illustrations/items/qua-na.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-na-la.wav",
+      "nWavSha256": "cf37479d53cde5c0ea6f70db74353467d8e5d79cf56d195d0a84bb1357750d94",
+      "lWord": "la",
+      "lLabel": "Nốt nhạc la",
+      "lImage": "/illustrations/ln-v1/ln-not-la.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-na-la.wav",
+      "lWavSha256": "f8e95da1accd904945ede0b1b8b45e6f4dd149109dbf65a65051db333223fc6b",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "no-lo",
+      "nWord": "no",
+      "nLabel": "Ăn bụng no",
+      "nImage": "/illustrations/ln-v1/ln-bung-no.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-no-lo.wav",
+      "nWavSha256": "1835e568fb1a02d2df9e9c4597cabe2b393aeee58ac8a69ce79eb19fcd4ea7c3",
+      "lWord": "lo",
+      "lLabel": "Khuôn mặt lo",
+      "lImage": "/illustrations/ln-v1/ln-khuon-lo.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-no-lo.wav",
+      "lWavSha256": "c4dfa1e31c897a0d66b97322f40335996eaaaeb215cea0a38527f75627b133d4",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "nua-lua",
+      "nWord": "nửa",
+      "nLabel": "Nửa quả cam",
+      "nImage": "/illustrations/ln-v1/ln-nua-cam.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-nua-lua.wav",
+      "nWavSha256": "da975646e1349b113df7459580102a48feda4615b3ff783688a2cdb24c7527ba",
+      "lWord": "lửa",
+      "lLabel": "Ngọn lửa ấm",
+      "lImage": "/illustrations/ln-v1/ln-ngon-lua.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-nua-lua.wav",
+      "lWavSha256": "f795183e0b480fb26f0d079f93be1c555ba81beb7c34980c27b91ad29927def8",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "noi-loi",
+      "nWord": "nồi",
+      "nLabel": "Cái nồi canh",
+      "nImage": "/illustrations/ln-v1/ln-cai-noi.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-noi-loi.wav",
+      "nWavSha256": "1a0b27c9bca3cc33da6e3650935415ea4d5e0179d594bfb6384ea1d11ac62b6a",
+      "lWord": "lồi",
+      "lLabel": "Ngọn đồi lồi",
+      "lImage": "/illustrations/ln-v1/ln-guong-loi.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-noi-loi.wav",
+      "lWavSha256": "859b9059d4fddb85db4c238aca5c23ba4306286a111a5b527ec52ebf4df2c7d7",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "nang-lang-huyen",
+      "nWord": "nàng",
+      "nLabel": "Nàng tiên nhỏ",
+      "nImage": "/illustrations/ln-v1/ln-nang-tien.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-nang-lang-huyen.wav",
+      "nWavSha256": "7ea54d8296653b41c8e637e61f96c362e2081e629412d38882a5b8087a7a4e32",
+      "lWord": "làng",
+      "lLabel": "Làng quê xanh",
+      "lImage": "/illustrations/ln-v1/ln-lang-que.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-nang-lang-huyen.wav",
+      "lWavSha256": "e7cc84a6b16ff0d64b9b1f230d8009f9da6b87d6003a5cd7d511e55dc7352cd7",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "nen-len",
+      "nWord": "nên",
+      "nLabel": "Ngôi sao nên làm",
+      "nImage": "/illustrations/ln-v1/ln-nen-lam.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-nen-len.wav",
+      "nWavSha256": "2b1afaa21a7c4da8b66d9eeb87fe8d16f0dfe0b06fe0d8b55aae60ab6bbfd4b2",
+      "lWord": "lên",
+      "lLabel": "Mũi tên bay lên",
+      "lImage": "/illustrations/ln-v1/ln-bay-len.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-nen-len.wav",
+      "lWavSha256": "441e93ec767ed00229d4cb739f576be3bdb104b726dc8ca64b79dc848dc9da37",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "nong-long",
+      "nWord": "nông",
+      "nLabel": "Bác nông dân",
+      "nImage": "/illustrations/ln-v1/ln-bac-nong.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-nong-long.wav",
+      "nWavSha256": "47d6c2fb29285086a16415ae5cc53679a4314a5c1fd580196372875106398dd9",
+      "lWord": "lông",
+      "lLabel": "Chiếc lông vũ",
+      "lImage": "/illustrations/ln-v1/ln-long-vu.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-nong-long.wav",
+      "lWavSha256": "bb69906a35e5c2610cb2313ace02f25125b4fcc76d001e2f5df1197474f41531",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "nac-lac",
+      "nWord": "nạc",
+      "nLabel": "Miếng thịt nạc",
+      "nImage": "/illustrations/ln-v1/ln-thit-nac.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-nac-lac.wav",
+      "nWavSha256": "e28cc4f1214a51f2e7fbb1cda33f243c0fc21cf4ba0959261de471d2835ebf02",
+      "lWord": "lạc",
+      "lLabel": "Củ lạc thơm",
+      "lImage": "/illustrations/ln-v1/ln-cu-lac.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-nac-lac.wav",
+      "lWavSha256": "3423b98ed45090e3d39a3d7221c534c338e5a19d04ea3db5f657b441167b0b42",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "nam-lam",
+      "nWord": "năm",
+      "nLabel": "Bàn tay năm ngón",
+      "nImage": "/illustrations/ln-v1/ln-ban-tay-nam.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-nam-lam.wav",
+      "nWavSha256": "d2b0bfaea616e208caff4b421ee946c85ca2e223c1cba0313473590f34d29fe9",
+      "lWord": "lăm",
+      "lLabel": "Chùm sao mười lăm",
+      "lImage": "/illustrations/ln-v1/ln-muoi-lam.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-nam-lam.wav",
+      "lWavSha256": "6804a11b18622ec9d3d83dc61ad1b3f10f6328c3144647c49d21101e0741e0f5",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "nang-lang-nang",
+      "nWord": "nặng",
+      "nLabel": "Giỏ quả nặng",
+      "nImage": "/illustrations/ln-v1/ln-gio-nang.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-nang-lang-nang.wav",
+      "nWavSha256": "eb719c89b8d045f7cdd1700f7bfb9eaad20b15b43959a208026ef7d429cab710",
+      "lWord": "lặng",
+      "lLabel": "Mặt hồ lặng",
+      "lImage": "/illustrations/ln-v1/ln-ho-lang.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-nang-lang-nang.wav",
+      "lWavSha256": "162b01be29c68c994672206f58d993edc237024c8363f5ec62f88ebd680057b6",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "nap-lap",
+      "nWord": "nấp",
+      "nLabel": "Chú thỏ nấp",
+      "nImage": "/illustrations/ln-v1/ln-tho-nap.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-nap-lap.wav",
+      "nWavSha256": "283852c1137c433ad4fac3ff9ed36ee7185b89e9cb716cf40a42a4750ac5ec06",
+      "lWord": "lấp",
+      "lLabel": "Xẻng cát lấp",
+      "lImage": "/illustrations/ln-v1/ln-xeng-lap.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-nap-lap.wav",
+      "lWavSha256": "340fdf904775ff4f496addae3d15b00cb7d41229c14c074760f9ce32c2205fad",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    },
+    {
+      "pairId": "noi-loi-sac",
+      "nWord": "nối",
+      "nLabel": "Mảnh ghép nối",
+      "nImage": "/illustrations/ln-v1/ln-manh-noi.svg",
+      "nAudio": "/audio/ln-v1/ln-mp-n-noi-loi-sac.wav",
+      "nWavSha256": "de6b5e9339289684b6ac55233a6ecaede27e5021307551c2f3980a21191fe395",
+      "lWord": "lối",
+      "lLabel": "Lối mòn hoa",
+      "lImage": "/illustrations/ln-v1/ln-loi-mon.svg",
+      "lAudio": "/audio/ln-v1/ln-mp-l-noi-loi-sac.wav",
+      "lWavSha256": "e95a16df93578f12f2cfbe1fe53d88a0033070e0d5a4acd1861b2781d3835b0a",
+      "syntheticVoiceEngine": "edge_tts:vi-VN-HoaiMyNeural"
+    }
+  ],
+  "items": [
+    {
+      "slug": "ln-mp-n-na-la",
+      "title": "Cặp tối thiểu N/L: na (đối chiếu la)",
+      "targetText": "na",
+      "acceptedAnswers": [
+        "na"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "la",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-na-la.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-not-la.svg",
+      "dialoguePrompt": null,
+      "topic": "trái cây",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-na-la.wav",
+      "promptImage": "/illustrations/items/qua-na.svg",
+      "wavSha256": "cf37479d53cde5c0ea6f70db74353467d8e5d79cf56d195d0a84bb1357750d94",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-na-la",
+      "title": "Cặp tối thiểu L/N: la (đối chiếu na)",
+      "targetText": "la",
+      "acceptedAnswers": [
+        "la"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "na",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-na-la.wav",
+      "minimalPairImage": "/illustrations/items/qua-na.svg",
+      "dialoguePrompt": null,
+      "topic": "hành động",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-na-la.wav",
+      "promptImage": "/illustrations/ln-v1/ln-not-la.svg",
+      "wavSha256": "f8e95da1accd904945ede0b1b8b45e6f4dd149109dbf65a65051db333223fc6b",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-no-lo",
+      "title": "Cặp tối thiểu N/L: no (đối chiếu lo)",
+      "targetText": "no",
+      "acceptedAnswers": [
+        "no"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lo",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-no-lo.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-khuon-lo.svg",
+      "dialoguePrompt": null,
+      "topic": "cơ thể",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-no-lo.wav",
+      "promptImage": "/illustrations/ln-v1/ln-bung-no.svg",
+      "wavSha256": "1835e568fb1a02d2df9e9c4597cabe2b393aeee58ac8a69ce79eb19fcd4ea7c3",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-no-lo",
+      "title": "Cặp tối thiểu L/N: lo (đối chiếu no)",
+      "targetText": "lo",
+      "acceptedAnswers": [
+        "lo"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "no",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-no-lo.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-bung-no.svg",
+      "dialoguePrompt": null,
+      "topic": "cảm xúc",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-no-lo.wav",
+      "promptImage": "/illustrations/ln-v1/ln-khuon-lo.svg",
+      "wavSha256": "c4dfa1e31c897a0d66b97322f40335996eaaaeb215cea0a38527f75627b133d4",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-nua-lua",
+      "title": "Cặp tối thiểu N/L: nửa (đối chiếu lửa)",
+      "targetText": "nửa",
+      "acceptedAnswers": [
+        "nửa"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lửa",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-nua-lua.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-ngon-lua.svg",
+      "dialoguePrompt": null,
+      "topic": "trái cây",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-nua-lua.wav",
+      "promptImage": "/illustrations/ln-v1/ln-nua-cam.svg",
+      "wavSha256": "da975646e1349b113df7459580102a48feda4615b3ff783688a2cdb24c7527ba",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-nua-lua",
+      "title": "Cặp tối thiểu L/N: lửa (đối chiếu nửa)",
+      "targetText": "lửa",
+      "acceptedAnswers": [
+        "lửa"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nửa",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-nua-lua.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-nua-cam.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-nua-lua.wav",
+      "promptImage": "/illustrations/ln-v1/ln-ngon-lua.svg",
+      "wavSha256": "f795183e0b480fb26f0d079f93be1c555ba81beb7c34980c27b91ad29927def8",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-noi-loi",
+      "title": "Cặp tối thiểu N/L: nồi (đối chiếu lồi)",
+      "targetText": "nồi",
+      "acceptedAnswers": [
+        "nồi"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lồi",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-noi-loi.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-guong-loi.svg",
+      "dialoguePrompt": null,
+      "topic": "đồ bếp",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-noi-loi.wav",
+      "promptImage": "/illustrations/ln-v1/ln-cai-noi.svg",
+      "wavSha256": "1a0b27c9bca3cc33da6e3650935415ea4d5e0179d594bfb6384ea1d11ac62b6a",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-noi-loi",
+      "title": "Cặp tối thiểu L/N: lồi (đối chiếu nồi)",
+      "targetText": "lồi",
+      "acceptedAnswers": [
+        "lồi"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nồi",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-noi-loi.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-cai-noi.svg",
+      "dialoguePrompt": null,
+      "topic": "vị trí và phương hướng",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-noi-loi.wav",
+      "promptImage": "/illustrations/ln-v1/ln-guong-loi.svg",
+      "wavSha256": "859b9059d4fddb85db4c238aca5c23ba4306286a111a5b527ec52ebf4df2c7d7",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-nang-lang-huyen",
+      "title": "Cặp tối thiểu N/L: nàng (đối chiếu làng)",
+      "targetText": "nàng",
+      "acceptedAnswers": [
+        "nàng"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "làng",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-nang-lang-huyen.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-lang-que.svg",
+      "dialoguePrompt": null,
+      "topic": "đồ chơi",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-nang-lang-huyen.wav",
+      "promptImage": "/illustrations/ln-v1/ln-nang-tien.svg",
+      "wavSha256": "7ea54d8296653b41c8e637e61f96c362e2081e629412d38882a5b8087a7a4e32",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-nang-lang-huyen",
+      "title": "Cặp tối thiểu L/N: làng (đối chiếu nàng)",
+      "targetText": "làng",
+      "acceptedAnswers": [
+        "làng"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nàng",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-nang-lang-huyen.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-nang-tien.svg",
+      "dialoguePrompt": null,
+      "topic": "nhà cửa",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-nang-lang-huyen.wav",
+      "promptImage": "/illustrations/ln-v1/ln-lang-que.svg",
+      "wavSha256": "e7cc84a6b16ff0d64b9b1f230d8009f9da6b87d6003a5cd7d511e55dc7352cd7",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-nen-len",
+      "title": "Cặp tối thiểu N/L: nên (đối chiếu lên)",
+      "targetText": "nên",
+      "acceptedAnswers": [
+        "nên"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lên",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-nen-len.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-bay-len.svg",
+      "dialoguePrompt": null,
+      "topic": "trường học",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-nen-len.wav",
+      "promptImage": "/illustrations/ln-v1/ln-nen-lam.svg",
+      "wavSha256": "2b1afaa21a7c4da8b66d9eeb87fe8d16f0dfe0b06fe0d8b55aae60ab6bbfd4b2",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-nen-len",
+      "title": "Cặp tối thiểu L/N: lên (đối chiếu nên)",
+      "targetText": "lên",
+      "acceptedAnswers": [
+        "lên"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nên",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-nen-len.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-nen-lam.svg",
+      "dialoguePrompt": null,
+      "topic": "vị trí và phương hướng",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-nen-len.wav",
+      "promptImage": "/illustrations/ln-v1/ln-bay-len.svg",
+      "wavSha256": "441e93ec767ed00229d4cb739f576be3bdb104b726dc8ca64b79dc848dc9da37",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-nong-long",
+      "title": "Cặp tối thiểu N/L: nông (đối chiếu lông)",
+      "targetText": "nông",
+      "acceptedAnswers": [
+        "nông"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lông",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-nong-long.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-long-vu.svg",
+      "dialoguePrompt": null,
+      "topic": "nghề nghiệp",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-nong-long.wav",
+      "promptImage": "/illustrations/ln-v1/ln-bac-nong.svg",
+      "wavSha256": "47d6c2fb29285086a16415ae5cc53679a4314a5c1fd580196372875106398dd9",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-nong-long",
+      "title": "Cặp tối thiểu L/N: lông (đối chiếu nông)",
+      "targetText": "lông",
+      "acceptedAnswers": [
+        "lông"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nông",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-nong-long.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-bac-nong.svg",
+      "dialoguePrompt": null,
+      "topic": "chim",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-nong-long.wav",
+      "promptImage": "/illustrations/ln-v1/ln-long-vu.svg",
+      "wavSha256": "bb69906a35e5c2610cb2313ace02f25125b4fcc76d001e2f5df1197474f41531",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-nac-lac",
+      "title": "Cặp tối thiểu N/L: nạc (đối chiếu lạc)",
+      "targetText": "nạc",
+      "acceptedAnswers": [
+        "nạc"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lạc",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-nac-lac.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-cu-lac.svg",
+      "dialoguePrompt": null,
+      "topic": "thức ăn",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-nac-lac.wav",
+      "promptImage": "/illustrations/ln-v1/ln-thit-nac.svg",
+      "wavSha256": "e28cc4f1214a51f2e7fbb1cda33f243c0fc21cf4ba0959261de471d2835ebf02",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-nac-lac",
+      "title": "Cặp tối thiểu L/N: lạc (đối chiếu nạc)",
+      "targetText": "lạc",
+      "acceptedAnswers": [
+        "lạc"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nạc",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-nac-lac.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-thit-nac.svg",
+      "dialoguePrompt": null,
+      "topic": "thức ăn",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-nac-lac.wav",
+      "promptImage": "/illustrations/ln-v1/ln-cu-lac.svg",
+      "wavSha256": "3423b98ed45090e3d39a3d7221c534c338e5a19d04ea3db5f657b441167b0b42",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-nam-lam",
+      "title": "Cặp tối thiểu N/L: năm (đối chiếu lăm)",
+      "targetText": "năm",
+      "acceptedAnswers": [
+        "năm"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lăm",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-nam-lam.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-muoi-lam.svg",
+      "dialoguePrompt": null,
+      "topic": "số đếm",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-nam-lam.wav",
+      "promptImage": "/illustrations/ln-v1/ln-ban-tay-nam.svg",
+      "wavSha256": "d2b0bfaea616e208caff4b421ee946c85ca2e223c1cba0313473590f34d29fe9",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-nam-lam",
+      "title": "Cặp tối thiểu L/N: lăm (đối chiếu năm)",
+      "targetText": "lăm",
+      "acceptedAnswers": [
+        "lăm"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "năm",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-nam-lam.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-ban-tay-nam.svg",
+      "dialoguePrompt": null,
+      "topic": "số đếm",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-nam-lam.wav",
+      "promptImage": "/illustrations/ln-v1/ln-muoi-lam.svg",
+      "wavSha256": "6804a11b18622ec9d3d83dc61ad1b3f10f6328c3144647c49d21101e0741e0f5",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-nang-lang-nang",
+      "title": "Cặp tối thiểu N/L: nặng (đối chiếu lặng)",
+      "targetText": "nặng",
+      "acceptedAnswers": [
+        "nặng"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lặng",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-nang-lang-nang.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-ho-lang.svg",
+      "dialoguePrompt": null,
+      "topic": "trái cây",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-nang-lang-nang.wav",
+      "promptImage": "/illustrations/ln-v1/ln-gio-nang.svg",
+      "wavSha256": "eb719c89b8d045f7cdd1700f7bfb9eaad20b15b43959a208026ef7d429cab710",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-nang-lang-nang",
+      "title": "Cặp tối thiểu L/N: lặng (đối chiếu nặng)",
+      "targetText": "lặng",
+      "acceptedAnswers": [
+        "lặng"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nặng",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-nang-lang-nang.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-gio-nang.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-nang-lang-nang.wav",
+      "promptImage": "/illustrations/ln-v1/ln-ho-lang.svg",
+      "wavSha256": "162b01be29c68c994672206f58d993edc237024c8363f5ec62f88ebd680057b6",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-nap-lap",
+      "title": "Cặp tối thiểu N/L: nấp (đối chiếu lấp)",
+      "targetText": "nấp",
+      "acceptedAnswers": [
+        "nấp"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lấp",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-nap-lap.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-xeng-lap.svg",
+      "dialoguePrompt": null,
+      "topic": "con vật",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-nap-lap.wav",
+      "promptImage": "/illustrations/ln-v1/ln-tho-nap.svg",
+      "wavSha256": "283852c1137c433ad4fac3ff9ed36ee7185b89e9cb716cf40a42a4750ac5ec06",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-nap-lap",
+      "title": "Cặp tối thiểu L/N: lấp (đối chiếu nấp)",
+      "targetText": "lấp",
+      "acceptedAnswers": [
+        "lấp"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nấp",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-nap-lap.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-tho-nap.svg",
+      "dialoguePrompt": null,
+      "topic": "đồ chơi",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-nap-lap.wav",
+      "promptImage": "/illustrations/ln-v1/ln-xeng-lap.svg",
+      "wavSha256": "340fdf904775ff4f496addae3d15b00cb7d41229c14c074760f9ce32c2205fad",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-n-noi-loi-sac",
+      "title": "Cặp tối thiểu N/L: nối (đối chiếu lối)",
+      "targetText": "nối",
+      "acceptedAnswers": [
+        "nối"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lối",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-l-noi-loi-sac.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-loi-mon.svg",
+      "dialoguePrompt": null,
+      "topic": "đồ chơi",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-n-noi-loi-sac.wav",
+      "promptImage": "/illustrations/ln-v1/ln-manh-noi.svg",
+      "wavSha256": "de6b5e9339289684b6ac55233a6ecaede27e5021307551c2f3980a21191fe395",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-mp-l-noi-loi-sac",
+      "title": "Cặp tối thiểu L/N: lối (đối chiếu nối)",
+      "targetText": "lối",
+      "acceptedAnswers": [
+        "lối"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nối",
+      "minimalPairAudio": "/audio/ln-v1/ln-mp-n-noi-loi-sac.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-manh-noi.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-mp-l-noi-loi-sac.wav",
+      "promptImage": "/illustrations/ln-v1/ln-loi-mon.svg",
+      "wavSha256": "e95a16df93578f12f2cfbe1fe53d88a0033070e0d5a4acd1861b2781d3835b0a",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-core-non",
+      "title": "Cái nón lá",
+      "targetText": "nón",
+      "acceptedAnswers": [
+        "nón"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_1_ARTICULATION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "quần áo",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-core-non.wav",
+      "promptImage": "/illustrations/ln-v1/ln-cai-non.svg",
+      "wavSha256": "565ad3a5341a50e47e302fbf7d034c5c20e2a5d8b2114ce2a4d0305648f0cfd8",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-core-la",
+      "title": "Chiếc lá xanh",
+      "targetText": "lá",
+      "acceptedAnswers": [
+        "lá"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_1_ARTICULATION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-core-la.wav",
+      "promptImage": "/illustrations/items/la-cay.svg",
+      "wavSha256": "4c28f58ba1450559c4458987dc58bd0525a084b4db1c01fdbb4b9c07d4cac640",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-core-con-lon",
+      "title": "Chú lợn hồng",
+      "targetText": "con lợn",
+      "acceptedAnswers": [
+        "con lợn"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "con vật",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-core-con-lon.wav",
+      "promptImage": "/illustrations/items/con-lon.svg",
+      "wavSha256": "ec92d1d6730b844d3517902b16501324ad1355c5c4ae262116dba661ca2a8809",
+      "durationMs": 2172,
+      "syntheticTtsDisclosure": true
+    },
+    {
+      "slug": "ln-core-be-doi-non-la",
+      "title": "Câu bay: Bé đội nón lá",
+      "targetText": "bé đội nón lá",
+      "acceptedAnswers": [
+        "bé đội nón lá"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "quần áo",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/ln-v1/ln-core-be-doi-non-la.wav",
+      "promptImage": "/illustrations/ln-v1/ln-cai-non.svg",
+      "wavSha256": "65ccf81f550d57975d85c9ae13d64d732ace30c08c8de98df429db687c508acb",
+      "durationMs": 2556,
+      "syntheticTtsDisclosure": true
+    }
+  ]
+}

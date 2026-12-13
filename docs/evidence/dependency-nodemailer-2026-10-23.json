@@ -1,0 +1,25 @@
+{
+  "recordedAt": "2026-10-23T12:55:00.000Z",
+  "approvalRef": "docs/agents/prompt-auth-email-vps.md#L118",
+  "decisionId": "D-21",
+  "status": "APPROVED_AND_PINNED",
+  "dependenciesAdded": [
+    {
+      "name": "nodemailer",
+      "version": "10.2.1",
+      "scope": "dependencies",
+      "reason": "Gửi email OTP xác thực tài khoản, 2FA ADMIN, đặt lại mật khẩu và cảnh báo bảo mật qua SMTP (Gmail App Password trên VPS production/demo và Mailpit local)."
+    },
+    {
+      "name": "@types/nodemailer",
+      "version": "8.0.2",
+      "scope": "devDependencies",
+      "reason": "Kiểu tĩnh TypeScript cho nodemailer trong module apps/api/src/mail-service.ts."
+    }
+  ],
+  "securityConstraints": [
+    "Pool kết nối SMTP với connectionTimeout=10000ms, greetingTimeout=10000ms, socketTimeout=10000ms",
+    "Không lưu mật khẩu SMTP hoặc mã OTP vào code, log, DB hay evidence",
+    "Test tự động dùng FakeTransport trong bộ nhớ; local E2E dùng Mailpit portable"
+  ]
+}

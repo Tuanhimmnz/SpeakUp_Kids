@@ -1,0 +1,124 @@
+{
+  "evidenceType": "fake-provider-and-unit-regression",
+  "title": "SpeakUp Kids — Remediation Evidence for Commit 896c9471942f956796daa378d574487b04b38e06 Review (13 Findings: S-01..S-03, B-01..B-10)",
+  "generatedAt": "2026-10-27T06:10:00.000Z",
+  "reviewedSnapshotCommit": "896c9471942f956796daa378d574487b04b38e06",
+  "reviewedParentCommit": "92fb40e9e70765e7d4b9114e4bf380288ab6f87c",
+  "remediationBaseHeadCommit": "31a44b8908bc4f8c4f7c9e97e6534125bb3ff008",
+  "baseGitHeadSha": "31a44b8908bc4f8c4f7c9e97e6534125bb3ff008",
+  "dataProvenance": {
+    "childDataUsed": false,
+    "realVoiceSamplesUsed": false,
+    "liveVpsOrSmtpCalled": false,
+    "evidenceCategory": "fake-provider test & deterministic unit/SSR regression (NOT real-model smoke, NOT child-data benchmark)"
+  },
+  "commands": [
+    {
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "summary": "TypeScript typecheck passed across packages/contracts, apps/api, and apps/web."
+    },
+    {
+      "command": "npm run typecheck:mobile",
+      "exitCode": 0,
+      "summary": "TypeScript typecheck passed for apps/mobile."
+    },
+    {
+      "command": "npm test",
+      "exitCode": 0,
+      "summary": "81/81 tests passed, including apps/api/test/review-findings-regression.test.ts covering S-01..S-03 and B-01..B-10."
+    },
+    {
+      "command": "npm run test:mobile",
+      "exitCode": 0,
+      "summary": "25/25 mobile tests passed."
+    },
+    {
+      "command": "npm run build:web",
+      "exitCode": 0,
+      "summary": "Next.js 16.4.2 production build succeeded across all routes (/, /workspace, /workspace/admin, /workspace/guardian, /workspace/specialist)."
+    },
+    {
+      "command": "npm run validate:docs",
+      "exitCode": 0,
+      "summary": "Verified unchanged source hash, 17 tables/5 images, 15 requirements, 46 tickets/statuses, 10 phases, 5 sequences, 76 OpenAPI operations and 567 local links."
+    },
+    {
+      "command": "npm run test:prepush",
+      "exitCode": 0,
+      "summary": "Pre-push gate unit tests passed."
+    },
+    {
+      "command": "npm run check:prepush",
+      "exitCode": 0,
+      "summary": "Pre-push security, secret, and child-PII gate passed."
+    }
+  ],
+  "findingsStatus": {
+    "S-01": {
+      "severity": "P1",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (S-01 test)"
+    },
+    "S-02": {
+      "severity": "P1",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (S-02 test)"
+    },
+    "S-03": {
+      "severity": "P2",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (S-03 test)"
+    },
+    "B-01": {
+      "severity": "P1",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-01 test)"
+    },
+    "B-02": {
+      "severity": "P1",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-02 test)"
+    },
+    "B-03": {
+      "severity": "P2",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-03 & B-04 test)"
+    },
+    "B-04": {
+      "severity": "P2",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-03 & B-04 test)"
+    },
+    "B-05": {
+      "severity": "P2",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-05 test)"
+    },
+    "B-06": {
+      "severity": "P2",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-06 & B-07 & B-08 test)"
+    },
+    "B-07": {
+      "severity": "P2",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-06 & B-07 & B-08 test)"
+    },
+    "B-08": {
+      "severity": "P2",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-06 & B-07 & B-08 test)"
+    },
+    "B-09": {
+      "severity": "P2",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-09 test)"
+    },
+    "B-10": {
+      "severity": "P3",
+      "status": "FIXED",
+      "verification": "apps/api/test/review-findings-regression.test.ts (B-10 test)"
+    }
+  }
+}

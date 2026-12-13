@@ -1,0 +1,343 @@
+name: speakup
+
+x-app-build: &app-build
+  context: ../..
+  args:
+    NEXT_PUBLIC_API_URL: /v1
+    NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-demo}
+  dockerfile_inline: |
+    FROM node:22-bookworm-slim
+    RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates curl procps && rm -rf /var/lib/apt/lists/*
+    WORKDIR /app
+    COPY package.json package-lock.json tsconfig.base.json ./
+    COPY packages/contracts/package.json ./packages/contracts/package.json
+    COPY apps/api/package.json ./apps/api/package.json
+    COPY apps/web/package.json ./apps/web/package.json
+    COPY apps/api/prisma ./apps/api/prisma
+    RUN npm ci && npx prisma generate --schema apps/api/prisma/schema.prisma
+    COPY packages ./packages
+    COPY apps/api ./apps/api
+    COPY apps/web ./apps/web
+    COPY scripts ./scripts
+    COPY docs/curriculum ./docs/curriculum
+    COPY docs/evidence/curated-vietnamese-audio-manifest.json ./docs/evidence/curated-vietnamese-audio-manifest.json
+    RUN npm run audio:sync
+    ARG NEXT_PUBLIC_API_URL=/v1
+    ARG NEXT_PUBLIC_APP_ENV=demo
+    ENV NEXT_PUBLIC_API_URL=$${NEXT_PUBLIC_API_URL}
+    ENV NEXT_PUBLIC_APP_ENV=$${NEXT_PUBLIC_APP_ENV}
+    RUN npm run build:web || npm run build:web
+
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-demo}
+  NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-demo}
+  EXPO_PUBLIC_APP_ENV: ${EXPO_PUBLIC_APP_ENV:-demo}
+  DATABASE_URL: postgresql://${POSTGRES_USER:-speakup}:${POSTGRES_PASSWORD}@speakup-postgres-1:5432/${POSTGRES_DB:-speakup}
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@speakup-redis-1:6379
+  S3_ENDPOINT: http://speakup-s3proxy-1:80
+  S3_BUCKET: ${S3_BUCKET:-speakup-private}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-speakup-local}
+  S3_SECRET_KEY: ${S3_SECRET_KEY}
+  JWT_SECRET: ${JWT_SECRET}
+  PORT: 4000
+  HOST: 0.0.0.0
+  TRUST_PROXY: ${TRUST_PROXY:-loopback,linklocal,uniquelocal}
+  LEGACY_PASSWORD_AUTH: ${LEGACY_PASSWORD_AUTH:-false}
+  WEB_ORIGIN: https://${DEMO_DOMAIN}
+  NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/v1}
+  SPEECH_URL: http://speakup-speech-1:8001
+  SPEECH_MODEL: ${SPEECH_MODEL:-phowhisper-tiny}
+  SPEECH_DEVICE: ${SPEECH_DEVICE:-cpu}
+  SPEECH_COMPUTE_TYPE: ${SPEECH_COMPUTE_TYPE:-int8}
+  SPEECH_LANGUAGE: ${SPEECH_LANGUAGE:-vi}
+  SPEECH_TIMEOUT_MS: ${SPEECH_TIMEOUT_MS:-60000}
+  AUDIO_RETENTION_DAYS: ${AUDIO_RETENTION_DAYS:-30}
+  AI_FEATURES_ENABLED: ${AI_FEATURES_ENABLED:-false}
+  AI_SERVICE_URL: ${AI_SERVICE_URL:-http://speakup-ai-1:8002}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-hihituannee@gmail.com}
+  ALLOW_DEMO_SANDBOX_BOOTSTRAP: ${ALLOW_DEMO_SANDBOX_BOOTSTRAP:-false}
+  ALLOW_DEMO_SANDBOX_LOGIN: ${ALLOW_DEMO_SANDBOX_LOGIN:-false}
+  ALLOW_DEMO_ADMIN_SANDBOX: ${ALLOW_DEMO_ADMIN_SANDBOX:-false}
+  DEMO_SANDBOX_PASSWORD: ${DEMO_SANDBOX_PASSWORD:-}
+  SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+  SMTP_PORT: ${SMTP_PORT:-465}
+  SMTP_SECURE: ${SMTP_SECURE:-true}
+  SMTP_USER: ${SMTP_USER:-tuannee24@gmail.com}
+  SMTP_PASS: ${SMTP_PASS}
+  MAIL_FROM: ${MAIL_FROM:-SpeakUp Kids <tuannee24@gmail.com>}
+  OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+  OTP_HMAC_SECRET: ${OTP_HMAC_SECRET}
+  TOMBSTONE_LEDGER_PATH: ${TOMBSTONE_LEDGER_PATH:-/opt/speakup/backups/tombstone-ledger.jsonl}
+
+services:
+  postgres:
+    image: postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-speakup}
+      POSTGRES_DB: ${POSTGRES_DB:-speakup}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_LOOPBACK_PORT:-55432}:5432"
+    expose:
+      - "5432"
+    volumes:
+      - speakup_pgdata:/var/lib/postgresql/data
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-speakup} -d ${POSTGRES_DB:-speakup}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4.11-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:${REDIS_LOOPBACK_PORT:-56379}:6379"
+    expose:
+      - "6379"
+    volumes:
+      - speakup_redisdata:/data
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  s3proxy:
+    image: andrewgaul/s3proxy:4.1.1@sha256:87662b2a5afcdfa5f478a1c61650bae4c87bbd15f6ff2823236bcfd66ef7fe04
+    restart: unless-stopped
+    environment:
+      S3PROXY_AUTHORIZATION: aws-v2-or-v4
+      S3PROXY_IDENTITY: ${S3_ACCESS_KEY:-speakup-local}
+      S3PROXY_CREDENTIAL: ${S3_SECRET_KEY}
+      JCLOUDS_PROVIDER: filesystem
+      JCLOUDS_FILESYSTEM_BASEDIR: /data
+    ports:
+      - "127.0.0.1:${S3_LOOPBACK_PORT:-4569}:80"
+    expose:
+      - "80"
+    volumes:
+      - speakup_s3data:/data
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/80' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: speakup-app:prod
+    build: *app-build
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *app-env
+    command:
+      - sh
+      - -c
+      - "npx prisma migrate deploy --schema apps/api/prisma/schema.prisma && npx tsx apps/api/src/seed.ts"
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(0)"]
+      interval: 10s
+      timeout: 3s
+      retries: 1
+
+  api:
+    image: speakup-app:prod
+    build: *app-build
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      s3proxy:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment: *app-env
+    command: ["npm", "run", "start:api"]
+    ports:
+      - "127.0.0.1:4000:4000"
+    expose:
+      - "4000"
+    volumes:
+      - ${SPEAKUP_DIR:-/opt/speakup}/backups:/opt/speakup/backups
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4000/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
+  worker:
+    image: speakup-app:prod
+    build: *app-build
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      s3proxy:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment: *app-env
+    command: ["npm", "run", "start:worker"]
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'apps/api/src/worker.ts' >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  web:
+    image: speakup-app:prod
+    build: *app-build
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      APP_ENV: ${APP_ENV:-demo}
+      NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-demo}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/v1}
+    command: ["npx", "--workspace", "@speakup/web", "next", "start", "--hostname", "0.0.0.0", "--port", "3000"]
+    ports:
+      - "127.0.0.1:${WEB_LOOPBACK_PORT:-3000}:3000"
+    expose:
+      - "3000"
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
+  speech:
+    build:
+      context: ../..
+      dockerfile: services/speech/Dockerfile
+    restart: unless-stopped
+    environment:
+      SPEECH_MODEL: ${SPEECH_MODEL:-phowhisper-tiny}
+      SPEECH_MODEL_SHA256: ${SPEECH_MODEL_SHA256:-}
+      SPEECH_MODEL_REVISION: ${SPEECH_MODEL_REVISION:-}
+      SPEECH_DEVICE: ${SPEECH_DEVICE:-cpu}
+      SPEECH_COMPUTE_TYPE: ${SPEECH_COMPUTE_TYPE:-int8}
+      SPEECH_LANGUAGE: ${SPEECH_LANGUAGE:-vi}
+      SPEECH_CPU_THREADS: ${SPEECH_CPU_THREADS:-2}
+      OMP_WAIT_POLICY: PASSIVE
+      # Weights are pinned (revision + sha256). Set to 1 only for a one-off bootstrap of an empty volume.
+      SPEECH_ALLOW_MODEL_DOWNLOAD: ${SPEECH_ALLOW_MODEL_DOWNLOAD:-0}
+      SPEECH_GAIN_MODE: ${SPEECH_GAIN_MODE:-peak-limited}
+      SPEECH_VAD_OFF_FALLBACK: ${SPEECH_VAD_OFF_FALLBACK:-0}
+    ports:
+      - "127.0.0.1:8001:8001"
+    expose:
+      - "8001"
+    volumes:
+      - speakup_models:/models
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  ai:
+    profiles: ["ai"]
+    build:
+      context: ../..
+      dockerfile: services/ai/Dockerfile
+    restart: unless-stopped
+    environment:
+      AI_MODEL_CACHE_DIR: /models
+      AI_ALLOW_MODEL_DOWNLOAD: ${AI_ALLOW_MODEL_DOWNLOAD:-0}
+      AI_LLM_ENABLED: ${AI_LLM_ENABLED:-1}
+      AI_CPU_THREADS: ${AI_CPU_THREADS:-2}
+      AI_GEMINI_ENABLED: ${AI_GEMINI_ENABLED:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_GEMINI_MODEL: ${AI_GEMINI_MODEL:-gemini-3.5-flash-lite}
+      AI_GEMINI_TIMEOUT_SEC: ${AI_GEMINI_TIMEOUT_SEC:-3.0}
+    ports:
+      - "127.0.0.1:8002:8002"
+    expose:
+      - "8002"
+    volumes:
+      - speakup_models:/models
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    environment:
+      DEMO_DOMAIN: ${DEMO_DOMAIN}
+    ports:
+      - "${PUBLIC_HTTP_PORT:-80}:80"
+      - "${PUBLIC_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - speakup_caddy_data:/data
+      - speakup_caddy_config:/config
+    networks:
+      - speakup_internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2019/config/ >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+networks:
+  speakup_internal:
+    name: speakup_internal
+    driver: bridge
+
+volumes:
+  speakup_pgdata:
+    name: speakup_pgdata
+  speakup_redisdata:
+    name: speakup_redisdata
+  speakup_s3data:
+    name: speakup_s3data
+  speakup_caddy_data:
+    name: speakup_caddy_data
+  speakup_caddy_config:
+    name: speakup_caddy_config
+  speakup_models:
+    name: speakup_models

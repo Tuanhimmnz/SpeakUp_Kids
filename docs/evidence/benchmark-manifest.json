@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-23T09:18:10.754436+00:00",
+  "datasetStatus": "ADULT_SMOKE_ONLY",
+  "vietnameseCorpusStatus": "NOT_VERIFIED_AWAITING_LICENSED_CORPUS",
+  "childBenchmarkStatus": "NOT_VERIFIED_NO_CHILD_CONSENT_DATASET",
+  "normalizationVersion": "vi-nfc-lower-punctstrip-keep-tones-v1",
+  "matchingRuleVersion": "transcript-exact-v1",
+  "speakerSplitPolicy": "Single public-domain adult speaker (SPK_PUBLIC_JFK_01) plus deterministic synthetic signals; held-out accuracy claim is NOT permitted.",
+  "records": [
+    {
+      "id": "jfk-wav-16k-matched",
+      "relativePath": ".cache/fixtures/jfk.wav",
+      "sha256": "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+      "speakerPseudonym": "SPK_PUBLIC_JFK_01",
+      "language": "en",
+      "accent": "en-US",
+      "ageGroup": "ADULT",
+      "humanVerifiedTranscript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+      "targetText": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+      "acceptedAnswers": [
+        "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+      ],
+      "expectedQualityCode": "OK",
+      "expectedOutcome": "TARGET_MATCHED",
+      "sourceUrl": "https://github.com/openai/whisper/blob/main/tests/jfk.flac",
+      "license": "Public Domain (US Government work) / MIT repository fixture",
+      "consentReference": "PUBLIC_DOMAIN_HISTORICAL_SPEECH_NO_CHILD_DATA",
+      "split": "test",
+      "provenance": "Converted from upstream jfk.flac to 16kHz mono WAV via scripts/prepare_fixture.py"
+    },
+    {
+      "id": "jfk-webm-opus-48k-matched",
+      "relativePath": ".cache/fixtures/jfk_48k.webm",
+      "sha256": "cef13d3907b00441b5aefd66339365d54aaabce756e7bd2a352c75cf894d385b",
+      "speakerPseudonym": "SPK_PUBLIC_JFK_01",
+      "language": "en",
+      "accent": "en-US",
+      "ageGroup": "ADULT",
+      "humanVerifiedTranscript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+      "targetText": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+      "acceptedAnswers": [
+        "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+      ],
+      "expectedQualityCode": "OK",
+      "expectedOutcome": "TARGET_MATCHED",
+      "sourceUrl": "https://github.com/openai/whisper/blob/main/tests/jfk.flac",
+      "license": "Public Domain (US Government work) / MIT repository fixture",
+      "consentReference": "PUBLIC_DOMAIN_HISTORICAL_SPEECH_NO_CHILD_DATA",
+      "split": "test",
+      "provenance": "Transcoded from .cache/fixtures/jfk.wav to 48kHz WebM/Opus (browser capture simulation)"
+    },
+    {
+      "id": "jfk-m4a-aac-44k-matched",
+      "relativePath": ".cache/fixtures/jfk_44k.mp4",
+      "sha256": "32b6b338c897005b870742a2f05ee62f5f937d14ae24876c77140650577d25ea",
+      "speakerPseudonym": "SPK_PUBLIC_JFK_01",
+      "language": "en",
+      "accent": "en-US",
+      "ageGroup": "ADULT",
+      "humanVerifiedTranscript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+      "targetText": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+      "acceptedAnswers": [
+        "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+      ],
+      "expectedQualityCode": "OK",
+      "expectedOutcome": "TARGET_MATCHED",
+      "sourceUrl": "https://github.com/openai/whisper/blob/main/tests/jfk.flac",
+      "license": "Public Domain (US Government work) / MIT repository fixture",
+      "consentReference": "PUBLIC_DOMAIN_HISTORICAL_SPEECH_NO_CHILD_DATA",
+      "split": "test",
+      "provenance": "Transcoded from .cache/fixtures/jfk.wav to 44.1kHz MP4/AAC (mobile native capture simulation)"
+    },
+    {
+      "id": "jfk-wav-16k-nonmatching-target",
+      "relativePath": ".cache/fixtures/jfk.wav",
+      "sha256": "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+      "speakerPseudonym": "SPK_PUBLIC_JFK_01",
+      "language": "en",
+      "accent": "en-US",
+      "ageGroup": "ADULT",
+      "humanVerifiedTranscript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+      "targetText": "Ask what your fellow citizens can do today",
+      "acceptedAnswers": [
+        "Ask what your fellow citizens can do today"
+      ],
+      "expectedQualityCode": "OK",
+      "expectedOutcome": "NEEDS_REVIEW",
+      "sourceUrl": "https://github.com/openai/whisper/blob/main/tests/jfk.flac",
+      "license": "Public Domain (US Government work) / MIT repository fixture",
+      "consentReference": "PUBLIC_DOMAIN_HISTORICAL_SPEECH_NO_CHILD_DATA",
+      "split": "test",
+      "provenance": "Negative target pairing on public-domain JFK fixture to test abstain/false-accept boundary"
+    },
+    {
+      "id": "synthetic-silence-16k",
+      "relativePath": ".cache/fixtures/silence_16k.wav",
+      "sha256": "643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc",
+      "speakerPseudonym": "SYNTHETIC_SIGNAL",
+      "language": "vi",
+      "accent": null,
+      "ageGroup": "SYNTHETIC",
+      "humanVerifiedTranscript": "",
+      "targetText": "con mèo",
+      "acceptedAnswers": [
+        "con mèo"
+      ],
+      "expectedQualityCode": "NO_SPEECH",
+      "expectedOutcome": "RECORD_AGAIN",
+      "sourceUrl": "local://synthetic/silence_16k.wav",
+      "license": "CC0-1.0 (deterministic zero-sample waveform generated in-repo)",
+      "consentReference": "SYNTHETIC_AUDIO_NO_HUMAN_SPEAKER",
+      "split": "test",
+      "provenance": "Deterministic 1.0s 16kHz mono zero-sample WAV"
+    },
+    {
+      "id": "synthetic-clipped-16k",
+      "relativePath": ".cache/fixtures/clipped_16k.wav",
+      "sha256": "04866f3ec11212845d19ece0f888d354cabe600cc52f034c0009baa69a2d513d",
+      "speakerPseudonym": "SYNTHETIC_SIGNAL",
+      "language": "vi",
+      "accent": null,
+      "ageGroup": "SYNTHETIC",
+      "humanVerifiedTranscript": "",
+      "targetText": "con mèo",
+      "acceptedAnswers": [
+        "con mèo"
+      ],
+      "expectedQualityCode": "CLIPPED",
+      "expectedOutcome": "RECORD_AGAIN",
+      "sourceUrl": "local://synthetic/clipped_16k.wav",
+      "license": "CC0-1.0 (deterministic full-scale clipped waveform generated in-repo)",
+      "consentReference": "SYNTHETIC_AUDIO_NO_HUMAN_SPEAKER",
+      "split": "test",
+      "provenance": "Deterministic 1.0s 16kHz mono saturated WAV (clippingRatio = 1.0)"
+    }
+  ]
+}

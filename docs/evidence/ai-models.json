@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-23T13:50:24.855Z",
+  "purpose": "LOCAL_AI_AND_ASR_MODEL_PROVENANCE_MANIFEST",
+  "localOnly": true,
+  "cloudApisUsed": false,
+  "bindHost": "127.0.0.1",
+  "models": [
+    {
+      "id": "faster-whisper-tiny",
+      "featureCodes": ["AI-12"],
+      "service": "services/speech",
+      "provider": "faster-whisper",
+      "model": "tiny",
+      "downloaded": true,
+      "upstreamRepository": "https://huggingface.co/Systran/faster-whisper-tiny",
+      "license": "MIT",
+      "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+      "sha256": "dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1",
+      "device": "cpu",
+      "computeType": "int8",
+      "promptUsed": false
+    },
+    {
+      "id": "faster-whisper-base",
+      "featureCodes": ["AI-12"],
+      "service": "services/speech",
+      "provider": "faster-whisper",
+      "model": "base",
+      "downloaded": true,
+      "upstreamRepository": "https://huggingface.co/Systran/faster-whisper-base",
+      "license": "MIT",
+      "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+      "sha256": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+      "device": "cpu",
+      "computeType": "int8",
+      "promptUsed": false
+    },
+    {
+      "id": "deterministic-template-provider",
+      "kind": "DETERMINISTIC_RULE_AND_TEMPLATE_ENGINE",
+      "isNeuralLlm": false,
+      "featureCodes": [
+        "AI-01",
+        "AI-02",
+        "AI-04",
+        "AI-05",
+        "AI-06",
+        "AI-07",
+        "AI-08",
+        "AI-09",
+        "AI-10",
+        "AI-11"
+      ],
+      "service": "services/ai",
+      "provider": "speakup-deterministic-template-engine",
+      "model": "deterministic-template-provider-v1",
+      "upstreamReference": null,
+      "license": "PROJECT-OWNED-1.0",
+      "revision": null,
+      "sha256": null,
+      "codeSha256": "662fbad3b6650709d40f73cc58c822a9cbdbfc3d6ddf15052a7216abbef829ca",
+      "gatewaySha256": "6324ba3b93d507448a93497ed04408f695963eb9b99934e07124053f0a19a687",
+      "templateVersion": "ai-guard-v1",
+      "host": "127.0.0.1",
+      "port": 8002,
+      "aiBadge": "Do AI tạo",
+      "disclaimer": "Có thể chưa chính xác"
+    },
+    {
+      "id": "qwen3-4b-instruct-gguf",
+      "kind": "NEURAL_LLM_OPTIONAL",
+      "isNeuralLlm": true,
+      "status": "NOT_DOWNLOADED_AWAITING_USER_APPROVAL",
+      "downloaded": false,
+      "upstreamRepository": "https://huggingface.co/Qwen/Qwen3-4B-Instruct",
+      "license": "Apache-2.0",
+      "revision": null,
+      "sha256": null
+    },
+    {
+      "id": "vieneu-tts",
+      "kind": "NEURAL_TTS_OPTIONAL",
+      "status": "NOT_DOWNLOADED_AWAITING_USER_APPROVAL",
+      "downloaded": false,
+      "upstreamRepository": "https://github.com/pnnbao97/VieNeu-TTS",
+      "license": "CHECK_UPSTREAM_BEFORE_DOWNLOAD",
+      "revision": null,
+      "sha256": null
+    },
+    {
+      "id": "project-item-illustrations-svg",
+      "featureCodes": ["AI-04"],
+      "service": "apps/web/public/illustrations/items",
+      "provider": "speakup-self-created-svg",
+      "model": "dedicated-item-svg-357",
+      "upstreamRepository": null,
+      "license": "PROJECT-OWNED-1.0",
+      "fileCount": 357,
+      "sha256": "7fe85e9449154c3ba0c99fedc6cd9b9209bd9b6d287e0264284d8154c355f367"
+    }
+  ],
+  "guardrails": {
+    "forbiddenInputFields": [
+      "childId",
+      "nickname",
+      "transcript",
+      "audio",
+      "email",
+      "objectKey",
+      "password",
+      "token"
+    ],
+    "forbiddenInputErrorCode": "AI_FORBIDDEN_INPUT_FIELD",
+    "forbiddenInputHttpStatus": 422,
+    "featureSwitchEnv": "AI_FEATURES_ENABLED"
+  }
+}

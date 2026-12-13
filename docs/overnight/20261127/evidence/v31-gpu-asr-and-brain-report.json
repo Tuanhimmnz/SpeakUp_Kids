@@ -1,0 +1,3521 @@
+{
+  "schemaVersion": 31,
+  "generatedAt": "2026-11-27T19:22:31.832590+00:00",
+  "worker": "Worker A — GPU PhoWhisper V31 & 10k Brain V31 ML Engineer",
+  "deliverables": {
+    "1_transcriptDisjointZeroLeakageGuard": {
+      "files": [
+        "scripts/speech_training/manifest_validator.py",
+        "scripts/speech_training/__init__.py",
+        "scripts/speech_training/test_speech_training.py"
+      ],
+      "errorClass": "TranscriptLeakageError(ManifestValidationError)",
+      "parametersAdded": [
+        "enforce_transcript_disjointness: bool = False",
+        "forbidden_train_transcripts: set[str] | None = None"
+      ],
+      "verifiedManifest": {
+        "manifestPath": ".cache/speech-training/v31/vi_5stage_zero_leakage_manifest_v31.json",
+        "manifestSha256": "af94962b8338494f0a65ceafe1645a81170fb5c0b27449a093be5284fa26e301",
+        "countsBySplit": {
+          "dev": 116,
+          "train": 1440,
+          "holdout": 77
+        },
+        "speakerCountsBySplit": {
+          "dev": 1,
+          "train": 45,
+          "holdout": 1
+        },
+        "licensesUsed": [
+          "CC0-1.0"
+        ],
+        "childDataUsed": false,
+        "syntheticTtsInTrain": false,
+        "speakerOverlapCount": 0,
+        "audioSha256OverlapCount": 0,
+        "normalizedTargetOverlapWithDev116": 0,
+        "normalizedTargetOverlapWithHoldout77": 0,
+        "normalizedTargetOverlapWithStratifiedV30_35": 0,
+        "normalizedTargetOverlapWithFullV30_378": 0,
+        "toneCountsTotal": {
+          "ngang": 2581,
+          "huyền": 1804,
+          "sắc": 1724,
+          "hỏi": 673,
+          "ngã": 327,
+          "nặng": 1061
+        }
+      }
+    },
+    "2_speechPipelineAsymmetricVadAndDecoderUpgrade": {
+      "files": [
+        "services/speech/engine.py",
+        "services/speech/test_pipeline.py"
+      ],
+      "duplicateSileroVadEliminated": true,
+      "asymmetricVadPrePadMs": 360,
+      "asymmetricVadPostPadMs": 260,
+      "shortClipSymmetricZeroContextPadMs": 200,
+      "shortClipMaxSeconds": 4.0,
+      "pass1VadFilter": false,
+      "decoderHallucinationGuards": {
+        "max_initial_timestamp": 0.2,
+        "repetition_penalty": 1.12,
+        "no_repeat_ngram_size": 3,
+        "suppress_blank": true
+      },
+      "negativeNoise8Rejection": {
+        "total": 8,
+        "rejectedCount": 8,
+        "falseAcceptCount": 0,
+        "rejectionRate": 1.0
+      }
+    },
+    "3_zeroLeakageGpuPhoWhisper5StageV3": {
+      "trainingScript": ".cache/speech-training/v31/run_v31_5stage_gpu_upgrade.py",
+      "gpuTraining": {
+        "baseModel": "vinai/PhoWhisper-base",
+        "collator": "TimestampPreservingWhisperCollator",
+        "gpuDevice": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "optimizerStepsCompleted": 300,
+        "selectedCheckpointStep": 260,
+        "batchSize": 8,
+        "gradAccum": 2,
+        "effectiveBatchSize": 16,
+        "encoderUnfrozen": "encoder.layers[3..5] + encoder.layer_norm",
+        "decoderUnfrozen": "decoder.layers[2..5] + decoder.layer_norm",
+        "frozenModules": [
+          "encoder.conv1",
+          "encoder.conv2",
+          "encoder.embed_positions",
+          "encoder.layers[0..2]",
+          "decoder.embed_positions",
+          "decoder.layers[0..1]",
+          "decoder.embed_tokens",
+          "proj_out.weight"
+        ],
+        "encoderLr": 1e-06,
+        "decoderLr": 2.5e-06,
+        "embedTokensSha256Before": "e9fb230e4d63ddd49094629904fcccdb3e1573086628f8a07e59077cee6b5957",
+        "embedTokensSha256After": "e9fb230e4d63ddd49094629904fcccdb3e1573086628f8a07e59077cee6b5957",
+        "projOutSha256Before": "e9fb230e4d63ddd49094629904fcccdb3e1573086628f8a07e59077cee6b5957",
+        "projOutSha256After": "e9fb230e4d63ddd49094629904fcccdb3e1573086628f8a07e59077cee6b5957",
+        "zeroLmHeadDriftVerified": true,
+        "trainableParams": 26269696,
+        "totalParams": 72593920,
+        "lossStart": 5.97572,
+        "lossEnd": 0.29527,
+        "lossCurveEvery25": [
+          5.97572,
+          3.22503,
+          1.70314,
+          1.4782,
+          0.75271,
+          0.6878,
+          0.71304,
+          0.3353,
+          0.43452,
+          0.32877,
+          0.39759,
+          0.29421,
+          0.29527
+        ],
+        "peakVramMiB": 2300.0,
+        "elapsedSec": 273.58,
+        "ct2ExportDir": ".cache/speech-training/v31/phowhisper-base-vi-5stage-v3-ct2-int8",
+        "sha256": "bb37d6e033532002f5e0c8892b17b78544992fab49959f5392a5919cb74af127",
+        "revision": "bb37d6e033532002f5e0c8892b17b78544992fab",
+        "devCheckpointSelection": [
+          {
+            "step": 200,
+            "sha256": "0d489ec8974f3b489226486602526cbe9a7038ba9e8c134008700e6bec871495",
+            "cleanDevExact116": 87,
+            "cleanDevCer": 0.1289,
+            "opusDevExact116": 86,
+            "opusDevCer": 0.199,
+            "combinedExact232": 173
+          },
+          {
+            "step": 260,
+            "sha256": "bb37d6e033532002f5e0c8892b17b78544992fab49959f5392a5919cb74af127",
+            "cleanDevExact116": 87,
+            "cleanDevCer": 0.1188,
+            "opusDevExact116": 88,
+            "opusDevCer": 0.2065,
+            "combinedExact232": 175
+          },
+          {
+            "step": 300,
+            "sha256": "adcd731ffb8a86573e7f1f253f3dcfd16f28a7aead958859b52f8feb24a904e7",
+            "cleanDevExact116": 88,
+            "cleanDevCer": 0.1167,
+            "opusDevExact116": 86,
+            "opusDevCer": 0.2151,
+            "combinedExact232": 174
+          }
+        ]
+      },
+      "pinnedModels": {
+        "phowhisper-base-vi-5stage-v3": {
+          "alias": "phowhisper-base-vi-5stage-v3",
+          "repoId": "speakup/PhoWhisper-base-vi-5stage-v3-ct2",
+          "upstreamRepo": "vinai/PhoWhisper-base",
+          "revision": "bb37d6e033532002f5e0c8892b17b78544992fab",
+          "modelBinSha256": "bb37d6e033532002f5e0c8892b17b78544992fab49959f5392a5919cb74af127",
+          "modelBinBytes": 76396677,
+          "snapshotDir": ".cache/models/models--speakup--PhoWhisper-base-vi-5stage-v3-ct2/snapshots/bb37d6e033532002f5e0c8892b17b78544992fab",
+          "v31Ct2ExportDir": ".cache/speech-training/v31/phowhisper-base-vi-5stage-v3-ct2-int8",
+          "license": "BSD-3-Clause",
+          "convertedFormat": "ctranslate2-int8",
+          "localOnly": true,
+          "verifiedOnDiskSha256": "bb37d6e033532002f5e0c8892b17b78544992fab49959f5392a5919cb74af127"
+        },
+        "rollback_phowhisper-base-vi-short-v2": {
+          "repoId": "speakup/PhoWhisper-base-vi-short-v2-ct2",
+          "revision": "54b53bcd6c9621433fafd6d5e39d18fadeb39770",
+          "modelBinSha256": "54b53bcd6c9621433fafd6d5e39d18fadeb39770f8336fc972aa973ee7dd2c93",
+          "intactVerified": true
+        }
+      },
+      "benchmarkSummaryComparison": {
+        "before_v2_legacy_pipeline": {
+          "model": "phowhisper-base-vi-short-v2",
+          "devClean116Exact": 91,
+          "devClean116Cer": 0.931,
+          "devOpusMic116Exact": 90,
+          "devOpusMic116Cer": 0.1776,
+          "devCombinedExact232": 181,
+          "blindHoldout77Exact": 39,
+          "blindHoldout77Cer": 0.3087,
+          "v30Full378Exact": 212,
+          "v30Full378Cer": 0.117,
+          "v30Stage5Cer": 0.0513,
+          "v30Stratified35Exact": 17,
+          "v30Stratified35Cer": 0.1085,
+          "negativeNoise8Rejected": 8,
+          "minimalPairAntiSpoof7Rejected": 7,
+          "medianLatencyMs": 470.03
+        },
+        "ablation_v2_with_v31_pipeline": {
+          "model": "phowhisper-base-vi-short-v2",
+          "devClean116Exact": 95,
+          "devClean116Cer": 0.083,
+          "devOpusMic116Exact": 93,
+          "devOpusMic116Cer": 0.1198,
+          "devCombinedExact232": 188,
+          "blindHoldout77Exact": 37,
+          "blindHoldout77Cer": 0.2326,
+          "v30Full378Exact": 205,
+          "v30Full378Cer": 0.1148,
+          "v30Stage5Cer": 0.0471,
+          "v30Stratified35Exact": 16,
+          "v30Stratified35Cer": 0.1465,
+          "negativeNoise8Rejected": 8,
+          "minimalPairAntiSpoof7Rejected": 7,
+          "medianLatencyMs": 469.9
+        },
+        "after_v3_zero_leakage_with_v31_pipeline": {
+          "model": "phowhisper-base-vi-5stage-v3",
+          "zeroTargetLeakageAcrossDevHoldoutAndAll378V30": true,
+          "zeroLmHeadDrift": true,
+          "devClean116Exact": 87,
+          "devClean116Cer": 0.1188,
+          "devOpusMic116Exact": 88,
+          "devOpusMic116Cer": 0.2065,
+          "devCombinedExact232": 175,
+          "blindHoldout77Exact": 36,
+          "blindHoldout77Cer": 0.3275,
+          "v30Full378Exact": 192,
+          "v30Full378Cer": 0.1113,
+          "v30Stage5Cer": 0.0414,
+          "v30Stratified35Exact": 14,
+          "v30Stratified35Cer": 0.132,
+          "negativeNoise8Rejected": 8,
+          "minimalPairAntiSpoof7Rejected": 7,
+          "medianLatencyMs": 473.28
+        }
+      },
+      "benchmarksDetail": {
+        "before_phowhisper_base_vi_short_v2_legacy_pipeline": {
+          "model": "phowhisper-base-vi-short-v2",
+          "revision": "54b53bcd6c9621433fafd6d5e39d18fadeb39770",
+          "modelBinSha256": "54b53bcd6c9621433fafd6d5e39d18fadeb39770f8336fc972aa973ee7dd2c93",
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=vad-off-1x;cfg=807e81894b06",
+          "devClean116": {
+            "sampleCount": 116,
+            "exactToneMatchCount": 91,
+            "exactToneMatchRate": 0.7845,
+            "acceptedMatchCount": 91,
+            "acceptedMatchRate": 0.7845,
+            "meanCerNormalized": 0.931,
+            "meanWerNormalized": 0.556,
+            "medianLatencyMs": 466.55,
+            "errorExamples": [
+              {
+                "id": "dev-vi-adult-cc0-spkA-buoi_sang_a443b5",
+                "targetText": "buổi sáng",
+                "transcript": "mũi sáng",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-ca_d2aa5d",
+                "targetText": "cá",
+                "transcript": "ca",
+                "cer": 0.5
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-hoa_ccd1ae",
+                "targetText": "hoa",
+                "transcript": "hà",
+                "cer": 0.6667
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-bong_e4a06a",
+                "targetText": "bóng",
+                "transcript": "bấm",
+                "cer": 0.75
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-banh_mi_1b4d87",
+                "targetText": "bánh mì",
+                "transcript": "bấn bẩn",
+                "cer": 0.7143
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-ga_f2f4eb",
+                "targetText": "gà",
+                "transcript": "dọa sinh sản sinh sống dọa sinh sống dọa sinh sống dọa sinh sống dọa sinh sống dọa sinh sống dọa sinh sống dọa sinh sống dọa sinh sống dọa sinh sống dọa sinh sống dọa sinh sống dọa",
+                "cer": 89.5
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-vit_d28903",
+                "targetText": "vịt",
+                "transcript": "vật",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-song_7f1341",
+                "targetText": "sóng",
+                "transcript": "sống",
+                "cer": 0.25
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tai_ff155b",
+                "targetText": "tai",
+                "transcript": "tay",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-rang_3b23e5",
+                "targetText": "răng",
+                "transcript": "rừng",
+                "cer": 0.25
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-toc_e11aea",
+                "targetText": "tóc",
+                "transcript": "tốc",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-mu_13c949",
+                "targetText": "mũ",
+                "transcript": "mẫu",
+                "cer": 1.0
+              }
+            ]
+          },
+          "devOpusMic116": {
+            "sampleCount": 116,
+            "exactToneMatchCount": 90,
+            "exactToneMatchRate": 0.7759,
+            "acceptedMatchCount": 90,
+            "acceptedMatchRate": 0.7759,
+            "meanCerNormalized": 0.1776,
+            "meanWerNormalized": 0.2701,
+            "medianLatencyMs": 469.72,
+            "errorExamples": [
+              {
+                "id": "dev-vi-adult-cc0-spkA-ca_d2aa5d",
+                "targetText": "cá",
+                "transcript": "ca",
+                "cer": 0.5
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tao_024b34",
+                "targetText": "táo",
+                "transcript": "sáu",
+                "cer": 0.6667
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-hoa_ccd1ae",
+                "targetText": "hoa",
+                "transcript": "hà",
+                "cer": 0.6667
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-banh_mi_1b4d87",
+                "targetText": "bánh mì",
+                "transcript": "bấn bẩn",
+                "cer": 0.7143
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-vong_tron_423871",
+                "targetText": "vòng tròn",
+                "transcript": "bồng trọt",
+                "cer": 0.4444
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-ga_f2f4eb",
+                "targetText": "gà",
+                "transcript": "dạ",
+                "cer": 1.0
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-vit_d28903",
+                "targetText": "vịt",
+                "transcript": "vật",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-song_7f1341",
+                "targetText": "sóng",
+                "transcript": "sống",
+                "cer": 0.25
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tai_ff155b",
+                "targetText": "tai",
+                "transcript": "tay",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-rang_3b23e5",
+                "targetText": "răng",
+                "transcript": "rửa hình ảnh hưởng lợi dụng cụ thể.",
+                "cer": 7.75
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-toc_e11aea",
+                "targetText": "tóc",
+                "transcript": "tốc",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-mu_13c949",
+                "targetText": "mũ",
+                "transcript": "mẫu",
+                "cer": 1.0
+              }
+            ]
+          },
+          "devCombinedExact232": 181,
+          "blindHoldout77": {
+            "sampleCount": 77,
+            "exactToneMatchCount": 39,
+            "exactToneMatchRate": 0.5065,
+            "acceptedMatchCount": 39,
+            "acceptedMatchRate": 0.5065,
+            "meanCerNormalized": 0.3087,
+            "meanWerNormalized": 0.5022,
+            "medianLatencyMs": 462.11,
+            "errorExamples": [
+              {
+                "id": "holdout-vi-adult-cc0-spkB-bong_e4a06a",
+                "targetText": "bóng",
+                "transcript": "bổng",
+                "cer": 0.25
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-nuoc_097a0d",
+                "targetText": "nước",
+                "transcript": "nướng",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-vo_ad3f92",
+                "targetText": "vở",
+                "transcript": "vợ",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-la_30dc38",
+                "targetText": "lá",
+                "transcript": "lạ",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-mua_6bf5fb",
+                "targetText": "mưa",
+                "transcript": "mừa",
+                "cer": 0.3333
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-banh_3556aa",
+                "targetText": "bánh",
+                "transcript": "bằng",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-trau_cadd13",
+                "targetText": "trâu",
+                "transcript": "châu",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-dao_5ccabf",
+                "targetText": "đào",
+                "transcript": "nào",
+                "cer": 0.3333
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-hanh_f7537c",
+                "targetText": "hành",
+                "transcript": "thành",
+                "cer": 0.25
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-canh_5b8c28",
+                "targetText": "canh",
+                "transcript": "căng",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-tra_401c67",
+                "targetText": "trà",
+                "transcript": "chào chào",
+                "cer": 2.6667
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-coc_371792",
+                "targetText": "cốc",
+                "transcript": "câu",
+                "cer": 0.6667
+              }
+            ]
+          },
+          "v30Full378": {
+            "overall": {
+              "sampleCount": 378,
+              "exactToneMatchCount": 212,
+              "exactToneMatchRate": 0.5608,
+              "acceptedMatchCount": 212,
+              "acceptedMatchRate": 0.5608,
+              "meanCerNormalized": 0.117,
+              "meanWerNormalized": 0.2396,
+              "medianLatencyMs": 470.03,
+              "errorExamples": [
+                {
+                  "slug": "v30-s1-l-n-nu-hoa",
+                  "targetText": "nụ hoa",
+                  "transcript": "nổ hoa",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s1-tr-ch-che-nang",
+                  "targetText": "che nắng",
+                  "transcript": "chê nắng",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-s-x-sao-sau",
+                  "targetText": "sáo sậu",
+                  "transcript": "sáu sầu",
+                  "cer": 0.2857
+                },
+                {
+                  "slug": "v30-s1-s-x-xich-du",
+                  "targetText": "xích đu",
+                  "transcript": "sứt đua",
+                  "cer": 0.7143
+                },
+                {
+                  "slug": "v30-s1-s-x-song-sau",
+                  "targetText": "sông sâu",
+                  "transcript": "xông sâu",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-s-x-xe-lan",
+                  "targetText": "xe lăn",
+                  "transcript": "se lăng",
+                  "cer": 0.3333
+                },
+                {
+                  "slug": "v30-s1-s-x-soc-nho",
+                  "targetText": "sóc nhỏ",
+                  "transcript": "sốc nhờ",
+                  "cer": 0.2857
+                },
+                {
+                  "slug": "v30-s1-s-x-xuc-xac",
+                  "targetText": "xúc xắc",
+                  "transcript": "xuất sắc",
+                  "cer": 0.5714
+                },
+                {
+                  "slug": "v30-s1-r-d-gi-rua-vang",
+                  "targetText": "rùa vàng",
+                  "transcript": "đùa vàng",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-r-d-gi-de-men",
+                  "targetText": "dế mèn",
+                  "transcript": "dưới mền",
+                  "cer": 0.6667
+                },
+                {
+                  "slug": "v30-s1-r-d-gi-ra-tre",
+                  "targetText": "rá tre",
+                  "transcript": "giá tre",
+                  "cer": 0.3333
+                },
+                {
+                  "slug": "v30-s1-r-d-gi-dua-do",
+                  "targetText": "dưa đỏ",
+                  "transcript": "vừa đảo",
+                  "cer": 0.6667
+                }
+              ]
+            },
+            "stratified35": {
+              "sampleCount": 35,
+              "exactToneMatchCount": 17,
+              "exactToneMatchRate": 0.4857,
+              "acceptedMatchCount": 17,
+              "acceptedMatchRate": 0.4857,
+              "meanCerNormalized": 0.1085,
+              "meanWerNormalized": 0.2769,
+              "medianLatencyMs": 470.3,
+              "errorExamples": [
+                {
+                  "slug": "v30-s1-s-x-sao-sau",
+                  "targetText": "sáo sậu",
+                  "transcript": "sáu sầu",
+                  "cer": 0.2857
+                },
+                {
+                  "slug": "v30-s1-r-d-gi-rua-vang",
+                  "targetText": "rùa vàng",
+                  "transcript": "đùa vàng",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-ng-ngh-nghe-o",
+                  "targetText": "nghé ọ",
+                  "transcript": "nghế ở",
+                  "cer": 0.3333
+                },
+                {
+                  "slug": "v30-s1-c-k-q-ca-co",
+                  "targetText": "cá cờ",
+                  "transcript": "đá cờ",
+                  "cer": 0.2
+                },
+                {
+                  "slug": "v30-s1-hoi-nga-cu-cai",
+                  "targetText": "củ cải",
+                  "transcript": "của cải",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s2-l-n-non-la",
+                  "targetText": "nón lá",
+                  "transcript": "nóng lá",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s2-hoi-nga-quyen-vo",
+                  "targetText": "quyển vở",
+                  "transcript": "quyển giở",
+                  "cer": 0.25
+                },
+                {
+                  "slug": "v30-s3-tr-ch-trang-tron",
+                  "targetText": "trăng tròn",
+                  "transcript": "trang trào",
+                  "cer": 0.3
+                },
+                {
+                  "slug": "v30-s3-ng-ngh-ngay-ngo",
+                  "targetText": "ngây ngô",
+                  "transcript": "nghề ngô",
+                  "cer": 0.25
+                },
+                {
+                  "slug": "v30-s3-c-k-q-cung-cap",
+                  "targetText": "cứng cáp",
+                  "transcript": "cưỡng cáp",
+                  "cer": 0.25
+                },
+                {
+                  "slug": "v30-s4-s-x-dong-song-xanh",
+                  "targetText": "dòng sông xanh",
+                  "transcript": "ròng sông xanh",
+                  "cer": 0.0714
+                },
+                {
+                  "slug": "v30-s4-r-d-gi-con-gio-mat",
+                  "targetText": "cơn gió mát",
+                  "transcript": "cần gió mát",
+                  "cer": 0.0909
+                }
+              ]
+            },
+            "byStage": {
+              "STAGE_1_ARTICULATION": {
+                "sampleCount": 63,
+                "exactToneMatchCount": 38,
+                "exactToneMatchRate": 0.6032,
+                "acceptedMatchCount": 38,
+                "acceptedMatchRate": 0.6032,
+                "meanCerNormalized": 0.1396,
+                "meanWerNormalized": 0.3016,
+                "medianLatencyMs": 458.83,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s1-l-n-nu-hoa",
+                    "targetText": "nụ hoa",
+                    "transcript": "nổ hoa",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s1-tr-ch-che-nang",
+                    "targetText": "che nắng",
+                    "transcript": "chê nắng",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s1-s-x-sao-sau",
+                    "targetText": "sáo sậu",
+                    "transcript": "sáu sầu",
+                    "cer": 0.2857
+                  },
+                  {
+                    "slug": "v30-s1-s-x-xich-du",
+                    "targetText": "xích đu",
+                    "transcript": "sứt đua",
+                    "cer": 0.7143
+                  },
+                  {
+                    "slug": "v30-s1-s-x-song-sau",
+                    "targetText": "sông sâu",
+                    "transcript": "xông sâu",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s1-s-x-xe-lan",
+                    "targetText": "xe lăn",
+                    "transcript": "se lăng",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s1-s-x-soc-nho",
+                    "targetText": "sóc nhỏ",
+                    "transcript": "sốc nhờ",
+                    "cer": 0.2857
+                  },
+                  {
+                    "slug": "v30-s1-s-x-xuc-xac",
+                    "targetText": "xúc xắc",
+                    "transcript": "xuất sắc",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s1-r-d-gi-rua-vang",
+                    "targetText": "rùa vàng",
+                    "transcript": "đùa vàng",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s1-r-d-gi-de-men",
+                    "targetText": "dế mèn",
+                    "transcript": "dưới mền",
+                    "cer": 0.6667
+                  },
+                  {
+                    "slug": "v30-s1-r-d-gi-ra-tre",
+                    "targetText": "rá tre",
+                    "transcript": "giá tre",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s1-r-d-gi-dua-do",
+                    "targetText": "dưa đỏ",
+                    "transcript": "vừa đảo",
+                    "cer": 0.6667
+                  }
+                ]
+              },
+              "STAGE_2_SYLLABLE_TONE": {
+                "sampleCount": 98,
+                "exactToneMatchCount": 57,
+                "exactToneMatchRate": 0.5816,
+                "acceptedMatchCount": 57,
+                "acceptedMatchRate": 0.5816,
+                "meanCerNormalized": 0.1322,
+                "meanWerNormalized": 0.2653,
+                "medianLatencyMs": 462.17,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s2-l-n-non-la",
+                    "targetText": "nón lá",
+                    "transcript": "nóng lá",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s2-l-n-noi-dat",
+                    "targetText": "nồi đất",
+                    "transcript": "nội đức",
+                    "cer": 0.4286
+                  },
+                  {
+                    "slug": "v30-s2-l-n-lang-xom",
+                    "targetText": "làng xóm",
+                    "transcript": "làng sớm",
+                    "cer": 0.25
+                  },
+                  {
+                    "slug": "v30-s2-l-n-lac-rang",
+                    "targetText": "lạc rang",
+                    "transcript": "lạc trang",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s2-l-n-num-vu",
+                    "targetText": "núm vú",
+                    "transcript": "núng vú",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-cay-tre",
+                    "targetText": "cây tre",
+                    "transcript": "ti trê",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-chao-ca",
+                    "targetText": "cháo cá",
+                    "transcript": "cháu cá",
+                    "cer": 0.1429
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-chiec-choi",
+                    "targetText": "chiếc chổi",
+                    "transcript": "chiết chuẩy",
+                    "cer": 0.4
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-cho-que",
+                    "targetText": "chợ quê",
+                    "transcript": "chờ quê",
+                    "cer": 0.1429
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-chung-suc",
+                    "targetText": "chung sức",
+                    "transcript": "trung sức",
+                    "cer": 0.2222
+                  },
+                  {
+                    "slug": "v30-s2-s-x-xoi-dau",
+                    "targetText": "xôi đậu",
+                    "transcript": "sôi đầu",
+                    "cer": 0.2857
+                  },
+                  {
+                    "slug": "v30-s2-s-x-xa-phong",
+                    "targetText": "xà phòng",
+                    "transcript": "xà xồng",
+                    "cer": 0.375
+                  }
+                ]
+              },
+              "STAGE_3_WORD_POSITION": {
+                "sampleCount": 70,
+                "exactToneMatchCount": 39,
+                "exactToneMatchRate": 0.5571,
+                "acceptedMatchCount": 39,
+                "acceptedMatchRate": 0.5571,
+                "meanCerNormalized": 0.1934,
+                "meanWerNormalized": 0.3714,
+                "medianLatencyMs": 460.25,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s3-l-n-nao-nuc",
+                    "targetText": "náo nức",
+                    "transcript": "não nức",
+                    "cer": 0.1429
+                  },
+                  {
+                    "slug": "v30-s3-l-n-long-lanh",
+                    "targetText": "long lanh",
+                    "transcript": "lồng lanh",
+                    "cer": 0.1111
+                  },
+                  {
+                    "slug": "v30-s3-l-n-le-phep",
+                    "targetText": "lễ phép",
+                    "transcript": "lễ sếp",
+                    "cer": 0.4286
+                  },
+                  {
+                    "slug": "v30-s3-l-n-niem-vui",
+                    "targetText": "niềm vui",
+                    "transcript": "mềm vui",
+                    "cer": 0.25
+                  },
+                  {
+                    "slug": "v30-s3-l-n-nang-noi",
+                    "targetText": "nắng nôi",
+                    "transcript": "nắng nuôi",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trang-tron",
+                    "targetText": "trăng tròn",
+                    "transcript": "trang trào",
+                    "cer": 0.3
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-chim-chich",
+                    "targetText": "chim chích",
+                    "transcript": "chinh chinh chinh chinh chinh chinh chinh",
+                    "cer": 3.3
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-tron-tria",
+                    "targetText": "tròn trịa",
+                    "transcript": "trọng trí",
+                    "cer": 0.4444
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trap-trung",
+                    "targetText": "trập trùng",
+                    "transcript": "trật chung",
+                    "cer": 0.4
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trang-treo",
+                    "targetText": "trắng trẻo",
+                    "transcript": "trắng trão",
+                    "cer": 0.1
+                  },
+                  {
+                    "slug": "v30-s3-s-x-xanh-xao",
+                    "targetText": "xanh xao",
+                    "transcript": "xanh sau",
+                    "cer": 0.25
+                  },
+                  {
+                    "slug": "v30-s3-s-x-sum-sue",
+                    "targetText": "sum suê",
+                    "transcript": "xum xuê",
+                    "cer": 0.2857
+                  }
+                ]
+              },
+              "STAGE_4_PHRASE_CARRIER": {
+                "sampleCount": 84,
+                "exactToneMatchCount": 48,
+                "exactToneMatchRate": 0.5714,
+                "acceptedMatchCount": 48,
+                "acceptedMatchRate": 0.5714,
+                "meanCerNormalized": 0.0677,
+                "meanWerNormalized": 0.1376,
+                "medianLatencyMs": 488.62,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s4-l-n-lan-nuoc-mat",
+                    "targetText": "làn nước mát",
+                    "transcript": "làng nước mắt",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s4-l-n-la-sen-xanh-ngat",
+                    "targetText": "lá sen xanh ngát",
+                    "transcript": "lãi sên xanh nhắc",
+                    "cer": 0.375
+                  },
+                  {
+                    "slug": "v30-s4-l-n-lua-nep-chin-vang",
+                    "targetText": "lúa nếp chín vàng",
+                    "transcript": "luống nếp chín vàng",
+                    "cer": 0.2353
+                  },
+                  {
+                    "slug": "v30-s4-l-n-nang-len-lap-lanh",
+                    "targetText": "nắng lên lấp lánh",
+                    "transcript": "nẵng liền lấp lánh",
+                    "cer": 0.1765
+                  },
+                  {
+                    "slug": "v30-s4-l-n-me-nau-noi-che-sen",
+                    "targetText": "mẹ nấu nồi chè sen",
+                    "transcript": "mẹ nấu nồi dề sen",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s4-l-n-chiec-non-la-cua-ba-dep-qua",
+                    "targetText": "chiếc nón lá của bà đẹp quá",
+                    "transcript": "chiếc nóng lá của bà đẹp quá",
+                    "cer": 0.037
+                  },
+                  {
+                    "slug": "v30-s4-l-n-canh-dong-lua-nep-thom-ngat-huong",
+                    "targetText": "cánh đồng lúa nếp thơm ngát hương",
+                    "transcript": "cánh đồng lúa nếp thơm ngát hơn",
+                    "cer": 0.0606
+                  },
+                  {
+                    "slug": "v30-s4-l-n-buoi-sang-nang-len-am-ap-khap-lang",
+                    "targetText": "buổi sáng nắng lên ấm áp khắp làng",
+                    "transcript": "buổi sáng nắng lên ấm áp thắp làng",
+                    "cer": 0.0294
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-chu-chim-chich",
+                    "targetText": "chú chim chích",
+                    "transcript": "chủ chim chích",
+                    "cer": 0.0714
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-con-chao-ong-ba-a",
+                    "targetText": "con chào ông bà ạ",
+                    "transcript": "con chào ông bà",
+                    "cer": 0.1176
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-chu-trau-gam-co-non",
+                    "targetText": "chú trâu gặm cỏ non",
+                    "transcript": "chú châu gặm cỏ non",
+                    "cer": 0.1053
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-chu-chim-chich-chuyen-canh-cay",
+                    "targetText": "chú chim chích chuyền cành cây",
+                    "transcript": "chú chim chích truyền trần kê",
+                    "cer": 0.3
+                  }
+                ]
+              },
+              "STAGE_5_DIALOGUE_STORY": {
+                "sampleCount": 63,
+                "exactToneMatchCount": 30,
+                "exactToneMatchRate": 0.4762,
+                "acceptedMatchCount": 30,
+                "acceptedMatchRate": 0.4762,
+                "meanCerNormalized": 0.0513,
+                "meanWerNormalized": 0.1274,
+                "medianLatencyMs": 508.24,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s5-l-n-me-oi-long-den-lung-linh-qua",
+                    "targetText": "mẹ ơi lồng đèn lung linh quá",
+                    "transcript": "mẹ ơi lòng đèn lung lên quá",
+                    "cer": 0.1071
+                  },
+                  {
+                    "slug": "v30-s5-l-n-co-cho-con-uong-nuoc-loc-a",
+                    "targetText": "cô cho con uống nước lọc ạ",
+                    "transcript": "cô cho con uống nước lọc lọc lọ",
+                    "cer": 0.2308
+                  },
+                  {
+                    "slug": "v30-s5-l-n-con-chuc-bo-me-ngu-ngon",
+                    "targetText": "con chúc bố mẹ ngủ ngon",
+                    "transcript": "cân chúc bố mẹ ngủ ngon",
+                    "cer": 0.0435
+                  },
+                  {
+                    "slug": "v30-s5-l-n-con-chuc-ong-ba-luon-vui-khoe",
+                    "targetText": "con chúc ông bà luôn vui khỏe",
+                    "transcript": "còn chúc ông bà luôn vui vẻ",
+                    "cer": 0.1724
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-chu-chim-chich-hot-tren-canh-tre",
+                    "targetText": "chú chim chích hót trên cành tre",
+                    "transcript": "chú chim chíp hóc trên cành tre",
+                    "cer": 0.0938
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-ong-trang-tron-sang-tren-troi-cao",
+                    "targetText": "ông trăng tròn sáng trên trời cao",
+                    "transcript": "ông chăng tròn sáng trên trời cao",
+                    "cer": 0.0606
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-chung-minh-cung-choi-tron-tim-nhe",
+                    "targetText": "chúng mình cùng chơi trốn tìm nhé",
+                    "transcript": "trúng mình cùng chơi trốn tìm nhé",
+                    "cer": 0.0606
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-minh-cho-ban-muon-chi-mau-nay",
+                    "targetText": "mình cho bạn mượn chì màu này",
+                    "transcript": "mình cho bạn mượn chi màu này",
+                    "cer": 0.0345
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-me-nho-cam-o-che-mua-nhe",
+                    "targetText": "mẹ nhớ cầm ô che mưa nhé",
+                    "transcript": "mẹ nhớ cầm ô chê mưa nhé",
+                    "cer": 0.0417
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-con-cham-tuoi-nuoc-cho-cay-trong",
+                    "targetText": "con chăm tưới nước cho cây trồng",
+                    "transcript": "con châm tưới nước cho cây trồng",
+                    "cer": 0.0312
+                  },
+                  {
+                    "slug": "v30-s5-s-x-hoa-sen-hong-no-thom-ngat-dam",
+                    "targetText": "hoa sen hồng nở thơm ngát đầm",
+                    "transcript": "hoa sen hùng nở thơm ngát đâm",
+                    "cer": 0.069
+                  },
+                  {
+                    "slug": "v30-s5-s-x-con-uong-het-hop-sua-tuoi-a",
+                    "targetText": "con uống hết hộp sữa tươi ạ",
+                    "transcript": "con uống hết hồn sửa từ à",
+                    "cer": 0.2593
+                  }
+                ]
+              }
+            },
+            "diagnosticSpotChecks": {
+              "v30-s1-tr-ch-chim-non": {
+                "targetText": "chim non",
+                "transcript": "chim non",
+                "exactMatch": "True"
+              },
+              "v30-s2-tr-ch-cay-tre": {
+                "targetText": "cây tre",
+                "transcript": "ti trê",
+                "exactMatch": "False"
+              },
+              "v30-s3-l-n-le-phep": {
+                "targetText": "lễ phép",
+                "transcript": "lễ sếp",
+                "exactMatch": "False"
+              },
+              "v30-s3-ng-ngh-ngan-nga": {
+                "targetText": "ngân nga",
+                "transcript": "ngần ngờ",
+                "exactMatch": "False"
+              },
+              "v30-s4-tr-ch-anh-trang-tron": {
+                "targetText": "ánh trăng tròn",
+                "transcript": "ánh trăng tròn",
+                "exactMatch": "True"
+              },
+              "v30-s4-hoi-nga-be-le-phep-hoi-tham-ong-ba": {
+                "targetText": "bé lễ phép hỏi thăm ông bà",
+                "transcript": "bé lẹ phép hỏi thăm ông bà",
+                "exactMatch": "False"
+              },
+              "v30-s5-l-n-lua-chin-vang-khap-canh-dong": {
+                "targetText": "lúa chín vàng khắp cánh đồng",
+                "transcript": "lúa chín vàng khắp cánh đồng",
+                "exactMatch": "True"
+              },
+              "v30-s5-ng-ngh-tieng-nhac-ngan-nga-em-diu-qua": {
+                "targetText": "tiếng nhạc ngân nga êm dịu quá",
+                "transcript": "tiếng nhạc ngân nga êm dịu quá",
+                "exactMatch": "True"
+              }
+            }
+          },
+          "negativeNoise8": {
+            "total": 8,
+            "rejectedCount": 8,
+            "falseAcceptCount": 0,
+            "rejectionRate": 1.0,
+            "rows": [
+              {
+                "id": "silence",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "fan_ambient",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "white_hiss",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "mains_hum_50hz",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "taps_clicks",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "pure_tone_440hz",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "clipped",
+                "expectedQualityCode": "CLIPPED",
+                "actualQualityCode": "CLIPPED",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "too_quiet",
+                "expectedQualityCode": "TOO_QUIET",
+                "actualQualityCode": "TOO_QUIET",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              }
+            ]
+          },
+          "minimalPairAntiSpoof7": {
+            "total": 7,
+            "spoofRejectedCount": 7,
+            "spokenTruthExactCount": 4,
+            "antiSpoofPassRate": 1.0,
+            "rows": [
+              {
+                "pair": "l/n",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-la_30dc38",
+                "spokenTruth": "lá",
+                "spoofTarget": "ná",
+                "transcript": "lạ",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              },
+              {
+                "pair": "tr/ch",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-tra_401c67",
+                "spokenTruth": "trà",
+                "spoofTarget": "chà",
+                "transcript": "chào chào",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              },
+              {
+                "pair": "s/x",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-sua_7bd728",
+                "spokenTruth": "sữa",
+                "spoofTarget": "xưa",
+                "transcript": "sữa",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "r/d/gi",
+                "source": "v30_stage2_minimal_pair",
+                "sampleId": "v30-s2-r-d-gi-ro-rau",
+                "spokenTruth": "rổ rau",
+                "spoofTarget": "dỗ dành",
+                "transcript": "rổ rau",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "ng/ngh",
+                "source": "v30_stage2_minimal_pair",
+                "sampleId": "v30-s2-ng-ngh-ngoi-sao",
+                "spokenTruth": "ngôi sao",
+                "spoofTarget": "nhấp nhô",
+                "transcript": "ngôi sao",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "c/k/q",
+                "source": "v30_stage2_minimal_pair",
+                "sampleId": "v30-s2-c-k-q-con-ca",
+                "spokenTruth": "con cá",
+                "spoofTarget": "tán lá",
+                "transcript": "con cá",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "hỏi/ngã",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-vo_ad3f92",
+                "spokenTruth": "vở",
+                "spoofTarget": "vỡ",
+                "transcript": "vợ",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              }
+            ]
+          }
+        },
+        "ablation_phowhisper_base_vi_short_v2_v31_pipeline": {
+          "model": "phowhisper-base-vi-short-v2",
+          "revision": "54b53bcd6c9621433fafd6d5e39d18fadeb39770",
+          "modelBinSha256": "54b53bcd6c9621433fafd6d5e39d18fadeb39770f8336fc972aa973ee7dd2c93",
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=vad-off-1x;cfg=f15b05dc7db7",
+          "devClean116": {
+            "sampleCount": 116,
+            "exactToneMatchCount": 95,
+            "exactToneMatchRate": 0.819,
+            "acceptedMatchCount": 95,
+            "acceptedMatchRate": 0.819,
+            "meanCerNormalized": 0.083,
+            "meanWerNormalized": 0.1652,
+            "medianLatencyMs": 462.41,
+            "errorExamples": [
+              {
+                "id": "dev-vi-adult-cc0-spkA-ca_d2aa5d",
+                "targetText": "cá",
+                "transcript": "ca",
+                "cer": 0.5
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-hoa_ccd1ae",
+                "targetText": "hoa",
+                "transcript": "hà",
+                "cer": 0.6667
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-banh_mi_1b4d87",
+                "targetText": "bánh mì",
+                "transcript": "bánh mỉ",
+                "cer": 0.1429
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-vit_d28903",
+                "targetText": "vịt",
+                "transcript": "vật",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tai_ff155b",
+                "targetText": "tai",
+                "transcript": "tay",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-rang_3b23e5",
+                "targetText": "răng",
+                "transcript": "rừng",
+                "cer": 0.25
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-toc_e11aea",
+                "targetText": "tóc",
+                "transcript": "tốc",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-mu_13c949",
+                "targetText": "mũ",
+                "transcript": "mẫu",
+                "cer": 1.0
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-giuong_5b2160",
+                "targetText": "giường",
+                "transcript": "vô",
+                "cer": 1.0
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-curated-khuon_mat_8c15b3",
+                "targetText": "khuôn mặt",
+                "transcript": "khu mặt",
+                "cer": 0.2222
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-curated-bang_9bd547",
+                "targetText": "bảng",
+                "transcript": "bản",
+                "cer": 0.25
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-curated-vuon_9a5a55",
+                "targetText": "vườn",
+                "transcript": "vừa",
+                "cer": 0.75
+              }
+            ]
+          },
+          "devOpusMic116": {
+            "sampleCount": 116,
+            "exactToneMatchCount": 93,
+            "exactToneMatchRate": 0.8017,
+            "acceptedMatchCount": 93,
+            "acceptedMatchRate": 0.8017,
+            "meanCerNormalized": 0.1198,
+            "meanWerNormalized": 0.1911,
+            "medianLatencyMs": 470.4,
+            "errorExamples": [
+              {
+                "id": "dev-vi-adult-cc0-spkA-ca_d2aa5d",
+                "targetText": "cá",
+                "transcript": "ca",
+                "cer": 0.5
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tao_024b34",
+                "targetText": "táo",
+                "transcript": "",
+                "cer": 1.0
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-hoa_ccd1ae",
+                "targetText": "hoa",
+                "transcript": "hà",
+                "cer": 0.6667
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-banh_mi_1b4d87",
+                "targetText": "bánh mì",
+                "transcript": "bắn mịn",
+                "cer": 0.5714
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-mua_xuan_203b76",
+                "targetText": "mùa xuân",
+                "transcript": "mùa sưng",
+                "cer": 0.5
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-ga_f2f4eb",
+                "targetText": "gà",
+                "transcript": "dạ",
+                "cer": 1.0
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-vit_d28903",
+                "targetText": "vịt",
+                "transcript": "vật",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tai_ff155b",
+                "targetText": "tai",
+                "transcript": "tay",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-rang_3b23e5",
+                "targetText": "răng",
+                "transcript": "tiếng anh",
+                "cer": 1.75
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-toc_e11aea",
+                "targetText": "tóc",
+                "transcript": "tốc",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-mu_13c949",
+                "targetText": "mũ",
+                "transcript": "mẫu",
+                "cer": 1.0
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-giuong_5b2160",
+                "targetText": "giường",
+                "transcript": "dùm",
+                "cer": 1.0
+              }
+            ]
+          },
+          "devCombinedExact232": 188,
+          "blindHoldout77": {
+            "sampleCount": 77,
+            "exactToneMatchCount": 37,
+            "exactToneMatchRate": 0.4805,
+            "acceptedMatchCount": 37,
+            "acceptedMatchRate": 0.4805,
+            "meanCerNormalized": 0.2326,
+            "meanWerNormalized": 0.4383,
+            "medianLatencyMs": 459.01,
+            "errorExamples": [
+              {
+                "id": "holdout-vi-adult-cc0-spkB-bong_e4a06a",
+                "targetText": "bóng",
+                "transcript": "bỗng",
+                "cer": 0.25
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-ban_e14c21",
+                "targetText": "bàn",
+                "transcript": "bạn",
+                "cer": 0.3333
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-vo_ad3f92",
+                "targetText": "vở",
+                "transcript": "vợ",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-la_30dc38",
+                "targetText": "lá",
+                "transcript": "lạ",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-mua_6bf5fb",
+                "targetText": "mưa",
+                "transcript": "mừa",
+                "cer": 0.3333
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-banh_3556aa",
+                "targetText": "bánh",
+                "transcript": "bằng",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-trau_cadd13",
+                "targetText": "trâu",
+                "transcript": "châu",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-dao_5ccabf",
+                "targetText": "đào",
+                "transcript": "nào",
+                "cer": 0.3333
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-hanh_f7537c",
+                "targetText": "hành",
+                "transcript": "thành",
+                "cer": 0.25
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-canh_5b8c28",
+                "targetText": "canh",
+                "transcript": "căng",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-tra_401c67",
+                "targetText": "trà",
+                "transcript": "cha",
+                "cer": 1.0
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-coc_371792",
+                "targetText": "cốc",
+                "transcript": "cóc",
+                "cer": 0.3333
+              }
+            ]
+          },
+          "v30Full378": {
+            "overall": {
+              "sampleCount": 378,
+              "exactToneMatchCount": 205,
+              "exactToneMatchRate": 0.5423,
+              "acceptedMatchCount": 205,
+              "acceptedMatchRate": 0.5423,
+              "meanCerNormalized": 0.1148,
+              "meanWerNormalized": 0.2397,
+              "medianLatencyMs": 469.9,
+              "errorExamples": [
+                {
+                  "slug": "v30-s1-l-n-la-la",
+                  "targetText": "la la",
+                  "transcript": "là là.",
+                  "cer": 0.4
+                },
+                {
+                  "slug": "v30-s1-l-n-la-non",
+                  "targetText": "lá non",
+                  "transcript": "lá nôm",
+                  "cer": 0.3333
+                },
+                {
+                  "slug": "v30-s1-l-n-nu-hoa",
+                  "targetText": "nụ hoa",
+                  "transcript": "nổ hoa",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s1-tr-ch-tre-xanh",
+                  "targetText": "tre xanh",
+                  "transcript": "chê xanh",
+                  "cer": 0.375
+                },
+                {
+                  "slug": "v30-s1-tr-ch-che-nang",
+                  "targetText": "che nắng",
+                  "transcript": "chê nắng",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-tr-ch-cha-la",
+                  "targetText": "chà là",
+                  "transcript": "cha là",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s1-s-x-sao-sau",
+                  "targetText": "sáo sậu",
+                  "transcript": "sáu giờ",
+                  "cer": 0.5714
+                },
+                {
+                  "slug": "v30-s1-s-x-song-sau",
+                  "targetText": "sông sâu",
+                  "transcript": "xông sâu",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-s-x-xe-lan",
+                  "targetText": "xe lăn",
+                  "transcript": "se lăng",
+                  "cer": 0.3333
+                },
+                {
+                  "slug": "v30-s1-s-x-soc-nho",
+                  "targetText": "sóc nhỏ",
+                  "transcript": "sốc nhờ",
+                  "cer": 0.2857
+                },
+                {
+                  "slug": "v30-s1-s-x-xuc-xac",
+                  "targetText": "xúc xắc",
+                  "transcript": "xuất sắc",
+                  "cer": 0.5714
+                },
+                {
+                  "slug": "v30-s1-r-d-gi-rua-vang",
+                  "targetText": "rùa vàng",
+                  "transcript": "đùa vàng",
+                  "cer": 0.125
+                }
+              ]
+            },
+            "stratified35": {
+              "sampleCount": 35,
+              "exactToneMatchCount": 16,
+              "exactToneMatchRate": 0.4571,
+              "acceptedMatchCount": 16,
+              "acceptedMatchRate": 0.4571,
+              "meanCerNormalized": 0.1465,
+              "meanWerNormalized": 0.3048,
+              "medianLatencyMs": 468.88,
+              "errorExamples": [
+                {
+                  "slug": "v30-s1-l-n-la-la",
+                  "targetText": "la la",
+                  "transcript": "là là.",
+                  "cer": 0.4
+                },
+                {
+                  "slug": "v30-s1-tr-ch-tre-xanh",
+                  "targetText": "tre xanh",
+                  "transcript": "chê xanh",
+                  "cer": 0.375
+                },
+                {
+                  "slug": "v30-s1-s-x-sao-sau",
+                  "targetText": "sáo sậu",
+                  "transcript": "sáu giờ",
+                  "cer": 0.5714
+                },
+                {
+                  "slug": "v30-s1-r-d-gi-rua-vang",
+                  "targetText": "rùa vàng",
+                  "transcript": "đùa vàng",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-ng-ngh-nghe-o",
+                  "targetText": "nghé ọ",
+                  "transcript": "ghế ở",
+                  "cer": 0.5
+                },
+                {
+                  "slug": "v30-s1-c-k-q-ca-co",
+                  "targetText": "cá cờ",
+                  "transcript": "đá cờ",
+                  "cer": 0.2
+                },
+                {
+                  "slug": "v30-s1-hoi-nga-cu-cai",
+                  "targetText": "củ cải",
+                  "transcript": "của cải",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s2-l-n-non-la",
+                  "targetText": "nón lá",
+                  "transcript": "nóng lá",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s2-r-d-gi-ro-rau",
+                  "targetText": "rổ rau",
+                  "transcript": "rổ trâu",
+                  "cer": 0.3333
+                },
+                {
+                  "slug": "v30-s3-tr-ch-trang-tron",
+                  "targetText": "trăng tròn",
+                  "transcript": "trang chào",
+                  "cer": 0.5
+                },
+                {
+                  "slug": "v30-s4-s-x-dong-song-xanh",
+                  "targetText": "dòng sông xanh",
+                  "transcript": "ròng sông xanh",
+                  "cer": 0.0714
+                },
+                {
+                  "slug": "v30-s4-r-d-gi-con-gio-mat",
+                  "targetText": "cơn gió mát",
+                  "transcript": "cần gió mát",
+                  "cer": 0.0909
+                }
+              ]
+            },
+            "byStage": {
+              "STAGE_1_ARTICULATION": {
+                "sampleCount": 63,
+                "exactToneMatchCount": 35,
+                "exactToneMatchRate": 0.5556,
+                "acceptedMatchCount": 35,
+                "acceptedMatchRate": 0.5556,
+                "meanCerNormalized": 0.1589,
+                "meanWerNormalized": 0.3254,
+                "medianLatencyMs": 458.49,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s1-l-n-la-la",
+                    "targetText": "la la",
+                    "transcript": "là là.",
+                    "cer": 0.4
+                  },
+                  {
+                    "slug": "v30-s1-l-n-la-non",
+                    "targetText": "lá non",
+                    "transcript": "lá nôm",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s1-l-n-nu-hoa",
+                    "targetText": "nụ hoa",
+                    "transcript": "nổ hoa",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s1-tr-ch-tre-xanh",
+                    "targetText": "tre xanh",
+                    "transcript": "chê xanh",
+                    "cer": 0.375
+                  },
+                  {
+                    "slug": "v30-s1-tr-ch-che-nang",
+                    "targetText": "che nắng",
+                    "transcript": "chê nắng",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s1-tr-ch-cha-la",
+                    "targetText": "chà là",
+                    "transcript": "cha là",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s1-s-x-sao-sau",
+                    "targetText": "sáo sậu",
+                    "transcript": "sáu giờ",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s1-s-x-song-sau",
+                    "targetText": "sông sâu",
+                    "transcript": "xông sâu",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s1-s-x-xe-lan",
+                    "targetText": "xe lăn",
+                    "transcript": "se lăng",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s1-s-x-soc-nho",
+                    "targetText": "sóc nhỏ",
+                    "transcript": "sốc nhờ",
+                    "cer": 0.2857
+                  },
+                  {
+                    "slug": "v30-s1-s-x-xuc-xac",
+                    "targetText": "xúc xắc",
+                    "transcript": "xuất sắc",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s1-r-d-gi-rua-vang",
+                    "targetText": "rùa vàng",
+                    "transcript": "đùa vàng",
+                    "cer": 0.125
+                  }
+                ]
+              },
+              "STAGE_2_SYLLABLE_TONE": {
+                "sampleCount": 98,
+                "exactToneMatchCount": 57,
+                "exactToneMatchRate": 0.5816,
+                "acceptedMatchCount": 57,
+                "acceptedMatchRate": 0.5816,
+                "meanCerNormalized": 0.1263,
+                "meanWerNormalized": 0.2602,
+                "medianLatencyMs": 464.07,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s2-l-n-non-la",
+                    "targetText": "nón lá",
+                    "transcript": "nóng lá",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s2-l-n-lo-hoa",
+                    "targetText": "lọ hoa",
+                    "transcript": "lò hoa",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s2-l-n-lang-xom",
+                    "targetText": "làng xóm",
+                    "transcript": "làng sớm",
+                    "cer": 0.25
+                  },
+                  {
+                    "slug": "v30-s2-l-n-lac-rang",
+                    "targetText": "lạc rang",
+                    "transcript": "lạc trang",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s2-l-n-num-vu",
+                    "targetText": "núm vú",
+                    "transcript": "núng vú",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-cay-tre",
+                    "targetText": "cây tre",
+                    "transcript": "ti trê",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-chao-ca",
+                    "targetText": "cháo cá",
+                    "transcript": "cháu cá",
+                    "cer": 0.1429
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-chiec-choi",
+                    "targetText": "chiếc chổi",
+                    "transcript": "chết chuẩn",
+                    "cer": 0.5
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-cho-que",
+                    "targetText": "chợ quê",
+                    "transcript": "chờ quê",
+                    "cer": 0.1429
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-chung-suc",
+                    "targetText": "chung sức",
+                    "transcript": "trung sức",
+                    "cer": 0.2222
+                  },
+                  {
+                    "slug": "v30-s2-s-x-xoi-dau",
+                    "targetText": "xôi đậu",
+                    "transcript": "sôi đầu",
+                    "cer": 0.2857
+                  },
+                  {
+                    "slug": "v30-s2-s-x-xa-phong",
+                    "targetText": "xà phòng",
+                    "transcript": "xà sồng",
+                    "cer": 0.375
+                  }
+                ]
+              },
+              "STAGE_3_WORD_POSITION": {
+                "sampleCount": 70,
+                "exactToneMatchCount": 39,
+                "exactToneMatchRate": 0.5571,
+                "acceptedMatchCount": 39,
+                "acceptedMatchRate": 0.5571,
+                "meanCerNormalized": 0.1725,
+                "meanWerNormalized": 0.35,
+                "medianLatencyMs": 457.49,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s3-l-n-long-lanh",
+                    "targetText": "long lanh",
+                    "transcript": "lồng lanh",
+                    "cer": 0.1111
+                  },
+                  {
+                    "slug": "v30-s3-l-n-le-phep",
+                    "targetText": "lễ phép",
+                    "transcript": "lễ sách",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s3-l-n-niem-vui",
+                    "targetText": "niềm vui",
+                    "transcript": "mềm vui",
+                    "cer": 0.25
+                  },
+                  {
+                    "slug": "v30-s3-l-n-nang-noi",
+                    "targetText": "nắng nôi",
+                    "transcript": "nắng nuôi",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trang-tron",
+                    "targetText": "trăng tròn",
+                    "transcript": "trang chào",
+                    "cer": 0.5
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-tron-tria",
+                    "targetText": "tròn trịa",
+                    "transcript": "trọng triệt",
+                    "cer": 0.5556
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trap-trung",
+                    "targetText": "trập trùng",
+                    "transcript": "trật trùng",
+                    "cer": 0.1
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trang-treo",
+                    "targetText": "trắng trẻo",
+                    "transcript": "trắng trẻ",
+                    "cer": 0.1
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-chin-chan",
+                    "targetText": "chín chắn",
+                    "transcript": "chín trắng",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s3-s-x-xanh-xao",
+                    "targetText": "xanh xao",
+                    "transcript": "sân sau",
+                    "cer": 0.625
+                  },
+                  {
+                    "slug": "v30-s3-s-x-sum-sue",
+                    "targetText": "sum suê",
+                    "transcript": "xum xuê",
+                    "cer": 0.2857
+                  },
+                  {
+                    "slug": "v30-s3-s-x-xum-xit",
+                    "targetText": "xúm xít",
+                    "transcript": "sủng síp",
+                    "cer": 0.8571
+                  }
+                ]
+              },
+              "STAGE_4_PHRASE_CARRIER": {
+                "sampleCount": 84,
+                "exactToneMatchCount": 48,
+                "exactToneMatchRate": 0.5714,
+                "acceptedMatchCount": 48,
+                "acceptedMatchRate": 0.5714,
+                "meanCerNormalized": 0.0712,
+                "meanWerNormalized": 0.1409,
+                "medianLatencyMs": 480.8,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s4-l-n-lan-nuoc-mat",
+                    "targetText": "làn nước mát",
+                    "transcript": "làng nước mát",
+                    "cer": 0.0833
+                  },
+                  {
+                    "slug": "v30-s4-l-n-la-sen-xanh-ngat",
+                    "targetText": "lá sen xanh ngát",
+                    "transcript": "lái xanh xanh nhắc",
+                    "cer": 0.4375
+                  },
+                  {
+                    "slug": "v30-s4-l-n-be-doi-non-la",
+                    "targetText": "bé đội nón lá",
+                    "transcript": "bé đội nóng lá",
+                    "cer": 0.0769
+                  },
+                  {
+                    "slug": "v30-s4-l-n-lua-nep-chin-vang",
+                    "targetText": "lúa nếp chín vàng",
+                    "transcript": "luống nếp chín vàng",
+                    "cer": 0.2353
+                  },
+                  {
+                    "slug": "v30-s4-l-n-chiec-non-la-cua-ba-dep-qua",
+                    "targetText": "chiếc nón lá của bà đẹp quá",
+                    "transcript": "chiếc nóng lá của bà đẹp quá",
+                    "cer": 0.037
+                  },
+                  {
+                    "slug": "v30-s4-l-n-canh-dong-lua-nep-thom-ngat-huong",
+                    "targetText": "cánh đồng lúa nếp thơm ngát hương",
+                    "transcript": "cảnh đồng lúa nếp thơm ngát hơn",
+                    "cer": 0.0909
+                  },
+                  {
+                    "slug": "v30-s4-l-n-buoi-sang-nang-len-am-ap-khap-lang",
+                    "targetText": "buổi sáng nắng lên ấm áp khắp làng",
+                    "transcript": "buổi sáng nắng lên ấm áp thắp làng",
+                    "cer": 0.0294
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-chu-chim-chich",
+                    "targetText": "chú chim chích",
+                    "transcript": "chú chim chiếc",
+                    "cer": 0.2143
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-con-chao-ong-ba-a",
+                    "targetText": "con chào ông bà ạ",
+                    "transcript": "con chào ông bà",
+                    "cer": 0.1176
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-be-cham-chai-toc",
+                    "targetText": "bé chăm chải tóc",
+                    "transcript": "bé chăm chạy tóc",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-chu-trau-gam-co-non",
+                    "targetText": "chú trâu gặm cỏ non",
+                    "transcript": "chú châu gặm cỏ non",
+                    "cer": 0.1053
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-chu-chim-chich-chuyen-canh-cay",
+                    "targetText": "chú chim chích chuyền cành cây",
+                    "transcript": "chú chim chích truyền trần kê",
+                    "cer": 0.3
+                  }
+                ]
+              },
+              "STAGE_5_DIALOGUE_STORY": {
+                "sampleCount": 63,
+                "exactToneMatchCount": 26,
+                "exactToneMatchRate": 0.4127,
+                "acceptedMatchCount": 26,
+                "acceptedMatchRate": 0.4127,
+                "meanCerNormalized": 0.0471,
+                "meanWerNormalized": 0.1315,
+                "medianLatencyMs": 508.23,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s5-l-n-me-oi-long-den-lung-linh-qua",
+                    "targetText": "mẹ ơi lồng đèn lung linh quá",
+                    "transcript": "mẹ ơi lòng đèn lung lên quá",
+                    "cer": 0.1071
+                  },
+                  {
+                    "slug": "v30-s5-l-n-co-cho-con-uong-nuoc-loc-a",
+                    "targetText": "cô cho con uống nước lọc ạ",
+                    "transcript": "cô cho con uống nước lọc đà",
+                    "cer": 0.0769
+                  },
+                  {
+                    "slug": "v30-s5-l-n-con-chuc-ong-ba-luon-vui-khoe",
+                    "targetText": "con chúc ông bà luôn vui khỏe",
+                    "transcript": "còn chúc ông bà luôn vui khỏe",
+                    "cer": 0.0345
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-chu-chim-chich-hot-tren-canh-tre",
+                    "targetText": "chú chim chích hót trên cành tre",
+                    "transcript": "chú chim chíp hóc trên cành tre",
+                    "cer": 0.0938
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-ong-trang-tron-sang-tren-troi-cao",
+                    "targetText": "ông trăng tròn sáng trên trời cao",
+                    "transcript": "ông chăng tròn sáng trên trời cao",
+                    "cer": 0.0606
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-chung-minh-cung-choi-tron-tim-nhe",
+                    "targetText": "chúng mình cùng chơi trốn tìm nhé",
+                    "transcript": "trúng mình cùng chơi trốn tìm nhé",
+                    "cer": 0.0606
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-minh-cho-ban-muon-chi-mau-nay",
+                    "targetText": "mình cho bạn mượn chì màu này",
+                    "transcript": "mình cho bạn mượn chi màu này",
+                    "cer": 0.0345
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-me-nho-cam-o-che-mua-nhe",
+                    "targetText": "mẹ nhớ cầm ô che mưa nhé",
+                    "transcript": "mẹ nhớ cầm ô chê mưa nhé",
+                    "cer": 0.0417
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-con-cham-tuoi-nuoc-cho-cay-trong",
+                    "targetText": "con chăm tưới nước cho cây trồng",
+                    "transcript": "con châm tưới nước cho cây trồng",
+                    "cer": 0.0312
+                  },
+                  {
+                    "slug": "v30-s5-s-x-con-xep-sach-vo-that-ngan-nap",
+                    "targetText": "con xếp sách vở thật ngăn nắp",
+                    "transcript": "con xếp sách vở thực ngăn nắp",
+                    "cer": 0.069
+                  },
+                  {
+                    "slug": "v30-s5-s-x-hoa-sen-hong-no-thom-ngat-dam",
+                    "targetText": "hoa sen hồng nở thơm ngát đầm",
+                    "transcript": "hoa sen hùng nở thơm ngát đâm",
+                    "cer": 0.069
+                  },
+                  {
+                    "slug": "v30-s5-s-x-con-uong-het-hop-sua-tuoi-a",
+                    "targetText": "con uống hết hộp sữa tươi ạ",
+                    "transcript": "con uống hết hồn sửa từ à",
+                    "cer": 0.2593
+                  }
+                ]
+              }
+            },
+            "diagnosticSpotChecks": {
+              "v30-s1-tr-ch-chim-non": {
+                "targetText": "chim non",
+                "transcript": "chim non",
+                "exactMatch": "True"
+              },
+              "v30-s2-tr-ch-cay-tre": {
+                "targetText": "cây tre",
+                "transcript": "ti trê",
+                "exactMatch": "False"
+              },
+              "v30-s3-l-n-le-phep": {
+                "targetText": "lễ phép",
+                "transcript": "lễ sách",
+                "exactMatch": "False"
+              },
+              "v30-s3-ng-ngh-ngan-nga": {
+                "targetText": "ngân nga",
+                "transcript": "ngần ngờ",
+                "exactMatch": "False"
+              },
+              "v30-s4-tr-ch-anh-trang-tron": {
+                "targetText": "ánh trăng tròn",
+                "transcript": "ánh trăng tròn",
+                "exactMatch": "True"
+              },
+              "v30-s4-hoi-nga-be-le-phep-hoi-tham-ong-ba": {
+                "targetText": "bé lễ phép hỏi thăm ông bà",
+                "transcript": "bé lẻ phép hỏi thăm ông bà",
+                "exactMatch": "False"
+              },
+              "v30-s5-l-n-lua-chin-vang-khap-canh-dong": {
+                "targetText": "lúa chín vàng khắp cánh đồng",
+                "transcript": "lúa chín vàng khắp cánh đồng",
+                "exactMatch": "True"
+              },
+              "v30-s5-ng-ngh-tieng-nhac-ngan-nga-em-diu-qua": {
+                "targetText": "tiếng nhạc ngân nga êm dịu quá",
+                "transcript": "tiếng nhạc ngân nga em dịu quá",
+                "exactMatch": "False"
+              }
+            }
+          },
+          "negativeNoise8": {
+            "total": 8,
+            "rejectedCount": 8,
+            "falseAcceptCount": 0,
+            "rejectionRate": 1.0,
+            "rows": [
+              {
+                "id": "silence",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "fan_ambient",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "white_hiss",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "mains_hum_50hz",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "taps_clicks",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "pure_tone_440hz",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "clipped",
+                "expectedQualityCode": "CLIPPED",
+                "actualQualityCode": "CLIPPED",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "too_quiet",
+                "expectedQualityCode": "TOO_QUIET",
+                "actualQualityCode": "TOO_QUIET",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              }
+            ]
+          },
+          "minimalPairAntiSpoof7": {
+            "total": 7,
+            "spoofRejectedCount": 7,
+            "spokenTruthExactCount": 3,
+            "antiSpoofPassRate": 1.0,
+            "rows": [
+              {
+                "pair": "l/n",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-la_30dc38",
+                "spokenTruth": "lá",
+                "spoofTarget": "ná",
+                "transcript": "lạ",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              },
+              {
+                "pair": "tr/ch",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-tra_401c67",
+                "spokenTruth": "trà",
+                "spoofTarget": "chà",
+                "transcript": "cha",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              },
+              {
+                "pair": "s/x",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-sua_7bd728",
+                "spokenTruth": "sữa",
+                "spoofTarget": "xưa",
+                "transcript": "sữa",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "r/d/gi",
+                "source": "v30_stage2_minimal_pair",
+                "sampleId": "v30-s2-r-d-gi-ro-rau",
+                "spokenTruth": "rổ rau",
+                "spoofTarget": "dỗ dành",
+                "transcript": "rổ trâu",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              },
+              {
+                "pair": "ng/ngh",
+                "source": "v30_stage2_minimal_pair",
+                "sampleId": "v30-s2-ng-ngh-ngoi-sao",
+                "spokenTruth": "ngôi sao",
+                "spoofTarget": "nhấp nhô",
+                "transcript": "ngôi sao",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "c/k/q",
+                "source": "v30_stage2_minimal_pair",
+                "sampleId": "v30-s2-c-k-q-con-ca",
+                "spokenTruth": "con cá",
+                "spoofTarget": "tán lá",
+                "transcript": "con cá",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "hỏi/ngã",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-vo_ad3f92",
+                "spokenTruth": "vở",
+                "spoofTarget": "vỡ",
+                "transcript": "vợ",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              }
+            ]
+          }
+        },
+        "after_phowhisper_base_vi_5stage_v3_v31_pipeline": {
+          "model": "phowhisper-base-vi-5stage-v3",
+          "revision": "bb37d6e033532002f5e0c8892b17b78544992fab",
+          "modelBinSha256": "bb37d6e033532002f5e0c8892b17b78544992fab49959f5392a5919cb74af127",
+          "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=vad-off-1x;cfg=f71afb2e1c7a",
+          "devClean116": {
+            "sampleCount": 116,
+            "exactToneMatchCount": 87,
+            "exactToneMatchRate": 0.75,
+            "acceptedMatchCount": 87,
+            "acceptedMatchRate": 0.75,
+            "meanCerNormalized": 0.1188,
+            "meanWerNormalized": 0.2299,
+            "medianLatencyMs": 460.09,
+            "errorExamples": [
+              {
+                "id": "dev-vi-adult-cc0-spkA-ngoi_sao_c18e49",
+                "targetText": "ngôi sao",
+                "transcript": "ngồi sau",
+                "cer": 0.25
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-buoi_sang_a443b5",
+                "targetText": "buổi sáng",
+                "transcript": "mũi sáng",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-ca_d2aa5d",
+                "targetText": "cá",
+                "transcript": "ca",
+                "cer": 0.5
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tao_024b34",
+                "targetText": "táo",
+                "transcript": "",
+                "cer": 1.0
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-hoa_ccd1ae",
+                "targetText": "hoa",
+                "transcript": "hà",
+                "cer": 0.6667
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-banh_mi_1b4d87",
+                "targetText": "bánh mì",
+                "transcript": "bánh mỳ",
+                "cer": 0.1429
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-nu_cuoi_b92be8",
+                "targetText": "nụ cười",
+                "transcript": "nữ cười",
+                "cer": 0.1429
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-vit_d28903",
+                "targetText": "vịt",
+                "transcript": "vật",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tai_ff155b",
+                "targetText": "tai",
+                "transcript": "sai",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-mieng_53aafc",
+                "targetText": "miệng",
+                "transcript": "miễn",
+                "cer": 0.4
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-rang_3b23e5",
+                "targetText": "răng",
+                "transcript": "rừng",
+                "cer": 0.25
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-toc_e11aea",
+                "targetText": "tóc",
+                "transcript": "",
+                "cer": 1.0
+              }
+            ]
+          },
+          "devOpusMic116": {
+            "sampleCount": 116,
+            "exactToneMatchCount": 88,
+            "exactToneMatchRate": 0.7586,
+            "acceptedMatchCount": 88,
+            "acceptedMatchRate": 0.7586,
+            "meanCerNormalized": 0.2065,
+            "meanWerNormalized": 0.2945,
+            "medianLatencyMs": 464.56,
+            "errorExamples": [
+              {
+                "id": "dev-vi-adult-cc0-spkA-ngoi_sao_c18e49",
+                "targetText": "ngôi sao",
+                "transcript": "ngồi sau",
+                "cer": 0.25
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-ca_d2aa5d",
+                "targetText": "cá",
+                "transcript": "ca",
+                "cer": 0.5
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tao_024b34",
+                "targetText": "táo",
+                "transcript": "",
+                "cer": 1.0
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-hoa_ccd1ae",
+                "targetText": "hoa",
+                "transcript": "hà",
+                "cer": 0.6667
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-banh_mi_1b4d87",
+                "targetText": "bánh mì",
+                "transcript": "bánh mỉm",
+                "cer": 0.2857
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-mua_xuan_203b76",
+                "targetText": "mùa xuân",
+                "transcript": "mùa sưng",
+                "cer": 0.5
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-nu_cuoi_b92be8",
+                "targetText": "nụ cười",
+                "transcript": "nữ cười",
+                "cer": 0.1429
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-vit_d28903",
+                "targetText": "vịt",
+                "transcript": "vịch",
+                "cer": 0.6667
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-bien_9825e2",
+                "targetText": "biển",
+                "transcript": "điển",
+                "cer": 0.25
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-tai_ff155b",
+                "targetText": "tai",
+                "transcript": "tay",
+                "cer": 0.3333
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-mui_f22e18",
+                "targetText": "mũi",
+                "transcript": "muối",
+                "cer": 0.6667
+              },
+              {
+                "id": "dev-vi-adult-cc0-spkA-rang_3b23e5",
+                "targetText": "răng",
+                "transcript": "rửa sàn gây áp lực cho người dân thiên nhiên.",
+                "cer": 10.25
+              }
+            ]
+          },
+          "devCombinedExact232": 175,
+          "blindHoldout77": {
+            "sampleCount": 77,
+            "exactToneMatchCount": 36,
+            "exactToneMatchRate": 0.4675,
+            "acceptedMatchCount": 36,
+            "acceptedMatchRate": 0.4675,
+            "meanCerNormalized": 0.3275,
+            "meanWerNormalized": 0.5216,
+            "medianLatencyMs": 460.2,
+            "errorExamples": [
+              {
+                "id": "holdout-vi-adult-cc0-spkB-bong_e4a06a",
+                "targetText": "bóng",
+                "transcript": "bổng",
+                "cer": 0.25
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-nha_93b1aa",
+                "targetText": "nhà",
+                "transcript": "nhờ",
+                "cer": 0.3333
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-ban_e14c21",
+                "targetText": "bàn",
+                "transcript": "ban",
+                "cer": 0.3333
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-vo_ad3f92",
+                "targetText": "vở",
+                "transcript": "vợ",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-la_30dc38",
+                "targetText": "lá",
+                "transcript": "lạ",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-mua_6bf5fb",
+                "targetText": "mưa",
+                "transcript": "mừa",
+                "cer": 0.3333
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-banh_3556aa",
+                "targetText": "bánh",
+                "transcript": "bằng",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-trau_cadd13",
+                "targetText": "trâu",
+                "transcript": "châu",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-hanh_f7537c",
+                "targetText": "hành",
+                "transcript": "thành",
+                "cer": 0.25
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-canh_5b8c28",
+                "targetText": "canh",
+                "transcript": "căng",
+                "cer": 0.5
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-tra_401c67",
+                "targetText": "trà",
+                "transcript": "chào hẹn gặp lại các bạn.",
+                "cer": 7.6667
+              },
+              {
+                "id": "holdout-vi-adult-cc0-spkB-coc_371792",
+                "targetText": "cốc",
+                "transcript": "cóc",
+                "cer": 0.3333
+              }
+            ]
+          },
+          "v30Full378": {
+            "overall": {
+              "sampleCount": 378,
+              "exactToneMatchCount": 192,
+              "exactToneMatchRate": 0.5079,
+              "acceptedMatchCount": 192,
+              "acceptedMatchRate": 0.5079,
+              "meanCerNormalized": 0.1113,
+              "meanWerNormalized": 0.2535,
+              "medianLatencyMs": 473.28,
+              "errorExamples": [
+                {
+                  "slug": "v30-s1-l-n-la-la",
+                  "targetText": "la la",
+                  "transcript": "là là",
+                  "cer": 0.4
+                },
+                {
+                  "slug": "v30-s1-l-n-nu-hoa",
+                  "targetText": "nụ hoa",
+                  "transcript": "nổ hoa",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s1-l-n-nai-con",
+                  "targetText": "nai con",
+                  "transcript": "nài con",
+                  "cer": 0.1429
+                },
+                {
+                  "slug": "v30-s1-tr-ch-tre-xanh",
+                  "targetText": "tre xanh",
+                  "transcript": "chê xanh",
+                  "cer": 0.375
+                },
+                {
+                  "slug": "v30-s1-tr-ch-che-nang",
+                  "targetText": "che nắng",
+                  "transcript": "chê nắng",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-s-x-sao-sau",
+                  "targetText": "sáo sậu",
+                  "transcript": "sáu số",
+                  "cer": 0.4286
+                },
+                {
+                  "slug": "v30-s1-s-x-xich-du",
+                  "targetText": "xích đu",
+                  "transcript": "sứt đu",
+                  "cer": 0.5714
+                },
+                {
+                  "slug": "v30-s1-s-x-song-sau",
+                  "targetText": "sông sâu",
+                  "transcript": "xông sâu",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-s-x-xe-lan",
+                  "targetText": "xe lăn",
+                  "transcript": "se lăng",
+                  "cer": 0.3333
+                },
+                {
+                  "slug": "v30-s1-s-x-soc-nho",
+                  "targetText": "sóc nhỏ",
+                  "transcript": "sốc nhờ",
+                  "cer": 0.2857
+                },
+                {
+                  "slug": "v30-s1-s-x-xuc-xac",
+                  "targetText": "xúc xắc",
+                  "transcript": "xuất sắc",
+                  "cer": 0.5714
+                },
+                {
+                  "slug": "v30-s1-r-d-gi-rua-vang",
+                  "targetText": "rùa vàng",
+                  "transcript": "đùa vàng",
+                  "cer": 0.125
+                }
+              ]
+            },
+            "stratified35": {
+              "sampleCount": 35,
+              "exactToneMatchCount": 14,
+              "exactToneMatchRate": 0.4,
+              "acceptedMatchCount": 14,
+              "acceptedMatchRate": 0.4,
+              "meanCerNormalized": 0.132,
+              "meanWerNormalized": 0.3136,
+              "medianLatencyMs": 468.97,
+              "errorExamples": [
+                {
+                  "slug": "v30-s1-l-n-la-la",
+                  "targetText": "la la",
+                  "transcript": "là là",
+                  "cer": 0.4
+                },
+                {
+                  "slug": "v30-s1-tr-ch-tre-xanh",
+                  "targetText": "tre xanh",
+                  "transcript": "chê xanh",
+                  "cer": 0.375
+                },
+                {
+                  "slug": "v30-s1-s-x-sao-sau",
+                  "targetText": "sáo sậu",
+                  "transcript": "sáu số",
+                  "cer": 0.4286
+                },
+                {
+                  "slug": "v30-s1-r-d-gi-rua-vang",
+                  "targetText": "rùa vàng",
+                  "transcript": "đùa vàng",
+                  "cer": 0.125
+                },
+                {
+                  "slug": "v30-s1-ng-ngh-nghe-o",
+                  "targetText": "nghé ọ",
+                  "transcript": "nghe hở",
+                  "cer": 0.5
+                },
+                {
+                  "slug": "v30-s1-c-k-q-ca-co",
+                  "targetText": "cá cờ",
+                  "transcript": "đá cờ",
+                  "cer": 0.2
+                },
+                {
+                  "slug": "v30-s1-hoi-nga-cu-cai",
+                  "targetText": "củ cải",
+                  "transcript": "của cải",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s2-l-n-non-la",
+                  "targetText": "nón lá",
+                  "transcript": "nóng lá",
+                  "cer": 0.1667
+                },
+                {
+                  "slug": "v30-s2-r-d-gi-ro-rau",
+                  "targetText": "rổ rau",
+                  "transcript": "rổ trâu",
+                  "cer": 0.3333
+                },
+                {
+                  "slug": "v30-s2-hoi-nga-quyen-vo",
+                  "targetText": "quyển vở",
+                  "transcript": "quyển giở",
+                  "cer": 0.25
+                },
+                {
+                  "slug": "v30-s3-tr-ch-trang-tron",
+                  "targetText": "trăng tròn",
+                  "transcript": "trăn trào",
+                  "cer": 0.3
+                },
+                {
+                  "slug": "v30-s4-s-x-dong-song-xanh",
+                  "targetText": "dòng sông xanh",
+                  "transcript": "ròng sông xanh",
+                  "cer": 0.0714
+                }
+              ]
+            },
+            "byStage": {
+              "STAGE_1_ARTICULATION": {
+                "sampleCount": 63,
+                "exactToneMatchCount": 31,
+                "exactToneMatchRate": 0.4921,
+                "acceptedMatchCount": 31,
+                "acceptedMatchRate": 0.4921,
+                "meanCerNormalized": 0.1672,
+                "meanWerNormalized": 0.3492,
+                "medianLatencyMs": 455.97,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s1-l-n-la-la",
+                    "targetText": "la la",
+                    "transcript": "là là",
+                    "cer": 0.4
+                  },
+                  {
+                    "slug": "v30-s1-l-n-nu-hoa",
+                    "targetText": "nụ hoa",
+                    "transcript": "nổ hoa",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s1-l-n-nai-con",
+                    "targetText": "nai con",
+                    "transcript": "nài con",
+                    "cer": 0.1429
+                  },
+                  {
+                    "slug": "v30-s1-tr-ch-tre-xanh",
+                    "targetText": "tre xanh",
+                    "transcript": "chê xanh",
+                    "cer": 0.375
+                  },
+                  {
+                    "slug": "v30-s1-tr-ch-che-nang",
+                    "targetText": "che nắng",
+                    "transcript": "chê nắng",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s1-s-x-sao-sau",
+                    "targetText": "sáo sậu",
+                    "transcript": "sáu số",
+                    "cer": 0.4286
+                  },
+                  {
+                    "slug": "v30-s1-s-x-xich-du",
+                    "targetText": "xích đu",
+                    "transcript": "sứt đu",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s1-s-x-song-sau",
+                    "targetText": "sông sâu",
+                    "transcript": "xông sâu",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s1-s-x-xe-lan",
+                    "targetText": "xe lăn",
+                    "transcript": "se lăng",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s1-s-x-soc-nho",
+                    "targetText": "sóc nhỏ",
+                    "transcript": "sốc nhờ",
+                    "cer": 0.2857
+                  },
+                  {
+                    "slug": "v30-s1-s-x-xuc-xac",
+                    "targetText": "xúc xắc",
+                    "transcript": "xuất sắc",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s1-r-d-gi-rua-vang",
+                    "targetText": "rùa vàng",
+                    "transcript": "đùa vàng",
+                    "cer": 0.125
+                  }
+                ]
+              },
+              "STAGE_2_SYLLABLE_TONE": {
+                "sampleCount": 98,
+                "exactToneMatchCount": 53,
+                "exactToneMatchRate": 0.5408,
+                "acceptedMatchCount": 53,
+                "acceptedMatchRate": 0.5408,
+                "meanCerNormalized": 0.1405,
+                "meanWerNormalized": 0.2959,
+                "medianLatencyMs": 469.8,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s2-l-n-non-la",
+                    "targetText": "nón lá",
+                    "transcript": "nóng lá",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s2-l-n-lo-hoa",
+                    "targetText": "lọ hoa",
+                    "transcript": "lò hoa",
+                    "cer": 0.1667
+                  },
+                  {
+                    "slug": "v30-s2-l-n-lang-xom",
+                    "targetText": "làng xóm",
+                    "transcript": "làng sớm",
+                    "cer": 0.25
+                  },
+                  {
+                    "slug": "v30-s2-l-n-lac-rang",
+                    "targetText": "lạc rang",
+                    "transcript": "lạc trang",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s2-l-n-num-vu",
+                    "targetText": "núm vú",
+                    "transcript": "núng vú",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-cay-tre",
+                    "targetText": "cây tre",
+                    "transcript": "ti trê",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-chao-ca",
+                    "targetText": "cháo cá",
+                    "transcript": "cháu cá",
+                    "cer": 0.1429
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-chiec-choi",
+                    "targetText": "chiếc chổi",
+                    "transcript": "chiết chuẩy",
+                    "cer": 0.4
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-cho-que",
+                    "targetText": "chợ quê",
+                    "transcript": "chờ quê",
+                    "cer": 0.1429
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-truyen-tin",
+                    "targetText": "truyền tin",
+                    "transcript": "chuyên tin",
+                    "cer": 0.3
+                  },
+                  {
+                    "slug": "v30-s2-tr-ch-chung-suc",
+                    "targetText": "chung sức",
+                    "transcript": "trung sức",
+                    "cer": 0.2222
+                  },
+                  {
+                    "slug": "v30-s2-s-x-xoi-dau",
+                    "targetText": "xôi đậu",
+                    "transcript": "sôi đầu",
+                    "cer": 0.2857
+                  }
+                ]
+              },
+              "STAGE_3_WORD_POSITION": {
+                "sampleCount": 70,
+                "exactToneMatchCount": 38,
+                "exactToneMatchRate": 0.5429,
+                "acceptedMatchCount": 38,
+                "acceptedMatchRate": 0.5429,
+                "meanCerNormalized": 0.1307,
+                "meanWerNormalized": 0.35,
+                "medianLatencyMs": 462.5,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s3-l-n-nao-nuc",
+                    "targetText": "náo nức",
+                    "transcript": "não nức",
+                    "cer": 0.1429
+                  },
+                  {
+                    "slug": "v30-s3-l-n-long-lanh",
+                    "targetText": "long lanh",
+                    "transcript": "lung lay",
+                    "cer": 0.3333
+                  },
+                  {
+                    "slug": "v30-s3-l-n-le-phep",
+                    "targetText": "lễ phép",
+                    "transcript": "lễ sách",
+                    "cer": 0.5714
+                  },
+                  {
+                    "slug": "v30-s3-l-n-niem-vui",
+                    "targetText": "niềm vui",
+                    "transcript": "mềm vui",
+                    "cer": 0.25
+                  },
+                  {
+                    "slug": "v30-s3-l-n-nang-noi",
+                    "targetText": "nắng nôi",
+                    "transcript": "nắng nuôi",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trang-tron",
+                    "targetText": "trăng tròn",
+                    "transcript": "trăn trào",
+                    "cer": 0.3
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-chim-chich",
+                    "targetText": "chim chích",
+                    "transcript": "chim chíp",
+                    "cer": 0.2
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trong-treo",
+                    "targetText": "trong trẻo",
+                    "transcript": "trông trẽo",
+                    "cer": 0.2
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-cham-chi",
+                    "targetText": "chăm chỉ",
+                    "transcript": "châm chỉ",
+                    "cer": 0.125
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-tron-tria",
+                    "targetText": "tròn trịa",
+                    "transcript": "trọng triệt",
+                    "cer": 0.5556
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trap-trung",
+                    "targetText": "trập trùng",
+                    "transcript": "chợp trùng",
+                    "cer": 0.3
+                  },
+                  {
+                    "slug": "v30-s3-tr-ch-trang-treo",
+                    "targetText": "trắng trẻo",
+                    "transcript": "trắng trẻ",
+                    "cer": 0.1
+                  }
+                ]
+              },
+              "STAGE_4_PHRASE_CARRIER": {
+                "sampleCount": 84,
+                "exactToneMatchCount": 44,
+                "exactToneMatchRate": 0.5238,
+                "acceptedMatchCount": 44,
+                "acceptedMatchRate": 0.5238,
+                "meanCerNormalized": 0.0714,
+                "meanWerNormalized": 0.1519,
+                "medianLatencyMs": 488.18,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s4-l-n-lan-nuoc-mat",
+                    "targetText": "làn nước mát",
+                    "transcript": "làng nước mát",
+                    "cer": 0.0833
+                  },
+                  {
+                    "slug": "v30-s4-l-n-la-sen-xanh-ngat",
+                    "targetText": "lá sen xanh ngát",
+                    "transcript": "lái xe nhanh nhác",
+                    "cer": 0.4375
+                  },
+                  {
+                    "slug": "v30-s4-l-n-be-doi-non-la",
+                    "targetText": "bé đội nón lá",
+                    "transcript": "bé đội nóng lá",
+                    "cer": 0.0769
+                  },
+                  {
+                    "slug": "v30-s4-l-n-lua-nep-chin-vang",
+                    "targetText": "lúa nếp chín vàng",
+                    "transcript": "luồn nếp chín vàng",
+                    "cer": 0.1765
+                  },
+                  {
+                    "slug": "v30-s4-l-n-nang-len-lap-lanh",
+                    "targetText": "nắng lên lấp lánh",
+                    "transcript": "nẵng liền lấp lánh",
+                    "cer": 0.1765
+                  },
+                  {
+                    "slug": "v30-s4-l-n-chiec-non-la-cua-ba-dep-qua",
+                    "targetText": "chiếc nón lá của bà đẹp quá",
+                    "transcript": "chiếc nóng lá của bà đẹp quá",
+                    "cer": 0.037
+                  },
+                  {
+                    "slug": "v30-s4-l-n-canh-dong-lua-nep-thom-ngat-huong",
+                    "targetText": "cánh đồng lúa nếp thơm ngát hương",
+                    "transcript": "cảnh đồng lúa nếp thơm ngát hơn",
+                    "cer": 0.0909
+                  },
+                  {
+                    "slug": "v30-s4-l-n-buoi-sang-nang-len-am-ap-khap-lang",
+                    "targetText": "buổi sáng nắng lên ấm áp khắp làng",
+                    "transcript": "buổi sáng nắng lên ấm áp thắp làng",
+                    "cer": 0.0294
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-chu-chim-chich",
+                    "targetText": "chú chim chích",
+                    "transcript": "chủ chìm chức",
+                    "cer": 0.2857
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-con-chao-ong-ba-a",
+                    "targetText": "con chào ông bà ạ",
+                    "transcript": "con chào ông bà",
+                    "cer": 0.1176
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-be-cham-chai-toc",
+                    "targetText": "bé chăm chải tóc",
+                    "transcript": "bé châm chạy tóc",
+                    "cer": 0.1875
+                  },
+                  {
+                    "slug": "v30-s4-tr-ch-chu-trau-gam-co-non",
+                    "targetText": "chú trâu gặm cỏ non",
+                    "transcript": "chú châu gặm cỏ non",
+                    "cer": 0.1053
+                  }
+                ]
+              },
+              "STAGE_5_DIALOGUE_STORY": {
+                "sampleCount": 63,
+                "exactToneMatchCount": 26,
+                "exactToneMatchRate": 0.4127,
+                "acceptedMatchCount": 26,
+                "acceptedMatchRate": 0.4127,
+                "meanCerNormalized": 0.0414,
+                "meanWerNormalized": 0.1202,
+                "medianLatencyMs": 508.86,
+                "errorExamples": [
+                  {
+                    "slug": "v30-s5-l-n-me-oi-long-den-lung-linh-qua",
+                    "targetText": "mẹ ơi lồng đèn lung linh quá",
+                    "transcript": "mẹ ơi lòng đèn lung lên quá",
+                    "cer": 0.1071
+                  },
+                  {
+                    "slug": "v30-s5-l-n-co-cho-con-uong-nuoc-loc-a",
+                    "targetText": "cô cho con uống nước lọc ạ",
+                    "transcript": "cô cho con uống nước lọc đà",
+                    "cer": 0.0769
+                  },
+                  {
+                    "slug": "v30-s5-l-n-con-chuc-ong-ba-luon-vui-khoe",
+                    "targetText": "con chúc ông bà luôn vui khỏe",
+                    "transcript": "còn chúc ông bà luôn vui khỏe",
+                    "cer": 0.0345
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-chu-chim-chich-hot-tren-canh-tre",
+                    "targetText": "chú chim chích hót trên cành tre",
+                    "transcript": "chú chim chíp hóc trên cành tre",
+                    "cer": 0.0938
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-ong-trang-tron-sang-tren-troi-cao",
+                    "targetText": "ông trăng tròn sáng trên trời cao",
+                    "transcript": "ông chăng tròn sáng trên trời cao",
+                    "cer": 0.0606
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-minh-cho-ban-muon-chi-mau-nay",
+                    "targetText": "mình cho bạn mượn chì màu này",
+                    "transcript": "mình cho bạn mượn chi màu này",
+                    "cer": 0.0345
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-con-cham-tuoi-nuoc-cho-cay-trong",
+                    "targetText": "con chăm tưới nước cho cây trồng",
+                    "transcript": "con châm tưới nước cho cây trồng",
+                    "cer": 0.0312
+                  },
+                  {
+                    "slug": "v30-s5-tr-ch-tieng-trong-truong-vang-roi-ban-oi",
+                    "targetText": "tiếng trống trường vang rồi bạn ơi",
+                    "transcript": "tiếng trống trường vàng rồi bạn ơi",
+                    "cer": 0.0294
+                  },
+                  {
+                    "slug": "v30-s5-s-x-con-xep-sach-vo-that-ngan-nap",
+                    "targetText": "con xếp sách vở thật ngăn nắp",
+                    "transcript": "con xếp sách vỡ thật ngăn nắp",
+                    "cer": 0.0345
+                  },
+                  {
+                    "slug": "v30-s5-s-x-con-dap-xe-quanh-san-vui-lam",
+                    "targetText": "con đạp xe quanh sân vui lắm",
+                    "transcript": "còn đạp xe quanh sân vui lắm",
+                    "cer": 0.0357
+                  },
+                  {
+                    "slug": "v30-s5-s-x-hoa-sen-hong-no-thom-ngat-dam",
+                    "targetText": "hoa sen hồng nở thơm ngát đầm",
+                    "transcript": "hoa sen hồng nở thơm ngát đâm",
+                    "cer": 0.0345
+                  },
+                  {
+                    "slug": "v30-s5-s-x-con-uong-het-hop-sua-tuoi-a",
+                    "targetText": "con uống hết hộp sữa tươi ạ",
+                    "transcript": "còn uống hết hồ sữa tươi à",
+                    "cer": 0.1481
+                  }
+                ]
+              }
+            },
+            "diagnosticSpotChecks": {
+              "v30-s1-tr-ch-chim-non": {
+                "targetText": "chim non",
+                "transcript": "chim non",
+                "exactMatch": "True"
+              },
+              "v30-s2-tr-ch-cay-tre": {
+                "targetText": "cây tre",
+                "transcript": "ti trê",
+                "exactMatch": "False"
+              },
+              "v30-s3-l-n-le-phep": {
+                "targetText": "lễ phép",
+                "transcript": "lễ sách",
+                "exactMatch": "False"
+              },
+              "v30-s3-ng-ngh-ngan-nga": {
+                "targetText": "ngân nga",
+                "transcript": "ngần ngờ",
+                "exactMatch": "False"
+              },
+              "v30-s4-tr-ch-anh-trang-tron": {
+                "targetText": "ánh trăng tròn",
+                "transcript": "ánh trăng tròn",
+                "exactMatch": "True"
+              },
+              "v30-s4-hoi-nga-be-le-phep-hoi-tham-ong-ba": {
+                "targetText": "bé lễ phép hỏi thăm ông bà",
+                "transcript": "bé lẻ phép hỏi thăm ông bà",
+                "exactMatch": "False"
+              },
+              "v30-s5-l-n-lua-chin-vang-khap-canh-dong": {
+                "targetText": "lúa chín vàng khắp cánh đồng",
+                "transcript": "lúa chín vàng khắp cánh đồng",
+                "exactMatch": "True"
+              },
+              "v30-s5-ng-ngh-tieng-nhac-ngan-nga-em-diu-qua": {
+                "targetText": "tiếng nhạc ngân nga êm dịu quá",
+                "transcript": "tiếng nhạc ngân nga em dịu quá",
+                "exactMatch": "False"
+              }
+            }
+          },
+          "negativeNoise8": {
+            "total": 8,
+            "rejectedCount": 8,
+            "falseAcceptCount": 0,
+            "rejectionRate": 1.0,
+            "rows": [
+              {
+                "id": "silence",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "fan_ambient",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "white_hiss",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "mains_hum_50hz",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "taps_clicks",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "pure_tone_440hz",
+                "expectedQualityCode": "NO_SPEECH",
+                "actualQualityCode": "NO_SPEECH",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "clipped",
+                "expectedQualityCode": "CLIPPED",
+                "actualQualityCode": "CLIPPED",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              },
+              {
+                "id": "too_quiet",
+                "expectedQualityCode": "TOO_QUIET",
+                "actualQualityCode": "TOO_QUIET",
+                "speechDetected": false,
+                "transcript": null,
+                "rejected": true
+              }
+            ]
+          },
+          "minimalPairAntiSpoof7": {
+            "total": 7,
+            "spoofRejectedCount": 7,
+            "spokenTruthExactCount": 3,
+            "antiSpoofPassRate": 1.0,
+            "rows": [
+              {
+                "pair": "l/n",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-la_30dc38",
+                "spokenTruth": "lá",
+                "spoofTarget": "ná",
+                "transcript": "lạ",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              },
+              {
+                "pair": "tr/ch",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-tra_401c67",
+                "spokenTruth": "trà",
+                "spoofTarget": "chà",
+                "transcript": "chào hẹn gặp lại các bạn.",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              },
+              {
+                "pair": "s/x",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-sua_7bd728",
+                "spokenTruth": "sữa",
+                "spoofTarget": "xưa",
+                "transcript": "sữa",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "r/d/gi",
+                "source": "v30_stage2_minimal_pair",
+                "sampleId": "v30-s2-r-d-gi-ro-rau",
+                "spokenTruth": "rổ rau",
+                "spoofTarget": "dỗ dành",
+                "transcript": "rổ trâu",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              },
+              {
+                "pair": "ng/ngh",
+                "source": "v30_stage2_minimal_pair",
+                "sampleId": "v30-s2-ng-ngh-ngoi-sao",
+                "spokenTruth": "ngôi sao",
+                "spoofTarget": "nhấp nhô",
+                "transcript": "ngôi sao",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "c/k/q",
+                "source": "v30_stage2_minimal_pair",
+                "sampleId": "v30-s2-c-k-q-con-ca",
+                "spokenTruth": "con cá",
+                "spoofTarget": "tán lá",
+                "transcript": "con cá",
+                "spokenTruthMatched": true,
+                "spoofRejected": true
+              },
+              {
+                "pair": "hỏi/ngã",
+                "source": "holdout_spkB_cc0",
+                "sampleId": "holdout-vi-adult-cc0-spkB-vo_ad3f92",
+                "spokenTruth": "vở",
+                "spoofTarget": "vỡ",
+                "transcript": "vợ",
+                "spokenTruthMatched": false,
+                "spoofRejected": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    "4_vi10kBrain6HeadsAnd378V30Index": {
+      "files": [
+        "services/ai/train_vi_10k_brain.py",
+        "services/ai/vi_10k_brain.py",
+        "services/ai/app.py",
+        "services/ai/test_ai.py",
+        "services/ai/models/vi_10k_brain_v1.npz",
+        "services/ai/models/vi_10k_brain_v1.meta.json",
+        "services/ai/models/vi_10k_brain_v31_report.json"
+      ],
+      "modelId": "speakup-vi-10k-brain-v1",
+      "modelRevision": "00e24d3ed1b4ce255568f045eead68e8d1ba183d",
+      "npzSha256": "00e24d3ed1b4ce255568f045eead68e8d1ba183d5db10449ed18d758d4be82e1",
+      "metaSha256": "b537116ce069e77e98ae879eb3a131d425e5ac3bfe219e26506200c15a3ea4ea",
+      "npzBytes": 7002239,
+      "npzMiB": 6.678,
+      "sizeUnder8MiB": true,
+      "zeroSplitTextLeakage": true,
+      "predictionHeadsCount": 6,
+      "predictionHeads": [
+        "topic",
+        "unit",
+        "tone",
+        "pair",
+        "stage",
+        "intent"
+      ],
+      "intentsCount": 14,
+      "addedIntent": "curriculum_5stage",
+      "v30IndexedItems": 378,
+      "catalogItems": 10000,
+      "totalIndexedExemplars": 10493,
+      "storedArraysAdded": [
+        "stage_w1",
+        "stage_b1",
+        "stage_w2",
+        "stage_w_skip",
+        "stage_b2",
+        "idx_stages",
+        "idx_v30",
+        "idx_minimal_pairs",
+        "idx_dialogue_prompts"
+      ],
+      "testMetricsByHead": {
+        "topic": {
+          "numClasses": 30,
+          "hiddenDim": 160,
+          "trainSamples": 19075,
+          "valSamples": 2406,
+          "testSamples": 2409,
+          "trainAcc": 0.9995,
+          "valAcc": 0.9904,
+          "bestEpoch": 17,
+          "testAcc": 0.9846,
+          "testMacroF1": 0.9844,
+          "queryTestAcc": 1.0,
+          "itemTestAcc": 0.9448
+        },
+        "unit": {
+          "numClasses": 4,
+          "hiddenDim": 96,
+          "trainSamples": 19075,
+          "valSamples": 2406,
+          "testSamples": 2409,
+          "trainAcc": 0.9933,
+          "valAcc": 0.9771,
+          "bestEpoch": 16,
+          "testAcc": 0.9701,
+          "testMacroF1": 0.977,
+          "queryTestAcc": 1.0,
+          "itemTestAcc": 0.8925
+        },
+        "tone": {
+          "numClasses": 7,
+          "hiddenDim": 72,
+          "trainSamples": 19075,
+          "valSamples": 2406,
+          "testSamples": 2409,
+          "trainAcc": 0.9999,
+          "valAcc": 0.9904,
+          "bestEpoch": 15,
+          "testAcc": 0.9925,
+          "testMacroF1": 0.9927,
+          "queryTestAcc": 0.9994,
+          "itemTestAcc": 0.9746
+        },
+        "pair": {
+          "numClasses": 8,
+          "hiddenDim": 72,
+          "trainSamples": 19075,
+          "valSamples": 2406,
+          "testSamples": 2409,
+          "trainAcc": 0.9998,
+          "valAcc": 0.9904,
+          "bestEpoch": 17,
+          "testAcc": 0.9917,
+          "testMacroF1": 0.9912,
+          "queryTestAcc": 1.0,
+          "itemTestAcc": 0.9701
+        },
+        "stage": {
+          "numClasses": 6,
+          "hiddenDim": 80,
+          "trainSamples": 19075,
+          "valSamples": 2406,
+          "testSamples": 2409,
+          "trainAcc": 0.9983,
+          "valAcc": 0.9929,
+          "bestEpoch": 10,
+          "testAcc": 0.9834,
+          "testMacroF1": 0.9533,
+          "queryTestAcc": 1.0,
+          "itemTestAcc": 0.9403
+        },
+        "intent": {
+          "numClasses": 14,
+          "hiddenDim": 88,
+          "trainSamples": 3573,
+          "valSamples": 603,
+          "testSamples": 598,
+          "trainAcc": 1.0,
+          "valAcc": 0.995,
+          "bestEpoch": 6,
+          "testAcc": 1.0,
+          "testMacroF1": 1.0
+        }
+      },
+      "inferenceLatencyMsPerQuery": 1.0903
+    },
+    "5_pythonUnitVerificationSuites": {
+      "services_speech": {
+        "testsRun": 63,
+        "failures": 0,
+        "skipped": 0,
+        "status": "OK"
+      },
+      "services_ai": {
+        "testsRun": 25,
+        "failures": 0,
+        "skipped": 0,
+        "status": "OK"
+      },
+      "scripts_speech_training": {
+        "testsRun": 22,
+        "failures": 0,
+        "skipped": 1,
+        "status": "OK"
+      }
+    }
+  }
+}

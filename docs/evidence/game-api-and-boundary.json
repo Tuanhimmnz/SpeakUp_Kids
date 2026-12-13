@@ -1,0 +1,15 @@
+{
+  "at": "2026-10-23T18:33:56.575Z",
+  "status": "PASS",
+  "evidenceType": "real-postgresql-http-integration",
+  "v15DefaultApprovalTier": "DRAFT",
+  "checks": {
+    "V15_default_approvalTier_is_DRAFT": "PASS",
+    "B08_strict_7_condition_content_filter": "PASS",
+    "B09_unavailable_when_under_5_items": "PASS",
+    "B11_zero_attempt_or_practice_session_writes": "PASS",
+    "B12_idempotent_clientSessionKey_and_bounds": "PASS",
+    "B14_7_role_rbac_matrix_parent_specialist_admin": "PASS",
+    "B15_consent_fence_and_for_update_lock": "PASS"
+  }
+}

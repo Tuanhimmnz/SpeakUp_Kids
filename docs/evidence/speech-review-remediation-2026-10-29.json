@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261029-145800-a1334371-sprev1",
+  "testedCommit": "a1334371c498421e1e04ab45c1ac18e0b237976e",
+  "dirtyDiffHash": "d364f3f927f8a945377400e7d682f68556a4760ae202f93fb4539403eaa64bcf",
+  "capturedAt": "2026-10-29T09:21:30Z",
+  "evidenceCategory": "real-model-smoke",
+  "dataScope": "adult-licensed-cc0-1.0-and-synthetic-only",
+  "childDataUsed": false,
+  "independentReview": true,
+  "modelArtifactHash": "c239db364cc96bba0edcc2875506c41baa0678276a3cd44177e59f1ffa1abbfb",
+  "configFingerprint": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=9f35565eff91",
+  "datasetManifestHash": "ec1c7bdeda0b7a51c554333538c1366d5ab9abaaa8f7a870a3e6bdab4bbcf0ae",
+  "benchmarkV2ManifestHash": "cda6512ace3dcc07e06b03005aa357a97154b52b6e99bcc78771f9f25c92f8e3",
+  "benchmarkV2EvidenceHash": "ae8b1ea68836191294767907a622f6393dc23bc00ba6099a66985a9ab4715c74",
+  "environment": "Windows-10-AMD64; Node v24.15.0; Python 3.10.9; PostgreSQL 17.11 portable; Redis 7.4.11 portable; S3Proxy 4.1.1; faster-whisper phowhisper-tiny-vi-short CTranslate2 int8 CPU; Chromium headless (playwright-core)",
+  "command": "npm test && npm run test:mobile && npm run typecheck && npm run typecheck:mobile && npm run build:web && npm run audio:verify && python -X utf8 -B -m unittest discover -s services/speech -p \"test_*.py\" && python -X utf8 -B -m unittest discover -s services/ai -p \"test_*.py\" && python -X utf8 -B scripts/test_benchmark.py && python -X utf8 -B scripts/speech_training/test_speech_training.py ManifestValidatorUnitTests WhisperCliAndProvenanceHermeticUnitTests && npx tsx artifacts/agent-company/20261029-145800-a1334371-sprev1/verify-vertical-slice.ts && npm run validate:docs && npm run check:prepush",
+  "exitCode": 0,
+  "passed": 252,
+  "failed": 0,
+  "skipped": 0,
+  "suites": {
+    "nodeContractsApiWeb": {
+      "passed": 118,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceClass": "fake-provider-and-live-postgres-regression"
+    },
+    "mobileUnit": {
+      "passed": 36,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceClass": "fake-provider-test"
+    },
+    "pythonSpeechHermetic": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceClass": "fake-provider-and-hermetic-decoder-test"
+    },
+    "pythonAiService": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceClass": "fake-provider-test"
+    },
+    "pythonBenchmarkAudit": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceClass": "fake-provider-and-manifest-audit-test"
+    },
+    "pythonWhisperTrainingHermetic": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceClass": "fake-provider-test"
+    },
+    "prepushUnit": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceClass": "fake-provider-test"
+    },
+    "liveVerticalSliceRealModelBrowser": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceClass": "real-model-smoke"
+    },
+    "curatedAudioVerifyOffline": {
+      "verifiedFiles": 159,
+      "downloadedFiles": 0,
+      "exitCode": 0
+    }
+  },
+  "closedFindings": [
+    "RV-AUDIO-01",
+    "RV-AUDIO-02",
+    "RV-AUDIO-03",
+    "RV-AUDIO-04",
+    "RV-AUDIO-05",
+    "A5",
+    "A4.5",
+    "A4.6",
+    "RS-F1",
+    "RS-F2",
+    "RS-F3",
+    "RS-F4",
+    "RS-F5",
+    "RS-F6",
+    "RP-F1",
+    "RP-F2",
+    "RP-F3",
+    "RP-F4"
+  ],
+  "independentCrossReview": {
+    "standardsSecurityConcurrencyReviewerRS": {
+      "conversationId": "bdfc42ab-3984-480b-a8e1-508da229a68c",
+      "openP0P1P2P3": 0,
+      "masterPromptRubricScore": 99,
+      "companyRubricScoreOutOf10": 10,
+      "decision": "APPROVED"
+    },
+    "specEthicsCorpusReviewerRP": {
+      "conversationId": "d74e1284-f2dd-49d5-8a96-819ddf5aa5dd",
+      "openP0P1P2P3": 0,
+      "masterPromptRubricScore": 100,
+      "companyRubricScoreOutOf10": 10,
+      "decision": "GO"
+    }
+  },
+  "liveVerticalSliceChecks": {
+    "seedIdempotencyLiveDb": {
+      "firstCreated": 0,
+      "secondCreated": 0,
+      "secondSkippedExisting": 205
+    },
+    "speechServiceReady": {
+      "provider": "faster-whisper",
+      "model": "phowhisper-tiny-vi-short",
+      "revision": "c239db364cc96bba0edcc2875506c41baa067827",
+      "warm": true
+    },
+    "vietnameseSpeechPipeline": {
+      "matchedDecision": "TARGET_MATCHED",
+      "nonMatchedDecision": "NEEDS_REVIEW",
+      "childFeedbackIdentical": true,
+      "specialistConflict409Verified": true,
+      "auditLogAccessCount": 1,
+      "gamesZeroAsrAttemptsVerified": true
+    },
+    "browserVerticalSlice": {
+      "libraryPlayButtonsVerified": 172,
+      "media404FallbackFriendlyVi": true,
+      "mobileViewport390ZeroHorizontalOverflow": true,
+      "pageErrors": 0,
+      "cloudFontRequests": 0,
+      "localStorageLength": 0
+    },
+    "consentRevokeFence": {
+      "revokedDataEpoch": 2,
+      "lateUploadBlockedStatus": 409,
+      "postRevokeAttemptReadCode": "CONSENT_REQUIRED"
+    },
+    "postRunPortsFree": [
+      3100,
+      4000,
+      8001,
+      4569,
+      55432,
+      56379
+    ]
+  },
+  "limitations": [
+    "Adult CC0-1.0 open speech and synthetic noise only; child-data benchmark remains NOT_VERIFIED_NO_CHILD_CONSENT_DATASET (G5-01 = PARTIAL).",
+    "A4.1-A4.3: Manual human listening verification of every Wikimedia/Lingua Libre WAV against Vietnamese target text and age-3-to-7 pedagogical review remains CẦN_XÁC_MINH; prepare_vietnamese_corpus.py defaults to UNKNOWN_UPSTREAM_AGE and humanVerifiedTranscript=null without --attestations.",
+    "A4.4: 250ms speaker-tail cooldown is verified in automated Web/Mobile tests, but physical loudspeaker-to-microphone acoustic bleed on real iOS/Android hardware remains CẦN_XÁC_MINH.",
+    "Browser MediaRecorder E2E used adult CC0-1.0 WAV over Chromium virtual microphone capture, not a physical microphone or child pilot.",
+    "Local implementation and verification only; no git commit, git push, or VPS deployment performed in this session."
+  ],
+  "artifactPaths": [
+    "docs/evidence/speech-review-remediation-2026-10-29.json",
+    "artifacts/agent-company/20261029-145800-a1334371-sprev1/run.md",
+    "artifacts/agent-company/20261029-145800-a1334371-sprev1/vertical-slice-report.json",
+    "artifacts/agent-company/20261029-145800-a1334371-sprev1/vertical-slice-390.png",
+    "artifacts/agent-company/20261029-145800-a1334371-sprev1/defense-demo-and-runbook.md",
+    "artifacts/agent-company/20261029-145800-a1334371-sprev1/baseline-hashes.json"
+  ]
+}
+

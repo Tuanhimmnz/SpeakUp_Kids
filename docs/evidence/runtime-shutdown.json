@@ -1,0 +1,84 @@
+{
+  "status": "STOPPED",
+  "checkedAt": "2026-10-11T19:49:02.5192035Z",
+  "trackedProcessCount": 0,
+  "remainingTrackedProcesses": [],
+  "listenerCount": 0,
+  "remainingListeners": [],
+  "actions": [
+    {
+      "service": "web",
+      "pid": 15704,
+      "method": "Exact owned direct process handle"
+    },
+    {
+      "service": "api",
+      "pid": 28872,
+      "method": "Owned QA stdin graceful stop"
+    },
+    {
+      "service": "worker",
+      "pid": 7256,
+      "parentPid": 21340,
+      "method": "NO_MATCH_NO_ACTION",
+      "exitCode": 0
+    },
+    {
+      "service": "speech",
+      "pid": 28204,
+      "method": "Exact owned direct Uvicorn process handle; inference complete"
+    },
+    {
+      "service": "worker-wrapper",
+      "pid": 21340,
+      "method": "Exact owned tsx wrapper handle after child identity check returned no match; no unverified child was stopped"
+    },
+    {
+      "service": "portable-supervisor",
+      "pid": 23640,
+      "method": "Owned stdin graceful stop; pg_ctl verified cluster, Redis verified listener, owned S3Proxy handle"
+    }
+  ],
+  "limits": [
+    "Read-only final process/listener check, no resets or volume deletion",
+    "Unrelated Chrome/apps were not stopped; no indiscriminate process-tree kill",
+    "Data/config/cache remain local and ignored; stop is not a metadata/backup purge"
+  ],
+  "processHandleStates": [
+    {
+      "service": "portable",
+      "pid": 23640,
+      "exitCode": 0,
+      "signalCode": null,
+      "killed": false
+    },
+    {
+      "service": "api",
+      "pid": 28872,
+      "exitCode": 0,
+      "signalCode": null,
+      "killed": false
+    },
+    {
+      "service": "worker",
+      "pid": 21340,
+      "exitCode": null,
+      "signalCode": "SIGTERM",
+      "killed": true
+    },
+    {
+      "service": "web",
+      "pid": 15704,
+      "exitCode": null,
+      "signalCode": "SIGTERM",
+      "killed": true
+    },
+    {
+      "service": "speech",
+      "pid": 28204,
+      "exitCode": null,
+      "signalCode": "SIGTERM",
+      "killed": true
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "at": "2026-10-23T09:55:22.336Z",
+  "status": "PASS",
+  "checks": [
+    "retention-scheduler-scrubs-expired-attempt-and-s3-object-while-preserving-recent",
+    "s3-outage-fault-marks-upload-failed-and-dispatch-remains-isolated",
+    "speech-timeout-maps-to-technical-error-and-excludes-outage-session-from-denominator",
+    "runtime-logs-contain-zero-child-nicknames-transcripts-tokens-or-raw-audio"
+  ],
+  "details": {
+    "retention": {
+      "retentionDays": 30,
+      "scrubbedAttemptId": "52478a3c-61ae-4c00-bcd1-afcc1e4d9f88",
+      "preservedAttemptId": "d8d9cda7-2fca-4a68-8849-642b1e7b98a9",
+      "s3Head404": true
+    }
+  },
+  "data": "synthetic adult accounts and generated silent WAV only",
+  "limits": [
+    "S3 HEAD 404 and SQL scrub prove API/DB-level absence, not physical disk block zeroing",
+    "Outage faults injected against local loopback clients, not multi-node chaos engineering"
+  ]
+}

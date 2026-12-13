@@ -1,0 +1,30 @@
+{
+  "at": "2026-10-23T16:52:48Z",
+  "evidenceKind": "vps-demo-deploy",
+  "status": "PARTIAL",
+  "host": "160.30.136.28",
+  "publicUrl": "https://speakup.160-30-136-28.sslip.io",
+  "deployedCommit": "dc032f6",
+  "transport": "git archive HEAD -> scp -> /opt/speakup (no GitHub deploy key yet)",
+  "proxyMode": "shared: existing groupguard-vn Caddy owns 80/443; SpeakUp Caddy disabled via docker-compose.shared-proxy.yml; site block appended to /opt/groupguard/deploy/Caddyfile.example (backup kept), caddy validate + reload",
+  "loopbackPorts": { "api": "127.0.0.1:4000", "web": "127.0.0.1:3100", "postgres": "127.0.0.1:55432", "redis": "127.0.0.1:56379", "s3proxy": "127.0.0.1:4569" },
+  "checks": {
+    "imageBuild": "PASS (speakup-app:prod 1.76GB)",
+    "prismaMigrateDeploy": "PASS (all migrations applied)",
+    "containersHealthy": ["postgres", "redis", "s3proxy", "api", "worker", "web"],
+    "internalHealth": "PASS {\"status\":\"ok\",\"schemaVersion\":1}",
+    "publicHttpsHealth": "PASS {\"status\":\"ok\",\"schemaVersion\":1}",
+    "publicHttpsWeb": "PASS 200",
+    "otherSitesAfterReload": { "vroad": 200, "dnuconfessions": 200, "kittyguard": 307, "bookstore": 302 },
+    "contentImport": "PASS 10000 inserted, idempotent; approval: VALIDATED/not-approved 10000, REVIEWED/approved 1, DRAFT 1"
+  },
+  "notDone": [
+    "SMTP_PASS not set in /opt/speakup/.env (user must enter Gmail App Password on VPS); OTP email not verified end-to-end",
+    "ADMIN_BOOTSTRAP_PASSWORD not set; admin account not bootstrapped",
+    "Only 1 approved exercise: practice and games need human review in Content Studio (games require >= 5)",
+    "speech profile not started (AI_FEATURES_ENABLED=false, RAM 3.8GB shared)",
+    "GitHub deploy key not configured; future updates via archive or deploy key"
+  ],
+  "dataPolicy": "demo only, synthetic/adult data, APP_ENV=demo banner",
+  "secretsLogged": false
+}

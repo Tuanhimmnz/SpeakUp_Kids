@@ -1,0 +1,61 @@
+{
+  "started": "2026-10-15T17:14:18.415Z",
+  "finished": "2026-10-15T17:14:34.714Z",
+  "status": "PASS",
+  "outcomes": [
+    {
+      "case": "expired-session-client-recovery",
+      "status": "PASS",
+      "arrangement": "Owned synthetic session expiry set in real local PostgreSQL; public API actually returns SESSION_CLOSED",
+      "newSessionCreated": true,
+      "interruptedRecording": "Injected pagehide event; not native-device background proof"
+    },
+    {
+      "case": "revoke-response-loss-fail-closed",
+      "status": "PASS",
+      "realServerMutation": true,
+      "lostResponse": true,
+      "recordingDisabledUntilAcknowledged": true
+    },
+    {
+      "case": "browser-audio-response-loss-recovery",
+      "status": "PASS",
+      "sameAttemptAfterCreationResponseLoss": true,
+      "lostUploadResponse": true,
+      "observedAttempts": 1,
+      "model": {
+        "model": "tiny",
+        "engine": "faster-whisper/1.2.1",
+        "language": "vi",
+        "provider": "faster-whisper",
+        "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+        "promptUsed": false,
+        "preprocessingVersion": "decode-mono16k-quality-v1"
+      },
+      "apiMocks": false,
+      "controlledNetworkFaults": true,
+      "microphone": "Chromium virtual microphone fed upstream adult English WAV; actual MediaRecorder WebM/Opus and real backend inference",
+      "width": {
+        "viewport": 390,
+        "scroll": 390
+      },
+      "checks": [
+        "revoke clears visible attempt/progress",
+        "logout clears memory-only local practice",
+        "no Google Fonts runtime requests"
+      ]
+    },
+    {
+      "case": "actual-browser-microphone-denied",
+      "status": "PASS",
+      "observedAttempts": 0,
+      "permission": "Chromium context permissions denied, not a stubbed getUserMedia"
+    }
+  ],
+  "limits": [
+    "not a physical microphone test",
+    "not Android/iOS device evidence",
+    "not child dataset accuracy or clinical validation",
+    "controlled response-loss faults are test-only"
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "1.0",
+  "runId": "20261030-222700-a1334371-webux2",
+  "checkpoint": "V12",
+  "backlogEntry": "RV-08",
+  "generatedAt": "2026-10-30T17:39:00.000Z",
+  "status": "PASS",
+  "evidenceCategory": "real-model-smoke",
+  "childDataUsed": false,
+  "childBenchmarkStatus": "NOT_VERIFIED_NO_CHILD_CONSENT_DATASET",
+  "adultHumanUsabilityStatus": "NOT_VERIFIED",
+  "manualListeningAuditStatus": "CẦN_XÁC_MINH",
+  "physicalSpeakerEchoStatus": "CẦN_XÁC_MINH",
+  "independentReview": true,
+  "reviewMode": "parallel-independent-subagents",
+  "crossReviewSummary": {
+    "round1": {
+      "RP-UX": {
+        "conversationId": "4c4408fa-49f8-42f5-bcf8-f6e33631e0ea",
+        "score": 70,
+        "findings": { "P0": 0, "P1": 4, "P2": 5, "P3": 2 },
+        "verdict": "REQUEST_CHANGES"
+      },
+      "RS-UX": {
+        "conversationId": "58cea567-be07-46f5-98e8-ed71cf8b93b0",
+        "score": 71,
+        "findings": { "P0": 0, "P1": 2, "P2": 6, "P3": 2 },
+        "verdict": "REQUEST_CHANGES"
+      }
+    },
+    "round2": {
+      "RP-UX": {
+        "conversationId": "4c4408fa-49f8-42f5-bcf8-f6e33631e0ea",
+        "score": 98,
+        "findings": { "P0": 0, "P1": 0, "P2": 0, "P3": 0 },
+        "resolvedFromRound1": 11,
+        "verdict": "APPROVE"
+      },
+      "RS-UX": {
+        "conversationId": "58cea567-be07-46f5-98e8-ed71cf8b93b0",
+        "score": 100,
+        "findings": { "P0": 0, "P1": 0, "P2": 0, "P3": 0 },
+        "resolvedFromRound1": 10,
+        "verdict": "APPROVE"
+      }
+    }
+  },
+  "chromeE2ESummary": {
+    "suiteScript": "artifacts/agent-company/20261030-222700-a1334371-webux2/chrome-e2e-suite.ts",
+    "reportPath": "artifacts/agent-company/20261030-222700-a1334371-webux2/chrome-e2e-upgraded-report.json",
+    "screenshotsDir": "artifacts/agent-company/20261030-222700-a1334371-webux2/screenshots/upgraded",
+    "browser": "Google Chrome (channel: chrome)",
+    "totalSnapshots": 32,
+    "viewportsTested": [
+      { "width": 1440, "height": 900 },
+      { "width": 390, "height": 844 }
+    ],
+    "themesTested": ["child-warm", "adult-light", "adult-dark"],
+    "horizontalOverflowFailures": 0,
+    "brokenImagePages": 0,
+    "forbiddenTermViolations": 0,
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "server5xxResponses": 0,
+    "cloudFontRequests": 0,
+    "speechService": {
+      "status": "ready",
+      "provider": "faster-whisper",
+      "model": "phowhisper-tiny-vi-short",
+      "revision": "c239db364cc96bba0edcc2875506c41baa067827",
+      "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=9f35565eff91"
+    },
+    "fontDiagnostics": {
+      "displayFontWeightRange": "200 900",
+      "bodyFontWeightRange": "200 1000",
+      "h1FontWeight": "800",
+      "h1FontSynthesis": "none",
+      "h1LineHeightRatio": 1.28,
+      "externalFontCdnRequests": 0
+    },
+    "verifiedFlows": [
+      "Guest Home (/) segmented 4-tab LandingSegmentedShowcase + 2x2 Voice Studio preview + 0px overflow",
+      "Flagship About (/about) 6 sections + SonicWaveIllustration + 6-Vietnamese-Tone Explorer CC0-1.0 playback + 4-Persona Tour keyboard nav + 5-Layer Privacy Architecture + about.evidence-fence (calibrated=false, 6+1 RBAC roles)",
+      "Sample Voice Library (/library) 187 CURATED_CC0 items + rapid A->B race cancel + 404 fallback + 10px .plan-choice gap",
+      "Defense Demo (/defense-demo) steps 1, 2, 5, 8, 7 + offline backup mode + defense-prose typography",
+      "Adult Registration OTP (6-digit loopback SMTP) + Onboarding Wizard 3 steps (profile -> explicit consent checkbox -> mic preflight) + Forgot Password OTP",
+      "Child Practice Mode (/) locked compactChildHeader + hideAdultLinks on AppFooter (ParentGate enforced) + concise child prompt + 3 compact shortcut cards + live MediaRecorder -> S3Proxy -> BullMQ -> Silero VAD + phowhisper-tiny-vi-short -> COMPLETED neutral feedback",
+      "Child 7-tab dock: Adventure Map (5 islands + gliding Chim Chích), Sticker Album (12 SVG badges), Speech Games G1/G2 (entire stage + AdultConfirmDock + target card fits inside 1440x900, 0 ASR attempts), Catalog (30 topics), Guardian Handoff",
+      "Mobile 390x844 single-row horizontal scrollable navigation docks reclaiming ~400px above the fold on Child and Adult surfaces",
+      "Guardian Workspace (/workspace/guardian) Light & Dark themes + compact overview (.slice(0,3)) + align-items: start on topic columns + dark-aware ActivityHeatmap + Ctrl+K Command Palette (role=group & focus restoration)",
+      "Specialist Workspace (/workspace/specialist) protected audio playback + review drawer + keyboard tablist navigation",
+      "Content Editor & Auditor RBAC isolation + Admin 2FA OTP login + AdminConsole (/workspace/admin) compact executive overview + paginated Users/Exercises/Audit/EmailDeliveryLog + ?tab=ops speechFunnel + SamplePlaybackController",
+      "prefers-reduced-motion: reduce verified across CSS animations, MascotBadge, SonicWaveIllustration, SpeechGames, and scrollIntoView"
+    ]
+  },
+  "gateResults": {
+    "npmTest": { "passed": 119, "failed": 0, "status": "PASS" },
+    "npmTestMobile": { "passed": 36, "failed": 0, "status": "PASS" },
+    "typecheck": "PASS",
+    "typecheckMobile": "PASS",
+    "buildWeb": "PASS",
+    "audioVerify": { "verifiedWavFiles": 159, "status": "PASS" },
+    "pythonHermeticTests": { "passed": 90, "skipped": 0, "failed": 0, "status": "PASS" },
+    "validateDocs": "PASS",
+    "testPrepush": { "passed": 7, "failed": 0, "status": "PASS" },
+    "checkPrepush": "PASS",
+    "portsFreed": [3000, 3100, 4000, 4569, 8001, 55432, 56379]
+  }
+}
+

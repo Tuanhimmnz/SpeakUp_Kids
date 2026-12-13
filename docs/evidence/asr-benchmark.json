@@ -1,0 +1,2143 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-23T09:18:36.148602+00:00",
+  "evidenceKind": "REAL_MODEL_SMOKE_AND_BOUNDARY_EVAL",
+  "datasetStatus": "ADULT_SMOKE_ONLY",
+  "vietnameseCorpusStatus": "NOT_VERIFIED_AWAITING_LICENSED_CORPUS",
+  "childBenchmarkStatus": "NOT_VERIFIED_NO_CHILD_CONSENT_DATASET",
+  "manifestPath": "docs/evidence/benchmark-manifest.json",
+  "normalizationVersion": "vi-nfc-lower-punctstrip-keep-tones-v1",
+  "matchingRuleVersion": "transcript-exact-v1",
+  "sampleCount": 6,
+  "warmRunsPerSample": 3,
+  "models": [
+    {
+      "configuration": {
+        "provider": "faster-whisper",
+        "engineVersion": "1.2.1",
+        "model": "tiny",
+        "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+        "modelBinSha256": "dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1",
+        "device": "cpu",
+        "computeType": "int8",
+        "cpuThreads": 4,
+        "preprocessingVersion": "decode-mono16k-quality-v1",
+        "promptUsed": false
+      },
+      "coldLoadMs": 491.486,
+      "warmupMs": 5206.218,
+      "latencyMs": {
+        "allSamples": {
+          "decode": {
+            "min": 8.011,
+            "p50": 19.833,
+            "p95": 52.46,
+            "max": 52.46,
+            "mean": 20.65
+          },
+          "inference": {
+            "min": 0.0,
+            "p50": 358.168,
+            "p95": 523.735,
+            "max": 523.735,
+            "mean": 294.023
+          },
+          "total": {
+            "min": 7.937,
+            "p50": 410.628,
+            "p95": 546.486,
+            "max": 546.486,
+            "mean": 314.642
+          }
+        },
+        "speechSamplesOnly": {
+          "inference": {
+            "min": 326.244,
+            "p50": 472.657,
+            "p95": 523.735,
+            "max": 523.735,
+            "mean": 441.034
+          },
+          "total": {
+            "min": 354.094,
+            "p50": 492.49,
+            "p95": 546.486,
+            "max": 546.486,
+            "mean": 467.806
+          }
+        }
+      },
+      "accuracySmokeMetrics": {
+        "evaluatedSpeechSampleCount": 4,
+        "meanWerNormalized": 0.0,
+        "meanWerUnnormalized": 0.0455,
+        "meanCerNormalized": 0.0,
+        "meanCerUnnormalized": 0.0093
+      },
+      "decisionMetrics": {
+        "totalSamples": 6,
+        "abstainCount": 1,
+        "abstainRate": 0.16666666666666666,
+        "falseAcceptCount": 0,
+        "falseAcceptDenominator": 3,
+        "falseAcceptRate": 0.0,
+        "falseRejectCount": 0,
+        "falseRejectDenominator": 3,
+        "falseRejectRate": 0.0
+      },
+      "samples": [
+        {
+          "sampleId": "jfk-wav-16k-matched",
+          "relativePath": ".cache/fixtures/jfk.wav",
+          "sha256": "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+          "expectedQualityCode": "OK",
+          "observedQualityCode": "OK",
+          "speechDetected": true,
+          "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+          "werNormalized": 0.0,
+          "werUnnormalized": 0.0455,
+          "cerNormalized": 0.0,
+          "cerUnnormalized": 0.0093,
+          "evaluation": {
+            "predictedOutcome": "TARGET_MATCHED",
+            "status": "EVALUATED",
+            "ruleVersion": "transcript-exact-v1",
+            "normalizedTranscript": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+            "goldOutcome": "TARGET_MATCHED",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 19.833,
+              "p50": 21.227,
+              "p95": 22.751,
+              "max": 22.751,
+              "mean": 21.27
+            },
+            "inference": {
+              "min": 472.657,
+              "p50": 492.144,
+              "p95": 523.735,
+              "max": 523.735,
+              "mean": 496.179
+            },
+            "total": {
+              "min": 492.49,
+              "p50": 513.371,
+              "p95": 546.486,
+              "max": 546.486,
+              "mean": 517.449
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 22.751,
+              "inferenceMs": 523.735,
+              "totalMs": 546.486,
+              "wallMs": 569.257,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 546.4858999475837,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.28760908930389967,
+                      "noSpeechProbability": 0.030689379200339317
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 21.227,
+              "inferenceMs": 492.144,
+              "totalMs": 513.371,
+              "wallMs": 534.617,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 513.3712999522686,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.28760908930389967,
+                      "noSpeechProbability": 0.030689379200339317
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 19.833,
+              "inferenceMs": 472.657,
+              "totalMs": 492.49,
+              "wallMs": 512.486,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 492.48989997431636,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.28760908930389967,
+                      "noSpeechProbability": 0.030689379200339317
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "jfk-webm-opus-48k-matched",
+          "relativePath": ".cache/fixtures/jfk_48k.webm",
+          "sha256": "cef13d3907b00441b5aefd66339365d54aaabce756e7bd2a352c75cf894d385b",
+          "expectedQualityCode": "OK",
+          "observedQualityCode": "OK",
+          "speechDetected": true,
+          "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+          "werNormalized": 0.0,
+          "werUnnormalized": 0.0455,
+          "cerNormalized": 0.0,
+          "cerUnnormalized": 0.0093,
+          "evaluation": {
+            "predictedOutcome": "TARGET_MATCHED",
+            "status": "EVALUATED",
+            "ruleVersion": "transcript-exact-v1",
+            "normalizedTranscript": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+            "goldOutcome": "TARGET_MATCHED",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 28.302,
+              "p50": 29.81,
+              "p95": 52.46,
+              "max": 52.46,
+              "mean": 36.857
+            },
+            "inference": {
+              "min": 349.339,
+              "p50": 358.168,
+              "p95": 382.1,
+              "max": 382.1,
+              "mean": 363.202
+            },
+            "total": {
+              "min": 377.641,
+              "p50": 410.628,
+              "p95": 411.91,
+              "max": 411.91,
+              "mean": 400.06
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 52.46,
+              "inferenceMs": 358.168,
+              "totalMs": 410.628,
+              "wallMs": 463.105,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.14215128123760223,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 410.6283999281004,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.2755250842482955,
+                      "noSpeechProbability": 0.03544298931956291
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 28.302,
+              "inferenceMs": 349.339,
+              "totalMs": 377.641,
+              "wallMs": 406.164,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.14215128123760223,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 377.64069996774197,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.2755250842482955,
+                      "noSpeechProbability": 0.03544298931956291
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 29.81,
+              "inferenceMs": 382.1,
+              "totalMs": 411.91,
+              "wallMs": 441.741,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.14215128123760223,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 411.90970002207905,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.2755250842482955,
+                      "noSpeechProbability": 0.03544298931956291
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "jfk-m4a-aac-44k-matched",
+          "relativePath": ".cache/fixtures/jfk_44k.mp4",
+          "sha256": "32b6b338c897005b870742a2f05ee62f5f937d14ae24876c77140650577d25ea",
+          "expectedQualityCode": "OK",
+          "observedQualityCode": "OK",
+          "speechDetected": true,
+          "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+          "werNormalized": 0.0,
+          "werUnnormalized": 0.0455,
+          "cerNormalized": 0.0,
+          "cerUnnormalized": 0.0093,
+          "evaluation": {
+            "predictedOutcome": "TARGET_MATCHED",
+            "status": "EVALUATED",
+            "ruleVersion": "transcript-exact-v1",
+            "normalizedTranscript": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+            "goldOutcome": "TARGET_MATCHED",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 21.236,
+              "p50": 27.85,
+              "p95": 38.339,
+              "max": 38.339,
+              "mean": 29.142
+            },
+            "inference": {
+              "min": 326.244,
+              "p50": 418.793,
+              "p95": 488.498,
+              "max": 488.498,
+              "mean": 411.178
+            },
+            "total": {
+              "min": 354.094,
+              "p50": 440.03,
+              "p95": 526.837,
+              "max": 526.837,
+              "mean": 440.32
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 27.85,
+              "inferenceMs": 326.244,
+              "totalMs": 354.094,
+              "wallMs": 381.962,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.00625,
+                  "rms": 0.14169104397296906,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 354.0939000668004,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.28472523115299364,
+                      "noSpeechProbability": 0.030406948179006577
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 21.236,
+              "inferenceMs": 418.793,
+              "totalMs": 440.03,
+              "wallMs": 461.281,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.00625,
+                  "rms": 0.14169104397296906,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 440.02969993744045,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.28472523115299364,
+                      "noSpeechProbability": 0.030406948179006577
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 38.339,
+              "inferenceMs": 488.498,
+              "totalMs": 526.837,
+              "wallMs": 565.286,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.00625,
+                  "rms": 0.14169104397296906,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 526.8373000435531,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.28472523115299364,
+                      "noSpeechProbability": 0.030406948179006577
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "jfk-wav-16k-nonmatching-target",
+          "relativePath": ".cache/fixtures/jfk.wav",
+          "sha256": "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+          "expectedQualityCode": "OK",
+          "observedQualityCode": "OK",
+          "speechDetected": true,
+          "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+          "werNormalized": 0.0,
+          "werUnnormalized": 0.0455,
+          "cerNormalized": 0.0,
+          "cerUnnormalized": 0.0093,
+          "evaluation": {
+            "predictedOutcome": "NEEDS_REVIEW",
+            "status": "NEEDS_REVIEW",
+            "ruleVersion": "transcript-exact-v1",
+            "normalizedTranscript": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+            "goldOutcome": "NEEDS_REVIEW",
+            "abstained": true,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 19.339,
+              "p50": 19.488,
+              "p95": 20.619,
+              "max": 20.619,
+              "mean": 19.815
+            },
+            "inference": {
+              "min": 475.227,
+              "p50": 499.006,
+              "p95": 506.503,
+              "max": 506.503,
+              "mean": 493.579
+            },
+            "total": {
+              "min": 494.566,
+              "p50": 518.494,
+              "p95": 527.122,
+              "max": 527.122,
+              "mean": 513.394
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 20.619,
+              "inferenceMs": 506.503,
+              "totalMs": 527.122,
+              "wallMs": 547.76,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 527.1222000010312,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.28760908930389967,
+                      "noSpeechProbability": 0.030689379200339317
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 19.339,
+              "inferenceMs": 475.227,
+              "totalMs": 494.566,
+              "wallMs": 514.04,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 494.5656999479979,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.28760908930389967,
+                      "noSpeechProbability": 0.030689379200339317
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 19.488,
+              "inferenceMs": 499.006,
+              "totalMs": 518.494,
+              "wallMs": 538.0,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 518.4936999576166,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 10.35,
+                      "averageLogProbability": -0.28760908930389967,
+                      "noSpeechProbability": 0.030689379200339317
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "synthetic-silence-16k",
+          "relativePath": ".cache/fixtures/silence_16k.wav",
+          "sha256": "643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc",
+          "expectedQualityCode": "NO_SPEECH",
+          "observedQualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "transcript": null,
+          "werNormalized": null,
+          "werUnnormalized": null,
+          "cerNormalized": null,
+          "cerUnnormalized": null,
+          "evaluation": {
+            "predictedOutcome": "RECORD_AGAIN",
+            "status": "REJECTED",
+            "ruleVersion": "audio-quality-v1",
+            "normalizedTranscript": "",
+            "goldOutcome": "RECORD_AGAIN",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 8.106,
+              "p50": 8.331,
+              "p95": 9.13,
+              "max": 9.13,
+              "mean": 8.522
+            },
+            "inference": {
+              "min": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0,
+              "mean": 0.0
+            },
+            "total": {
+              "min": 8.287,
+              "p50": 8.398,
+              "p95": 8.54,
+              "max": 8.54,
+              "mean": 8.408
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 9.13,
+              "inferenceMs": 0.0,
+              "totalMs": 8.54,
+              "wallMs": 17.682,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.0,
+                  "clippingRatio": 0.0,
+                  "speechDetected": false,
+                  "code": "NO_SPEECH"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.539600064978004,
+                "rawSignals": {}
+              }
+            },
+            {
+              "decodeMs": 8.331,
+              "inferenceMs": 0.0,
+              "totalMs": 8.398,
+              "wallMs": 16.741,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.0,
+                  "clippingRatio": 0.0,
+                  "speechDetected": false,
+                  "code": "NO_SPEECH"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.398300036787987,
+                "rawSignals": {}
+              }
+            },
+            {
+              "decodeMs": 8.106,
+              "inferenceMs": 0.0,
+              "totalMs": 8.287,
+              "wallMs": 16.405,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.0,
+                  "clippingRatio": 0.0,
+                  "speechDetected": false,
+                  "code": "NO_SPEECH"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.286900003440678,
+                "rawSignals": {}
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "synthetic-clipped-16k",
+          "relativePath": ".cache/fixtures/clipped_16k.wav",
+          "sha256": "04866f3ec11212845d19ece0f888d354cabe600cc52f034c0009baa69a2d513d",
+          "expectedQualityCode": "CLIPPED",
+          "observedQualityCode": "CLIPPED",
+          "speechDetected": false,
+          "transcript": null,
+          "werNormalized": null,
+          "werUnnormalized": null,
+          "cerNormalized": null,
+          "cerUnnormalized": null,
+          "evaluation": {
+            "predictedOutcome": "RECORD_AGAIN",
+            "status": "REJECTED",
+            "ruleVersion": "audio-quality-v1",
+            "normalizedTranscript": "",
+            "goldOutcome": "RECORD_AGAIN",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 8.011,
+              "p50": 8.417,
+              "p95": 8.449,
+              "max": 8.449,
+              "mean": 8.292
+            },
+            "inference": {
+              "min": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0,
+              "mean": 0.0
+            },
+            "total": {
+              "min": 7.937,
+              "p50": 8.219,
+              "p95": 8.503,
+              "max": 8.503,
+              "mean": 8.22
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 8.449,
+              "inferenceMs": 0.0,
+              "totalMs": 8.503,
+              "wallMs": 16.964,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.999969482421875,
+                  "clippingRatio": 1.0,
+                  "speechDetected": false,
+                  "code": "CLIPPED"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.50279990117997,
+                "rawSignals": {}
+              }
+            },
+            {
+              "decodeMs": 8.417,
+              "inferenceMs": 0.0,
+              "totalMs": 7.937,
+              "wallMs": 16.366,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.999969482421875,
+                  "clippingRatio": 1.0,
+                  "speechDetected": false,
+                  "code": "CLIPPED"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 7.937300018966198,
+                "rawSignals": {}
+              }
+            },
+            {
+              "decodeMs": 8.011,
+              "inferenceMs": 0.0,
+              "totalMs": 8.219,
+              "wallMs": 16.241,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.999969482421875,
+                  "clippingRatio": 1.0,
+                  "speechDetected": false,
+                  "code": "CLIPPED"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "tiny",
+                  "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.219099952839315,
+                "rawSignals": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "configuration": {
+        "provider": "faster-whisper",
+        "engineVersion": "1.2.1",
+        "model": "base",
+        "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+        "modelBinSha256": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+        "device": "cpu",
+        "computeType": "int8",
+        "cpuThreads": 4,
+        "preprocessingVersion": "decode-mono16k-quality-v1",
+        "promptUsed": false
+      },
+      "coldLoadMs": 678.708,
+      "warmupMs": 945.355,
+      "latencyMs": {
+        "allSamples": {
+          "decode": {
+            "min": 8.323,
+            "p50": 19.583,
+            "p95": 62.532,
+            "max": 62.532,
+            "mean": 26.03
+          },
+          "inference": {
+            "min": 0.0,
+            "p50": 892.725,
+            "p95": 969.818,
+            "max": 969.818,
+            "mean": 609.359
+          },
+          "total": {
+            "min": 8.421,
+            "p50": 912.308,
+            "p95": 1014.946,
+            "max": 1014.946,
+            "mean": 635.344
+          }
+        },
+        "speechSamplesOnly": {
+          "inference": {
+            "min": 881.785,
+            "p50": 908.533,
+            "p95": 969.818,
+            "max": 969.818,
+            "mean": 914.038
+          },
+          "total": {
+            "min": 900.8,
+            "p50": 952.612,
+            "p95": 1014.946,
+            "max": 1014.946,
+            "mean": 948.726
+          }
+        }
+      },
+      "accuracySmokeMetrics": {
+        "evaluatedSpeechSampleCount": 4,
+        "meanWerNormalized": 0.0,
+        "meanWerUnnormalized": 0.0,
+        "meanCerNormalized": 0.0,
+        "meanCerUnnormalized": 0.0
+      },
+      "decisionMetrics": {
+        "totalSamples": 6,
+        "abstainCount": 1,
+        "abstainRate": 0.16666666666666666,
+        "falseAcceptCount": 0,
+        "falseAcceptDenominator": 3,
+        "falseAcceptRate": 0.0,
+        "falseRejectCount": 0,
+        "falseRejectDenominator": 3,
+        "falseRejectRate": 0.0
+      },
+      "samples": [
+        {
+          "sampleId": "jfk-wav-16k-matched",
+          "relativePath": ".cache/fixtures/jfk.wav",
+          "sha256": "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+          "expectedQualityCode": "OK",
+          "observedQualityCode": "OK",
+          "speechDetected": true,
+          "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "werNormalized": 0.0,
+          "werUnnormalized": 0.0,
+          "cerNormalized": 0.0,
+          "cerUnnormalized": 0.0,
+          "evaluation": {
+            "predictedOutcome": "TARGET_MATCHED",
+            "status": "EVALUATED",
+            "ruleVersion": "transcript-exact-v1",
+            "normalizedTranscript": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+            "goldOutcome": "TARGET_MATCHED",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 19.583,
+              "p50": 19.699,
+              "p95": 20.373,
+              "max": 20.373,
+              "mean": 19.885
+            },
+            "inference": {
+              "min": 892.725,
+              "p50": 906.407,
+              "p95": 950.02,
+              "max": 950.02,
+              "mean": 916.384
+            },
+            "total": {
+              "min": 912.308,
+              "p50": 926.779,
+              "p95": 969.718,
+              "max": 969.718,
+              "mean": 936.268
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 19.583,
+              "inferenceMs": 892.725,
+              "totalMs": 912.308,
+              "wallMs": 931.911,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 912.3080000281334,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.79,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 20.373,
+              "inferenceMs": 906.407,
+              "totalMs": 926.779,
+              "wallMs": 947.175,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 926.779399975203,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.79,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 19.699,
+              "inferenceMs": 950.02,
+              "totalMs": 969.718,
+              "wallMs": 989.585,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 969.7181000374258,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.79,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "jfk-webm-opus-48k-matched",
+          "relativePath": ".cache/fixtures/jfk_48k.webm",
+          "sha256": "cef13d3907b00441b5aefd66339365d54aaabce756e7bd2a352c75cf894d385b",
+          "expectedQualityCode": "OK",
+          "observedQualityCode": "OK",
+          "speechDetected": true,
+          "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "werNormalized": 0.0,
+          "werUnnormalized": 0.0,
+          "cerNormalized": 0.0,
+          "cerUnnormalized": 0.0,
+          "evaluation": {
+            "predictedOutcome": "TARGET_MATCHED",
+            "status": "EVALUATED",
+            "ruleVersion": "transcript-exact-v1",
+            "normalizedTranscript": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+            "goldOutcome": "TARGET_MATCHED",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 52.423,
+              "p50": 57.899,
+              "p95": 62.532,
+              "max": 62.532,
+              "mean": 57.618
+            },
+            "inference": {
+              "min": 900.189,
+              "p50": 908.975,
+              "p95": 923.168,
+              "max": 923.168,
+              "mean": 910.777
+            },
+            "total": {
+              "min": 952.612,
+              "p50": 971.507,
+              "p95": 981.066,
+              "max": 981.066,
+              "mean": 968.395
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 62.532,
+              "inferenceMs": 908.975,
+              "totalMs": 971.507,
+              "wallMs": 1034.062,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.14215128123760223,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 971.5069000376388,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.34307383398214975,
+                      "noSpeechProbability": 0.09659592807292938
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.63,
+                      "averageLogProbability": -0.34307383398214975,
+                      "noSpeechProbability": 0.09659592807292938
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 52.423,
+              "inferenceMs": 900.189,
+              "totalMs": 952.612,
+              "wallMs": 1005.24,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.14215128123760223,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 952.6117000496015,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.34307383398214975,
+                      "noSpeechProbability": 0.09659592807292938
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.63,
+                      "averageLogProbability": -0.34307383398214975,
+                      "noSpeechProbability": 0.09659592807292938
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 57.899,
+              "inferenceMs": 923.168,
+              "totalMs": 981.066,
+              "wallMs": 1039.104,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.14215128123760223,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 981.0664000688121,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.34307383398214975,
+                      "noSpeechProbability": 0.09659592807292938
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.63,
+                      "averageLogProbability": -0.34307383398214975,
+                      "noSpeechProbability": 0.09659592807292938
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "jfk-m4a-aac-44k-matched",
+          "relativePath": ".cache/fixtures/jfk_44k.mp4",
+          "sha256": "32b6b338c897005b870742a2f05ee62f5f937d14ae24876c77140650577d25ea",
+          "expectedQualityCode": "OK",
+          "observedQualityCode": "OK",
+          "speechDetected": true,
+          "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "werNormalized": 0.0,
+          "werUnnormalized": 0.0,
+          "cerNormalized": 0.0,
+          "cerUnnormalized": 0.0,
+          "evaluation": {
+            "predictedOutcome": "TARGET_MATCHED",
+            "status": "EVALUATED",
+            "ruleVersion": "transcript-exact-v1",
+            "normalizedTranscript": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+            "goldOutcome": "TARGET_MATCHED",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 37.779,
+              "p50": 43.064,
+              "p95": 45.129,
+              "max": 45.129,
+              "mean": 41.991
+            },
+            "inference": {
+              "min": 912.533,
+              "p50": 926.215,
+              "p95": 969.818,
+              "max": 969.818,
+              "mean": 936.189
+            },
+            "total": {
+              "min": 955.597,
+              "p50": 963.994,
+              "p95": 1014.946,
+              "max": 1014.946,
+              "mean": 978.179
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 37.779,
+              "inferenceMs": 926.215,
+              "totalMs": 963.994,
+              "wallMs": 1001.793,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.00625,
+                  "rms": 0.14169104397296906,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 963.9937999891117,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.3552569210529327,
+                      "noSpeechProbability": 0.08763397485017776
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.63,
+                      "averageLogProbability": -0.3552569210529327,
+                      "noSpeechProbability": 0.08763397485017776
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 45.129,
+              "inferenceMs": 969.818,
+              "totalMs": 1014.946,
+              "wallMs": 1060.099,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.00625,
+                  "rms": 0.14169104397296906,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 1014.946399955079,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.3552569210529327,
+                      "noSpeechProbability": 0.08763397485017776
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.63,
+                      "averageLogProbability": -0.3552569210529327,
+                      "noSpeechProbability": 0.08763397485017776
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 43.064,
+              "inferenceMs": 912.533,
+              "totalMs": 955.597,
+              "wallMs": 998.687,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.00625,
+                  "rms": 0.14169104397296906,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 955.596899962984,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.3552569210529327,
+                      "noSpeechProbability": 0.08763397485017776
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.63,
+                      "averageLogProbability": -0.3552569210529327,
+                      "noSpeechProbability": 0.08763397485017776
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "jfk-wav-16k-nonmatching-target",
+          "relativePath": ".cache/fixtures/jfk.wav",
+          "sha256": "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+          "expectedQualityCode": "OK",
+          "observedQualityCode": "OK",
+          "speechDetected": true,
+          "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+          "werNormalized": 0.0,
+          "werUnnormalized": 0.0,
+          "cerNormalized": 0.0,
+          "cerUnnormalized": 0.0,
+          "evaluation": {
+            "predictedOutcome": "NEEDS_REVIEW",
+            "status": "NEEDS_REVIEW",
+            "ruleVersion": "transcript-exact-v1",
+            "normalizedTranscript": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+            "goldOutcome": "NEEDS_REVIEW",
+            "abstained": true,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 19.011,
+              "p50": 19.015,
+              "p95": 19.746,
+              "max": 19.746,
+              "mean": 19.257
+            },
+            "inference": {
+              "min": 881.785,
+              "p50": 888.094,
+              "p95": 908.533,
+              "max": 908.533,
+              "mean": 892.804
+            },
+            "total": {
+              "min": 900.8,
+              "p50": 907.841,
+              "p95": 927.544,
+              "max": 927.544,
+              "mean": 912.062
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 19.015,
+              "inferenceMs": 881.785,
+              "totalMs": 900.8,
+              "wallMs": 919.834,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 900.7999000605196,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.79,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 19.746,
+              "inferenceMs": 888.094,
+              "totalMs": 907.841,
+              "wallMs": 927.605,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 907.8406000044197,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.79,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "decodeMs": 19.011,
+              "inferenceMs": 908.533,
+              "totalMs": 927.544,
+              "wallMs": 946.574,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 11.0,
+                  "rms": 0.1421014815568924,
+                  "clippingRatio": 0.0,
+                  "speechDetected": true,
+                  "code": "OK"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "en",
+                  "promptUsed": false
+                },
+                "latencyMs": 927.5436999741942,
+                "rawSignals": {
+                  "languageProbability": 1.0,
+                  "segments": [
+                    {
+                      "start": 0.07,
+                      "end": 7.99,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    },
+                    {
+                      "start": 7.99,
+                      "end": 10.79,
+                      "averageLogProbability": -0.3476673861344655,
+                      "noSpeechProbability": 0.07482913136482239
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "synthetic-silence-16k",
+          "relativePath": ".cache/fixtures/silence_16k.wav",
+          "sha256": "643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc",
+          "expectedQualityCode": "NO_SPEECH",
+          "observedQualityCode": "NO_SPEECH",
+          "speechDetected": false,
+          "transcript": null,
+          "werNormalized": null,
+          "werUnnormalized": null,
+          "cerNormalized": null,
+          "cerUnnormalized": null,
+          "evaluation": {
+            "predictedOutcome": "RECORD_AGAIN",
+            "status": "REJECTED",
+            "ruleVersion": "audio-quality-v1",
+            "normalizedTranscript": "",
+            "goldOutcome": "RECORD_AGAIN",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 8.323,
+              "p50": 8.326,
+              "p95": 9.082,
+              "max": 9.082,
+              "mean": 8.577
+            },
+            "inference": {
+              "min": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0,
+              "mean": 0.0
+            },
+            "total": {
+              "min": 8.421,
+              "p50": 8.488,
+              "p95": 8.559,
+              "max": 8.559,
+              "mean": 8.489
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 9.082,
+              "inferenceMs": 0.0,
+              "totalMs": 8.559,
+              "wallMs": 17.654,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.0,
+                  "clippingRatio": 0.0,
+                  "speechDetected": false,
+                  "code": "NO_SPEECH"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.558899979107082,
+                "rawSignals": {}
+              }
+            },
+            {
+              "decodeMs": 8.323,
+              "inferenceMs": 0.0,
+              "totalMs": 8.421,
+              "wallMs": 16.755,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.0,
+                  "clippingRatio": 0.0,
+                  "speechDetected": false,
+                  "code": "NO_SPEECH"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.420900092460215,
+                "rawSignals": {}
+              }
+            },
+            {
+              "decodeMs": 8.326,
+              "inferenceMs": 0.0,
+              "totalMs": 8.488,
+              "wallMs": 16.826,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.0,
+                  "clippingRatio": 0.0,
+                  "speechDetected": false,
+                  "code": "NO_SPEECH"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.488000021316111,
+                "rawSignals": {}
+              }
+            }
+          ]
+        },
+        {
+          "sampleId": "synthetic-clipped-16k",
+          "relativePath": ".cache/fixtures/clipped_16k.wav",
+          "sha256": "04866f3ec11212845d19ece0f888d354cabe600cc52f034c0009baa69a2d513d",
+          "expectedQualityCode": "CLIPPED",
+          "observedQualityCode": "CLIPPED",
+          "speechDetected": false,
+          "transcript": null,
+          "werNormalized": null,
+          "werUnnormalized": null,
+          "cerNormalized": null,
+          "cerUnnormalized": null,
+          "evaluation": {
+            "predictedOutcome": "RECORD_AGAIN",
+            "status": "REJECTED",
+            "ruleVersion": "audio-quality-v1",
+            "normalizedTranscript": "",
+            "goldOutcome": "RECORD_AGAIN",
+            "abstained": false,
+            "falseAccept": false,
+            "falseReject": false
+          },
+          "latencySummaryMs": {
+            "decode": {
+              "min": 8.577,
+              "p50": 8.634,
+              "p95": 9.348,
+              "max": 9.348,
+              "mean": 8.853
+            },
+            "inference": {
+              "min": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0,
+              "mean": 0.0
+            },
+            "total": {
+              "min": 8.426,
+              "p50": 8.738,
+              "p95": 8.849,
+              "max": 8.849,
+              "mean": 8.671
+            }
+          },
+          "warmRuns": [
+            {
+              "decodeMs": 8.577,
+              "inferenceMs": 0.0,
+              "totalMs": 8.426,
+              "wallMs": 17.015,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.999969482421875,
+                  "clippingRatio": 1.0,
+                  "speechDetected": false,
+                  "code": "CLIPPED"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.426400017924607,
+                "rawSignals": {}
+              }
+            },
+            {
+              "decodeMs": 8.634,
+              "inferenceMs": 0.0,
+              "totalMs": 8.738,
+              "wallMs": 17.383,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.999969482421875,
+                  "clippingRatio": 1.0,
+                  "speechDetected": false,
+                  "code": "CLIPPED"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.737500058487058,
+                "rawSignals": {}
+              }
+            },
+            {
+              "decodeMs": 9.348,
+              "inferenceMs": 0.0,
+              "totalMs": 8.849,
+              "wallMs": 18.211,
+              "response": {
+                "schemaVersion": 1,
+                "transcript": null,
+                "recognitionConfidence": null,
+                "confidenceKind": null,
+                "quality": {
+                  "durationSeconds": 1.0,
+                  "rms": 0.999969482421875,
+                  "clippingRatio": 1.0,
+                  "speechDetected": false,
+                  "code": "CLIPPED"
+                },
+                "provenance": {
+                  "provider": "faster-whisper",
+                  "model": "base",
+                  "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+                  "engine": "faster-whisper/1.2.1",
+                  "preprocessingVersion": "decode-mono16k-quality-v1",
+                  "language": "vi",
+                  "promptUsed": false
+                },
+                "latencyMs": 8.849099976941943,
+                "rawSignals": {}
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Real speech samples derive from public-domain adult English JFK recording across WAV 16kHz, WebM/Opus 48kHz, and MP4/AAC 44.1kHz containers plus synthetic silence/clipping boundaries.",
+    "Vietnamese corpus benchmark is NOT_VERIFIED_AWAITING_LICENSED_CORPUS per project decision.",
+    "Child speech benchmark is NOT_VERIFIED_NO_CHILD_CONSENT_DATASET; no child audio was collected or evaluated.",
+    "Metrics verify pipeline determinism, revision pinning, container resampling, and abstain/rejection rules, NOT clinical or Vietnamese child ASR accuracy."
+  ]
+}

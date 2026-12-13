@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { SpeechResponse } from '@speakup/contracts';
+
+const endpoint = 'http://127.0.0.1:8001';
+assert.equal((await fetch(endpoint + '/ready')).status, 200);
+const form = new FormData();
+form.append('file', new Blob([new Uint8Array(await readFile('.cache/fixtures/jfk.wav'))], { type: 'audio/wav' }), 'recording.wav');
+const response = await fetch(endpoint + '/v1/transcriptions', { method: 'POST', body: form, signal: AbortSignal.timeout(60000) });
+assert.equal(response.status, 200);
+const result = SpeechResponse.parse(await response.json());
+assert.equal(result.provenance.promptUsed, false);
+assert.equal(result.recognitionConfidence, null);
+assert.equal(result.quality.code, 'OK');
+const invalid = new FormData();
+invalid.append('file', new Blob(['not real wav audio'], { type: 'audio/wav' }), 'pretend.wav');
+const correlationId = randomUUID();
+const rejected = await fetch(endpoint + '/v1/transcriptions', { method: 'POST', body: invalid, headers: { 'X-Correlation-ID': correlationId } });
+assert.equal(rejected.status, 422);
+const error = await rejected.json();
+assert.equal(error.code, 'INVALID_AUDIO');
+assert.equal(error.correlationId, correlationId);
+await writeFile('docs/evidence/speech-http.json', JSON.stringify({ status: 'PASS', scope: 'Actual Python HTTP -> decoder -> model -> canonical Node response schema; no queue/database', input: 'upstream adult English demo, forced vi service configuration, not Vietnamese child accuracy', result, malformedAudio: { status: rejected.status, code: error.code } }, null, 2));
+console.log('Actual speech HTTP/schema and malformed-audio mapping passed. Not a full-stack or child benchmark.');

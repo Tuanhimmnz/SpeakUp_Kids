@@ -1,0 +1,27 @@
+{
+  "at": "2026-10-13T18:51:29.988564+00:00",
+  "status": "PASS",
+  "artifact": "artifacts/android/SpeakUp-Kids-0.2.0-local-demo.apk",
+  "bytes": 65611509,
+  "sha256": "ef162cef2390587112c5d1d0ea21e3690394c298fd93199d8a48dd37d8da7d0b",
+  "architectures": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "package": "vn.speakupkids.practice",
+  "version": "0.2.0",
+  "minSdk": 24,
+  "targetSdk": 36,
+  "bundlePresent": true,
+  "signing": "Android Debug template key; apksigner verify separately, NOT production release",
+  "privacyChecks": [
+    "allowBackup=false",
+    "usesCleartextTraffic=false with loopback-only network config",
+    "no external storage or background microphone service permission",
+    "no .env or exact local secret in bundled Hermes bytecode"
+  ],
+  "limits": [
+    "exact-value scan not a comprehensive secret audit",
+    "no device or accuracy proof from APK inspection"
+  ]
+}

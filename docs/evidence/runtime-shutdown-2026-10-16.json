@@ -1,0 +1,21 @@
+{
+  "at": "2026-10-15T17:22:23.2204098+00:00",
+  "localDate": "2026-10-16",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "status": "STOPPED_VERIFIED",
+  "checkedPorts": [
+    3000,
+    4000,
+    4008,
+    8001,
+    55432,
+    56379,
+    4569
+  ],
+  "remainingListeners": [],
+  "remainingApplicationProcesses": [],
+  "dataPreserved": true,
+  "emulator": "Owned SpeakUp_API36 emulator stopped through adb emu kill; USB reverse removed",
+  "method": "Stopped owned exec sessions; portable supervisor stop command; no broad process kill or data deletion",
+  "toolchainDaemons": "ADB daemon may remain; not an application server"
+}

@@ -1,0 +1,12 @@
+# Override cho VPS dùng chung (ADR 0014): máy chủ đã có reverse proxy khác giữ cổng 80/443.
+# Khi đặt SHARED_PROXY_NETWORK trong /opt/speakup/.env, deploy.sh tự nạp file này:
+# - không chạy Caddy riêng của SpeakUp (tránh tranh cổng 80/443 với dịch vụ khác);
+# - đổi cổng loopback của web sang WEB_LOOPBACK_PORT (mặc định 3100) vì 127.0.0.1:3000 có thể đã bị chiếm;
+# - deploy.sh gắn speakup-api-1 và speakup-web-1 vào mạng của proxy chung (không đặt alias,
+#   để không trùng tên dịch vụ "api"/"web" của dự án khác).
+services:
+  web:
+    ports: !override
+      - "127.0.0.1:${WEB_LOOPBACK_PORT:-3100}:3000"
+  caddy:
+    profiles: ["own-proxy"]

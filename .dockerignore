@@ -1,0 +1,14 @@
+node_modules
+.env
+.env.*
+!.env.example
+.cache
+.local
+.git
+.agents
+.codex
+.scratch
+apps/web/.next
+__pycache__
+**/__pycache__
+**/*.pyc

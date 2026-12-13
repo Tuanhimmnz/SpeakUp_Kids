@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-23T16:34:48.077866+00:00",
+  "task": "G6-02",
+  "sourceMarkdown": "docs/proposal/SpeakUp_Kids_Proposal_v2.md",
+  "sourceMarkdownSha256": "11424b77d15bf2b885914cf3910bea6d39639409a31fdc17a20aeae5c96c2222",
+  "outputDocx": "artifacts/proposal/SpeakUp_Kids_Proposal_v2.docx",
+  "docxSha256": "97baed1828c5abbeb01d6f718f926d98f90f5f24470e5d2ddb205a8b509a8cb1",
+  "docxSizeBytes": 9971,
+  "sha256SumsPath": "artifacts/proposal/SHA256SUMS.txt",
+  "originalSourceDocx": "C:\\Users\\linzi\\Downloads\\SpeakUp_Kids_SEP490_Detailed_Proposal.docx",
+  "originalSourceDocxSha256": "eefb4685fcab28f3f0d6862e01d9c5d03d6d3a0ed3a5fdc1df7adb3449f8d39b",
+  "originalSourceUnchanged": true,
+  "structure": {
+    "headings": 14,
+    "tables": 3,
+    "paragraphs": 26,
+    "unicodeNormalization": "NFC"
+  }
+}

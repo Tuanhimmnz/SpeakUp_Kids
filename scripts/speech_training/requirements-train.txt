@@ -1,0 +1,9 @@
+# Offline Vietnamese Whisper fine-tuning & CTranslate2 export dependencies (`scripts/speech_training`)
+# Install inside workspace `.venv` only: `.\.venv\Scripts\python.exe -m pip install -r scripts/speech_training/requirements-train.txt`
+-r ../../services/speech/requirements.txt
+torch==2.5.1
+transformers==4.46.3
+datasets==3.1.0
+accelerate==1.1.1
+jiwer==3.0.5
+soundfile==0.12.1

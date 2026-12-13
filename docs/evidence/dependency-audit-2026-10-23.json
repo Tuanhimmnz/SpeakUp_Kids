@@ -1,0 +1,35 @@
+{
+  "timestamp": "2026-10-23T16:04:35+07:00",
+  "stage": "P0",
+  "purpose": "Resolve build-blocking Next.js security advisories per approved decision in docs/agents/completion-prompts.md",
+  "upgrade": {
+    "package": "next",
+    "from": "16.4.0",
+    "to": "16.4.2",
+    "advisoriesResolved": [
+      "GHSA-2464-fhr4-w9xw",
+      "GHSA-p3m5-59mp-jv5r",
+      "GHSA-673q-mjm6-r5xr"
+    ]
+  },
+  "auditSummaryAfterUpgrade": {
+    "critical": 0,
+    "high": 18,
+    "moderate": 7,
+    "low": 0,
+    "info": 0,
+    "total": 25,
+    "nextVulnerabilityPresent": false,
+    "note": "No npm audit fix --force was executed per AGENTS.md hard rule."
+  },
+  "verification": {
+    "buildWeb": {
+      "command": "npm run build:web",
+      "exitCode": 0
+    },
+    "typecheck": {
+      "command": "npm run typecheck",
+      "exitCode": 0
+    }
+  }
+}

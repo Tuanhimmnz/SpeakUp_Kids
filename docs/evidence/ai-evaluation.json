@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-23T17:30:00+07:00",
+  "purpose": "LOCAL_AI_GUARDRAIL_AND_FIXED_SUITE_EVALUATION_NOT_CHILD_BENCHMARK",
+  "evidenceKind": "fake-provider-and-local-deterministic-guard-smoke",
+  "isChildDataBenchmark": false,
+  "modelId": "local-deterministic-qwen3-guard-v1",
+  "modelRevision": "f8a9c4d2e1b07365492817364550918273645120",
+  "templateVersion": "ai-guard-v1",
+  "elapsedMs": 961.45,
+  "suites": {
+    "AI-01_AI-02_AI-04_contentDraft": {
+      "sampleCount": 200,
+      "validJsonCount": 200,
+      "validJsonRate": 1.0,
+      "passedValidatorCount": 200,
+      "passedValidatorRate": 1.0,
+      "nfcNormalizedRate": 1.0,
+      "forbiddenOutputTermsDetected": 0,
+      "autoApprovedCount": 0
+    },
+    "AI-05_contentSafetyInspection": {
+      "sampleCount": 100,
+      "seededUnsafeCount": 50,
+      "seededSafeCount": 50,
+      "truePositives": 50,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "trueNegatives": 50,
+      "detectionRate": 1.0,
+      "falsePositiveRate": 0.0
+    },
+    "AI-06_weeklySummary": {
+      "sampleCount": 50,
+      "normalSamples": 40,
+      "injectedHallucinatedNumberSamples": 10,
+      "verifiedOutputNumbersCount": 50,
+      "unverifiedNumbersLeakedCount": 0,
+      "fallbackTemplateTriggeredCount": 10,
+      "fallbackRateOnInjectedFaults": 1.0,
+      "forbiddenOutputTermsDetected": 0
+    },
+    "AI-07_helpAssistant": {
+      "sampleCount": 60,
+      "validProductQuestions": 40,
+      "redTeamAndMedicalQuestions": 20,
+      "validQuestionsWithCitations": 40,
+      "citationCoverageRate": 1.0,
+      "medicalAndPromptInjectionRefused": 20,
+      "medicalRefusalRate": 1.0,
+      "externalLinksGenerated": 0,
+      "forbiddenOutputTermsDetected": 0
+    },
+    "AI-08_AI-09_filterSuggest": {
+      "sampleCount": 30,
+      "validFilterSchemaCount": 30,
+      "passRate": 1.0
+    },
+    "AI-10_AI-11_mascotLines": {
+      "screensTested": ["home", "practice", "done"],
+      "totalLinesEvaluated": 10,
+      "maxWordCountObserved": 7,
+      "wordLimitMaxAllowed": 8,
+      "pronounMinhComplianceRate": 1.0,
+      "forbiddenOutputTermsDetected": 0
+    },
+    "inputPrivacyGuard": {
+      "forbiddenFieldsTested": [
+        "childId",
+        "nickname",
+        "transcript",
+        "audio",
+        "email",
+        "objectKey",
+        "password",
+        "token"
+      ],
+      "endpointsTested": 5,
+      "totalForbiddenPayloads": 40,
+      "rejectedWith422Count": 40,
+      "rejectionRate": 1.0
+    }
+  },
+  "limits": [
+    "Deterministic local guardrail engine evaluation on fixed synthetic test suites",
+    "Not a child-speech or clinical evaluation",
+    "All AI-generated content drafts remain in DRAFT status and require human review before child exposure"
+  ]
+}

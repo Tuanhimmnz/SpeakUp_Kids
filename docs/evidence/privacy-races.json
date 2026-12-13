@@ -1,0 +1,47 @@
+{
+  "started": "2026-10-15T17:15:40.557Z",
+  "finished": "2026-10-15T17:17:23.316Z",
+  "status": "PASS",
+  "profile": "Windows portable PostgreSQL/Redis/S3Proxy; actual FastAPI/faster-whisper worker",
+  "fixture": "upstream adult English JFK audio; no child recording",
+  "outcomes": [
+    {
+      "case": "cleanup-generation-rearm",
+      "status": "PASS",
+      "proof": "Real S3 HEAD404 response held; late PUT then rearmed cleanup; object purged on next generation",
+      "fakeProvider": false,
+      "networkFaultInjected": true
+    },
+    {
+      "case": "completed-tombstone-reconciliation",
+      "status": "PASS",
+      "proof": "Real S3 object reintroduced after completed cleanup; periodic tombstone reconciliation removed it",
+      "fault": "Late storage commit surrogate, not an actual process-crash run"
+    },
+    {
+      "case": "superseded-upload-object-ownership",
+      "status": "PASS",
+      "waitedLeaseMs": 91000,
+      "checks": [
+        "replacement object retained",
+        "old object purged",
+        "parent scope",
+        "checksum conflict",
+        "one persisted real-ASR attempt"
+      ],
+      "fakeProvider": false
+    },
+    {
+      "case": "revoke-regrant-old-epoch",
+      "status": "PASS",
+      "processingObserved": true,
+      "limit": "PROCESSING includes storage fetch/decode/inference; not an instrumented proof of the exact CPU-inference interval"
+    }
+  ],
+  "limits": [
+    "not Docker validation",
+    "HEAD absence does not prove disk/backup erasure",
+    "not child ASR accuracy",
+    "not independent reviewer evidence"
+  ]
+}

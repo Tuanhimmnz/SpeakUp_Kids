@@ -1,0 +1,20 @@
+{
+  "at": "2026-10-23T09:46:39.976Z",
+  "status": "PASS",
+  "checks": [
+    "guardian-only-assignment-and-live-specialist-role",
+    "immutable-review-replay-protected-audio-stream-and-preserved-automatic-evaluation",
+    "role-cannot-be-self-selected-and-conflicting-revision-race",
+    "pending-or-technical-attempt-is-not-reviewable",
+    "report-denominator-uses-one-effective-review-and-excludes-pending",
+    "postgres-iana-calendar-window-honors-23-and-25-hour-days",
+    "unassignment-fences-read-write-and-concurrent-review",
+    "scheduled-plan-adherence-denominator-verified",
+    "admin-content-crud-nfc-media-sniff-and-approval-gate",
+    "consent-epoch-does-not-restore-old-reviews-audio-or-assignment"
+  ],
+  "data": "synthetic adult test accounts and generated silent WAV only",
+  "provider": "FAKE_PROVIDER_NO_ACCURACY_EVIDENCE",
+  "review": "protected-audio-stream-proxy-with-audit-and-immutable-revisions",
+  "independentReview": false
+}

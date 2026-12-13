@@ -1,0 +1,152 @@
+{
+  "evidenceVersion": "v14-ui-pop-redesign-2026-11-04",
+  "runId": "20261104-ui-pop-v14",
+  "generatedAt": "2026-11-04T17:05:00.000Z",
+  "gitHead": "a1334371c498421e1e04ab45c1ac18e0b237976e",
+  "status": "VERIFIED_LOCAL",
+  "adr": "docs/adr/0016-visual-language-speakup-pop.md",
+  "uiSpecSection": "docs/design/ui-spec.md#1.9",
+  "evidenceCategory": {
+    "visualDomChromeGateSuite": "real-browser-chrome-e2e-synthetic-and-cc0-adult-data",
+    "unitAndRegressionSuite": "fake-provider-and-hermetic-unit-test",
+    "realModelSpeechSmoke": "real-model-smoke-adult-vietnamese-cc0",
+    "childDataBenchmark": "NOT_VERIFIED_NO_CHILD_CONSENT_DATASET"
+  },
+  "decisions": {
+    "D1_visualDirection": "SpeakUp Pop (Pop Sticker / soft neo-brutalism for Guest & Child; Clean Bento for Adult Workspaces)",
+    "D2_displayFont": "Nunito variable font weight 900-1000 (-0.02em tracking, 1.14 line-height, 0 extra font files)",
+    "D3_dependencies": "0 new npm packages (package-lock.json untouched)",
+    "D4_deployment": "VERIFIED_LOCAL only (no git commit/push, no VPS deployment)"
+  },
+  "visualFindingsClosed": [
+    "UI-01",
+    "UI-02",
+    "UI-03",
+    "UI-04",
+    "UI-05",
+    "UI-06",
+    "UI-07",
+    "UI-08",
+    "UI-09",
+    "UI-10",
+    "UI-11",
+    "UI-12",
+    "UI-13"
+  ],
+  "quantitativeVisualGates": {
+    "totalGates": 11,
+    "passedGates": 11,
+    "pageViewportMeasurements": 46,
+    "metricsFile": "artifacts/ui-pop-20261104/after-metrics.json",
+    "galleryFile": "artifacts/ui-pop-20261104/gallery.md",
+    "gates": {
+      "G-V1_maxBoxDepth": {
+        "threshold": "<= 2",
+        "baseline": 4,
+        "after": 2,
+        "status": "PASS"
+      },
+      "G-V2_aboveTheFoldCopyAndSinglePrimaryCta": {
+        "threshold": "<= 45 words and 1 primary CTA on / @1440x900",
+        "baselineWords": 320,
+        "afterWords": 32,
+        "primaryCtaCount": 1,
+        "status": "PASS"
+      },
+      "G-V3_heroDisplayScale": {
+        "threshold": "H1 @1440 >= 60px, H1 @390 >= 36px, weight >= 800, clipped === false",
+        "afterH1DesktopPx": 68,
+        "afterH1MobilePx": 40,
+        "fontWeight": 900,
+        "clipped": false,
+        "status": "PASS"
+      },
+      "G-V4_compactStickyHeaderAndMobileSheet": {
+        "threshold": "Header <= 64px, navOverflow === 0px, mobile Sheet < 768px",
+        "afterDesktopPx": 52,
+        "afterMobilePx": 56,
+        "headerNavOverflowPx": 0,
+        "status": "PASS"
+      },
+      "G-V5_childPracticeSingleScreenAndCircularOrb": {
+        "threshold": "scrollHeight <= 1097px @390x844, circular RecordButton >= 104x104px, fixedBottomTab === true",
+        "baselineScrollHeightPx": 1860,
+        "afterScrollHeightPx": 995,
+        "recordButtonSizePx": "121x121",
+        "recordButtonRadiusPx": 60.6,
+        "fixedBottomTab": true,
+        "status": "PASS"
+      },
+      "G-V6_zeroSystemEmojiInInteractiveChrome": {
+        "threshold": "0 emoji violations across buttons/tabs/badges/stickers",
+        "afterViolations": 0,
+        "popIconCount": 55,
+        "status": "PASS"
+      },
+      "G-V7_zeroRawEnumLeaksInAdultWorkspaces": {
+        "threshold": "0 raw enum strings outside <code data-tech-code='true'> on /workspace/*",
+        "afterViolations": 0,
+        "status": "PASS"
+      },
+      "G-V8_fullBleedCanvasBackground": {
+        "threshold": "htmlHasBg === true and htmlMinHeightOk === true across all 46 measurements",
+        "afterPassedMeasurements": 46,
+        "status": "PASS"
+      },
+      "G-V9_prefersReducedMotionCompliance": {
+        "threshold": "0 infinite animations under prefers-reduced-motion: reduce",
+        "afterInfiniteAnimations": 0,
+        "status": "PASS"
+      },
+      "G-V10_zeroOverflowBrokenImagesAndRuntimeErrors": {
+        "threshold": "overflowPx === 0, brokenImages === 0, pageErrors === 0, consoleErrors === 0, http4xx5xx === 0",
+        "overflowPx": 0,
+        "brokenImages": 0,
+        "pageErrors": 0,
+        "consoleErrors": 0,
+        "http4xx5xx": 0,
+        "status": "PASS"
+      },
+      "G-V11_clsAndGpuKeyframes": {
+        "threshold": "CLS <= 0.1 and 0 non-GPU keyframe property violations",
+        "homeCls": 0.073,
+        "keyframesAudited": 23,
+        "nonGpuViolations": 0,
+        "status": "PASS"
+      }
+    }
+  },
+  "independentReview": {
+    "independentReview": true,
+    "RS_VIS": {
+      "conversationId": "79a7338b-b5d8-4401-b0dc-9c01e5fe3465",
+      "verdict": "APPROVE",
+      "openP0": 0,
+      "openP1": 0,
+      "openP2": 0,
+      "openP3": 0
+    },
+    "RP_VIS": {
+      "conversationId": "f8f85a22-b52b-4cfe-9be6-0299a12d0bfa",
+      "verdict": "APPROVE",
+      "baselineRubricScore": 54,
+      "afterRubricScore": 92.0,
+      "minCriterionScore": 8.5,
+      "openP0": 0,
+      "openP1": 0,
+      "openP2": 0,
+      "openP3": 0,
+      "p3NotesResolved": [
+        "P3-01: .header-compact-bar flex-wrap: nowrap in child.css",
+        "P3-02: main:has(.child-bottom-tabbar) padding-bottom: 96px and .child-overview-bento margin-bottom: 24px"
+      ]
+    }
+  },
+  "honestyBoundaries": {
+    "A4_1_to_A4_3_manualListeningAudit": "CẦN_XÁC_MINH",
+    "A4_4_physicalSpeakerToMicEchoTest": "CẦN_XÁC_MINH",
+    "G5_01_childSpeechDatasetBenchmark": "NOT_VERIFIED_NO_CHILD_CONSENT_DATASET",
+    "G5_03_realChildAndAdultUsabilityPilot": "NOT_VERIFIED"
+  }
+}
+

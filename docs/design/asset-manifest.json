@@ -1,0 +1,99 @@
+{
+  "generatedAt": "2026-10-23T10:30:00.000Z",
+  "assets": [
+    {
+      "id": "illustration.cat",
+      "path": "apps/web/public/cat.svg",
+      "sha256": "b3946700078feb5f1d0adf0633c52a882c54e6a0d134e58b2e4e23c065fedbaf",
+      "source": "SpeakUp Kids internal original vector illustration",
+      "licenseId": "CC0-1.0",
+      "attribution": "SpeakUp Kids Thesis Project",
+      "trackedInGit": true
+    },
+    {
+      "id": "audio.model-cat-fixture",
+      "path": "apps/web/public/model-cat.wav",
+      "source": "Deterministic 16kHz 16-bit PCM mono 440Hz sine wave synthesized by ensureModelCatWavSync() in apps/api/src/content-media.ts",
+      "licenseId": "CC0-1.0",
+      "attribution": "SpeakUp Kids Thesis Project (generated on demand, excluded from git via *.wav rule)",
+      "trackedInGit": false,
+      "durationMs": 1000,
+      "sampleRate": 16000
+    },
+    {
+      "id": "mascot.chich",
+      "path": "apps/web/public/mascot/chich.svg",
+      "sha256": "74a9e03950728ce5081d1559fe52ad598ff4eb92048fde36ca2da432d66c1a3f",
+      "states": ["hello", "listening", "thinking", "happy", "ask-adult", "sleepy"],
+      "stateFiles": {
+        "hello": {
+          "path": "apps/web/public/mascot/hello.svg",
+          "sha256": "3a7e0a8c6ad5300a9b199c5a2e50342b156a7a473ec4a732f26c1818412f8c60"
+        },
+        "listening": {
+          "path": "apps/web/public/mascot/listening.svg",
+          "sha256": "07cac7194140b75a8b559c9e2db8458b81a920998724a69554d2b4b75aaa36fd"
+        },
+        "thinking": {
+          "path": "apps/web/public/mascot/thinking.svg",
+          "sha256": "508be897a92cf66ba7eed1faf7604daa662092082d8f163aa23cf2bdcefd59db"
+        },
+        "happy": {
+          "path": "apps/web/public/mascot/happy.svg",
+          "sha256": "d97306c68751ba939f6f8d0dba24305cb7c3e9db9f8f45317cf9c0ce59fdb3a8"
+        },
+        "ask-adult": {
+          "path": "apps/web/public/mascot/ask-adult.svg",
+          "sha256": "38ee3bf2e10eb06f394bab7dfb872b19db87a5b1d9fae756e0a17c7cc7345583"
+        },
+        "sleepy": {
+          "path": "apps/web/public/mascot/sleepy.svg",
+          "sha256": "1f312d08c3e669ec00c09f02ccfa37ec2941ace38d120e6d0dbdfb5c31f221ae"
+        }
+      },
+      "source": "SpeakUp Kids original SVG mascot 'Chích' (blue bird with yellow breast)",
+      "licenseId": "CC0-1.0",
+      "attribution": "SpeakUp Kids Thesis Project",
+      "trackedInGit": true
+    },
+    {
+      "id": "avatars.preset-24",
+      "count": 24,
+      "source": "SpeakUp Kids 24 preset vector animal/nature avatars (no child photo upload)",
+      "licenseId": "CC0-1.0",
+      "attribution": "SpeakUp Kids Thesis Project",
+      "trackedInGit": true
+    },
+    {
+      "id": "stickers.effort-12",
+      "count": 12,
+      "items": [
+        { "id": "sticker-01", "title": "Chồi non đón nắng", "unlockSessionCount": 1, "licenseId": "CC0-1.0" },
+        { "id": "sticker-02", "title": "Chim Chích vẫy chào", "unlockSessionCount": 2, "licenseId": "CC0-1.0" },
+        { "id": "sticker-03", "title": "Mây trắng dạo chơi", "unlockSessionCount": 3, "licenseId": "CC0-1.0" },
+        { "id": "sticker-04", "title": "Sao nhỏ lấp lánh", "unlockSessionCount": 4, "licenseId": "CC0-1.0" },
+        { "id": "sticker-05", "title": "Cầu vồng sau mưa", "unlockSessionCount": 5, "licenseId": "CC0-1.0" },
+        { "id": "sticker-06", "title": "Chong chóng gió mát", "unlockSessionCount": 6, "licenseId": "CC0-1.0" },
+        { "id": "sticker-07", "title": "Mèo con sưởi nắng", "unlockSessionCount": 7, "licenseId": "CC0-1.0" },
+        { "id": "sticker-08", "title": "Hoa hướng dương tươi", "unlockSessionCount": 8, "licenseId": "CC0-1.0" },
+        { "id": "sticker-09", "title": "Thuyền giấy vượt sóng", "unlockSessionCount": 9, "licenseId": "CC0-1.0" },
+        { "id": "sticker-10", "title": "Trăng tròn dịu êm", "unlockSessionCount": 10, "licenseId": "CC0-1.0" },
+        { "id": "sticker-11", "title": "Khinh khí cầu bay", "unlockSessionCount": 11, "licenseId": "CC0-1.0" },
+        { "id": "sticker-12", "title": "Vườn cây rộn tiếng ca", "unlockSessionCount": 12, "licenseId": "CC0-1.0" }
+      ],
+      "source": "SpeakUp Kids original effort stickers (unlocked by completed sessions per ADR 0010, never by TARGET_MATCHED or streaks)",
+      "licenseId": "CC0-1.0",
+      "attribution": "SpeakUp Kids Thesis Project",
+      "trackedInGit": true
+    },
+    {
+      "id": "icons.speakup-pop-v2",
+      "path": "apps/web/app/_ui/icons.tsx",
+      "count": 37,
+      "source": "SpeakUp Kids inline SVG icon system (stroke-width 2, 20/24/32/48px, Lucide ISC / original vector geometry per ui-spec.md §1.8 & §1.9)",
+      "licenseId": "ISC",
+      "attribution": "SpeakUp Kids Thesis Project & Lucide Contributors",
+      "trackedInGit": true
+    }
+  ]
+}

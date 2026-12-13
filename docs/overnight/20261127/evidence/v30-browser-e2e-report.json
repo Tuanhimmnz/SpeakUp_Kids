@@ -1,0 +1,31 @@
+{
+  "verifiedAt": "2026-11-27T16:01:11.670Z",
+  "status": "PASS",
+  "browser": "Google Chrome (playwright-core)",
+  "webUrl": "http://127.0.0.1:3000",
+  "fakeMicWavUsed": "C:\\Users\\linzi\\Downloads\\DoAnTN\\apps\\web\\public\\audio\\curriculum-v30\\v30-s1-tr-ch-chim-non.wav",
+  "viewportsVerified": [
+    "1440x900",
+    "390x844"
+  ],
+  "flowsVerified": [
+    "Guest 4D Home (Desktop 1440x900 & Mobile 390x844, 0 overflow, 3-Role Sandbox Box)",
+    "Family & Child Flow (4D Mouth Studio, 5-Stage 4D Archipelago Map, 1-click Game Bridge)",
+    "3 Real 4D Voice Games (G1 Phi Đội Nón Lá, G2 Vườn Pha Lê 6 Thanh, G3 Truyện Kể 4D in VOICE_AI_LIVE, 0 ParentGate blocking)",
+    "Master Admin CMS Tổng 360° (Overview KPIs, Hồ sơ Các Bé 360° Drawer, Accounts, 5-Stage Catalog, /workspace/specialist redirect)"
+  ],
+  "pageErrorsCount": 0,
+  "server5xxCount": 0,
+  "screenshots": [
+    "v30_02_guest_mobile_390.png",
+    "v30_01_guest_home_4d.png",
+    "v30_03_practice_mouth_4d.png",
+    "v30_04_5stage_map_4d.png",
+    "v30_05_games_hub_4d.png",
+    "v30_06_game_g1_nonla_4d.png",
+    "v30_07_game_g2_crystal_4d.png",
+    "v30_08_game_g3_story_4d.png",
+    "v30_09_admin_overview.png",
+    "v30_10_admin_child_360.png"
+  ]
+}

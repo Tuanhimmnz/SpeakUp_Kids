@@ -1,0 +1,24 @@
+{
+  "at": "2026-10-23T09:54:27.004Z",
+  "status": "PASS",
+  "profile": "Windows local portable stack (Node 22, PostgreSQL 17, Redis 7.4, S3Proxy)",
+  "readWorkload": {
+    "requests": 40,
+    "p50Ms": 8.17,
+    "p95Ms": 53.92,
+    "p99Ms": 80.6
+  },
+  "writeAndBackpressureWorkload": {
+    "operations": 42,
+    "p50Ms": 11.01,
+    "p95Ms": 25.99,
+    "p99Ms": 29.09,
+    "statusCounts": {
+      "200": 20,
+      "201": 20,
+      "429": 2
+    },
+    "queueCapEnforced": true
+  },
+  "data": "synthetic adult account and generated silent WAV only"
+}

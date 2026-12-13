@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-23T13:48:32.942Z",
+  "targetFile": "docs/evidence/tts-manifest-v1.jsonl",
+  "status": "SUPERSEDED",
+  "reason": "V-04: Hashes in tts-manifest-v1.jsonl were computed deterministically from text strings (tts-opus-24kbps-mono:slug:voice:targetText) rather than synthesized audio files on disk. Awaiting user approval to download VieNeu-TTS before generating real audio files and a new audio-hash manifest.",
+  "realTtsAudioGenerated": false
+}

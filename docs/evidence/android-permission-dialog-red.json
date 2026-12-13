@@ -1,0 +1,8 @@
+{
+  "at": "2026-10-13T18:27:33.746Z",
+  "status": "FAIL",
+  "checks": [
+    "standalone-release-apk-login-real-api"
+  ],
+  "error": "UI_NOT_FOUND: Thử lại cùng lần luyện"
+}

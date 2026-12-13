@@ -1,0 +1,57 @@
+{
+  "at": "2026-10-23T18:40:31.664Z",
+  "status": "PASS",
+  "runtime": "real Chromium, HTTP API, PostgreSQL, storage; synthetic adult accounts, generated WAV and fake provider only",
+  "results": [
+    {
+      "viewport": {
+        "width": 1320,
+        "height": 1000
+      },
+      "checks": [
+        "real-login",
+        "null-zero-denominator",
+        "guardian-assignment-grant-revoke",
+        "no-horizontal-overflow",
+        "no-browser-persistence",
+        "reload-requires-login"
+      ],
+      "pageErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "checks": [
+        "real-login",
+        "null-zero-denominator",
+        "guardian-assignment-grant-revoke",
+        "no-horizontal-overflow",
+        "no-browser-persistence",
+        "reload-requires-login"
+      ],
+      "pageErrors": []
+    },
+    {
+      "role": "SPECIALIST",
+      "checks": [
+        "real-http-immutable-review-from-ui",
+        "protected-audio-stream-playback-and-audit-trail",
+        "automatic-result-preserved",
+        "stale-revision-conflict-clears-editor"
+      ],
+      "provider": "FAKE_PROVIDER"
+    },
+    {
+      "role": "SPECIALIST",
+      "checks": [
+        "assignment-only-list",
+        "no-grant-ui",
+        "server-unassignment-clears-stale-report"
+      ]
+    }
+  ],
+  "reviewEditor": "PASS_PROTECTED_AUDIO_STREAM_WITH_AUDIT",
+  "independentReview": false
+}

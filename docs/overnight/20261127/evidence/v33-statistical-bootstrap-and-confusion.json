@@ -1,0 +1,3968 @@
+{
+  "schemaVersion": 33,
+  "generatedAt": "2026-11-28T06:41:59.040701+00:00",
+  "calibrated": false,
+  "childDataUsed": false,
+  "g501Status": "NOT_VERIFIED",
+  "g503Status": "NOT_VERIFIED",
+  "transcriptLeakageCount": 0,
+  "lmHeadMaxAbsDiff": 0.0,
+  "bootstrapResamples": 2000,
+  "statisticalMethodology": {
+    "singleModelCi": "Non-parametric utterance-level bootstrap (2,000 resamples) + exact Wilson Score 95% CI",
+    "pairedModelComparison": "Non-parametric paired utterance-level bootstrap delta 95% CI + exact two-sided binomial McNemar test on discordant pairs (n10, n01)",
+    "pValuePrecision": "Full IEEE-754 scientific float (never truncated to 0.0)"
+  },
+  "asrConfidenceIntervals": {
+    "phowhisper-base": {
+      "revision": "7ebdb9e88f5cc5271fb88f4d642c82ff9388650e",
+      "modelBinSha256": "8b039b26e4e640942900d93f1094ee83a2d71c0245e398bc83b02494e868e588",
+      "devClean116": {
+        "exactCount": 48,
+        "totalCount": 116,
+        "rate": 0.4138,
+        "wilson95Ci": [
+          0.3283,
+          0.5048
+        ],
+        "bootstrap2000Ci95": [
+          0.319,
+          0.5
+        ],
+        "meanCerNormalized": 0.9378,
+        "cerBootstrap2000Ci95": [
+          0.5431,
+          1.4241
+        ],
+        "p50LatencyMs": 448.7
+      },
+      "devOpusMic116": {
+        "exactCount": 48,
+        "totalCount": 116,
+        "rate": 0.4138,
+        "wilson95Ci": [
+          0.3283,
+          0.5048
+        ],
+        "bootstrap2000Ci95": [
+          0.319,
+          0.5086
+        ],
+        "meanCerNormalized": 0.9411,
+        "cerBootstrap2000Ci95": [
+          0.4946,
+          1.5218
+        ],
+        "p50LatencyMs": 449.99
+      },
+      "blindHoldout77": {
+        "exactCount": 14,
+        "totalCount": 77,
+        "rate": 0.1818,
+        "wilson95Ci": [
+          0.1115,
+          0.2824
+        ],
+        "bootstrap2000Ci95": [
+          0.1039,
+          0.2727
+        ],
+        "meanCerNormalized": 0.7,
+        "cerBootstrap2000Ci95": [
+          0.5043,
+          1.0235
+        ],
+        "p50LatencyMs": 420.71
+      },
+      "v30Full378": {
+        "exactCount": 110,
+        "totalCount": 378,
+        "rate": 0.291,
+        "wilson95Ci": [
+          0.2475,
+          0.3387
+        ],
+        "bootstrap2000Ci95": [
+          0.2487,
+          0.336
+        ],
+        "meanCerNormalized": 0.3167,
+        "cerBootstrap2000Ci95": [
+          0.2698,
+          0.3708
+        ],
+        "p50LatencyMs": 435.74
+      },
+      "negativeNoise8Rejected": 8,
+      "minimalPair7SpoofRejected": 7
+    },
+    "phowhisper-base-vi-short-v2": {
+      "revision": "54b53bcd6c9621433fafd6d5e39d18fadeb39770",
+      "modelBinSha256": "54b53bcd6c9621433fafd6d5e39d18fadeb39770f8336fc972aa973ee7dd2c93",
+      "devClean116": {
+        "exactCount": 94,
+        "totalCount": 116,
+        "rate": 0.8103,
+        "wilson95Ci": [
+          0.7295,
+          0.8713
+        ],
+        "bootstrap2000Ci95": [
+          0.7328,
+          0.8793
+        ],
+        "meanCerNormalized": 0.0916,
+        "cerBootstrap2000Ci95": [
+          0.0536,
+          0.1342
+        ],
+        "p50LatencyMs": 420.09
+      },
+      "devOpusMic116": {
+        "exactCount": 93,
+        "totalCount": 116,
+        "rate": 0.8017,
+        "wilson95Ci": [
+          0.72,
+          0.8641
+        ],
+        "bootstrap2000Ci95": [
+          0.7241,
+          0.8707
+        ],
+        "meanCerNormalized": 0.1198,
+        "cerBootstrap2000Ci95": [
+          0.0693,
+          0.178
+        ],
+        "p50LatencyMs": 429.47
+      },
+      "blindHoldout77": {
+        "exactCount": 37,
+        "totalCount": 77,
+        "rate": 0.4805,
+        "wilson95Ci": [
+          0.3725,
+          0.5904
+        ],
+        "bootstrap2000Ci95": [
+          0.3636,
+          0.5847
+        ],
+        "meanCerNormalized": 0.2326,
+        "cerBootstrap2000Ci95": [
+          0.1633,
+          0.3091
+        ],
+        "p50LatencyMs": 427.47
+      },
+      "v30Full378": {
+        "exactCount": 205,
+        "totalCount": 378,
+        "rate": 0.5423,
+        "wilson95Ci": [
+          0.4919,
+          0.5919
+        ],
+        "bootstrap2000Ci95": [
+          0.4921,
+          0.5926
+        ],
+        "meanCerNormalized": 0.1148,
+        "cerBootstrap2000Ci95": [
+          0.0968,
+          0.1347
+        ],
+        "p50LatencyMs": 440.69
+      },
+      "negativeNoise8Rejected": 8,
+      "minimalPair7SpoofRejected": 7
+    },
+    "phowhisper-base-vi-5stage-v3": {
+      "revision": "bb37d6e033532002f5e0c8892b17b78544992fab",
+      "modelBinSha256": "bb37d6e033532002f5e0c8892b17b78544992fab49959f5392a5919cb74af127",
+      "devClean116": {
+        "exactCount": 87,
+        "totalCount": 116,
+        "rate": 0.75,
+        "wilson95Ci": [
+          0.664,
+          0.8199
+        ],
+        "bootstrap2000Ci95": [
+          0.6724,
+          0.8276
+        ],
+        "meanCerNormalized": 0.1188,
+        "cerBootstrap2000Ci95": [
+          0.0774,
+          0.1661
+        ],
+        "p50LatencyMs": 429.55
+      },
+      "devOpusMic116": {
+        "exactCount": 86,
+        "totalCount": 116,
+        "rate": 0.7414,
+        "wilson95Ci": [
+          0.6549,
+          0.8124
+        ],
+        "bootstrap2000Ci95": [
+          0.6638,
+          0.819
+        ],
+        "meanCerNormalized": 0.2238,
+        "cerBootstrap2000Ci95": [
+          0.0994,
+          0.4405
+        ],
+        "p50LatencyMs": 437.36
+      },
+      "blindHoldout77": {
+        "exactCount": 36,
+        "totalCount": 77,
+        "rate": 0.4675,
+        "wilson95Ci": [
+          0.3603,
+          0.5778
+        ],
+        "bootstrap2000Ci95": [
+          0.3506,
+          0.5844
+        ],
+        "meanCerNormalized": 0.3361,
+        "cerBootstrap2000Ci95": [
+          0.1903,
+          0.5657
+        ],
+        "p50LatencyMs": 426.36
+      },
+      "v30Full378": {
+        "exactCount": 192,
+        "totalCount": 378,
+        "rate": 0.5079,
+        "wilson95Ci": [
+          0.4577,
+          0.558
+        ],
+        "bootstrap2000Ci95": [
+          0.4577,
+          0.5556
+        ],
+        "meanCerNormalized": 0.1113,
+        "cerBootstrap2000Ci95": [
+          0.096,
+          0.128
+        ],
+        "p50LatencyMs": 439.37
+      },
+      "negativeNoise8Rejected": 8,
+      "minimalPair7SpoofRejected": 7
+    },
+    "phowhisper-base-vi-5stage-v4": {
+      "revision": "275f9ae8d22ce5ddf152de1f3ca2141d54ac6d99",
+      "modelBinSha256": "275f9ae8d22ce5ddf152de1f3ca2141d54ac6d996caa101c7f161445777bb448",
+      "devClean116": {
+        "exactCount": 90,
+        "totalCount": 116,
+        "rate": 0.7759,
+        "wilson95Ci": [
+          0.6918,
+          0.8422
+        ],
+        "bootstrap2000Ci95": [
+          0.6983,
+          0.8448
+        ],
+        "meanCerNormalized": 0.1049,
+        "cerBootstrap2000Ci95": [
+          0.063,
+          0.1505
+        ],
+        "p50LatencyMs": 431.62
+      },
+      "devOpusMic116": {
+        "exactCount": 90,
+        "totalCount": 116,
+        "rate": 0.7759,
+        "wilson95Ci": [
+          0.6918,
+          0.8422
+        ],
+        "bootstrap2000Ci95": [
+          0.6983,
+          0.8448
+        ],
+        "meanCerNormalized": 0.1246,
+        "cerBootstrap2000Ci95": [
+          0.0791,
+          0.1787
+        ],
+        "p50LatencyMs": 432.09
+      },
+      "blindHoldout77": {
+        "exactCount": 40,
+        "totalCount": 77,
+        "rate": 0.5195,
+        "wilson95Ci": [
+          0.4096,
+          0.6275
+        ],
+        "bootstrap2000Ci95": [
+          0.4026,
+          0.6234
+        ],
+        "meanCerNormalized": 0.2186,
+        "cerBootstrap2000Ci95": [
+          0.1524,
+          0.2906
+        ],
+        "p50LatencyMs": 428.44
+      },
+      "v30Full378": {
+        "exactCount": 211,
+        "totalCount": 378,
+        "rate": 0.5582,
+        "wilson95Ci": [
+          0.5078,
+          0.6074
+        ],
+        "bootstrap2000Ci95": [
+          0.5079,
+          0.6058
+        ],
+        "meanCerNormalized": 0.1056,
+        "cerBootstrap2000Ci95": [
+          0.087,
+          0.1269
+        ],
+        "p50LatencyMs": 441.8
+      },
+      "negativeNoise8Rejected": 8,
+      "minimalPair7SpoofRejected": 7
+    },
+    "phowhisper-small": {
+      "revision": "9b086d1fca43d39efa2fde11f75b3968151d7d09",
+      "modelBinSha256": "e355a331aefac83911c6088344cb7d78e2f88718120f247d5beb47d0bf4fb807",
+      "devClean116": {
+        "exactCount": 83,
+        "totalCount": 116,
+        "rate": 0.7155,
+        "wilson95Ci": [
+          0.6275,
+          0.7897
+        ],
+        "bootstrap2000Ci95": [
+          0.6379,
+          0.7931
+        ],
+        "meanCerNormalized": 0.1171,
+        "cerBootstrap2000Ci95": [
+          0.08,
+          0.1585
+        ],
+        "p50LatencyMs": 1305.8
+      },
+      "devOpusMic116": {
+        "exactCount": 70,
+        "totalCount": 116,
+        "rate": 0.6034,
+        "wilson95Ci": [
+          0.5125,
+          0.6878
+        ],
+        "bootstrap2000Ci95": [
+          0.5172,
+          0.6897
+        ],
+        "meanCerNormalized": 0.7489,
+        "cerBootstrap2000Ci95": [
+          0.3523,
+          1.2623
+        ],
+        "p50LatencyMs": 1390.27
+      },
+      "blindHoldout77": {
+        "exactCount": 43,
+        "totalCount": 77,
+        "rate": 0.5584,
+        "wilson95Ci": [
+          0.4474,
+          0.6639
+        ],
+        "bootstrap2000Ci95": [
+          0.4416,
+          0.6623
+        ],
+        "meanCerNormalized": 0.3021,
+        "cerBootstrap2000Ci95": [
+          0.1537,
+          0.5274
+        ],
+        "p50LatencyMs": 1328.49
+      },
+      "v30Full378": {
+        "exactCount": 216,
+        "totalCount": 378,
+        "rate": 0.5714,
+        "wilson95Ci": [
+          0.5211,
+          0.6204
+        ],
+        "bootstrap2000Ci95": [
+          0.5237,
+          0.619
+        ],
+        "meanCerNormalized": 0.1763,
+        "cerBootstrap2000Ci95": [
+          0.1105,
+          0.2571
+        ],
+        "p50LatencyMs": 1331.42
+      },
+      "negativeNoise8Rejected": 8,
+      "minimalPair7SpoofRejected": 6
+    },
+    "phowhisper-small-vi-short-v2": {
+      "revision": "34dfd54116ddb543b4216c4153392683b83ac982",
+      "modelBinSha256": "34dfd54116ddb543b4216c4153392683b83ac982efe16010556d8d2e43959e01",
+      "devClean116": {
+        "exactCount": 85,
+        "totalCount": 116,
+        "rate": 0.7328,
+        "wilson95Ci": [
+          0.6457,
+          0.8049
+        ],
+        "bootstrap2000Ci95": [
+          0.6552,
+          0.8103
+        ],
+        "meanCerNormalized": 0.1185,
+        "cerBootstrap2000Ci95": [
+          0.0763,
+          0.1657
+        ],
+        "p50LatencyMs": 1398.58
+      },
+      "devOpusMic116": {
+        "exactCount": 82,
+        "totalCount": 116,
+        "rate": 0.7069,
+        "wilson95Ci": [
+          0.6185,
+          0.782
+        ],
+        "bootstrap2000Ci95": [
+          0.6207,
+          0.7845
+        ],
+        "meanCerNormalized": 0.224,
+        "cerBootstrap2000Ci95": [
+          0.0961,
+          0.4277
+        ],
+        "p50LatencyMs": 1428.16
+      },
+      "blindHoldout77": {
+        "exactCount": 45,
+        "totalCount": 77,
+        "rate": 0.5844,
+        "wilson95Ci": [
+          0.4729,
+          0.6879
+        ],
+        "bootstrap2000Ci95": [
+          0.4675,
+          0.7013
+        ],
+        "meanCerNormalized": 0.1852,
+        "cerBootstrap2000Ci95": [
+          0.1222,
+          0.251
+        ],
+        "p50LatencyMs": 1370.26
+      },
+      "v30Full378": {
+        "exactCount": 223,
+        "totalCount": 378,
+        "rate": 0.5899,
+        "wilson95Ci": [
+          0.5397,
+          0.6384
+        ],
+        "bootstrap2000Ci95": [
+          0.5423,
+          0.6376
+        ],
+        "meanCerNormalized": 0.0956,
+        "cerBootstrap2000Ci95": [
+          0.0743,
+          0.1201
+        ],
+        "p50LatencyMs": 1386.19
+      },
+      "negativeNoise8Rejected": 8,
+      "minimalPair7SpoofRejected": 6
+    },
+    "phowhisper-small-vi-5stage-v3": {
+      "revision": "5cf1d226fcbb5195fb529796383e77955b955b4e",
+      "modelBinSha256": "5cf1d226fcbb5195fb529796383e77955b955b4ef5947fdb57988007504d8ac9",
+      "devClean116": {
+        "exactCount": 97,
+        "totalCount": 116,
+        "rate": 0.8362,
+        "wilson95Ci": [
+          0.7583,
+          0.8926
+        ],
+        "bootstrap2000Ci95": [
+          0.7672,
+          0.8966
+        ],
+        "meanCerNormalized": 0.0689,
+        "cerBootstrap2000Ci95": [
+          0.0394,
+          0.1024
+        ],
+        "p50LatencyMs": 1313.01
+      },
+      "devOpusMic116": {
+        "exactCount": 92,
+        "totalCount": 116,
+        "rate": 0.7931,
+        "wilson95Ci": [
+          0.7106,
+          0.8568
+        ],
+        "bootstrap2000Ci95": [
+          0.7155,
+          0.8621
+        ],
+        "meanCerNormalized": 0.0872,
+        "cerBootstrap2000Ci95": [
+          0.0538,
+          0.1248
+        ],
+        "p50LatencyMs": 1325.77
+      },
+      "blindHoldout77": {
+        "exactCount": 46,
+        "totalCount": 77,
+        "rate": 0.5974,
+        "wilson95Ci": [
+          0.4858,
+          0.6998
+        ],
+        "bootstrap2000Ci95": [
+          0.4805,
+          0.7013
+        ],
+        "meanCerNormalized": 0.1732,
+        "cerBootstrap2000Ci95": [
+          0.1159,
+          0.2362
+        ],
+        "p50LatencyMs": 1297.28
+      },
+      "v30Full378": {
+        "exactCount": 248,
+        "totalCount": 378,
+        "rate": 0.6561,
+        "wilson95Ci": [
+          0.6068,
+          0.7022
+        ],
+        "bootstrap2000Ci95": [
+          0.6085,
+          0.7037
+        ],
+        "meanCerNormalized": 0.1111,
+        "cerBootstrap2000Ci95": [
+          0.0609,
+          0.1989
+        ],
+        "p50LatencyMs": 1319.19
+      },
+      "negativeNoise8Rejected": 8,
+      "minimalPair7SpoofRejected": 6
+    }
+  },
+  "v30StageProgressionMatrix": {
+    "phowhisper-base": {
+      "STAGE_1_ARTICULATION": {
+        "exactCount": 18,
+        "totalCount": 63,
+        "rate": 0.2857,
+        "wilson95Ci": [
+          0.189,
+          0.407
+        ],
+        "bootstrap2000Ci95": [
+          0.1746,
+          0.3968
+        ],
+        "meanCerNormalized": 0.4495,
+        "cerBootstrap2000Ci95": [
+          0.3318,
+          0.6001
+        ]
+      },
+      "STAGE_2_SYLLABLE_TONE": {
+        "exactCount": 35,
+        "totalCount": 98,
+        "rate": 0.3571,
+        "wilson95Ci": [
+          0.2693,
+          0.4557
+        ],
+        "bootstrap2000Ci95": [
+          0.2653,
+          0.4592
+        ],
+        "meanCerNormalized": 0.3503,
+        "cerBootstrap2000Ci95": [
+          0.2622,
+          0.4527
+        ]
+      },
+      "STAGE_3_WORD_POSITION": {
+        "exactCount": 19,
+        "totalCount": 70,
+        "rate": 0.2714,
+        "wilson95Ci": [
+          0.1812,
+          0.3854
+        ],
+        "bootstrap2000Ci95": [
+          0.1714,
+          0.3857
+        ],
+        "meanCerNormalized": 0.5102,
+        "cerBootstrap2000Ci95": [
+          0.3596,
+          0.6903
+        ]
+      },
+      "STAGE_4_PHRASE_CARRIER": {
+        "exactCount": 20,
+        "totalCount": 84,
+        "rate": 0.2381,
+        "wilson95Ci": [
+          0.1597,
+          0.3394
+        ],
+        "bootstrap2000Ci95": [
+          0.1548,
+          0.3333
+        ],
+        "meanCerNormalized": 0.1894,
+        "cerBootstrap2000Ci95": [
+          0.1506,
+          0.2316
+        ]
+      },
+      "STAGE_5_DIALOGUE_STORY": {
+        "exactCount": 18,
+        "totalCount": 63,
+        "rate": 0.2857,
+        "wilson95Ci": [
+          0.189,
+          0.407
+        ],
+        "bootstrap2000Ci95": [
+          0.1746,
+          0.3968
+        ],
+        "meanCerNormalized": 0.0864,
+        "cerBootstrap2000Ci95": [
+          0.0651,
+          0.1083
+        ]
+      }
+    },
+    "phowhisper-base-vi-short-v2": {
+      "STAGE_1_ARTICULATION": {
+        "exactCount": 35,
+        "totalCount": 63,
+        "rate": 0.5556,
+        "wilson95Ci": [
+          0.4332,
+          0.6715
+        ],
+        "bootstrap2000Ci95": [
+          0.4286,
+          0.6825
+        ],
+        "meanCerNormalized": 0.1589,
+        "cerBootstrap2000Ci95": [
+          0.1077,
+          0.2172
+        ]
+      },
+      "STAGE_2_SYLLABLE_TONE": {
+        "exactCount": 57,
+        "totalCount": 98,
+        "rate": 0.5816,
+        "wilson95Ci": [
+          0.4827,
+          0.6744
+        ],
+        "bootstrap2000Ci95": [
+          0.4796,
+          0.6735
+        ],
+        "meanCerNormalized": 0.1263,
+        "cerBootstrap2000Ci95": [
+          0.0892,
+          0.1651
+        ]
+      },
+      "STAGE_3_WORD_POSITION": {
+        "exactCount": 39,
+        "totalCount": 70,
+        "rate": 0.5571,
+        "wilson95Ci": [
+          0.4408,
+          0.6675
+        ],
+        "bootstrap2000Ci95": [
+          0.4429,
+          0.6714
+        ],
+        "meanCerNormalized": 0.1725,
+        "cerBootstrap2000Ci95": [
+          0.1163,
+          0.2332
+        ]
+      },
+      "STAGE_4_PHRASE_CARRIER": {
+        "exactCount": 48,
+        "totalCount": 84,
+        "rate": 0.5714,
+        "wilson95Ci": [
+          0.4648,
+          0.6718
+        ],
+        "bootstrap2000Ci95": [
+          0.4643,
+          0.6786
+        ],
+        "meanCerNormalized": 0.0712,
+        "cerBootstrap2000Ci95": [
+          0.0458,
+          0.1002
+        ]
+      },
+      "STAGE_5_DIALOGUE_STORY": {
+        "exactCount": 26,
+        "totalCount": 63,
+        "rate": 0.4127,
+        "wilson95Ci": [
+          0.2996,
+          0.5358
+        ],
+        "bootstrap2000Ci95": [
+          0.3016,
+          0.5238
+        ],
+        "meanCerNormalized": 0.0471,
+        "cerBootstrap2000Ci95": [
+          0.0337,
+          0.0614
+        ]
+      }
+    },
+    "phowhisper-base-vi-5stage-v3": {
+      "STAGE_1_ARTICULATION": {
+        "exactCount": 31,
+        "totalCount": 63,
+        "rate": 0.4921,
+        "wilson95Ci": [
+          0.3727,
+          0.6124
+        ],
+        "bootstrap2000Ci95": [
+          0.3651,
+          0.619
+        ],
+        "meanCerNormalized": 0.1672,
+        "cerBootstrap2000Ci95": [
+          0.1193,
+          0.2195
+        ]
+      },
+      "STAGE_2_SYLLABLE_TONE": {
+        "exactCount": 53,
+        "totalCount": 98,
+        "rate": 0.5408,
+        "wilson95Ci": [
+          0.4425,
+          0.6361
+        ],
+        "bootstrap2000Ci95": [
+          0.4388,
+          0.6429
+        ],
+        "meanCerNormalized": 0.1405,
+        "cerBootstrap2000Ci95": [
+          0.1026,
+          0.1814
+        ]
+      },
+      "STAGE_3_WORD_POSITION": {
+        "exactCount": 38,
+        "totalCount": 70,
+        "rate": 0.5429,
+        "wilson95Ci": [
+          0.427,
+          0.6543
+        ],
+        "bootstrap2000Ci95": [
+          0.4286,
+          0.6571
+        ],
+        "meanCerNormalized": 0.1307,
+        "cerBootstrap2000Ci95": [
+          0.0925,
+          0.1705
+        ]
+      },
+      "STAGE_4_PHRASE_CARRIER": {
+        "exactCount": 44,
+        "totalCount": 84,
+        "rate": 0.5238,
+        "wilson95Ci": [
+          0.4183,
+          0.6272
+        ],
+        "bootstrap2000Ci95": [
+          0.4167,
+          0.631
+        ],
+        "meanCerNormalized": 0.0714,
+        "cerBootstrap2000Ci95": [
+          0.0493,
+          0.098
+        ]
+      },
+      "STAGE_5_DIALOGUE_STORY": {
+        "exactCount": 26,
+        "totalCount": 63,
+        "rate": 0.4127,
+        "wilson95Ci": [
+          0.2996,
+          0.5358
+        ],
+        "bootstrap2000Ci95": [
+          0.2857,
+          0.5242
+        ],
+        "meanCerNormalized": 0.0414,
+        "cerBootstrap2000Ci95": [
+          0.0296,
+          0.0548
+        ]
+      }
+    },
+    "phowhisper-base-vi-5stage-v4": {
+      "STAGE_1_ARTICULATION": {
+        "exactCount": 33,
+        "totalCount": 63,
+        "rate": 0.5238,
+        "wilson95Ci": [
+          0.4027,
+          0.6422
+        ],
+        "bootstrap2000Ci95": [
+          0.3968,
+          0.6353
+        ],
+        "meanCerNormalized": 0.1907,
+        "cerBootstrap2000Ci95": [
+          0.1191,
+          0.2835
+        ]
+      },
+      "STAGE_2_SYLLABLE_TONE": {
+        "exactCount": 56,
+        "totalCount": 98,
+        "rate": 0.5714,
+        "wilson95Ci": [
+          0.4726,
+          0.6649
+        ],
+        "bootstrap2000Ci95": [
+          0.4694,
+          0.6735
+        ],
+        "meanCerNormalized": 0.128,
+        "cerBootstrap2000Ci95": [
+          0.0914,
+          0.1635
+        ]
+      },
+      "STAGE_3_WORD_POSITION": {
+        "exactCount": 44,
+        "totalCount": 70,
+        "rate": 0.6286,
+        "wilson95Ci": [
+          0.5115,
+          0.7323
+        ],
+        "bootstrap2000Ci95": [
+          0.5143,
+          0.7429
+        ],
+        "meanCerNormalized": 0.1169,
+        "cerBootstrap2000Ci95": [
+          0.0762,
+          0.1597
+        ]
+      },
+      "STAGE_4_PHRASE_CARRIER": {
+        "exactCount": 50,
+        "totalCount": 84,
+        "rate": 0.5952,
+        "wilson95Ci": [
+          0.4883,
+          0.6938
+        ],
+        "bootstrap2000Ci95": [
+          0.4881,
+          0.7024
+        ],
+        "meanCerNormalized": 0.0577,
+        "cerBootstrap2000Ci95": [
+          0.0376,
+          0.0802
+        ]
+      },
+      "STAGE_5_DIALOGUE_STORY": {
+        "exactCount": 28,
+        "totalCount": 63,
+        "rate": 0.4444,
+        "wilson95Ci": [
+          0.3285,
+          0.5668
+        ],
+        "bootstrap2000Ci95": [
+          0.3175,
+          0.5556
+        ],
+        "meanCerNormalized": 0.0371,
+        "cerBootstrap2000Ci95": [
+          0.0265,
+          0.049
+        ]
+      }
+    },
+    "phowhisper-small": {
+      "STAGE_1_ARTICULATION": {
+        "exactCount": 37,
+        "totalCount": 63,
+        "rate": 0.5873,
+        "wilson95Ci": [
+          0.4642,
+          0.7004
+        ],
+        "bootstrap2000Ci95": [
+          0.4603,
+          0.7143
+        ],
+        "meanCerNormalized": 0.2131,
+        "cerBootstrap2000Ci95": [
+          0.0884,
+          0.4119
+        ]
+      },
+      "STAGE_2_SYLLABLE_TONE": {
+        "exactCount": 54,
+        "totalCount": 98,
+        "rate": 0.551,
+        "wilson95Ci": [
+          0.4525,
+          0.6457
+        ],
+        "bootstrap2000Ci95": [
+          0.4589,
+          0.6429
+        ],
+        "meanCerNormalized": 0.2215,
+        "cerBootstrap2000Ci95": [
+          0.1085,
+          0.3755
+        ]
+      },
+      "STAGE_3_WORD_POSITION": {
+        "exactCount": 40,
+        "totalCount": 70,
+        "rate": 0.5714,
+        "wilson95Ci": [
+          0.4548,
+          0.6806
+        ],
+        "bootstrap2000Ci95": [
+          0.4571,
+          0.6857
+        ],
+        "meanCerNormalized": 0.3768,
+        "cerBootstrap2000Ci95": [
+          0.1122,
+          0.7107
+        ]
+      },
+      "STAGE_4_PHRASE_CARRIER": {
+        "exactCount": 51,
+        "totalCount": 84,
+        "rate": 0.6071,
+        "wilson95Ci": [
+          0.5002,
+          0.7047
+        ],
+        "bootstrap2000Ci95": [
+          0.5,
+          0.7024
+        ],
+        "meanCerNormalized": 0.0434,
+        "cerBootstrap2000Ci95": [
+          0.0302,
+          0.059
+        ]
+      },
+      "STAGE_5_DIALOGUE_STORY": {
+        "exactCount": 34,
+        "totalCount": 63,
+        "rate": 0.5397,
+        "wilson95Ci": [
+          0.4179,
+          0.6569
+        ],
+        "bootstrap2000Ci95": [
+          0.4127,
+          0.6667
+        ],
+        "meanCerNormalized": 0.0237,
+        "cerBootstrap2000Ci95": [
+          0.0167,
+          0.0319
+        ]
+      }
+    },
+    "phowhisper-small-vi-short-v2": {
+      "STAGE_1_ARTICULATION": {
+        "exactCount": 38,
+        "totalCount": 63,
+        "rate": 0.6032,
+        "wilson95Ci": [
+          0.4798,
+          0.7147
+        ],
+        "bootstrap2000Ci95": [
+          0.4762,
+          0.7302
+        ],
+        "meanCerNormalized": 0.1121,
+        "cerBootstrap2000Ci95": [
+          0.0711,
+          0.1616
+        ]
+      },
+      "STAGE_2_SYLLABLE_TONE": {
+        "exactCount": 56,
+        "totalCount": 98,
+        "rate": 0.5714,
+        "wilson95Ci": [
+          0.4726,
+          0.6649
+        ],
+        "bootstrap2000Ci95": [
+          0.4796,
+          0.6735
+        ],
+        "meanCerNormalized": 0.1624,
+        "cerBootstrap2000Ci95": [
+          0.0967,
+          0.2471
+        ]
+      },
+      "STAGE_3_WORD_POSITION": {
+        "exactCount": 42,
+        "totalCount": 70,
+        "rate": 0.6,
+        "wilson95Ci": [
+          0.4829,
+          0.7067
+        ],
+        "bootstrap2000Ci95": [
+          0.4857,
+          0.7143
+        ],
+        "meanCerNormalized": 0.1178,
+        "cerBootstrap2000Ci95": [
+          0.0794,
+          0.1612
+        ]
+      },
+      "STAGE_4_PHRASE_CARRIER": {
+        "exactCount": 51,
+        "totalCount": 84,
+        "rate": 0.6071,
+        "wilson95Ci": [
+          0.5002,
+          0.7047
+        ],
+        "bootstrap2000Ci95": [
+          0.5,
+          0.7024
+        ],
+        "meanCerNormalized": 0.0408,
+        "cerBootstrap2000Ci95": [
+          0.0279,
+          0.055
+        ]
+      },
+      "STAGE_5_DIALOGUE_STORY": {
+        "exactCount": 36,
+        "totalCount": 63,
+        "rate": 0.5714,
+        "wilson95Ci": [
+          0.4486,
+          0.686
+        ],
+        "bootstrap2000Ci95": [
+          0.4444,
+          0.6825
+        ],
+        "meanCerNormalized": 0.0234,
+        "cerBootstrap2000Ci95": [
+          0.0156,
+          0.0322
+        ]
+      }
+    },
+    "phowhisper-small-vi-5stage-v3": {
+      "STAGE_1_ARTICULATION": {
+        "exactCount": 38,
+        "totalCount": 63,
+        "rate": 0.6032,
+        "wilson95Ci": [
+          0.4798,
+          0.7147
+        ],
+        "bootstrap2000Ci95": [
+          0.4762,
+          0.7302
+        ],
+        "meanCerNormalized": 0.3612,
+        "cerBootstrap2000Ci95": [
+          0.0954,
+          0.8488
+        ]
+      },
+      "STAGE_2_SYLLABLE_TONE": {
+        "exactCount": 69,
+        "totalCount": 98,
+        "rate": 0.7041,
+        "wilson95Ci": [
+          0.6074,
+          0.7854
+        ],
+        "bootstrap2000Ci95": [
+          0.6224,
+          0.7959
+        ],
+        "meanCerNormalized": 0.0816,
+        "cerBootstrap2000Ci95": [
+          0.0531,
+          0.1136
+        ]
+      },
+      "STAGE_3_WORD_POSITION": {
+        "exactCount": 44,
+        "totalCount": 70,
+        "rate": 0.6286,
+        "wilson95Ci": [
+          0.5115,
+          0.7323
+        ],
+        "bootstrap2000Ci95": [
+          0.5143,
+          0.7286
+        ],
+        "meanCerNormalized": 0.0987,
+        "cerBootstrap2000Ci95": [
+          0.0627,
+          0.142
+        ]
+      },
+      "STAGE_4_PHRASE_CARRIER": {
+        "exactCount": 59,
+        "totalCount": 84,
+        "rate": 0.7024,
+        "wilson95Ci": [
+          0.5975,
+          0.7896
+        ],
+        "bootstrap2000Ci95": [
+          0.6071,
+          0.7976
+        ],
+        "meanCerNormalized": 0.0304,
+        "cerBootstrap2000Ci95": [
+          0.0194,
+          0.043
+        ]
+      },
+      "STAGE_5_DIALOGUE_STORY": {
+        "exactCount": 38,
+        "totalCount": 63,
+        "rate": 0.6032,
+        "wilson95Ci": [
+          0.4798,
+          0.7147
+        ],
+        "bootstrap2000Ci95": [
+          0.4762,
+          0.7302
+        ],
+        "meanCerNormalized": 0.028,
+        "cerBootstrap2000Ci95": [
+          0.0177,
+          0.0382
+        ]
+      }
+    }
+  },
+  "pairedStatisticalSignificanceTests": [
+    {
+      "comparisonType": "within-family PhoWhisper-base (WiSE-FT v4 vs upstream base)",
+      "candidateModel": "phowhisper-base-vi-5stage-v4",
+      "baselineModel": "phowhisper-base",
+      "devClean116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 90,
+        "baselineExactCount": 48,
+        "deltaExactPp": 36.21,
+        "deltaExactRateBootstrap95Ci": [
+          0.2759,
+          0.4569
+        ],
+        "candidateMeanCer": 0.1049,
+        "baselineMeanCer": 0.9378,
+        "deltaMeanCer": -0.8329,
+        "deltaMeanCerBootstrap95Ci": [
+          -1.294,
+          -0.4449
+        ],
+        "n11BothCorrect": 46,
+        "n10CandOnlyCorrect": 44,
+        "n01BaseOnlyCorrect": 2,
+        "n00BothWrong": 24,
+        "discordantCount": 46,
+        "exactMcNemarTwoSidedPValue": 3.075229e-11,
+        "significantAt005": true,
+        "significantAt001": true
+      },
+      "devOpusMic116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 90,
+        "baselineExactCount": 48,
+        "deltaExactPp": 36.21,
+        "deltaExactRateBootstrap95Ci": [
+          0.2759,
+          0.4569
+        ],
+        "candidateMeanCer": 0.1246,
+        "baselineMeanCer": 0.9411,
+        "deltaMeanCer": -0.8165,
+        "deltaMeanCerBootstrap95Ci": [
+          -1.361,
+          -0.3783
+        ],
+        "n11BothCorrect": 46,
+        "n10CandOnlyCorrect": 44,
+        "n01BaseOnlyCorrect": 2,
+        "n00BothWrong": 24,
+        "discordantCount": 46,
+        "exactMcNemarTwoSidedPValue": 3.075229e-11,
+        "significantAt005": true,
+        "significantAt001": true
+      },
+      "blindHoldout77": {
+        "utteranceCount": 77,
+        "candidateExactCount": 40,
+        "baselineExactCount": 14,
+        "deltaExactPp": 33.77,
+        "deltaExactRateBootstrap95Ci": [
+          0.2208,
+          0.4545
+        ],
+        "candidateMeanCer": 0.2186,
+        "baselineMeanCer": 0.7,
+        "deltaMeanCer": -0.4814,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.7902,
+          -0.2767
+        ],
+        "n11BothCorrect": 12,
+        "n10CandOnlyCorrect": 28,
+        "n01BaseOnlyCorrect": 2,
+        "n00BothWrong": 35,
+        "discordantCount": 30,
+        "exactMcNemarTwoSidedPValue": 8.679926e-07,
+        "significantAt005": true,
+        "significantAt001": true
+      },
+      "v30Full378": {
+        "utteranceCount": 378,
+        "candidateExactCount": 211,
+        "baselineExactCount": 110,
+        "deltaExactPp": 26.72,
+        "deltaExactRateBootstrap95Ci": [
+          0.2143,
+          0.3175
+        ],
+        "candidateMeanCer": 0.1056,
+        "baselineMeanCer": 0.3167,
+        "deltaMeanCer": -0.2111,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.2599,
+          -0.1635
+        ],
+        "n11BothCorrect": 99,
+        "n10CandOnlyCorrect": 112,
+        "n01BaseOnlyCorrect": 11,
+        "n00BothWrong": 156,
+        "discordantCount": 123,
+        "exactMcNemarTwoSidedPValue": 3.207462e-22,
+        "significantAt005": true,
+        "significantAt001": true
+      }
+    },
+    {
+      "comparisonType": "within-family PhoWhisper-base (WiSE-FT v4 vs FT v3)",
+      "candidateModel": "phowhisper-base-vi-5stage-v4",
+      "baselineModel": "phowhisper-base-vi-5stage-v3",
+      "devClean116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 90,
+        "baselineExactCount": 87,
+        "deltaExactPp": 2.59,
+        "deltaExactRateBootstrap95Ci": [
+          -0.0345,
+          0.0862
+        ],
+        "candidateMeanCer": 0.1049,
+        "baselineMeanCer": 0.1188,
+        "deltaMeanCer": -0.0139,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.0457,
+          0.0209
+        ],
+        "n11BothCorrect": 82,
+        "n10CandOnlyCorrect": 8,
+        "n01BaseOnlyCorrect": 5,
+        "n00BothWrong": 21,
+        "discordantCount": 13,
+        "exactMcNemarTwoSidedPValue": 0.5810547,
+        "significantAt005": false,
+        "significantAt001": false
+      },
+      "devOpusMic116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 90,
+        "baselineExactCount": 86,
+        "deltaExactPp": 3.45,
+        "deltaExactRateBootstrap95Ci": [
+          -0.0086,
+          0.0776
+        ],
+        "candidateMeanCer": 0.1246,
+        "baselineMeanCer": 0.2238,
+        "deltaMeanCer": -0.0991,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.2664,
+          -0.0004
+        ],
+        "n11BothCorrect": 84,
+        "n10CandOnlyCorrect": 6,
+        "n01BaseOnlyCorrect": 2,
+        "n00BothWrong": 24,
+        "discordantCount": 8,
+        "exactMcNemarTwoSidedPValue": 0.2890625,
+        "significantAt005": false,
+        "significantAt001": false
+      },
+      "blindHoldout77": {
+        "utteranceCount": 77,
+        "candidateExactCount": 40,
+        "baselineExactCount": 36,
+        "deltaExactPp": 5.19,
+        "deltaExactRateBootstrap95Ci": [
+          0.0,
+          0.1169
+        ],
+        "candidateMeanCer": 0.2186,
+        "baselineMeanCer": 0.3361,
+        "deltaMeanCer": -0.1175,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.3277,
+          -0.0023
+        ],
+        "n11BothCorrect": 35,
+        "n10CandOnlyCorrect": 5,
+        "n01BaseOnlyCorrect": 1,
+        "n00BothWrong": 36,
+        "discordantCount": 6,
+        "exactMcNemarTwoSidedPValue": 0.21875,
+        "significantAt005": false,
+        "significantAt001": false
+      },
+      "v30Full378": {
+        "utteranceCount": 378,
+        "candidateExactCount": 211,
+        "baselineExactCount": 192,
+        "deltaExactPp": 5.03,
+        "deltaExactRateBootstrap95Ci": [
+          0.0132,
+          0.0873
+        ],
+        "candidateMeanCer": 0.1056,
+        "baselineMeanCer": 0.1113,
+        "deltaMeanCer": -0.0057,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.0221,
+          0.0135
+        ],
+        "n11BothCorrect": 177,
+        "n10CandOnlyCorrect": 34,
+        "n01BaseOnlyCorrect": 15,
+        "n00BothWrong": 152,
+        "discordantCount": 49,
+        "exactMcNemarTwoSidedPValue": 0.009399242,
+        "significantAt005": true,
+        "significantAt001": false
+      }
+    },
+    {
+      "comparisonType": "within-family PhoWhisper-base (short-v2 vs upstream base)",
+      "candidateModel": "phowhisper-base-vi-short-v2",
+      "baselineModel": "phowhisper-base",
+      "devClean116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 94,
+        "baselineExactCount": 48,
+        "deltaExactPp": 39.66,
+        "deltaExactRateBootstrap95Ci": [
+          0.3103,
+          0.4914
+        ],
+        "candidateMeanCer": 0.0916,
+        "baselineMeanCer": 0.9378,
+        "deltaMeanCer": -0.8462,
+        "deltaMeanCerBootstrap95Ci": [
+          -1.3037,
+          -0.4641
+        ],
+        "n11BothCorrect": 48,
+        "n10CandOnlyCorrect": 46,
+        "n01BaseOnlyCorrect": 0,
+        "n00BothWrong": 22,
+        "discordantCount": 46,
+        "exactMcNemarTwoSidedPValue": 2.842171e-14,
+        "significantAt005": true,
+        "significantAt001": true
+      },
+      "devOpusMic116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 93,
+        "baselineExactCount": 48,
+        "deltaExactPp": 38.79,
+        "deltaExactRateBootstrap95Ci": [
+          0.3017,
+          0.4741
+        ],
+        "candidateMeanCer": 0.1198,
+        "baselineMeanCer": 0.9411,
+        "deltaMeanCer": -0.8213,
+        "deltaMeanCerBootstrap95Ci": [
+          -1.3539,
+          -0.3932
+        ],
+        "n11BothCorrect": 48,
+        "n10CandOnlyCorrect": 45,
+        "n01BaseOnlyCorrect": 0,
+        "n00BothWrong": 23,
+        "discordantCount": 45,
+        "exactMcNemarTwoSidedPValue": 5.684342e-14,
+        "significantAt005": true,
+        "significantAt001": true
+      },
+      "blindHoldout77": {
+        "utteranceCount": 77,
+        "candidateExactCount": 37,
+        "baselineExactCount": 14,
+        "deltaExactPp": 29.87,
+        "deltaExactRateBootstrap95Ci": [
+          0.1818,
+          0.4156
+        ],
+        "candidateMeanCer": 0.2326,
+        "baselineMeanCer": 0.7,
+        "deltaMeanCer": -0.4674,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.7735,
+          -0.2683
+        ],
+        "n11BothCorrect": 11,
+        "n10CandOnlyCorrect": 26,
+        "n01BaseOnlyCorrect": 3,
+        "n00BothWrong": 37,
+        "discordantCount": 29,
+        "exactMcNemarTwoSidedPValue": 1.523644e-05,
+        "significantAt005": true,
+        "significantAt001": true
+      },
+      "v30Full378": {
+        "utteranceCount": 378,
+        "candidateExactCount": 205,
+        "baselineExactCount": 110,
+        "deltaExactPp": 25.13,
+        "deltaExactRateBootstrap95Ci": [
+          0.1958,
+          0.3016
+        ],
+        "candidateMeanCer": 0.1148,
+        "baselineMeanCer": 0.3167,
+        "deltaMeanCer": -0.2019,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.2509,
+          -0.155
+        ],
+        "n11BothCorrect": 96,
+        "n10CandOnlyCorrect": 109,
+        "n01BaseOnlyCorrect": 14,
+        "n00BothWrong": 159,
+        "discordantCount": 123,
+        "exactMcNemarTwoSidedPValue": 2.076141e-19,
+        "significantAt005": true,
+        "significantAt001": true
+      }
+    },
+    {
+      "comparisonType": "within-family PhoWhisper-small (WiSE-FT v3 vs upstream small)",
+      "candidateModel": "phowhisper-small-vi-5stage-v3",
+      "baselineModel": "phowhisper-small",
+      "devClean116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 97,
+        "baselineExactCount": 83,
+        "deltaExactPp": 12.07,
+        "deltaExactRateBootstrap95Ci": [
+          0.0431,
+          0.1983
+        ],
+        "candidateMeanCer": 0.0689,
+        "baselineMeanCer": 0.1171,
+        "deltaMeanCer": -0.0483,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.0836,
+          -0.0119
+        ],
+        "n11BothCorrect": 80,
+        "n10CandOnlyCorrect": 17,
+        "n01BaseOnlyCorrect": 3,
+        "n00BothWrong": 16,
+        "discordantCount": 20,
+        "exactMcNemarTwoSidedPValue": 0.002576828,
+        "significantAt005": true,
+        "significantAt001": false
+      },
+      "devOpusMic116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 92,
+        "baselineExactCount": 70,
+        "deltaExactPp": 18.97,
+        "deltaExactRateBootstrap95Ci": [
+          0.1121,
+          0.2672
+        ],
+        "candidateMeanCer": 0.0872,
+        "baselineMeanCer": 0.7489,
+        "deltaMeanCer": -0.6617,
+        "deltaMeanCerBootstrap95Ci": [
+          -1.1878,
+          -0.2616
+        ],
+        "n11BothCorrect": 68,
+        "n10CandOnlyCorrect": 24,
+        "n01BaseOnlyCorrect": 2,
+        "n00BothWrong": 22,
+        "discordantCount": 26,
+        "exactMcNemarTwoSidedPValue": 1.049042e-05,
+        "significantAt005": true,
+        "significantAt001": true
+      },
+      "blindHoldout77": {
+        "utteranceCount": 77,
+        "candidateExactCount": 46,
+        "baselineExactCount": 43,
+        "deltaExactPp": 3.9,
+        "deltaExactRateBootstrap95Ci": [
+          -0.0649,
+          0.1299
+        ],
+        "candidateMeanCer": 0.1732,
+        "baselineMeanCer": 0.302,
+        "deltaMeanCer": -0.1289,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.346,
+          0.0229
+        ],
+        "n11BothCorrect": 37,
+        "n10CandOnlyCorrect": 9,
+        "n01BaseOnlyCorrect": 6,
+        "n00BothWrong": 25,
+        "discordantCount": 15,
+        "exactMcNemarTwoSidedPValue": 0.6072388,
+        "significantAt005": false,
+        "significantAt001": false
+      },
+      "v30Full378": {
+        "utteranceCount": 378,
+        "candidateExactCount": 248,
+        "baselineExactCount": 216,
+        "deltaExactPp": 8.47,
+        "deltaExactRateBootstrap95Ci": [
+          0.0397,
+          0.1323
+        ],
+        "candidateMeanCer": 0.1111,
+        "baselineMeanCer": 0.1763,
+        "deltaMeanCer": -0.0653,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.1632,
+          0.0487
+        ],
+        "n11BothCorrect": 191,
+        "n10CandOnlyCorrect": 57,
+        "n01BaseOnlyCorrect": 25,
+        "n00BothWrong": 105,
+        "discordantCount": 82,
+        "exactMcNemarTwoSidedPValue": 0.0005347215,
+        "significantAt005": true,
+        "significantAt001": true
+      }
+    },
+    {
+      "comparisonType": "within-family PhoWhisper-small (WiSE-FT v3 vs short-v2)",
+      "candidateModel": "phowhisper-small-vi-5stage-v3",
+      "baselineModel": "phowhisper-small-vi-short-v2",
+      "devClean116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 97,
+        "baselineExactCount": 85,
+        "deltaExactPp": 10.34,
+        "deltaExactRateBootstrap95Ci": [
+          0.0345,
+          0.1724
+        ],
+        "candidateMeanCer": 0.0689,
+        "baselineMeanCer": 0.1185,
+        "deltaMeanCer": -0.0497,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.0882,
+          -0.0138
+        ],
+        "n11BothCorrect": 83,
+        "n10CandOnlyCorrect": 14,
+        "n01BaseOnlyCorrect": 2,
+        "n00BothWrong": 17,
+        "discordantCount": 16,
+        "exactMcNemarTwoSidedPValue": 0.004180908,
+        "significantAt005": true,
+        "significantAt001": false
+      },
+      "devOpusMic116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 92,
+        "baselineExactCount": 82,
+        "deltaExactPp": 8.62,
+        "deltaExactRateBootstrap95Ci": [
+          0.0086,
+          0.1638
+        ],
+        "candidateMeanCer": 0.0872,
+        "baselineMeanCer": 0.224,
+        "deltaMeanCer": -0.1367,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.3278,
+          -0.0199
+        ],
+        "n11BothCorrect": 76,
+        "n10CandOnlyCorrect": 16,
+        "n01BaseOnlyCorrect": 6,
+        "n00BothWrong": 18,
+        "discordantCount": 22,
+        "exactMcNemarTwoSidedPValue": 0.05247879,
+        "significantAt005": false,
+        "significantAt001": false
+      },
+      "blindHoldout77": {
+        "utteranceCount": 77,
+        "candidateExactCount": 46,
+        "baselineExactCount": 45,
+        "deltaExactPp": 1.3,
+        "deltaExactRateBootstrap95Ci": [
+          -0.0909,
+          0.1039
+        ],
+        "candidateMeanCer": 0.1732,
+        "baselineMeanCer": 0.1852,
+        "deltaMeanCer": -0.012,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.0789,
+          0.0591
+        ],
+        "n11BothCorrect": 38,
+        "n10CandOnlyCorrect": 8,
+        "n01BaseOnlyCorrect": 7,
+        "n00BothWrong": 24,
+        "discordantCount": 15,
+        "exactMcNemarTwoSidedPValue": 1.0,
+        "significantAt005": false,
+        "significantAt001": false
+      },
+      "v30Full378": {
+        "utteranceCount": 378,
+        "candidateExactCount": 248,
+        "baselineExactCount": 223,
+        "deltaExactPp": 6.61,
+        "deltaExactRateBootstrap95Ci": [
+          0.0238,
+          0.1085
+        ],
+        "candidateMeanCer": 0.1111,
+        "baselineMeanCer": 0.0956,
+        "deltaMeanCer": 0.0155,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.0414,
+          0.1128
+        ],
+        "n11BothCorrect": 198,
+        "n10CandOnlyCorrect": 50,
+        "n01BaseOnlyCorrect": 25,
+        "n00BothWrong": 105,
+        "discordantCount": 75,
+        "exactMcNemarTwoSidedPValue": 0.005228243,
+        "significantAt005": true,
+        "significantAt001": false
+      }
+    },
+    {
+      "comparisonType": "cross-family SOTA (small WiSE-FT v3 vs base WiSE-FT v4)",
+      "candidateModel": "phowhisper-small-vi-5stage-v3",
+      "baselineModel": "phowhisper-base-vi-5stage-v4",
+      "devClean116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 97,
+        "baselineExactCount": 90,
+        "deltaExactPp": 6.03,
+        "deltaExactRateBootstrap95Ci": [
+          -0.0259,
+          0.1466
+        ],
+        "candidateMeanCer": 0.0689,
+        "baselineMeanCer": 0.1049,
+        "deltaMeanCer": -0.036,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.0865,
+          0.0127
+        ],
+        "n11BothCorrect": 80,
+        "n10CandOnlyCorrect": 17,
+        "n01BaseOnlyCorrect": 10,
+        "n00BothWrong": 9,
+        "discordantCount": 27,
+        "exactMcNemarTwoSidedPValue": 0.2477886,
+        "significantAt005": false,
+        "significantAt001": false
+      },
+      "devOpusMic116": {
+        "utteranceCount": 116,
+        "candidateExactCount": 92,
+        "baselineExactCount": 90,
+        "deltaExactPp": 1.72,
+        "deltaExactRateBootstrap95Ci": [
+          -0.0776,
+          0.1037
+        ],
+        "candidateMeanCer": 0.0872,
+        "baselineMeanCer": 0.1246,
+        "deltaMeanCer": -0.0374,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.0835,
+          0.0086
+        ],
+        "n11BothCorrect": 77,
+        "n10CandOnlyCorrect": 15,
+        "n01BaseOnlyCorrect": 13,
+        "n00BothWrong": 11,
+        "discordantCount": 28,
+        "exactMcNemarTwoSidedPValue": 0.850554,
+        "significantAt005": false,
+        "significantAt001": false
+      },
+      "blindHoldout77": {
+        "utteranceCount": 77,
+        "candidateExactCount": 46,
+        "baselineExactCount": 40,
+        "deltaExactPp": 7.79,
+        "deltaExactRateBootstrap95Ci": [
+          -0.039,
+          0.1948
+        ],
+        "candidateMeanCer": 0.1732,
+        "baselineMeanCer": 0.2186,
+        "deltaMeanCer": -0.0454,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.1128,
+          0.0231
+        ],
+        "n11BothCorrect": 32,
+        "n10CandOnlyCorrect": 14,
+        "n01BaseOnlyCorrect": 8,
+        "n00BothWrong": 23,
+        "discordantCount": 22,
+        "exactMcNemarTwoSidedPValue": 0.2862787,
+        "significantAt005": false,
+        "significantAt001": false
+      },
+      "v30Full378": {
+        "utteranceCount": 378,
+        "candidateExactCount": 248,
+        "baselineExactCount": 211,
+        "deltaExactPp": 9.79,
+        "deltaExactRateBootstrap95Ci": [
+          0.0423,
+          0.1508
+        ],
+        "candidateMeanCer": 0.1111,
+        "baselineMeanCer": 0.1056,
+        "deltaMeanCer": 0.0054,
+        "deltaMeanCerBootstrap95Ci": [
+          -0.0483,
+          0.1089
+        ],
+        "n11BothCorrect": 173,
+        "n10CandOnlyCorrect": 75,
+        "n01BaseOnlyCorrect": 38,
+        "n00BothWrong": 92,
+        "discordantCount": 113,
+        "exactMcNemarTwoSidedPValue": 0.0006407682,
+        "significantAt005": true,
+        "significantAt001": true
+      }
+    }
+  ],
+  "asrPhonologicalPairConfusionMatrices": {
+    "phowhisper-base": {
+      "c/k/q": {
+        "EXACT_MATCH": 9,
+        "TONE_ONLY_SHIFT": 6,
+        "SEGMENTAL_SUBSTITUTION": 19,
+        "INSERTION_OR_DELETION": 20
+      },
+      "hỏi/ngã": {
+        "EXACT_MATCH": 24,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 12,
+        "INSERTION_OR_DELETION": 14
+      },
+      "l/n": {
+        "EXACT_MATCH": 16,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 14,
+        "INSERTION_OR_DELETION": 20
+      },
+      "ng/ngh": {
+        "EXACT_MATCH": 15,
+        "TONE_ONLY_SHIFT": 2,
+        "SEGMENTAL_SUBSTITUTION": 15,
+        "INSERTION_OR_DELETION": 22
+      },
+      "r/d/gi": {
+        "EXACT_MATCH": 12,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 19,
+        "INSERTION_OR_DELETION": 20
+      },
+      "s/x": {
+        "EXACT_MATCH": 16,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 14,
+        "INSERTION_OR_DELETION": 20
+      },
+      "tr/ch": {
+        "EXACT_MATCH": 18,
+        "TONE_ONLY_SHIFT": 2,
+        "SEGMENTAL_SUBSTITUTION": 16,
+        "INSERTION_OR_DELETION": 18
+      }
+    },
+    "phowhisper-base-vi-short-v2": {
+      "c/k/q": {
+        "EXACT_MATCH": 26,
+        "TONE_ONLY_SHIFT": 6,
+        "SEGMENTAL_SUBSTITUTION": 22,
+        "INSERTION_OR_DELETION": 0
+      },
+      "hỏi/ngã": {
+        "EXACT_MATCH": 35,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 14,
+        "INSERTION_OR_DELETION": 1
+      },
+      "l/n": {
+        "EXACT_MATCH": 32,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 19,
+        "INSERTION_OR_DELETION": 0
+      },
+      "ng/ngh": {
+        "EXACT_MATCH": 25,
+        "TONE_ONLY_SHIFT": 5,
+        "SEGMENTAL_SUBSTITUTION": 21,
+        "INSERTION_OR_DELETION": 3
+      },
+      "r/d/gi": {
+        "EXACT_MATCH": 26,
+        "TONE_ONLY_SHIFT": 2,
+        "SEGMENTAL_SUBSTITUTION": 26,
+        "INSERTION_OR_DELETION": 0
+      },
+      "s/x": {
+        "EXACT_MATCH": 31,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 20,
+        "INSERTION_OR_DELETION": 0
+      },
+      "tr/ch": {
+        "EXACT_MATCH": 30,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 20,
+        "INSERTION_OR_DELETION": 1
+      }
+    },
+    "phowhisper-base-vi-5stage-v3": {
+      "c/k/q": {
+        "EXACT_MATCH": 26,
+        "TONE_ONLY_SHIFT": 7,
+        "SEGMENTAL_SUBSTITUTION": 20,
+        "INSERTION_OR_DELETION": 1
+      },
+      "hỏi/ngã": {
+        "EXACT_MATCH": 33,
+        "TONE_ONLY_SHIFT": 5,
+        "SEGMENTAL_SUBSTITUTION": 16,
+        "INSERTION_OR_DELETION": 0
+      },
+      "l/n": {
+        "EXACT_MATCH": 30,
+        "TONE_ONLY_SHIFT": 5,
+        "SEGMENTAL_SUBSTITUTION": 19,
+        "INSERTION_OR_DELETION": 0
+      },
+      "ng/ngh": {
+        "EXACT_MATCH": 20,
+        "TONE_ONLY_SHIFT": 5,
+        "SEGMENTAL_SUBSTITUTION": 27,
+        "INSERTION_OR_DELETION": 2
+      },
+      "r/d/gi": {
+        "EXACT_MATCH": 25,
+        "TONE_ONLY_SHIFT": 2,
+        "SEGMENTAL_SUBSTITUTION": 27,
+        "INSERTION_OR_DELETION": 0
+      },
+      "s/x": {
+        "EXACT_MATCH": 29,
+        "TONE_ONLY_SHIFT": 7,
+        "SEGMENTAL_SUBSTITUTION": 18,
+        "INSERTION_OR_DELETION": 0
+      },
+      "tr/ch": {
+        "EXACT_MATCH": 29,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 21,
+        "INSERTION_OR_DELETION": 1
+      }
+    },
+    "phowhisper-base-vi-5stage-v4": {
+      "c/k/q": {
+        "EXACT_MATCH": 24,
+        "TONE_ONLY_SHIFT": 7,
+        "SEGMENTAL_SUBSTITUTION": 22,
+        "INSERTION_OR_DELETION": 1
+      },
+      "hỏi/ngã": {
+        "EXACT_MATCH": 39,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 10,
+        "INSERTION_OR_DELETION": 1
+      },
+      "l/n": {
+        "EXACT_MATCH": 32,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 19,
+        "INSERTION_OR_DELETION": 0
+      },
+      "ng/ngh": {
+        "EXACT_MATCH": 26,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 23,
+        "INSERTION_OR_DELETION": 2
+      },
+      "r/d/gi": {
+        "EXACT_MATCH": 27,
+        "TONE_ONLY_SHIFT": 2,
+        "SEGMENTAL_SUBSTITUTION": 25,
+        "INSERTION_OR_DELETION": 0
+      },
+      "s/x": {
+        "EXACT_MATCH": 33,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 17,
+        "INSERTION_OR_DELETION": 0
+      },
+      "tr/ch": {
+        "EXACT_MATCH": 30,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 19,
+        "INSERTION_OR_DELETION": 2
+      }
+    },
+    "phowhisper-small": {
+      "c/k/q": {
+        "EXACT_MATCH": 25,
+        "TONE_ONLY_SHIFT": 7,
+        "SEGMENTAL_SUBSTITUTION": 22,
+        "INSERTION_OR_DELETION": 0
+      },
+      "hỏi/ngã": {
+        "EXACT_MATCH": 37,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 8,
+        "INSERTION_OR_DELETION": 5
+      },
+      "l/n": {
+        "EXACT_MATCH": 29,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 11,
+        "INSERTION_OR_DELETION": 10
+      },
+      "ng/ngh": {
+        "EXACT_MATCH": 26,
+        "TONE_ONLY_SHIFT": 5,
+        "SEGMENTAL_SUBSTITUTION": 20,
+        "INSERTION_OR_DELETION": 3
+      },
+      "r/d/gi": {
+        "EXACT_MATCH": 32,
+        "TONE_ONLY_SHIFT": 2,
+        "SEGMENTAL_SUBSTITUTION": 16,
+        "INSERTION_OR_DELETION": 4
+      },
+      "s/x": {
+        "EXACT_MATCH": 30,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 13,
+        "INSERTION_OR_DELETION": 7
+      },
+      "tr/ch": {
+        "EXACT_MATCH": 37,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 10,
+        "INSERTION_OR_DELETION": 4
+      }
+    },
+    "phowhisper-small-vi-short-v2": {
+      "c/k/q": {
+        "EXACT_MATCH": 25,
+        "TONE_ONLY_SHIFT": 7,
+        "SEGMENTAL_SUBSTITUTION": 22,
+        "INSERTION_OR_DELETION": 0
+      },
+      "hỏi/ngã": {
+        "EXACT_MATCH": 40,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 7,
+        "INSERTION_OR_DELETION": 3
+      },
+      "l/n": {
+        "EXACT_MATCH": 29,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 13,
+        "INSERTION_OR_DELETION": 8
+      },
+      "ng/ngh": {
+        "EXACT_MATCH": 26,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 21,
+        "INSERTION_OR_DELETION": 3
+      },
+      "r/d/gi": {
+        "EXACT_MATCH": 32,
+        "TONE_ONLY_SHIFT": 2,
+        "SEGMENTAL_SUBSTITUTION": 17,
+        "INSERTION_OR_DELETION": 3
+      },
+      "s/x": {
+        "EXACT_MATCH": 33,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 14,
+        "INSERTION_OR_DELETION": 4
+      },
+      "tr/ch": {
+        "EXACT_MATCH": 38,
+        "TONE_ONLY_SHIFT": 1,
+        "SEGMENTAL_SUBSTITUTION": 12,
+        "INSERTION_OR_DELETION": 3
+      }
+    },
+    "phowhisper-small-vi-5stage-v3": {
+      "c/k/q": {
+        "EXACT_MATCH": 25,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 24,
+        "INSERTION_OR_DELETION": 1
+      },
+      "hỏi/ngã": {
+        "EXACT_MATCH": 36,
+        "TONE_ONLY_SHIFT": 7,
+        "SEGMENTAL_SUBSTITUTION": 10,
+        "INSERTION_OR_DELETION": 1
+      },
+      "l/n": {
+        "EXACT_MATCH": 40,
+        "TONE_ONLY_SHIFT": 3,
+        "SEGMENTAL_SUBSTITUTION": 10,
+        "INSERTION_OR_DELETION": 1
+      },
+      "ng/ngh": {
+        "EXACT_MATCH": 34,
+        "TONE_ONLY_SHIFT": 5,
+        "SEGMENTAL_SUBSTITUTION": 14,
+        "INSERTION_OR_DELETION": 1
+      },
+      "r/d/gi": {
+        "EXACT_MATCH": 36,
+        "TONE_ONLY_SHIFT": 1,
+        "SEGMENTAL_SUBSTITUTION": 14,
+        "INSERTION_OR_DELETION": 3
+      },
+      "s/x": {
+        "EXACT_MATCH": 37,
+        "TONE_ONLY_SHIFT": 4,
+        "SEGMENTAL_SUBSTITUTION": 12,
+        "INSERTION_OR_DELETION": 1
+      },
+      "tr/ch": {
+        "EXACT_MATCH": 40,
+        "TONE_ONLY_SHIFT": 1,
+        "SEGMENTAL_SUBSTITUTION": 12,
+        "INSERTION_OR_DELETION": 1
+      }
+    }
+  },
+  "localBrain6HeadSummary": {
+    "modelId": "speakup-vi-10k-brain-v1",
+    "modelRevision": "1bbeee2ff4af09da44539cd3966700e6a9bdb78c",
+    "artifactSha256": "1bbeee2ff4af09da44539cd3966700e6a9bdb78c58bb85f82f4761ed73b92a5a",
+    "artifactBytes": 7511497,
+    "inferenceLatencyMsPerQuery": 0.6395,
+    "heads": {
+      "topic": {
+        "numClasses": 30,
+        "testAcc": 0.9838,
+        "testMacroF1": 0.9835,
+        "testEce": 0.06256,
+        "queryTestAcc": 1.0,
+        "itemTestAcc": 0.9418,
+        "bestEpoch": 25
+      },
+      "unit": {
+        "numClasses": 4,
+        "testAcc": 0.9701,
+        "testMacroF1": 0.977,
+        "testEce": 0.02362,
+        "queryTestAcc": 1.0,
+        "itemTestAcc": 0.8925,
+        "bestEpoch": 23
+      },
+      "tone": {
+        "numClasses": 7,
+        "testAcc": 0.9921,
+        "testMacroF1": 0.9925,
+        "testEce": 0.03888,
+        "queryTestAcc": 1.0,
+        "itemTestAcc": 0.9716,
+        "bestEpoch": 23
+      },
+      "pair": {
+        "numClasses": 8,
+        "testAcc": 0.9913,
+        "testMacroF1": 0.9908,
+        "testEce": 0.04531,
+        "queryTestAcc": 1.0,
+        "itemTestAcc": 0.9687,
+        "bestEpoch": 17
+      },
+      "stage": {
+        "numClasses": 6,
+        "testAcc": 0.9859,
+        "testMacroF1": 0.9636,
+        "testEce": 0.03481,
+        "queryTestAcc": 1.0,
+        "itemTestAcc": 0.9493,
+        "bestEpoch": 1
+      },
+      "intent": {
+        "numClasses": 14,
+        "testAcc": 1.0,
+        "testMacroF1": 1.0,
+        "testEce": 0.08086,
+        "queryTestAcc": null,
+        "itemTestAcc": null,
+        "bestEpoch": 6
+      }
+    },
+    "heldOutTestConfusionMatrices": {
+      "topic": {
+        "labels": [
+          "con vật",
+          "côn trùng",
+          "chim",
+          "cá và biển",
+          "trái cây",
+          "rau củ",
+          "thức ăn",
+          "đồ uống",
+          "màu sắc",
+          "hình khối",
+          "số đếm",
+          "gia đình",
+          "cơ thể",
+          "quần áo",
+          "đồ dùng học tập",
+          "đồ chơi",
+          "nhà cửa",
+          "đồ bếp",
+          "phương tiện",
+          "thời tiết",
+          "thiên nhiên",
+          "mùa và lễ Tết",
+          "cảm xúc",
+          "hành động",
+          "nghề nghiệp",
+          "trường học",
+          "vị trí và phương hướng",
+          "thời gian",
+          "chào hỏi và lễ phép",
+          "an toàn"
+        ],
+        "sampleCount": 2409,
+        "correctCount": 2370,
+        "accuracy": 0.9838,
+        "matrix": [
+          [
+            78,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            97,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            83,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            77,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            96,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            85,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            84,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            60,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            74,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            78,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            75,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            74,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            75,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            73,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            96,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            73,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            77,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            90,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            85,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            86,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            84,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            69,
+            2,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            75,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            77,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            79,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            72,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            74,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            77,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            72,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            75
+          ]
+        ],
+        "topOffDiagonalConfusions": [
+          {
+            "trueLabel": "quần áo",
+            "predictedLabel": "hành động",
+            "count": 2
+          },
+          {
+            "trueLabel": "mùa và lễ Tết",
+            "predictedLabel": "cảm xúc",
+            "count": 2
+          },
+          {
+            "trueLabel": "hành động",
+            "predictedLabel": "cơ thể",
+            "count": 2
+          },
+          {
+            "trueLabel": "chim",
+            "predictedLabel": "nghề nghiệp",
+            "count": 1
+          },
+          {
+            "trueLabel": "cá và biển",
+            "predictedLabel": "chim",
+            "count": 1
+          },
+          {
+            "trueLabel": "trái cây",
+            "predictedLabel": "mùa và lễ Tết",
+            "count": 1
+          },
+          {
+            "trueLabel": "thức ăn",
+            "predictedLabel": "cá và biển",
+            "count": 1
+          },
+          {
+            "trueLabel": "thức ăn",
+            "predictedLabel": "cảm xúc",
+            "count": 1
+          },
+          {
+            "trueLabel": "hình khối",
+            "predictedLabel": "cảm xúc",
+            "count": 1
+          },
+          {
+            "trueLabel": "gia đình",
+            "predictedLabel": "thức ăn",
+            "count": 1
+          }
+        ]
+      },
+      "unit": {
+        "labels": [
+          "NONE",
+          "WORD",
+          "PHRASE",
+          "SENTENCE"
+        ],
+        "sampleCount": 2409,
+        "correctCount": 2337,
+        "accuracy": 0.9701,
+        "matrix": [
+          [
+            191,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            814,
+            18,
+            0
+          ],
+          [
+            0,
+            50,
+            701,
+            0
+          ],
+          [
+            0,
+            1,
+            3,
+            631
+          ]
+        ],
+        "topOffDiagonalConfusions": [
+          {
+            "trueLabel": "PHRASE",
+            "predictedLabel": "WORD",
+            "count": 50
+          },
+          {
+            "trueLabel": "WORD",
+            "predictedLabel": "PHRASE",
+            "count": 18
+          },
+          {
+            "trueLabel": "SENTENCE",
+            "predictedLabel": "PHRASE",
+            "count": 3
+          },
+          {
+            "trueLabel": "SENTENCE",
+            "predictedLabel": "WORD",
+            "count": 1
+          }
+        ]
+      },
+      "tone": {
+        "labels": [
+          "NONE",
+          "ngang",
+          "huyền",
+          "sắc",
+          "hỏi",
+          "ngã",
+          "nặng"
+        ],
+        "sampleCount": 2409,
+        "correctCount": 2390,
+        "accuracy": 0.9921,
+        "matrix": [
+          [
+            378,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            242,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            389,
+            3,
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            1,
+            497,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            2,
+            299,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            259,
+            0
+          ],
+          [
+            0,
+            1,
+            2,
+            2,
+            0,
+            0,
+            326
+          ]
+        ],
+        "topOffDiagonalConfusions": [
+          {
+            "trueLabel": "hỏi",
+            "predictedLabel": "huyền",
+            "count": 4
+          },
+          {
+            "trueLabel": "huyền",
+            "predictedLabel": "sắc",
+            "count": 3
+          },
+          {
+            "trueLabel": "hỏi",
+            "predictedLabel": "sắc",
+            "count": 2
+          },
+          {
+            "trueLabel": "nặng",
+            "predictedLabel": "huyền",
+            "count": 2
+          },
+          {
+            "trueLabel": "nặng",
+            "predictedLabel": "sắc",
+            "count": 2
+          },
+          {
+            "trueLabel": "ngang",
+            "predictedLabel": "huyền",
+            "count": 1
+          },
+          {
+            "trueLabel": "ngang",
+            "predictedLabel": "nặng",
+            "count": 1
+          },
+          {
+            "trueLabel": "huyền",
+            "predictedLabel": "hỏi",
+            "count": 1
+          },
+          {
+            "trueLabel": "huyền",
+            "predictedLabel": "nặng",
+            "count": 1
+          },
+          {
+            "trueLabel": "sắc",
+            "predictedLabel": "huyền",
+            "count": 1
+          }
+        ]
+      },
+      "pair": {
+        "labels": [
+          "NONE",
+          "l/n",
+          "tr/ch",
+          "s/x",
+          "r/d/gi",
+          "ng/ngh",
+          "c/k/q",
+          "hỏi/ngã"
+        ],
+        "sampleCount": 2409,
+        "correctCount": 2388,
+        "accuracy": 0.9913,
+        "matrix": [
+          [
+            432,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            309,
+            3,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            351,
+            1,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            331,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            259,
+            0,
+            1,
+            1
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            0,
+            230,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            230,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            1,
+            1,
+            1,
+            2,
+            246
+          ]
+        ],
+        "topOffDiagonalConfusions": [
+          {
+            "trueLabel": "l/n",
+            "predictedLabel": "tr/ch",
+            "count": 3
+          },
+          {
+            "trueLabel": "hỏi/ngã",
+            "predictedLabel": "c/k/q",
+            "count": 2
+          },
+          {
+            "trueLabel": "l/n",
+            "predictedLabel": "r/d/gi",
+            "count": 1
+          },
+          {
+            "trueLabel": "tr/ch",
+            "predictedLabel": "NONE",
+            "count": 1
+          },
+          {
+            "trueLabel": "tr/ch",
+            "predictedLabel": "l/n",
+            "count": 1
+          },
+          {
+            "trueLabel": "tr/ch",
+            "predictedLabel": "s/x",
+            "count": 1
+          },
+          {
+            "trueLabel": "tr/ch",
+            "predictedLabel": "r/d/gi",
+            "count": 1
+          },
+          {
+            "trueLabel": "tr/ch",
+            "predictedLabel": "c/k/q",
+            "count": 1
+          },
+          {
+            "trueLabel": "r/d/gi",
+            "predictedLabel": "c/k/q",
+            "count": 1
+          },
+          {
+            "trueLabel": "r/d/gi",
+            "predictedLabel": "hỏi/ngã",
+            "count": 1
+          }
+        ]
+      },
+      "stage": {
+        "labels": [
+          "NONE",
+          "STAGE_1_ARTICULATION",
+          "STAGE_2_SYLLABLE_TONE",
+          "STAGE_3_WORD_POSITION",
+          "STAGE_4_PHRASE_CARRIER",
+          "STAGE_5_DIALOGUE_STORY"
+        ],
+        "sampleCount": 2409,
+        "correctCount": 2375,
+        "accuracy": 0.9859,
+        "matrix": [
+          [
+            1307,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            90,
+            0,
+            8,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            84,
+            17,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            246,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            488,
+            8
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            160
+          ]
+        ],
+        "topOffDiagonalConfusions": [
+          {
+            "trueLabel": "STAGE_2_SYLLABLE_TONE",
+            "predictedLabel": "STAGE_3_WORD_POSITION",
+            "count": 17
+          },
+          {
+            "trueLabel": "STAGE_1_ARTICULATION",
+            "predictedLabel": "STAGE_3_WORD_POSITION",
+            "count": 8
+          },
+          {
+            "trueLabel": "STAGE_4_PHRASE_CARRIER",
+            "predictedLabel": "STAGE_5_DIALOGUE_STORY",
+            "count": 8
+          },
+          {
+            "trueLabel": "STAGE_4_PHRASE_CARRIER",
+            "predictedLabel": "STAGE_3_WORD_POSITION",
+            "count": 1
+          }
+        ]
+      },
+      "intent": {
+        "labels": [
+          "consent_revoke",
+          "schedule_reminder",
+          "mic_practice",
+          "specialist_review",
+          "progress_report",
+          "curriculum_10k",
+          "voice_samples",
+          "phonological_pairs",
+          "parent_gate_otp",
+          "offline_local_ai",
+          "speech_games",
+          "safety_refusal_medical",
+          "safety_refusal_injection",
+          "curriculum_5stage"
+        ],
+        "sampleCount": 598,
+        "correctCount": 598,
+        "accuracy": 1.0,
+        "matrix": [
+          [
+            44,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            47,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            42,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            47,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            45,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            41,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            41,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            42,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            44,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            45,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            42,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            35,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            39,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            44
+          ]
+        ],
+        "topOffDiagonalConfusions": []
+      }
+    }
+  }
+}

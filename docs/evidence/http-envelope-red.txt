@@ -1,0 +1,34 @@
+✖ HTTP rate-limit errors preserve the public correlation envelope (1079.7085ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15673.9081
+
+✖ failing tests:
+
+test at apps\api\test\http-surface.test.ts:1:1285
+✖ HTTP rate-limit errors preserve the public correlation envelope (1079.7085ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      code: 'RATE_LIMITED',
+  -   correlationId: 'bd76aa14-ca53-478c-af3a-77b0600c2ede',
+  -   message: 'RATE_LIMITED'
+    }
+  
+      at TestContext.<anonymous> (C:\Users\linzi\Downloads\DoAnTN\apps\api\test\http-surface.test.ts:34:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { code: 'RATE_LIMITED' },
+    expected: { code: 'RATE_LIMITED', message: 'RATE_LIMITED', correlationId: 'bd76aa14-ca53-478c-af3a-77b0600c2ede' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

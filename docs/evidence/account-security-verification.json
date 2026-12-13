@@ -1,0 +1,47 @@
+{
+  "startedAt": "2026-10-23T11:42:44.618Z",
+  "finishedAt": "2026-10-23T11:42:49.712Z",
+  "status": "PASS",
+  "evidenceKind": "integration-postgresql-redis-http",
+  "checksCount": 17,
+  "checks": [
+    "import-10k-idempotent-reviewed-1000-sampled-9000",
+    "cursor-pagination-and-multidimensional-filters-10k",
+    "exercises-10k-latency-p50-4.62ms-p95-5.76ms",
+    "child-assent-7-8-and-practice-schedule",
+    "recommendations-10k-stratified-p95-33.15ms",
+    "effort-sticker-unlocked-on-session-completion",
+    "guardian-export-and-ops-metrics",
+    "rotating-refresh-token-and-family-revocation-on-reuse",
+    "device-session-list-and-revoke",
+    "one-time-invitation-concurrent-accept-race-locked",
+    "admin-rbac-zero-child-data-access-and-masked-emails",
+    "account-lock-423-and-one-time-password-reset-race",
+    "totp-2fa-setup-enable-and-login-enforcement",
+    "login-rate-limit-429-after-5-failures",
+    "system-audit-events-recorded",
+    "ai-gateway-summary-rag-citations-and-coach-refusal",
+    "self-service-account-deletion-and-child-tombstone"
+  ],
+  "benchmarks": {
+    "catalogSize": 10001,
+    "reviewedTierCount": 1000,
+    "sampledTierCount": 9000,
+    "getExercisesPaginated50": {
+      "samples": 30,
+      "p50Ms": 4.62,
+      "p95Ms": 5.76,
+      "targetP95Ms": 500,
+      "pass": true
+    },
+    "getRecommendations10k": {
+      "samples": 10,
+      "p95Ms": 33.15,
+      "stratifiedTieBreak": true
+    }
+  },
+  "limits": [
+    "Integration and benchmark on local PostgreSQL/Redis/HTTP API with synthetic accounts",
+    "Not child-data benchmark evidence"
+  ]
+}

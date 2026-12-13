@@ -1,0 +1,49 @@
+{
+  "verifiedAt": "2026-12-08T15:02:31.814Z",
+  "status": "PASS",
+  "approvedExercisesCount": 2606,
+  "contrastiveProofs": {
+    "correctNo": {
+      "verdict": "TARGET_HEARD",
+      "starsDelta": 2,
+      "margin": 7.8598
+    },
+    "mispronouncedLoForNo": {
+      "verdict": "FOIL_HEARD",
+      "starsDelta": 0,
+      "errorDirection": "N_TO_L",
+      "margin": -3.8029
+    },
+    "voiceLabLonLaForNonLa": {
+      "verdict": "FOIL_HEARD",
+      "errorDirection": "N_TO_L",
+      "margin": 0.1447
+    }
+  },
+  "screenshots": [
+    "v30_02_guest_mobile_390.png",
+    "v30_01_guest_home_4d.png",
+    "v31_11_about_and_public_sync.png",
+    "v37_15_nonla_runner_arcade.png",
+    "v37_16_diverse_library.png",
+    "v41_21_voicelab_8group_minimal.png",
+    "v30_03_practice_mouth_4d.png",
+    "v39_17_mouth_gym_60fps.png",
+    "v40_19_syllable_train_drill.png",
+    "v30_04_5stage_map_4d.png",
+    "v41_22_sticker_book_interactive.png",
+    "v30_05_games_hub_4d.png",
+    "v35_14_g1_l0_listening.png",
+    "v30_06_game_g1_nonla_4d.png",
+    "v30_07_game_g2_crystal_4d.png",
+    "v30_08_game_g3_story_4d.png",
+    "v39_18_g3_branching_story.png",
+    "v35_13_guardian_ln_card.png",
+    "v40_20_guardian_phoneme_matrix_10.png",
+    "v30_09_admin_overview.png",
+    "v30_10_admin_child_360.png",
+    "v31_12_admin_dark_mode.png"
+  ],
+  "pageErrorsCount": 0,
+  "server5xxCount": 0
+}

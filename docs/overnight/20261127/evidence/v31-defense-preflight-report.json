@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 2,
+  "version": "V31",
+  "generatedAt": "2026-11-27T19:37:46.552Z",
+  "mode": "full-live",
+  "passedCount": 16,
+  "totalCount": 16,
+  "allPassed": true,
+  "checks": [
+    {
+      "id": "PF-01",
+      "title": "Toàn vẹn SHA-256 tài liệu Đề cương gốc",
+      "passed": true,
+      "detail": "SHA-256 khớp (eefb4685fcab28f3…)"
+    },
+    {
+      "id": "PF-02",
+      "title": "Hồ sơ Đề cương v2 & Kế hoạch Tổng thể Nộp Đồ án",
+      "passed": true,
+      "detail": "SpeakUp_Kids_Proposal_v2.docx (9971 bytes) + Master Plan + Chapters Guide"
+    },
+    {
+      "id": "PF-03",
+      "title": "Kho Media Bản quyền Mở (159 WAV CC0 · 504 SVG · 474 PNG)",
+      "passed": true,
+      "detail": "WAV=159/159, SVG=504/504, PNG=474/474"
+    },
+    {
+      "id": "PF-04",
+      "title": "Ghim cứng 12 Mô hình ASR & Trọng số GPU V31 phowhisper-base-vi-5stage-v3",
+      "passed": true,
+      "detail": "12/12 aliases pinned · V31 CT2 int8 SHA-256 khớp (bb37d6e033532002…) & V28 khớp (54b53bcd6c96…)"
+    },
+    {
+      "id": "PF-05",
+      "title": "Não bộ Ngôn ngữ Cục bộ 10k 6-Head V31 (vi_10k_brain_v1.npz + 378 mục 5 bậc)",
+      "passed": true,
+      "detail": "SHA-256 khớp (00e24d3ed1b4ce25…)"
+    },
+    {
+      "id": "PF-06",
+      "title": "Hợp đồng OpenAPI (90 operations) & Truy vết Backlog (46 tickets)",
+      "passed": true,
+      "detail": "OpenAPI=90/90, Tickets=46/46"
+    },
+    {
+      "id": "PF-07",
+      "title": "Kiểm toán 6 Đạo luật Việt Nam (91/2025, 356/2025, 102/2016, 24/2018, 116/2025, 134/2025)",
+      "passed": true,
+      "detail": "GREEN_PASS=10, GRAY_NA=1, RED=0"
+    },
+    {
+      "id": "PF-08",
+      "title": "Chốt chặn Bảo mật Gói Mã Nguồn Nộp Bài (prepush-check)",
+      "passed": true,
+      "detail": "Checked 8039 candidate files; 0 finding(s). Content of matches is never printed."
+    },
+    {
+      "id": "PF-09",
+      "title": "Tài nguyên Thiết kế 4D (16 PNG) & Kho Âm thanh Giáo trình 5 Bậc (378 WAV 16kHz)",
+      "passed": true,
+      "detail": "4D_PNG=16/16, V30_WAV=378/378, Manifest=378/378"
+    },
+    {
+      "id": "PF-10",
+      "title": "Cuốn Thuyết minh Đồ án 6 Chương + Báo cáo Tiến độ (7 tệp MD & Bản đóng quyển Word .docx)",
+      "passed": true,
+      "detail": "Chapters=7/7 (196 KB MD), DOCX=5626 KB"
+    },
+    {
+      "id": "PF-11",
+      "title": "Cổng Đo Định Lượng Bố Cục Google Chrome (G-L1..G-L10 trên 81 mặt cắt)",
+      "passed": true,
+      "detail": "Chrome Layout Gates=10/10 PASS"
+    },
+    {
+      "id": "PF-12",
+      "title": "Giao diện Web Trực tuyến (:3000 — 7 bề mặt chính + Chính sách Gương Camera 4D)",
+      "passed": true,
+      "detail": "/:200, /library:200, /voice-lab:200, /defense-demo:200, /about:200, /workspace/guardian:200, /workspace/admin:200 · camera=(self)=true"
+    },
+    {
+      "id": "PF-13",
+      "title": "Backend API & Cầu nối Voice Lab (:4000)",
+      "passed": true,
+      "detail": "/v1/health=200, /voice-lab/ready=200 (phowhisper-base-vi-5stage-v3)"
+    },
+    {
+      "id": "PF-14",
+      "title": "Giáo trình 5 Bậc Trực tuyến (:4000/v1/exercises — >= 550 bài đã duyệt phủ đủ 5 Bậc)",
+      "passed": true,
+      "detail": "Approved=566 (S1:130, S2:98, S3:123, S4:152, S5:63)"
+    },
+    {
+      "id": "PF-15",
+      "title": "Dịch vụ Speech ASR (:8001/ready — Đã làm ấm PhoWhisper)",
+      "passed": true,
+      "detail": "model=phowhisper-base-vi-5stage-v3, warm=true"
+    },
+    {
+      "id": "PF-16",
+      "title": "Dịch vụ AI Zero-PII 6-Head (:8002/health) & Mailpit OTP (:8025)",
+      "passed": true,
+      "detail": "AI=200 (brain=READY, model=speakup-vi-10k-brain-v1, childZeroCloud=true), Mailpit=200"
+    }
+  ]
+}

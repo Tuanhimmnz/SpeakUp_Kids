@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "evidenceType": "playwright-smtp-auth-otp-e2e",
+  "generatedAt": "2026-10-23T14:17:03.699Z",
+  "startedAt": "2026-10-23T14:16:59.516Z",
+  "status": "PASS",
+  "smtpTransport": {
+    "provider": "nodemailer-local-smtp-tcp",
+    "host": "127.0.0.1",
+    "smtpPort": 62059,
+    "httpApiPort": 62060,
+    "capturedMessageCount": 6
+  },
+  "flowsVerified": {
+    "registerWithOtp": "PASS",
+    "adminBootstrapAndMandatory2fa": "PASS",
+    "passwordResetWithOtpAndSessionRevocation": "PASS",
+    "emailChangeWithOtp": "PASS",
+    "emailDeliveryLogMaskingAndZeroSecretLeak": "PASS",
+    "demoBannerAndOtp6BoxUi": "PASS"
+  },
+  "emailDeliveryLogCount": 6,
+  "templateScreenshots": [
+    {
+      "purpose": "REGISTER_VERIFY",
+      "colorScheme": "light",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-register_verify-light-390.png"
+    },
+    {
+      "purpose": "REGISTER_VERIFY",
+      "colorScheme": "light",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-register_verify-light-600.png"
+    },
+    {
+      "purpose": "REGISTER_VERIFY",
+      "colorScheme": "dark",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-register_verify-dark-390.png"
+    },
+    {
+      "purpose": "REGISTER_VERIFY",
+      "colorScheme": "dark",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-register_verify-dark-600.png"
+    },
+    {
+      "purpose": "LOGIN_2FA",
+      "colorScheme": "light",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-login_2fa-light-390.png"
+    },
+    {
+      "purpose": "LOGIN_2FA",
+      "colorScheme": "light",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-login_2fa-light-600.png"
+    },
+    {
+      "purpose": "LOGIN_2FA",
+      "colorScheme": "dark",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-login_2fa-dark-390.png"
+    },
+    {
+      "purpose": "LOGIN_2FA",
+      "colorScheme": "dark",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-login_2fa-dark-600.png"
+    },
+    {
+      "purpose": "PASSWORD_RESET",
+      "colorScheme": "light",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-password_reset-light-390.png"
+    },
+    {
+      "purpose": "PASSWORD_RESET",
+      "colorScheme": "light",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-password_reset-light-600.png"
+    },
+    {
+      "purpose": "PASSWORD_RESET",
+      "colorScheme": "dark",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-password_reset-dark-390.png"
+    },
+    {
+      "purpose": "PASSWORD_RESET",
+      "colorScheme": "dark",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-password_reset-dark-600.png"
+    },
+    {
+      "purpose": "PASSWORD_CHANGED",
+      "colorScheme": "light",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-password_changed-light-390.png"
+    },
+    {
+      "purpose": "PASSWORD_CHANGED",
+      "colorScheme": "light",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-password_changed-light-600.png"
+    },
+    {
+      "purpose": "PASSWORD_CHANGED",
+      "colorScheme": "dark",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-password_changed-dark-390.png"
+    },
+    {
+      "purpose": "PASSWORD_CHANGED",
+      "colorScheme": "dark",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-password_changed-dark-600.png"
+    },
+    {
+      "purpose": "NEW_DEVICE_LOGIN",
+      "colorScheme": "light",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-new_device_login-light-390.png"
+    },
+    {
+      "purpose": "NEW_DEVICE_LOGIN",
+      "colorScheme": "light",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-new_device_login-light-600.png"
+    },
+    {
+      "purpose": "NEW_DEVICE_LOGIN",
+      "colorScheme": "dark",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-new_device_login-dark-390.png"
+    },
+    {
+      "purpose": "NEW_DEVICE_LOGIN",
+      "colorScheme": "dark",
+      "width": 600,
+      "scrollWidth": 600,
+      "overflowPx": 0,
+      "hasCidLogo": true,
+      "screenshot": ".cache/playwright-auth/email-new_device_login-dark-600.png"
+    }
+  ],
+  "uiScreenshot": ".cache/playwright-auth/otp-ui-demo-banner-390.png"
+}

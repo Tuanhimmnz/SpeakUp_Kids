@@ -1,0 +1,17 @@
+test_mismatched_source_is_rejected_without_overwriting (test_fixture.FixtureCommandTests) ... FAIL
+test_missing_fixture_does_not_download_in_verify_only_mode (test_fixture.FixtureCommandTests) ... ok
+test_output_directory_cannot_escape_workspace (test_fixture.FixtureCommandTests) ... ok
+
+======================================================================
+FAIL: test_mismatched_source_is_rejected_without_overwriting (test_fixture.FixtureCommandTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\linzi\Downloads\DoAnTN\scripts\test_fixture.py", line 37, in test_mismatched_source_is_rejected_without_overwriting
+    self.assertEqual(result.stderr.strip(), "FIXTURE_HASH_MISMATCH")
+AssertionError: 'Traceback (most recent call last):\n  Fil[852 chars]k\'?' != 'FIXTURE_HASH_MISMATCH'
+Diff is 944 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.221s
+
+FAILED (failures=1)

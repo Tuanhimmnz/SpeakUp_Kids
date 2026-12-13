@@ -1,0 +1,71 @@
+{
+  "at": "2026-10-23T18:34:28.780Z",
+  "status": "PASS",
+  "evidenceType": "playwright-chromium-e2e-and-mobile-unit-test",
+  "mobileRuntimeNote": "Shared turn-handler state machine + SpeechActivityDetector + MobileSpeechGamesHub verified via npm run test:mobile (25/25 PASS); physical iOS/Android device metering not claimed.",
+  "zeroAttemptsOrAsrNetworkCalls": true,
+  "b13ScannerViolations": 0,
+  "summarySnapshot": {
+    "totalSessions": 3,
+    "completedSessions": 2,
+    "totalStarsEarned": 14,
+    "byGame": {
+      "G1": {
+        "sessions": 2,
+        "targetsCompleted": 13,
+        "starsEarned": 13
+      },
+      "G2": {
+        "sessions": 1,
+        "targetsCompleted": 1,
+        "starsEarned": 1
+      }
+    },
+    "byMode": {
+      "ADULT_CONFIRM": {
+        "sessions": 2,
+        "adultExactCount": 12,
+        "adultCloseCount": 2,
+        "adultRetryCount": 2
+      },
+      "SOLO_EFFORT": {
+        "sessions": 1,
+        "soloVoiceTriggers": 1
+      }
+    }
+  },
+  "screenshots": [
+    ".cache/playwright-games/hub-unavailable-1320.png",
+    ".cache/playwright-games/hub-1320.png",
+    ".cache/playwright-games/g1-mode-a-1320.png",
+    ".cache/playwright-games/g1-complete-1320.png",
+    ".cache/playwright-games/g2-mode-b-1320.png",
+    ".cache/playwright-games/workspace-game-summary-1320.png",
+    ".cache/playwright-games/hub-390.png",
+    ".cache/playwright-games/g1-reduced-motion-390.png"
+  ],
+  "uiChecks": [
+    {
+      "viewport": "1320x900",
+      "reducedMotion": "no-preference",
+      "checks": [
+        "hub-unavailable-under-5-items",
+        "g1-mode-a-parent-gate-hold-600ms-undo-3s-close-retry-complete",
+        "g2-mode-b-calib-1s-voice-trigger-pause-exit-stream-cleanup",
+        "workspace-adult-game-summary-and-close-toggle",
+        "b13-zero-percent-and-zero-forbidden-terms"
+      ],
+      "pageErrors": []
+    },
+    {
+      "viewport": "390x844",
+      "reducedMotion": "reduce",
+      "checks": [
+        "mobile-viewport-hub-and-g1",
+        "prefers-reduced-motion-respected",
+        "b13-scanner-pass"
+      ],
+      "pageErrors": []
+    }
+  ]
+}

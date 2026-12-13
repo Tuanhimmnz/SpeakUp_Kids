@@ -1,0 +1,117 @@
+{
+  "evidenceType": "real-model-smoke-and-browser-e2e",
+  "evidenceCategories": [
+    "real-model smoke (adult CC0-1.0 human Vietnamese WAV \"mặt trời\" -> S3Proxy -> BullMQ -> Silero VAD + fine-tuned phowhisper-tiny-vi-short CTranslate2 int8 [c239db364cc96bba0edcc2875506c41baa067827] -> TARGET_MATCHED)",
+    "browser-e2e-playwright-chromium"
+  ],
+  "notClaimedAs": [
+    "physical microphone device test",
+    "Android/iOS physical device test",
+    "child-data benchmark or Vietnamese child ASR accuracy"
+  ],
+  "title": "SpeakUp Kids — V10 Full-Stack End-to-End Verification (Fine-Tuned PhoWhisper-tiny-vi-short + 101 Curated CC0 Exercises + Subject Vector SVGs)",
+  "startedAt": "2026-10-28T22:44:21.834Z",
+  "finishedAt": "2026-10-28T22:45:17.404Z",
+  "status": "PASS",
+  "curatedCatalogCount": 101,
+  "scannedWebStaticFilesForSecrets": 19,
+  "runtimeStack": {
+    "postgres": "PostgreSQL 17.11 portable (127.0.0.1:55432)",
+    "redis": "Redis 7.4.11 portable (127.0.0.1:56379)",
+    "s3": "S3Proxy 4.1.1 filesystem (127.0.0.1:4569)",
+    "smtp": "Loopback ESMTP sink (127.0.0.1:57405)",
+    "speech": "Python FastAPI + Silero VAD + phowhisper-tiny-vi-short CTranslate2 int8 CPU (127.0.0.1:8001, rev c239db364cc96bba0edcc2875506c41baa067827)",
+    "api": "NestJS 11 + BullMQ dispatcher + allowlisted public media surface (127.0.0.1:4000)",
+    "worker": "BullMQ speech.evaluate.v1 worker (concurrency 1)",
+    "web": "Next.js 16.4.2 production server (127.0.0.1:3100)",
+    "browser": "Real Chromium headless via playwright-core (1320x1000 & 390x844)"
+  },
+  "speechModelProvenance": {
+    "provider": "faster-whisper",
+    "model": "phowhisper-tiny-vi-short",
+    "revision": "c239db364cc96bba0edcc2875506c41baa067827",
+    "engine": "faster-whisper/1.2.1",
+    "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=off;cfg=9f35565eff91",
+    "language": "vi",
+    "promptUsed": false
+  },
+  "legacyDryRunSummary": {
+    "mode": "DRY_RUN",
+    "legacyDemoAdminFound": false,
+    "legacyDemoAdminStatus": null,
+    "legacyDemoAdminActiveSessions": 0,
+    "legacyDemoAdminLockedAndRevoked": false,
+    "invalidApprovedExercisesFound": 10042,
+    "invalidApprovedExerciseSlugTotalCount": 10042,
+    "invalidApprovedExerciseSlugSample": [
+      "5f28cff3-39b3-4f10-b94c-782dee26c187",
+      "starter-01",
+      "starter-02",
+      "starter-03",
+      "9e1c7bec-1d4f-48e0-b59f-7b424814c5d3",
+      "779488fe-157c-424e-99f6-169756b56aee",
+      "starter-04",
+      "starter-05",
+      "11b00c13-49a0-4a55-b1f2-03ac83b9195b",
+      "e90fc97a-2d10-46c1-bb52-42868fa43779",
+      "f14b8121-287e-4c40-b447-cf2d87318b11",
+      "92ea8b24-c630-4252-bf1b-f4bdd3eafc42",
+      "5fa327bf-230c-4516-823e-48d5c52bf2fc",
+      "656e2072-e797-49d2-b6d1-f41004f94637",
+      "d8f7b3a8-b298-4312-8c02-f2809035b6c9",
+      "0c3cae6b-d416-4b28-aca7-6d1263badb3e",
+      "da02273c-2e54-45a5-8157-90545c95b743",
+      "4ba7905b-7b0e-487a-bae7-322e1ad64a2a",
+      "76e7eb2d-a9da-446d-bdfc-120190a05b74",
+      "e11efd0d-435b-4020-8394-2ce1032d6141"
+    ],
+    "invalidApprovedExerciseSlugsTruncated": true,
+    "invalidApprovedExercisesDemoted": 0
+  },
+  "scenarios": [
+    {
+      "id": "E2E-01",
+      "status": "PASS",
+      "checks": [
+        "responsive-1320px-and-390px-zero-overflow",
+        "zero-demo-password-in-next-static-bundle",
+        "SP-W01-api-allowlisted-static-media-serves-svg-and-wav-blocks-traversal",
+        "pure-vector-subject-svg-contains-zero-text-elements"
+      ]
+    },
+    {
+      "id": "E2E-02 & E2E-03",
+      "status": "PASS",
+      "checks": [
+        "SP-W05-active-guardian-consent-checkbox",
+        "SP-W10-parent-gate-protects-destructive-guardian-controls",
+        "choice-speak-web-parity-filter-and-sample-audio",
+        "phowhisper-tiny-vi-short-target-matched-on-human-vietnamese-wav",
+        "F-03-SP-B10-child-view-redacts-transcript-evaluation-and-matched-observations",
+        "SP-W04-speech-games-powered-by-95-curated-cc0-wavs-with-wait-speech-lock"
+      ]
+    },
+    {
+      "id": "E2E-04",
+      "status": "PASS",
+      "checks": [
+        "adult-specialist-sees-asr-transcript-from-phowhisper-tiny-vi-short",
+        "protected-audio-stream-playback-and-audit-trail",
+        "immutable-review-revision-and-409-conflict-handling",
+        "specialist-zero-admin-requests"
+      ]
+    },
+    {
+      "id": "E2E-05",
+      "status": "PASS",
+      "checks": [
+        "admin-real-2fa-otp-browser-login-via-loopback-smtp",
+        "SP-B03-svg-with-text-element-rejected-400-invalid-media-asset",
+        "SP-B11-content-editor-cannot-approve-api-403-and-ui-disabled",
+        "admin-approves-valid-item-and-preserves-active-filter",
+        "auditor-sees-speech-funnel-and-email-logs-without-content-studio"
+      ]
+    }
+  ],
+  "screenshotsDir": ".cache/qa/v10-e2e"
+}

@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "scope": "Actual Python HTTP -> decoder -> model -> canonical Node response schema; no queue/database",
+  "input": "upstream adult English demo, forced vi service configuration, not Vietnamese child accuracy",
+  "result": {
+    "schemaVersion": 1,
+    "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+    "recognitionConfidence": null,
+    "confidenceKind": null,
+    "quality": {
+      "durationSeconds": 11,
+      "rms": 0.1421014815568924,
+      "clippingRatio": 0,
+      "speechDetected": true,
+      "code": "OK"
+    },
+    "provenance": {
+      "provider": "faster-whisper",
+      "model": "tiny",
+      "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+      "engine": "faster-whisper/1.2.1",
+      "preprocessingVersion": "decode-mono16k-quality-v1",
+      "language": "vi",
+      "promptUsed": false
+    },
+    "latencyMs": 283.1175000173971,
+    "rawSignals": {
+      "languageProbability": 1,
+      "segments": [
+        {
+          "start": 0.07,
+          "end": 2.47,
+          "averageLogProbability": -0.44323521107435226,
+          "noSpeechProbability": 0.030689379200339317
+        },
+        {
+          "start": 2.47,
+          "end": 7.75,
+          "averageLogProbability": -0.44323521107435226,
+          "noSpeechProbability": 0.030689379200339317
+        },
+        {
+          "start": 7.75,
+          "end": 10.65,
+          "averageLogProbability": -0.44323521107435226,
+          "noSpeechProbability": 0.030689379200339317
+        }
+      ]
+    }
+  },
+  "malformedAudio": {
+    "status": 422,
+    "code": "INVALID_AUDIO"
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "verifiedAt": "2026-11-27T15:47:19.143Z",
+  "status": "PASS",
+  "speechService": {
+    "status": "ready",
+    "provider": "faster-whisper",
+    "model": "phowhisper-base-vi-short-v2",
+    "revision": "54b53bcd6c9621433fafd6d5e39d18fadeb39770",
+    "preprocessingVersion": "decode-mono16k-quality-v2;gain=peak-limited;vad-gate=silero-v1;fallback=vad-off-1x;cfg=60b9e5844456",
+    "warm": true
+  },
+  "catalogTotalApproved": 566,
+  "stageCounts": {
+    "STAGE_1_ARTICULATION": 130,
+    "STAGE_2_SYLLABLE_TONE": 98,
+    "STAGE_3_WORD_POSITION": 123,
+    "STAGE_4_PHRASE_CARRIER": 152,
+    "STAGE_5_DIALOGUE_STORY": 63
+  },
+  "gameDeckCounts": {
+    "G1": 8,
+    "G2": 8,
+    "G3": 8
+  },
+  "admin360ChildrenCount": 65,
+  "voiceTurnResults": [
+    {
+      "exerciseId": "2d4c4946-6482-47e3-82f7-8a318dccd360",
+      "stage": "STAGE_1_ARTICULATION",
+      "game": "G1",
+      "targetText": "chim non",
+      "transcript": "chim non",
+      "outcome": "BULLSEYE",
+      "starsDelta": 2,
+      "pointsOutOf10": 10,
+      "matchedSyllables": "2/2",
+      "asrLatencyMs": 608.19,
+      "e2eWallMs": 668
+    },
+    {
+      "exerciseId": "eab6cff4-0de6-4cc7-8cc8-99dd5dc2b61f",
+      "stage": "STAGE_2_SYLLABLE_TONE",
+      "game": "G2",
+      "targetText": "cây tre",
+      "transcript": "ti trê",
+      "outcome": "CLOSE_HIT",
+      "starsDelta": 1,
+      "pointsOutOf10": 7,
+      "matchedSyllables": "0/2",
+      "asrLatencyMs": 692.68,
+      "e2eWallMs": 729
+    },
+    {
+      "exerciseId": "355cd78a-29da-45de-8754-73100a2c0a7f",
+      "stage": "STAGE_2_SYLLABLE_TONE",
+      "game": "G2",
+      "targetText": "chim sâu",
+      "transcript": "chim sâu",
+      "outcome": "BULLSEYE",
+      "starsDelta": 2,
+      "pointsOutOf10": 10,
+      "matchedSyllables": "2/2",
+      "asrLatencyMs": 734.18,
+      "e2eWallMs": 750
+    },
+    {
+      "exerciseId": "f0564dc8-33c7-4f1b-9870-28a7ca1476a1",
+      "stage": "STAGE_3_WORD_POSITION",
+      "game": "G1",
+      "targetText": "kêu ca",
+      "transcript": "kêu ca",
+      "outcome": "BULLSEYE",
+      "starsDelta": 2,
+      "pointsOutOf10": 10,
+      "matchedSyllables": "2/2",
+      "asrLatencyMs": 753.54,
+      "e2eWallMs": 772
+    },
+    {
+      "exerciseId": "a735ecf6-34e4-4d9c-b0f9-4df090233f7f",
+      "stage": "STAGE_4_PHRASE_CARRIER",
+      "game": "G3",
+      "targetText": "ánh trăng tròn",
+      "transcript": "ánh trăng tròn",
+      "outcome": "BULLSEYE",
+      "starsDelta": 3,
+      "pointsOutOf10": 10,
+      "matchedSyllables": "3/3",
+      "asrLatencyMs": 693.86,
+      "e2eWallMs": 733
+    },
+    {
+      "exerciseId": "088f268f-d26c-4436-b1b8-f350c12eb2c6",
+      "stage": "STAGE_5_DIALOGUE_STORY",
+      "game": "G3",
+      "targetText": "lúa chín vàng khắp cánh đồng",
+      "transcript": "lúa chín vàng khắp cánh đồng",
+      "outcome": "BULLSEYE",
+      "starsDelta": 3,
+      "pointsOutOf10": 10,
+      "matchedSyllables": "6/6",
+      "asrLatencyMs": 708.46,
+      "e2eWallMs": 726
+    }
+  ]
+}

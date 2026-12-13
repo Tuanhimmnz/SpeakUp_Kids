@@ -1,0 +1,466 @@
+{
+  "at": "2026-10-13T18:12:03.041Z",
+  "command": "npm audit --json",
+  "exitCode": 1,
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 10,
+      "high": 18,
+      "critical": 0,
+      "total": 28
+    },
+    "dependencies": {
+      "prod": 721,
+      "dev": 46,
+      "optional": 83,
+      "peer": 13,
+      "peerOptional": 0,
+      "total": 835
+    }
+  },
+  "vulnerabilities": {
+    "@expo/cli": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "@expo/code-signing-certificates",
+        "@expo/config",
+        "@expo/config-plugins",
+        "@expo/inline-modules",
+        "@expo/metro",
+        "@expo/metro-config",
+        "@expo/prebuild-config",
+        "node-forge"
+      ],
+      "range": "<=0.0.0-canary-20231123-1b19f96-4 || >=0.0.1-canary-20231125-d600e44",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "@expo/code-signing-certificates": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "node-forge"
+      ],
+      "range": "*",
+      "fixAvailable": true
+    },
+    "@expo/config": {
+      "severity": "moderate",
+      "direct": false,
+      "via": [
+        "@expo/config-plugins"
+      ],
+      "range": "<=0.0.1-canary-20240418-8d74597 || >=3.3.23-alpha.0",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "@expo/config-plugins": {
+      "severity": "moderate",
+      "direct": false,
+      "via": [
+        "xcode"
+      ],
+      "range": "*",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "@expo/inline-modules": {
+      "severity": "moderate",
+      "direct": false,
+      "via": [
+        "@expo/config-plugins"
+      ],
+      "range": ">=0.0.2-canary-20260409-6fc2991",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "@expo/local-build-cache-provider": {
+      "severity": "moderate",
+      "direct": false,
+      "via": [
+        "@expo/config"
+      ],
+      "range": "*",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "@expo/metro": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "metro",
+        "metro-config",
+        "metro-file-map",
+        "metro-transform-worker"
+      ],
+      "range": "*",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "@expo/metro-config": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "@expo/config",
+        "@expo/metro"
+      ],
+      "range": "<=0.0.1-canary-20240418-8d74597 || >=0.1.49-alpha.0",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "@expo/prebuild-config": {
+      "severity": "moderate",
+      "direct": false,
+      "via": [
+        "@expo/config",
+        "@expo/config-plugins"
+      ],
+      "range": "*",
+      "fixAvailable": true
+    },
+    "@react-native/community-cli-plugin": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "@react-native/metro-config",
+        "metro",
+        "metro-config"
+      ],
+      "range": "*",
+      "fixAvailable": {
+        "name": "react-native",
+        "version": "0.72.17",
+        "isSemVerMajor": true
+      }
+    },
+    "@react-native/metro-config": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "metro-config"
+      ],
+      "range": "*",
+      "fixAvailable": {
+        "name": "react-native",
+        "version": "0.72.17",
+        "isSemVerMajor": true
+      }
+    },
+    "@react-native/virtualized-lists": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "react-native"
+      ],
+      "range": ">=0.85.0-nightly-20260108-1236b6be4",
+      "fixAvailable": {
+        "name": "react-native",
+        "version": "0.72.17",
+        "isSemVerMajor": true
+      }
+    },
+    "braces": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        {
+          "source": 1240992,
+          "name": "braces",
+          "dependency": "braces",
+          "title": "braces vulnerable to stack-exhaustion denial of service through deeply nested patterns",
+          "url": "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm",
+          "severity": "high",
+          "cwe": [
+            "CWE-674"
+          ],
+          "cvss": {
+            "score": 7.5,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": "<=3.0.3"
+        }
+      ],
+      "range": "*",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "decode-uri-component": {
+      "severity": "moderate",
+      "direct": false,
+      "via": [
+        {
+          "source": 1147955,
+          "name": "decode-uri-component",
+          "dependency": "decode-uri-component",
+          "title": "decode-uri-component: Denial of service via exponential decoding of malformed percent-encoded input",
+          "url": "https://github.com/advisories/GHSA-vcc3-ghjq-m6fr",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-400",
+            "CWE-405",
+            "CWE-407",
+            "CWE-1176"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=0.4.2"
+        }
+      ],
+      "range": "<=0.4.2",
+      "fixAvailable": {
+        "name": "expo-router",
+        "version": "58.0.18",
+        "isSemVerMajor": true
+      }
+    },
+    "expo": {
+      "severity": "high",
+      "direct": true,
+      "via": [
+        "@expo/cli",
+        "@expo/config",
+        "@expo/config-plugins",
+        "@expo/local-build-cache-provider",
+        "@expo/metro",
+        "@expo/metro-config"
+      ],
+      "range": ">=45.0.0-beta.1",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "expo-router": {
+      "severity": "moderate",
+      "direct": true,
+      "via": [
+        "query-string"
+      ],
+      "range": "1.2.2 - 3.1.2 || 5.2.0-canary-20250611-f0afe80 - 58.0.12",
+      "fixAvailable": {
+        "name": "expo-router",
+        "version": "58.0.18",
+        "isSemVerMajor": true
+      }
+    },
+    "metro": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "metro-config",
+        "metro-file-map",
+        "metro-transform-worker"
+      ],
+      "range": ">=0.71.0",
+      "fixAvailable": {
+        "name": "react-native",
+        "version": "0.72.17",
+        "isSemVerMajor": true
+      }
+    },
+    "metro-config": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "metro"
+      ],
+      "range": ">=0.71.0",
+      "fixAvailable": {
+        "name": "react-native",
+        "version": "0.72.17",
+        "isSemVerMajor": true
+      }
+    },
+    "metro-file-map": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "micromatch"
+      ],
+      "range": "*",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "metro-transform-worker": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "metro"
+      ],
+      "range": ">=0.71.0",
+      "fixAvailable": true
+    },
+    "micromatch": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        "braces"
+      ],
+      "range": ">=0.2.0",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "node-forge": {
+      "severity": "high",
+      "direct": false,
+      "via": [
+        {
+          "source": 1240912,
+          "name": "node-forge",
+          "dependency": "node-forge",
+          "title": "node-forge RSA PKCS#1 v1.5 signature verification accepts extra nested DigestAlgorithm elements",
+          "url": "https://github.com/advisories/GHSA-86w9-cpqp-85rv",
+          "severity": "high",
+          "cwe": [
+            "CWE-347"
+          ],
+          "cvss": {
+            "score": 7.5,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N"
+          },
+          "range": "<=1.4.0"
+        }
+      ],
+      "range": "*",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "query-string": {
+      "severity": "moderate",
+      "direct": false,
+      "via": [
+        "decode-uri-component"
+      ],
+      "range": "5.0.0 - 9.4.1",
+      "fixAvailable": {
+        "name": "expo-router",
+        "version": "58.0.18",
+        "isSemVerMajor": true
+      }
+    },
+    "react-native": {
+      "severity": "high",
+      "direct": true,
+      "via": [
+        "@react-native/community-cli-plugin",
+        "@react-native/virtualized-lists"
+      ],
+      "range": ">=0.73.0-nightly-20230506-1af868c52",
+      "fixAvailable": {
+        "name": "react-native",
+        "version": "0.72.17",
+        "isSemVerMajor": true
+      }
+    },
+    "react-native-reanimated": {
+      "severity": "high",
+      "direct": true,
+      "via": [
+        "react-native",
+        "react-native-worklets"
+      ],
+      "range": "3.20.0-nightly-20250722-b6c8b9a3c - 4.0.0-nightly-20250309-9ce9085cb || 4.1.7 - 4.2.0-nightly-20251017-235c127fd || >=4.2.3",
+      "fixAvailable": {
+        "name": "react-native-reanimated",
+        "version": "4.2.2",
+        "isSemVerMajor": true
+      }
+    },
+    "react-native-worklets": {
+      "severity": "high",
+      "direct": true,
+      "via": [
+        "@react-native/metro-config",
+        "react-native"
+      ],
+      "range": ">=0.8.0-bundle-mode-preview-1",
+      "fixAvailable": {
+        "name": "react-native-worklets",
+        "version": "0.7.4",
+        "isSemVerMajor": true
+      }
+    },
+    "uuid": {
+      "severity": "moderate",
+      "direct": false,
+      "via": [
+        {
+          "source": 1119441,
+          "name": "uuid",
+          "dependency": "uuid",
+          "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
+          "url": "https://github.com/advisories/GHSA-w5hq-g745-h8pq",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-787",
+            "CWE-1285"
+          ],
+          "cvss": {
+            "score": 7.5,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N"
+          },
+          "range": "<11.1.1"
+        }
+      ],
+      "range": "<11.1.1",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    },
+    "xcode": {
+      "severity": "moderate",
+      "direct": false,
+      "via": [
+        "uuid"
+      ],
+      "range": ">=0.9.2",
+      "fixAvailable": {
+        "name": "expo",
+        "version": "44.0.6",
+        "isSemVerMajor": true
+      }
+    }
+  },
+  "note": "Dependency audit is not a runtime exploit test. No npm audit fix --force or SDK downgrade. Android remains local demo only."
+}

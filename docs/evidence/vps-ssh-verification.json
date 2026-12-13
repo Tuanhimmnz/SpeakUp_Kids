@@ -1,0 +1,15 @@
+{
+  "at": "2026-10-23T16:38:09Z",
+  "status": "PASS",
+  "host": "160.30.136.28",
+  "hostname": "Tunhimne",
+  "kernel": "Linux 6.8.0-31-generic",
+  "authMethod": "ed25519-key (.local/ssh/speakup_vps_ed25519)",
+  "resources": {
+    "rootDiskTotal": "50G",
+    "rootDiskAvailable": "30G",
+    "ramTotal": "3.8Gi",
+    "swapTotal": "2.0Gi"
+  },
+  "secretsLogged": false
+}

@@ -1,0 +1,19 @@
+{
+  "at": "2026-10-23T09:55:25.069Z",
+  "status": "PASS",
+  "checks": [
+    "pg-dump-custom-archive-created-at-active-epoch",
+    "post-backup-delete-creates-authoritative-tombstone",
+    "raw-restore-exhibits-stale-active-profile-before-reconciliation",
+    "post-restore-tombstone-reconciliation-blocks-zombie-profile-resurrection",
+    "s3-object-purged-and-verified-head-404"
+  ],
+  "dumpSizeBytes": 145330,
+  "drillDatabase": "speakup_restore_drill",
+  "s3Head404": true,
+  "data": "synthetic adult accounts and generated silent WAV only",
+  "limits": [
+    "Local portable pg_dump archive is unencrypted on developer disk and deleted after drill",
+    "Post-restore reconciliation requires durable tombstone ledger kept outside the point-in-time DB snapshot"
+  ]
+}

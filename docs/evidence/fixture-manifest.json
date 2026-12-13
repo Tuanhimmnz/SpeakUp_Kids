@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-11",
+  "purpose": "English real-model smoke only; not child/Vietnamese accuracy",
+  "source": "https://raw.githubusercontent.com/openai/whisper/86098128c0b4f24f0e2aa2994de830614b474227/tests/jfk.flac",
+  "upstreamCommit": "86098128c0b4f24f0e2aa2994de830614b474227",
+  "repoLicense": "MIT",
+  "audioLicenseSeparate": "NOT_INDEPENDENTLY_VERIFIED; upstream bundled example for local tests only",
+  "childData": false,
+  "sha256": "63a4b1e4c1dc655ac70961ffbf518acd249df237e5a0152faae9a4a836949715",
+  "wav": {
+    "sampleRate": 16000,
+    "channels": 1,
+    "sampleWidthBytes": 2,
+    "durationSeconds": 11,
+    "normalization": "PyAV 17.1.0 s16 mono16k; Python standard wave writer",
+    "generatedSha256": "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+    "acceptedSha256": [
+      "b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4",
+      "d4a9e57efc28c56ee8ad4701886f15b0c9475c68ed68d493626377275cdcdc4a"
+    ],
+    "legacyVariant": "Existing FFmpeg WAV has the same 176000 PCM samples, but includes a different metadata header; preserved, not overwritten"
+  }
+}

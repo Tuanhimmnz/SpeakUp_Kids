@@ -1,0 +1,97 @@
+{
+  "at": "2026-10-13T18:51:29.996Z",
+  "localDate": "2026-10-14",
+  "timezone": "Asia/Saigon",
+  "status": "LOCAL_PASS_WITH_LIMITATIONS",
+  "checks": [
+    {
+      "command": "npm run test",
+      "at": "2026-10-13T18:51:07.811Z",
+      "finished": "2026-10-13T18:51:09.426Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-0.log"
+    },
+    {
+      "command": "npm run test:mobile",
+      "at": "2026-10-13T18:51:09.427Z",
+      "finished": "2026-10-13T18:51:09.992Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-1.log"
+    },
+    {
+      "command": "npm run typecheck",
+      "at": "2026-10-13T18:51:09.992Z",
+      "finished": "2026-10-13T18:51:14.699Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-2.log"
+    },
+    {
+      "command": "npm run typecheck:mobile",
+      "at": "2026-10-13T18:51:14.699Z",
+      "finished": "2026-10-13T18:51:16.507Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-3.log"
+    },
+    {
+      "command": "npm run lint --workspace @speakup/mobile",
+      "at": "2026-10-13T18:51:16.507Z",
+      "finished": "2026-10-13T18:51:20.197Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-4.log"
+    },
+    {
+      "command": "npm run contracts:export",
+      "at": "2026-10-13T18:51:20.197Z",
+      "finished": "2026-10-13T18:51:21.025Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-5.log"
+    },
+    {
+      "command": "npm run validate:docs",
+      "at": "2026-10-13T18:51:21.025Z",
+      "finished": "2026-10-13T18:51:21.462Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-6.log"
+    },
+    {
+      "command": "npm run build:web",
+      "at": "2026-10-13T18:51:21.462Z",
+      "finished": "2026-10-13T18:51:29.323Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-7.log"
+    },
+    {
+      "command": "Python audio unittest",
+      "at": "2026-10-13T18:51:29.323Z",
+      "finished": "2026-10-13T18:51:29.561Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-8.log"
+    },
+    {
+      "command": "Python fixture unittest",
+      "at": "2026-10-13T18:51:29.561Z",
+      "finished": "2026-10-13T18:51:29.874Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-9.log"
+    },
+    {
+      "command": "Python APK artifact verification",
+      "at": "2026-10-13T18:51:29.874Z",
+      "finished": "2026-10-13T18:51:29.996Z",
+      "exitCode": 0,
+      "log": ".cache/verify-oct14-10.log"
+    }
+  ],
+  "runtimeEvidence": [
+    "session-lifecycle.json",
+    "android-smoke.json",
+    "privacy-races.json",
+    "live-integration.json",
+    "web-audio.json",
+    "web-responsive.json"
+  ],
+  "securityGate": "BLOCKED_PUBLIC_RELEASE_BY_OPEN_ADVISORIES",
+  "childBenchmark": "NOT_VERIFIED",
+  "physicalMicrophone": "NOT_VERIFIED",
+  "independentReview": false
+}

@@ -1,0 +1,51 @@
+{
+  "startedAt": "2026-10-23T11:42:51.084Z",
+  "finishedAt": "2026-10-23T11:42:53.561Z",
+  "status": "PASS",
+  "evidenceKind": "real-chromium-ui-a11y-and-guardrails",
+  "contrast": {
+    "pairsChecked": 18,
+    "minRatio": 5.22,
+    "allPassWcagAA": true
+  },
+  "forbiddenCopyScan": {
+    "mascotLabelsPass": true,
+    "stickerCatalogPass": true,
+    "weeklySummaryPass": true,
+    "childFeedbackParityVerified": true
+  },
+  "browserChecks": [
+    {
+      "viewport": {
+        "width": 1320,
+        "height": 1000
+      },
+      "reducedMotion": "reduce",
+      "practiceOverflowPass": true,
+      "workspaceOverflowPass": true,
+      "pictureNamingHidesTargetText": true,
+      "parentGateModalVerified": true,
+      "mascotAndStickerAlbumRendered": true,
+      "heatmapAndWeeklySummaryRendered": true,
+      "pageErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "reducedMotion": "reduce",
+      "practiceOverflowPass": true,
+      "workspaceOverflowPass": true,
+      "pictureNamingHidesTargetText": true,
+      "parentGateModalVerified": true,
+      "mascotAndStickerAlbumRendered": true,
+      "heatmapAndWeeklySummaryRendered": true,
+      "pageErrors": []
+    }
+  ],
+  "limits": [
+    "Real Chromium desktop (1320x1000) and mobile (390x844) viewports with reducedMotion: reduce",
+    "Not physical iPhone/Android screen reader hardware test"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "at": "2026-10-23T10:11:00.000Z",
+  "localDate": "2026-10-23",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "event": "GOAL_SWITCH_TO_GOAL_PROMPT_FINAL",
+  "sourcePrompt": "docs/agents/goal-prompt-final.md",
+  "remoteUrl": "https://github.com/Tuanhimmnz/DoAn.git",
+  "deadline": "2026-12-23",
+  "featureFreeze": "2026-12-16",
+  "step0Verification": {
+    "npmTest": { "exitCode": 0, "passed": 33, "failed": 0 },
+    "npmRunTypecheck": { "exitCode": 0 },
+    "npmRunTypecheckMobile": { "exitCode": 0 },
+    "npmRunTestMobile": { "exitCode": 0, "passed": 20, "failed": 0 },
+    "npmRunValidateDocs": { "exitCode": 0, "openApiOperations": 30, "linksChecked": 382 },
+    "npmRunCheckPrepush": { "exitCode": 0, "candidateFiles": 413, "findings": 0 },
+    "zeroByteSourceFiles": [],
+    "restoredSkillsCount": 10
+  },
+  "scheduleMapping": {
+    "T1_2026_10_23_to_10_30": "BƯỚC 0, 0b, 1, 2 (Ổn định nền, đóng F-01..F-15, ADR 0008..0013, gap-analysis, backlog G7/G8)",
+    "T2_2026_10_31_to_11_06": "BƯỚC 3 (U1 Design system, recordMachine, tách component, iOS unsigned CI, phân trang /exercises & recommendation)",
+    "T3_2026_11_07_to_11_13": "BƯỚC 4 (U2 + A4 Tài khoản: ADMIN, refresh xoay vòng, khóa, rate-limit login, TOTP, thiết bị, mã mời, mã reset, audit)",
+    "T4_2026_11_14_to_11_20": "BƯỚC 5 (Schema nội dung mở rộng, bộ phân tích âm tiết tiếng Việt, validator tất định, services/ai + hàng rào, lõi 1.000 bài REVIEWED)",
+    "T5_2026_11_21_to_11_27": "BƯỚC 6 + BƯỚC 7 (Màn hình 4 vai trò ui-spec §5-§8, A1-A3, C1 + mở rộng 9.000 bài SAMPLED, tổng 10.000 bài)",
+    "T6_2026_11_28_to_12_04": "BƯỚC 8 (Chuyển động/mascot, thông báo cục bộ, album sticker nỗ lực, AI-06..AI-11, B1-B3, đo GET /exercises P95)",
+    "T7_2026_12_05_to_12_11": "BƯỚC 9 + BƯỚC 10 (Retention, backup/restore, log scanner, ma trận quyền 7 vai trò, C2-C4, U6-U7, benchmark ASR, tải 50 phiên, usability)",
+    "T8_2026_12_12_to_12_18": "BƯỚC 11 (RC, README, DOCX v2, slides, demo 5-7 phút)",
+    "T9_2026_12_19_to_12_23": "BƯỚC 12 (Buffer rà soát và đóng toàn bộ findings)"
+  }
+}

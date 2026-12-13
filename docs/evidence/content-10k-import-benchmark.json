@@ -1,0 +1,17 @@
+{
+  "catalogSize": 10001,
+  "reviewedTierCount": 1000,
+  "sampledTierCount": 9000,
+  "getExercisesPaginated50": {
+    "samples": 30,
+    "p50Ms": 4.62,
+    "p95Ms": 5.76,
+    "targetP95Ms": 500,
+    "pass": true
+  },
+  "getRecommendations10k": {
+    "samples": 10,
+    "p95Ms": 33.15,
+    "stratifiedTieBreak": true
+  }
+}

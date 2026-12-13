@@ -1,0 +1,8 @@
+{
+  "at": "2026-10-13T18:59:22.293Z",
+  "status": "FAIL",
+  "checks": [
+    "guardian-only-assignment-and-live-specialist-role"
+  ],
+  "error": "Expected values to be strictly equal:\n\n404 !== 200\n"
+}

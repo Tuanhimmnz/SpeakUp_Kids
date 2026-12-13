@@ -1,0 +1,141 @@
+{
+  "at": "2026-10-23T12:09:03.045Z",
+  "localDate": "2026-10-23",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "status": "LOCAL_PASS_WITH_LIMITATIONS",
+  "checks": [
+    {
+      "command": "npm run test",
+      "at": "2026-10-23T12:08:36.068Z",
+      "finished": "2026-10-23T12:08:37.798Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-0.log"
+    },
+    {
+      "command": "npm run test:mobile",
+      "at": "2026-10-23T12:08:37.799Z",
+      "finished": "2026-10-23T12:08:38.369Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-1.log"
+    },
+    {
+      "command": "npm run typecheck",
+      "at": "2026-10-23T12:08:38.369Z",
+      "finished": "2026-10-23T12:08:44.164Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-2.log"
+    },
+    {
+      "command": "npm run typecheck:mobile",
+      "at": "2026-10-23T12:08:44.165Z",
+      "finished": "2026-10-23T12:08:46.273Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-3.log"
+    },
+    {
+      "command": "npm run lint --workspace @speakup/mobile",
+      "at": "2026-10-23T12:08:46.273Z",
+      "finished": "2026-10-23T12:08:49.845Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-4.log"
+    },
+    {
+      "command": "npm run contracts:export",
+      "at": "2026-10-23T12:08:49.845Z",
+      "finished": "2026-10-23T12:08:50.373Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-5.log"
+    },
+    {
+      "command": "npm run validate:docs",
+      "at": "2026-10-23T12:08:50.373Z",
+      "finished": "2026-10-23T12:08:50.851Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-6.log"
+    },
+    {
+      "command": "npm run build:web",
+      "at": "2026-10-23T12:08:50.851Z",
+      "finished": "2026-10-23T12:08:54.998Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-7.log"
+    },
+    {
+      "command": "Python audio unittest",
+      "at": "2026-10-23T12:08:54.998Z",
+      "finished": "2026-10-23T12:08:58.154Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-8.log"
+    },
+    {
+      "command": "Python AI guardrails unittest",
+      "at": "2026-10-23T12:08:58.154Z",
+      "finished": "2026-10-23T12:08:58.789Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-9.log"
+    },
+    {
+      "command": "Python fixture unittest",
+      "at": "2026-10-23T12:08:58.789Z",
+      "finished": "2026-10-23T12:08:59.130Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-10.log"
+    },
+    {
+      "command": "Python benchmark unittest",
+      "at": "2026-10-23T12:08:59.130Z",
+      "finished": "2026-10-23T12:09:01.918Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-11.log"
+    },
+    {
+      "command": "Python DOCX export unittest",
+      "at": "2026-10-23T12:09:01.918Z",
+      "finished": "2026-10-23T12:09:02.016Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-12.log"
+    },
+    {
+      "command": "Python APK artifact verification",
+      "at": "2026-10-23T12:09:02.016Z",
+      "finished": "2026-10-23T12:09:02.644Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-13.log"
+    },
+    {
+      "command": "npm run check:prepush",
+      "at": "2026-10-23T12:09:02.644Z",
+      "finished": "2026-10-23T12:09:03.045Z",
+      "exitCode": 0,
+      "log": ".cache/verify-2026-10-23-14.log"
+    }
+  ],
+  "runtimeEvidence": [
+    "recommendations.json",
+    "recommendations-web.json",
+    "session-lifecycle.json",
+    "specialist-review.json",
+    "content-admin.json",
+    "workspace-web.json",
+    "recovery-security.json",
+    "backup-restore.json",
+    "load-test.json",
+    "usability-adult.json",
+    "asr-benchmark.json",
+    "proposal-docx-v2.json",
+    "android-smoke.json",
+    "android-build.json",
+    "ui-verification.json",
+    "account-security-verification.json",
+    "ai-evaluation.json",
+    "ai-features-verification.json",
+    "content-library-10k.json",
+    "content-10k-verification.json",
+    "content-10k-import.json",
+    "content-10k-import-benchmark.json"
+  ],
+  "securityGate": "NOT_CLEARED_FOR_PUBLIC_RELEASE",
+  "childBenchmark": "NOT_VERIFIED",
+  "physicalMicrophone": "NOT_VERIFIED",
+  "independentReview": true
+}

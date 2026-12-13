@@ -1,0 +1,36 @@
+✖ malformed JSON is a safe 400 error with a server correlation ID (98.542ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1083.3638
+
+✖ failing tests:
+
+test at apps\api\test\http-surface.test.ts:1:2173
+✖ malformed JSON is a safe 400 error with a server correlation ID (98.542ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   code: 'HTTP_ERROR',
+  -   code: 'INVALID_INPUT',
+      correlationId: 'e5e6f909-c8f3-44af-a67c-2594397b33b2',
+  +   message: 'HTTP_ERROR'
+  -   message: 'INVALID_INPUT'
+    }
+  
+      at TestContext.<anonymous> (C:\Users\linzi\Downloads\DoAnTN\apps\api\test\http-surface.test.ts:47:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { code: 'HTTP_ERROR', message: 'HTTP_ERROR', correlationId: 'e5e6f909-c8f3-44af-a67c-2594397b33b2' },
+    expected: { code: 'INVALID_INPUT', message: 'INVALID_INPUT', correlationId: 'e5e6f909-c8f3-44af-a67c-2594397b33b2' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

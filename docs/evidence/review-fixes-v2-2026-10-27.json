@@ -1,0 +1,121 @@
+{
+  "evidenceType": "fake-provider-and-unit-regression",
+  "evidenceCategories": [
+    "unit-regression",
+    "fake-provider-integration"
+  ],
+  "notClaimedAs": [
+    "real-model smoke",
+    "native-silence/emulator",
+    "child-data benchmark"
+  ],
+  "title": "SpeakUp Kids — Working-Tree Review Remediation Evidence V2 (30 Findings: SP-01..SP-20, ST-01..ST-10)",
+  "generatedAt": "2026-10-27T16:38:00.000Z",
+  "baseGitHeadSha": "31a44b8908bc4f8c4f7c9e97e6534125bb3ff008",
+  "priorUntouchedEvidenceFile": "docs/evidence/review-fixes-2026-10-27.json",
+  "integratorGovernanceNote": "Contract & package.json script update — pending Integrator sign-off. Zero changes to apps/api/prisma/schema.prisma, package-lock.json, .env, or original DOCX.",
+  "operatorRemediationNote": "scripts/remediate-legacy-demo-and-catalog.ts (npm run remediate:legacy) defaults strictly to read-only DRY_RUN; live/local DB remediation for legacy demo.admin@example.test sessions (SP-04) and legacy /model-cat.wav starter rows (SP-03) runs ONLY when an operator explicitly passes --apply.",
+  "historicalRuleVersionCaveat": "ruleVersion 'transcript-exact-v1' temporarily executed word-boundary substring matching between commits 896c9471942f956796daa378d574487b04b38e06 and 31a44b8908bc4f8c4f7c9e97e6534125bb3ff008 before exact normalized NFC matching was restored per ADR 0002 / R-07. Historical PracticeAttempt records are immutable and not retroactively rewritten.",
+  "dataProvenance": {
+    "childDataUsed": false,
+    "realVoiceSamplesUsed": false,
+    "liveVpsOrSmtpCalled": false,
+    "mutatedUserDatabase": false,
+    "reviewMode": "sequential-self-review-after-parallel-subagent-audit",
+    "independentSignOff": false
+  },
+  "commands": [
+    {
+      "command": "npm run contracts:export",
+      "exitCode": 0,
+      "summary": "Regenerated docs/contracts/generated/openapi.json (76 operations) and JSON schemas from canonical @speakup/contracts Zod schemas."
+    },
+    {
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "summary": "TypeScript typecheck passed across packages/contracts, apps/api, and apps/web."
+    },
+    {
+      "command": "npm run typecheck:mobile",
+      "exitCode": 0,
+      "summary": "TypeScript typecheck passed for apps/mobile."
+    },
+    {
+      "command": "npm test",
+      "exitCode": 0,
+      "summary": "90/90 Node tests passed across packages/contracts/test/*.test.ts, apps/api/test/*.test.ts, and apps/web/test/*.test.ts."
+    },
+    {
+      "command": "npm run test:mobile",
+      "exitCode": 0,
+      "summary": "25/25 mobile Node tests passed."
+    },
+    {
+      "command": "npm run test:prepush",
+      "exitCode": 0,
+      "summary": "7/7 prepush guard unit tests passed."
+    },
+    {
+      "command": "python -m unittest discover -s services/speech -p \"test_*.py\" -v",
+      "exitCode": 0,
+      "summary": "38/38 Python speech decoder, raw quality, Silero VAD gate, and HTTP boundary tests passed."
+    },
+    {
+      "command": "python -m unittest discover -s scripts -p \"test_benchmark.py\" -v",
+      "exitCode": 0,
+      "summary": "4/4 Python benchmark evaluation & NFC normalization parity tests passed."
+    },
+    {
+      "command": "python -m unittest discover -s services/ai -p \"test_*.py\" -v",
+      "exitCode": 0,
+      "summary": "9/9 Python local AI firewall and output guardrail tests passed."
+    },
+    {
+      "command": "npm run build:web",
+      "exitCode": 0,
+      "summary": "Next.js 16.4.2 production build succeeded across all 7 static routes (/, /workspace, /workspace/admin, /workspace/guardian, /workspace/specialist)."
+    },
+    {
+      "command": "npm run validate:docs",
+      "exitCode": 0,
+      "summary": "Verified unchanged source DOCX SHA-256, 17 tables/5 images, 15 requirements, 46 backlog tickets/statuses, 10 phases, 5 sequences, 76 OpenAPI operations, and all local markdown links."
+    },
+    {
+      "command": "npm run check:prepush",
+      "exitCode": 0,
+      "summary": "Pre-push security, secret, forbidden extension, and child-PII scan passed with 0 findings."
+    }
+  ],
+  "findingsStatus": {
+    "SP-01": { "severity": "P1", "axis": "Spec", "status": "FIXED", "verification": "apps/api/src/platform.ts (setAdminExerciseStatus, gradeContentSampleBatch, contentReviewQueue) + apps/api/test/review-findings-regression.test.ts" },
+    "SP-02": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "apps/api/src/platform.ts (gameContent excludes /model-cat.wav, no ensureModelCatWavSync) + apps/api/test/speech-games-api.test.ts + scripts/game-verification-smoke.ts" },
+    "SP-03": { "severity": "P2", "axis": "Spec", "status": "FIXED_WITH_OPERATOR_DRY_RUN_CLI", "verification": "scripts/remediate-legacy-demo-and-catalog.ts + apps/api/test/review-findings-regression.test.ts" },
+    "SP-04": { "severity": "P2", "axis": "Spec", "status": "FIXED_WITH_OPERATOR_DRY_RUN_CLI", "verification": "scripts/remediate-legacy-demo-and-catalog.ts + apps/api/test/review-findings-regression.test.ts" },
+    "SP-05": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "apps/api/src/demo-bootstrap.ts + scripts/bootstrap-demo.ts + apps/web/app/_ui/auth-shared.tsx + apps/api/test/review-findings-regression.test.ts" },
+    "SP-06": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "scripts/recommendation-smoke.ts" },
+    "SP-07": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "apps/web/app/_ui/child-practice-view.tsx + apps/web/test/ui-regression.test.ts" },
+    "SP-08": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "apps/web/app/_ui/child-practice-view.tsx (inline deterministic ParentGate on evidence details) + apps/web/test/ui-regression.test.ts" },
+    "SP-09": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "apps/web/app/_ui/adult-workspace-view.tsx + apps/web/app/_ui/admin-console.tsx" },
+    "SP-10": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "apps/web/app/_ui/adult-workspace-view.tsx (refreshContentReviewState preserving active filters/cursor)" },
+    "SP-11": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "apps/web/app/_ui/app-shell.tsx + apps/web/app/_ui/adult-workspace-view.tsx + apps/web/app/_ui/admin-console.tsx + apps/web/app/page.tsx + apps/web/test/ui-regression.test.ts" },
+    "SP-12": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "apps/web/app/_ui/admin-console.tsx (15-item pagination on users, exercises, and audit events) + apps/web/test/ui-regression.test.ts" },
+    "SP-13": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "docs/project-status.md + docs/handoff.md" },
+    "SP-14": { "severity": "P2", "axis": "Spec", "status": "FIXED", "verification": "docs/evidence/review-fixes-v2-2026-10-27.json" },
+    "SP-15": { "severity": "P3", "axis": "Spec", "status": "FIXED", "verification": "docs/project-status.md + docs/evidence/review-fixes-v2-2026-10-27.json" },
+    "SP-16": { "severity": "P3", "axis": "Spec", "status": "FIXED", "verification": "packages/contracts/src/index.ts + packages/contracts/test/evaluation.test.ts + scripts/test_benchmark.py" },
+    "SP-17": { "severity": "P3", "axis": "Spec", "status": "FIXED", "verification": "packages/contracts/test/evaluation.test.ts + scripts/test_benchmark.py" },
+    "SP-18": { "severity": "P3", "axis": "Spec", "status": "FIXED", "verification": "apps/web/app/_ui/error-messages.ts + apps/web/app/components/adult-auth-panel.tsx" },
+    "SP-19": { "severity": "P3", "axis": "Spec", "status": "FIXED", "verification": "docs/plan/backlog.md" },
+    "SP-20": { "severity": "P3", "axis": "Spec", "status": "FIXED", "verification": "apps/api/src/demo-bootstrap.ts (DEMO_SANDBOX_BOOTSTRAPPED audit event) + apps/api/test/review-findings-regression.test.ts" },
+    "ST-01": { "severity": "P2", "axis": "Standards", "status": "FIXED", "verification": ".gitignore" },
+    "ST-02": { "severity": "P2", "axis": "Standards", "status": "DOCUMENTED_PENDING_INTEGRATOR_SIGNOFF", "verification": "docs/project-status.md + docs/handoff.md + docs/evidence/review-fixes-v2-2026-10-27.json" },
+    "ST-03": { "severity": "P2", "axis": "Standards", "status": "FIXED", "verification": "apps/web/app/style.css + apps/web/test/ui-regression.test.ts" },
+    "ST-04": { "severity": "P2", "axis": "Standards", "status": "FIXED", "verification": "apps/web/app/_ui/auth-shared.tsx + apps/web/app/components/adult-auth-panel.tsx + apps/web/app/_ui/adult-workspace-view.tsx" },
+    "ST-05": { "severity": "P2", "axis": "Standards", "status": "FIXED", "verification": "packages/contracts/src/ui-guardrails.ts (assessContentMediaMetadata) + apps/api/src/content-media.ts + apps/web/app/_ui/admin-console.tsx" },
+    "ST-06": { "severity": "P2", "axis": "Standards", "status": "FIXED", "verification": "apps/api/test/review-findings-regression.test.ts + apps/web/test/ui-regression.test.ts" },
+    "ST-07": { "severity": "P3", "axis": "Standards", "status": "FIXED", "verification": "apps/web/app/_ui/auth-shared.tsx (PasswordField aria-label) + apps/web/test/ui-regression.test.ts" },
+    "ST-08": { "severity": "P3", "axis": "Standards", "status": "FIXED", "verification": "apps/web/app/_ui/auth-shared.tsx (computeOtpTtlSeconds from server expiresAt)" },
+    "ST-09": { "severity": "P3", "axis": "Standards", "status": "FIXED", "verification": "apps/api/src/errors.ts (ApiError.reasonCode) + apps/api/src/content-media.ts" },
+    "ST-10": { "severity": "P3", "axis": "Standards", "status": "FIXED", "verification": "apps/web/app/style.css (0 !important in newly added UI classes)" }
+  }
+}

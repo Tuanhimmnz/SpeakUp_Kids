@@ -1,0 +1,20 @@
+{
+  "at": "2026-10-23T19:09:30+07:00",
+  "localDate": "2026-10-23",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "status": "STOPPED_VERIFIED",
+  "checkedPorts": [
+    3000,
+    4000,
+    4008,
+    8001,
+    8002,
+    55432,
+    56379,
+    4569
+  ],
+  "remainingListeners": [],
+  "remainingApplicationProcesses": [],
+  "dataPreserved": true,
+  "method": "Stopped owned task sessions by exact session PID/taskId and verified all application/portable-infra ports closed; no broad process kill or data deletion"
+}

@@ -1,0 +1,2549 @@
+{
+  "generatedAt": "2026-10-23T13:48:32.774Z",
+  "generator": "scripts/generate-content-library-10k.ts",
+  "evidenceKind": "deterministic-unit-validation",
+  "total": 10000,
+  "totalItems": 10000,
+  "validCount": 10000,
+  "invalidCount": 0,
+  "validatorErrors": 0,
+  "semanticRejectedCount": 103,
+  "byContentUnit": {
+    "WORD": 5000,
+    "PHRASE": 3500,
+    "SENTENCE": 1500
+  },
+  "byApprovalTier": {
+    "REVIEWED": 0,
+    "SAMPLED": 0,
+    "VALIDATED": 10000
+  },
+  "byInteractionMode": {
+    "LISTEN_REPEAT": 6500,
+    "PICTURE_NAMING": 2500,
+    "CHOICE_SPEAK": 1000
+  },
+  "byAgeBand": {
+    "4-6": 5500,
+    "7-8": 4500
+  },
+  "topicCount": 30,
+  "topics": [
+    "con vật",
+    "côn trùng",
+    "chim",
+    "cá và biển",
+    "trái cây",
+    "rau củ",
+    "thức ăn",
+    "đồ uống",
+    "màu sắc",
+    "hình khối",
+    "số đếm",
+    "gia đình",
+    "cơ thể",
+    "quần áo",
+    "đồ dùng học tập",
+    "đồ chơi",
+    "nhà cửa",
+    "đồ bếp",
+    "phương tiện",
+    "thời tiết",
+    "thiên nhiên",
+    "mùa và lễ Tết",
+    "cảm xúc",
+    "hành động",
+    "nghề nghiệp",
+    "trường học",
+    "vị trí và phương hướng",
+    "thời gian",
+    "chào hỏi và lễ phép",
+    "an toàn"
+  ],
+  "byTopic": {
+    "con vật": 389,
+    "côn trùng": 386,
+    "chim": 387,
+    "cá và biển": 379,
+    "trái cây": 386,
+    "rau củ": 381,
+    "thức ăn": 375,
+    "đồ uống": 372,
+    "màu sắc": 243,
+    "hình khối": 373,
+    "số đếm": 255,
+    "gia đình": 253,
+    "cơ thể": 366,
+    "quần áo": 374,
+    "đồ dùng học tập": 380,
+    "đồ chơi": 368,
+    "nhà cửa": 379,
+    "đồ bếp": 380,
+    "phương tiện": 380,
+    "thời tiết": 366,
+    "thiên nhiên": 368,
+    "mùa và lễ Tết": 368,
+    "cảm xúc": 246,
+    "hành động": 250,
+    "nghề nghiệp": 249,
+    "trường học": 375,
+    "vị trí và phương hướng": 243,
+    "thời gian": 247,
+    "chào hỏi và lễ phép": 236,
+    "an toàn": 246
+  },
+  "sampledBatchCount": 18,
+  "sampledBatches": [
+    {
+      "batchIndex": 1,
+      "batchId": "batch-01",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-01-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "do-uong.nuoc-cam.word.pn",
+        "do-choi.gau-bong.word.lr",
+        "con-vat.con-khi.word.cs",
+        "mau-sac.mau-xam.word.cs",
+        "mau-sac.xanh-lam.word.cs",
+        "nha-cua.dong-ho.word.cs",
+        "ca-va-bien.cat-trang.word.pn",
+        "do-bep.bat-moi.word.lr",
+        "trai-cay.tao-tron.word.pn",
+        "do-bep.bat-trang.word.lr",
+        "thoi-tiet.nang-xuan.word.lr",
+        "do-bep.bon-bat.word.lr",
+        "phuong-tien.nhung-xe.word.lr",
+        "chao-hoi-va-le-phep.tap-chao.word.lr",
+        "thoi-tiet.ngoai-nang.word.pn",
+        "do-uong.nuoc-dua-nho.word.pn",
+        "do-uong.nuoc-tao-thanh.word.pn",
+        "mau-sac.mau-trang-vui.word.lr",
+        "nghe-nghiep.ca-si-hien.word.lr",
+        "do-dung-hoc-tap.phan-trang-ngan.word.pn",
+        "rau-cu.su-hao-ngot.word.pn",
+        "do-uong.nuoc-dua-diu.word.pn",
+        "thoi-tiet.cau-vong-hien.word.lr",
+        "do-choi.cau-truot-vang.word.pn",
+        "thien-nhien.tham-co-cao.word.pn",
+        "con-vat.hai-con-cho.phrase.cs",
+        "hanh-dong.chay-bo-tot.phrase.lr",
+        "quan-ao.mu-rong-mem.phrase.pn",
+        "hinh-khoi.nhin-net-so.phrase.pn",
+        "con-vat.hai-con-cao.phrase.lr",
+        "chim.tam-bo-cau.phrase.lr",
+        "chim.yeu-chim-cut.phrase.lr",
+        "nghe-nghiep.theo-tai-xe.phrase.lr",
+        "nha-cua.san-nha-cao.phrase.lr",
+        "do-uong.coc-nuoc-loc-trong.phrase.pn",
+        "thoi-tiet.giu-gin-suong-som-nhe.phrase.lr",
+        "ca-va-bien.yeu-con-cua-nhanh.phrase.pn",
+        "nha-cua.cung-xem-cai-giuong-vui.phrase.pn",
+        "trai-cay.du-du-rat-nho.phrase.lr",
+        "rau-cu.yeu-quy-ca-chua-do.phrase.lr",
+        "vi-tri-va-phuong-huong.yeu-quy-ben-canh-mat.phrase.lr",
+        "thoi-tiet.cung-xem-nang-mai-tuoi.phrase.lr",
+        "trai-cay.an-qua-le-xanh.phrase.lr",
+        "nghe-nghiep.be-biet-hoa-si-gioi.sentence.lr",
+        "mau-sac.co-day-tim-nhat-moi.sentence.lr",
+        "chao-hoi-va-le-phep.co-day-kinh-trong-am.sentence.lr",
+        "chim.o-lop-co-day-ve-chim-en-vang.sentence.lr",
+        "hinh-khoi.ca-nha-cung-noi-ve-net-ngang-to.sentence.lr",
+        "cam-xuc.be-vui-ve-ke-ve-nu-cuoi-that.sentence.lr",
+        "do-dung-hoc-tap.buoi-sang-be-thay-quyen-sach-vang.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 2,
+      "batchId": "batch-02",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-02-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "con-trung.con-kien.word.lr",
+        "con-trung.chuon-chuon.word.lr",
+        "do-choi.trong-nho.word.pn",
+        "hinh-khoi.o-vuong.word.lr",
+        "chim.chim-vet.word.lr",
+        "nghe-nghiep.tai-xe.word.cs",
+        "chim.ngong-trang.word.cs",
+        "hanh-dong.doc-gioi.word.lr",
+        "mua-va-le-tet.xuan-hong.word.pn",
+        "do-bep.bat-ben.word.pn",
+        "do-bep.bat-xanh.word.pn",
+        "trai-cay.hai-tao.word.lr",
+        "quan-ao.cac-ao.word.lr",
+        "truong-hoc.xem-truong.word.lr",
+        "do-uong.moi-nuoc.word.lr-2869",
+        "do-choi.bup-be-moi.word.pn",
+        "cam-xuc.vui-ve-trong.word.lr",
+        "nha-cua.phong-khach-sang.word.lr",
+        "hinh-khoi.vong-tron-to.word.cs",
+        "nha-cua.cai-goi-gon.word.lr",
+        "rau-cu.hat-dau-sach.word.lr",
+        "do-uong.nuoc-loc-day.word.pn",
+        "mau-sac.mau-trang-sang.word.lr",
+        "an-toan.am-ap-to.word.lr",
+        "so-dem.nam-bong-ro.word.lr",
+        "do-uong.nuoc-loc-trong.phrase.cs",
+        "con-trung.chau-chau-nau.phrase.pn",
+        "do-dung-hoc-tap.hop-but-to.phrase.lr",
+        "so-dem.viet-bon-qua.phrase.lr",
+        "cam-xuc.mang-tuoi-cuoi.phrase.lr",
+        "do-uong.nuoc-loc-nho.phrase.pn",
+        "rau-cu.cac-cu-hanh.phrase.lr",
+        "rau-cu.an-muop-huong.phrase.lr",
+        "do-bep.cai-noi-gon.phrase.lr",
+        "con-trung.hai-con-ong-xinh.phrase.lr",
+        "mau-sac.giu-gin-mau-hong-xinh.phrase.lr",
+        "ca-va-bien.nhan-biet-ca-ngu-vang.phrase.lr",
+        "do-bep.nhin-ngam-binh-tra-dep.phrase.lr",
+        "do-bep.bep-dien-rat-tron.phrase.lr",
+        "thuc-an.noi-ve-banh-giay-to.phrase.lr",
+        "chao-hoi-va-le-phep.giu-gin-vang-a-tuoi.phrase.lr",
+        "con-vat.mot-con-nai-nho.phrase.lr",
+        "trai-cay.nhan-biet-qua-chuoi-to.phrase.lr",
+        "truong-hoc.be-biet-gio-choi-vui.sentence.lr",
+        "rau-cu.co-day-cu-cai-trang.sentence.lr",
+        "thien-nhien.be-noi-nu-hoa-cao.sentence.lr",
+        "hanh-dong.o-lop-co-day-ve-ca-hat-tot.sentence.lr",
+        "phuong-tien.em-cung-me-xem-xe-dien-nho.sentence.lr",
+        "con-trung.em-cung-me-xem-nhen-nho-dep.sentence.lr",
+        "rau-cu.em-cung-me-xem-rau-muong-to.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 3,
+      "batchId": "batch-03",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-03-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "mau-sac.mau-vang.word.lr",
+        "cam-xuc.binh-yen.word.cs",
+        "mau-sac.mau-trang.word.lr",
+        "nghe-nghiep.ky-su.word.lr",
+        "hinh-khoi.net-thang.word.pn",
+        "so-dem.bon-qua.word.lr",
+        "phuong-tien.ben-cang.word.pn",
+        "phuong-tien.xe-moi.word.lr",
+        "so-dem.mot-lon.word.lr",
+        "con-trung.ong-non.word.pn",
+        "nghe-nghiep.thay-yeu.word.lr",
+        "trai-cay.hai-tao.word.pn",
+        "trai-cay.bay-tao.word.pn",
+        "do-choi.choi-bong.word.pn",
+        "trai-cay.cam-ngot.word.lr",
+        "con-trung.con-ong-xinh.word.pn",
+        "con-trung.chau-chau-nau.word.pn",
+        "hinh-khoi.duong-thang-dung.word.lr",
+        "ca-va-bien.con-cua-nhanh.word.lr",
+        "co-the.dau-goi-dai.word.lr",
+        "nghe-nghiep.tho-may-nhanh.word.lr",
+        "thoi-tiet.nang-am-sang.word.pn",
+        "do-choi.trong-nho-tron.word.lr",
+        "nha-cua.cai-ghe-gon.word.pn",
+        "rau-cu.dua-chuot-ngot.word.lr",
+        "do-choi.thich-bup-be.phrase.cs",
+        "do-uong.bon-nuoc-ep.phrase.pn",
+        "ca-va-bien.con-cua-nhanh.phrase.lr",
+        "thien-nhien.nhieu-mat-troi.phrase.lr",
+        "rau-cu.hat-dau-sach.phrase.lr",
+        "ca-va-bien.xem-ca-heo.phrase.lr",
+        "ca-va-bien.ngoai-con-tom.phrase.lr",
+        "thuc-an.yeu-sup-ga.phrase.lr",
+        "hinh-khoi.tim-duong-cong.phrase.lr",
+        "so-dem.cung-xem-so-ba-dau.phrase.cs",
+        "do-bep.cung-xem-cai-thia-sang.phrase.cs",
+        "an-toan.nhan-biet-can-than-cham.phrase.lr",
+        "con-trung.giu-gin-kien-nau-trang.phrase.lr",
+        "do-choi.noi-ve-day-nhay-xanh.phrase.pn",
+        "vi-tri-va-phuong-huong.giu-gin-ben-phai-dep.phrase.lr",
+        "chao-hoi-va-le-phep.yeu-quy-xin-loi-cham.phrase.lr",
+        "thien-nhien.nhan-biet-mat-trang-xinh.phrase.lr",
+        "do-choi.giu-gin-bup-be-hong.phrase.lr",
+        "rau-cu.be-thay-bap-cai-dep.sentence.lr",
+        "so-dem.co-day-bay-vien-moi.sentence.lr",
+        "ca-va-bien.be-noi-ca-chim-moi.sentence.lr",
+        "thuc-an.buoi-chieu-em-tim-hieu-banh-quy-am.sentence.lr",
+        "an-toan.o-lop-co-day-ve-sach-se-tot.sentence.lr",
+        "nghe-nghiep.be-vui-ve-ke-ve-thay-giao-dep.sentence.lr",
+        "do-dung-hoc-tap.ca-nha-cung-noi-ve-but-muc-to.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 4,
+      "batchId": "batch-04",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-04-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "mau-sac.mau-xanh.word.cs",
+        "nha-cua.mai-ngoi.word.lr",
+        "hanh-dong.nhay-day.word.lr",
+        "do-bep.cai-muoi.word.lr",
+        "hinh-khoi.net-cong.word.cs",
+        "ca-va-bien.song-bien.word.pn",
+        "trai-cay.dua-hau.word.pn",
+        "chim.se-dep.word.lr",
+        "thuc-an.com-moi.word.lr",
+        "do-uong.nuoc-diu.word.lr",
+        "trai-cay.tao-moi.word.lr",
+        "thuc-an.bon-com.word.lr",
+        "nha-cua.nhung-nha.word.pn",
+        "ca-va-bien.xem-ca.word.lr",
+        "mua-va-le-tet.ha-vui.word.lr",
+        "nha-cua.cua-so-dep.word.lr",
+        "mau-sac.mau-tim-hien.word.cs",
+        "nha-cua.vuon-hoa-mat.word.cs",
+        "truong-hoc.gio-hoc-dep.word.pn",
+        "nha-cua.cai-giuong-nho.word.lr",
+        "thoi-gian.chu-nhat-ngan.word.lr",
+        "ca-va-bien.ca-heo-hong.word.pn",
+        "thien-nhien.dong-song-to.word.pn",
+        "con-vat.con-nhim-map.word.pn",
+        "con-vat.con-nai-to.word.pn",
+        "mau-sac.mau-vang-ro.phrase.cs",
+        "thoi-tiet.troi-gio-mat.phrase.lr",
+        "hinh-khoi.nhung-duong-cong.phrase.lr",
+        "do-choi.xep-hinh-ben.phrase.pn",
+        "nghe-nghiep.theo-tho-may.phrase.lr",
+        "thoi-gian.tung-buoi-trua.phrase.lr",
+        "do-choi.tau-go-ben.phrase.lr",
+        "do-bep.hop-com-moi.phrase.lr",
+        "hinh-khoi.moi-hinh-vuong.phrase.lr",
+        "gia-dinh.cung-xem-ong-ngoai-vui.phrase.lr",
+        "hinh-khoi.giu-gin-khoi-tru-vuong.phrase.pn",
+        "nghe-nghiep.ca-si-rat-tot.phrase.lr",
+        "thoi-gian.giu-gin-thu-tu-am.phrase.lr",
+        "nha-cua.noi-ve-bong-den-yen.phrase.lr",
+        "phuong-tien.yeu-quy-xe-may-do.phrase.lr",
+        "chao-hoi-va-le-phep.noi-ve-chao-thay-hien.phrase.lr",
+        "co-the.yeu-quy-khuon-mat-mem.phrase.lr",
+        "thuc-an.nhan-biet-banh-mi-moi.phrase.lr",
+        "thuc-an.be-thay-banh-quy-dep.sentence.lr",
+        "so-dem.be-biet-nam-bong-them.sentence.lr",
+        "quan-ao.be-thay-ao-so-trang.sentence.lr",
+        "thuc-an.ca-nha-cung-noi-ve-banh-chung-trang.sentence.lr",
+        "con-vat.em-cung-me-xem-con-bo-xinh.sentence.lr",
+        "ca-va-bien.em-cung-me-xem-nuoc-bien-vang.sentence.lr",
+        "thuc-an.anh-chi-huong-dan-xem-banh-bao-ngon.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 5,
+      "batchId": "batch-05",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-05-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "hanh-dong.doc-sach.word.cs",
+        "nha-cua.mai-ngoi.word.pn",
+        "hinh-khoi.khoi-tru.word.lr",
+        "do-bep.cai-coc.word.pn",
+        "do-bep.cai-thot.word.pn",
+        "truong-hoc.ghe-da.word.cs",
+        "thoi-tiet.nang-mai.word.cs",
+        "truong-hoc.truong-sach.word.pn",
+        "do-bep.bat-xinh.word.lr",
+        "do-uong.nuoc-day.word.pn",
+        "do-dung-hoc-tap.but-xanh.word.lr",
+        "thuc-an.bon-com.word.pn",
+        "mua-va-le-tet.xem-xuan.word.lr",
+        "thuc-an.nau-com.word.pn",
+        "thien-nhien.ben-cay.word.pn",
+        "hanh-dong.ve-tranh-dung.word.cs",
+        "hanh-dong.mua-hat-khoe.word.cs",
+        "hinh-khoi.duong-cong-nho.word.cs",
+        "truong-hoc.gio-hoc-dep.word.cs",
+        "rau-cu.cu-toi-xanh.word.lr",
+        "thoi-tiet.nang-mai-to.word.pn",
+        "nha-cua.mai-ngoi-sang.word.lr",
+        "so-dem.so-nam-tiep.word.lr",
+        "co-the.doi-moi-dai.word.pn",
+        "thuc-an.xoi-gac-tuoi.word.lr",
+        "nha-cua.ngoi-nha-sach.phrase.pn",
+        "hinh-khoi.sau-khoi-cau.phrase.lr",
+        "do-choi.tau-go-tron.phrase.pn",
+        "do-bep.binh-tra-hong.phrase.lr",
+        "do-bep.hop-com-day.phrase.pn",
+        "truong-hoc.den-ban-be.phrase.lr",
+        "phuong-tien.xe-tai-trang.phrase.lr",
+        "phuong-tien.nha-ga-dep.phrase.lr",
+        "mua-va-le-tet.banh-chung-xuan.phrase.lr",
+        "so-dem.so-hai-rat-to.phrase.cs",
+        "mua-va-le-tet.giu-gin-hoa-mai-sang.phrase.lr",
+        "con-vat.noi-ve-con-cuu-nhanh.phrase.pn",
+        "do-uong.nhin-ngam-sinh-to-thanh.phrase.lr",
+        "hanh-dong.thich-mim-cuoi-deu.phrase.lr",
+        "phuong-tien.nhin-ngam-o-to-trang.phrase.lr",
+        "an-toan.cham-rai-rat-chac.phrase.lr",
+        "quan-ao.yeu-quy-cap-sach-mat.phrase.lr",
+        "vi-tri-va-phuong-huong.be-biet-ben-trai-am.sentence.lr",
+        "nha-cua.me-chi-mai-ngoi-thoang.sentence.lr",
+        "chim.me-chi-ngong-trang-xinh.sentence.lr",
+        "do-choi.co-day-canh-dieu-vui.sentence.lr",
+        "do-uong.ca-nha-cung-noi-ve-nuoc-tao-lanh.sentence.lr",
+        "mua-va-le-tet.be-vui-ve-ke-ve-cho-xuan-lon.sentence.lr",
+        "nghe-nghiep.anh-chi-huong-dan-xem-tai-xe-vui.sentence.lr",
+        "do-uong.anh-chi-huong-dan-xem-nuoc-chanh-am.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 6,
+      "batchId": "batch-06",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-06-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "chim.chim-en.word.pn",
+        "chim.chim-cong.word.pn",
+        "nha-cua.vuon-hoa.word.cs",
+        "truong-hoc.thu-vien.word.pn",
+        "ca-va-bien.oc-bien.word.pn",
+        "phuong-tien.xe-noi.word.pn",
+        "co-the.vang-tran.word.cs",
+        "thoi-tiet.nang-mat.word.pn",
+        "co-the.tay-mem.word.pn",
+        "mau-sac.do-nhe.word.lr",
+        "co-the.mot-tay.word.pn",
+        "do-bep.hai-bat.word.pn",
+        "hinh-khoi.sau-hinh.word.pn",
+        "do-bep.nhung-bat.word.lr",
+        "cam-xuc.cuoi-tuoi.word.lr",
+        "chim.chim-en-hien.word.pn",
+        "nghe-nghiep.bac-si-tuoi.word.lr",
+        "ca-va-bien.ca-ngu-sang.word.lr",
+        "vi-tri-va-phuong-huong.ben-canh-cao.word.lr",
+        "co-the.go-ma-trang.word.lr",
+        "nha-cua.rem-cua-dep.word.lr",
+        "con-vat.con-voi-dep.word.lr",
+        "gia-dinh.bo-me-khoe.word.lr",
+        "con-trung.bo-canh-bo.word.pn",
+        "thuc-an.xoi-gac-tuoi.word.pn",
+        "nghe-nghiep.quy-thay-giao.phrase.lr",
+        "thien-nhien.yeu-hoa-cuc.phrase.lr",
+        "nha-cua.cai-ban-cao.phrase.lr",
+        "nghe-nghiep.cam-tai-xe.phrase.lr",
+        "chim.sau-chim-go.phrase.pn",
+        "trai-cay.nhung-qua-cam.phrase.pn",
+        "an-toan.nhin-am-ap.phrase.lr",
+        "hinh-khoi.sau-hop-vuong.phrase.lr",
+        "gia-dinh.don-ba-ngoai.phrase.lr",
+        "truong-hoc.yeu-truong-hoc-am.phrase.lr",
+        "nha-cua.nhin-ngam-san-nha-gon.phrase.pn",
+        "truong-hoc.thu-vien-rat-sang.phrase.pn",
+        "truong-hoc.yeu-quy-phong-ve-cao.phrase.pn",
+        "quan-ao.treo-tui-xach-do.phrase.lr",
+        "an-toan.giu-gin-via-he-rong.phrase.lr",
+        "con-vat.cung-xem-con-de-beo.phrase.lr",
+        "nghe-nghiep.giup-tho-moc-moi.phrase.lr",
+        "do-bep.em-yeu-cai-dia-nho.sentence.lr",
+        "phuong-tien.em-yeu-tau-thuy-sach.sentence.lr",
+        "hanh-dong.me-chi-chao-hoi-cham.sentence.lr",
+        "thuc-an.be-noi-banh-giay-vang.sentence.lr",
+        "thoi-gian.o-lop-co-day-ve-buoi-chieu-nay.sentence.lr",
+        "cam-xuc.ong-ba-mim-cuoi-nhin-tu-tin-xinh.sentence.lr",
+        "thoi-gian.be-vui-ve-ke-ve-buoi-trua-mat.sentence.lr",
+        "hinh-khoi.anh-chi-huong-dan-xem-khoi-cau-xinh.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 7,
+      "batchId": "batch-07",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-07-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "do-bep.cai-dia.word.lr",
+        "do-bep.cai-noi.word.lr",
+        "do-bep.cai-chao.word.lr",
+        "ca-va-bien.sao-bien.word.cs",
+        "phuong-tien.xe-keo.word.lr",
+        "vi-tri-va-phuong-huong.duoi-san.word.cs",
+        "rau-cu.su-hao.word.pn",
+        "truong-hoc.truong-dep.word.pn",
+        "con-trung.ong-do.word.pn",
+        "thien-nhien.cay-yen.word.lr",
+        "con-trung.mot-ong.word.pn",
+        "thien-nhien.moi-cay.word.lr",
+        "hanh-dong.tap-doc.word.lr",
+        "nha-cua.ngam-nha.word.lr",
+        "mua-va-le-tet.thich-xuan.word.pn",
+        "nghe-nghiep.thay-giao-tre.word.cs",
+        "do-bep.cai-thia-to.word.lr",
+        "so-dem.so-bay-dau.word.cs",
+        "co-the.ngon-chan-mem.word.lr",
+        "co-the.go-ma-trang.word.pn",
+        "do-uong.nuoc-mat-tuoi.word.pn",
+        "con-vat.con-tho-nhanh.word.pn",
+        "chim.chao-mao-cao.word.lr",
+        "do-uong.tra-dao-tuoi.word.lr",
+        "truong-hoc.cong-truong-mat.word.lr",
+        "chim.chim-se-dep.phrase.cs",
+        "do-choi.canh-dieu-nho.phrase.pn",
+        "mua-va-le-tet.hoi-mam-ngu.phrase.pn",
+        "phuong-tien.xe-noi-trang.phrase.lr",
+        "thoi-tiet.nang-mai-to.phrase.pn",
+        "nha-cua.nhieu-cua-so.phrase.pn",
+        "thoi-gian.tu-ngay-mai.phrase.lr",
+        "so-dem.tim-bon-qua.phrase.lr",
+        "co-the.nam-ban-chan.phrase.lr",
+        "co-the.cung-xem-doi-mat-sach.phrase.pn",
+        "trai-cay.yeu-quy-qua-xoai-hong.phrase.cs",
+        "ca-va-bien.sao-bien-rat-vui.phrase.lr",
+        "mau-sac.nhin-ngam-vang-tuoi-hien.phrase.lr",
+        "con-trung.hai-de-nho-xinh.phrase.lr",
+        "do-dung-hoc-tap.cung-xem-but-chi-gon.phrase.pn",
+        "cam-xuc.nhin-ngam-diu-dang-nhe.phrase.lr",
+        "thuc-an.nhin-ngam-bat-com-am.phrase.lr",
+        "phuong-tien.em-yeu-xe-may-to.sentence.lr",
+        "thoi-tiet.be-noi-suong-som-quang.sentence.lr",
+        "ca-va-bien.em-yeu-bai-bien-nho.sentence.lr",
+        "do-uong.be-noi-nuoc-ep-nong.sentence.lr",
+        "gia-dinh.buoi-chieu-em-tim-hieu-chi-gai-yeu.sentence.lr",
+        "hanh-dong.ong-ba-mim-cuoi-nhin-dap-xe-ngoan.sentence.lr",
+        "thuc-an.em-cung-me-xem-sup-ga-moi.sentence.lr",
+        "con-vat.buoi-chieu-em-tim-hieu-con-voi-xam.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 8,
+      "batchId": "batch-08",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-08-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "do-bep.cai-dia.word.pn",
+        "so-dem.so-nam.word.lr",
+        "so-dem.so-bay.word.lr",
+        "phuong-tien.xe-dien.word.pn",
+        "phuong-tien.xe-keo.word.pn",
+        "co-the.dau-goi.word.pn",
+        "chao-hoi-va-le-phep.hen-gap.word.cs",
+        "hinh-khoi.hinh-xinh.word.pn",
+        "chim.se-trang.word.lr",
+        "trai-cay.tao-dep.word.lr",
+        "do-bep.bat-day.word.pn",
+        "thien-nhien.moi-cay.word.pn",
+        "con-vat.sau-meo.word.lr",
+        "do-dung-hoc-tap.xep-but.word.lr",
+        "cam-xuc.song-vui.word.lr",
+        "so-dem.so-hai-ro.word.lr",
+        "truong-hoc.san-truong-to.word.lr",
+        "phuong-tien.may-bay-rong.word.lr",
+        "thoi-gian.hom-qua-dep.word.lr",
+        "thoi-tiet.troi-nang-thu.word.lr",
+        "do-choi.day-nhay-hong.word.pn",
+        "hanh-dong.ca-hat-cung.word.lr",
+        "do-bep.cai-chao-gon.word.pn",
+        "thoi-tiet.lan-gio-thu.word.lr",
+        "do-dung-hoc-tap.ho-dan-trang.word.lr",
+        "truong-hoc.nhieu-lop-hoc.phrase.lr",
+        "do-bep.cai-thia-to.phrase.pn",
+        "rau-cu.bap-cai-dep.phrase.pn",
+        "co-the.ban-go-ma.phrase.pn",
+        "do-uong.nuoc-mat-tuoi.phrase.pn",
+        "con-vat.con-tho-ngoan.phrase.pn",
+        "con-vat.con-lon-xam.phrase.lr",
+        "con-trung.de-nho-dep.phrase.lr",
+        "ca-va-bien.ca-ngu-hien.phrase.lr",
+        "so-dem.nho-so-mot-moi.phrase.lr",
+        "thoi-gian.cung-xem-buoi-chieu-mat.phrase.cs",
+        "chim.noi-ve-hai-au-trang.phrase.lr",
+        "hinh-khoi.cung-xem-net-thang-tron.phrase.lr",
+        "con-trung.hai-de-nho-xinh.phrase.pn",
+        "mua-va-le-tet.nhin-ngam-mua-thu-dep.phrase.lr",
+        "quan-ao.giu-gin-doi-giay-am.phrase.lr",
+        "vi-tri-va-phuong-huong.cung-xem-dau-ngo-gan.phrase.lr",
+        "gia-dinh.quy-bo-me-dep.phrase.lr",
+        "mua-va-le-tet.me-chi-mam-ngu-hay.sentence.lr",
+        "cam-xuc.be-noi-nhe-nhang-am.sentence.lr",
+        "hinh-khoi.be-noi-khoi-tru-nho.sentence.lr",
+        "an-toan.buoi-sang-be-thay-den-xanh-thang.sentence.lr",
+        "thuc-an.anh-chi-huong-dan-xem-xoi-gac-ngon.sentence.lr",
+        "thoi-gian.anh-chi-huong-dan-xem-thu-tu-moi.sentence.lr",
+        "mua-va-le-tet.buoi-chieu-em-tim-hieu-hoa-dao-dep.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 9,
+      "batchId": "batch-09",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-09-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "do-bep.cai-bat.word.cs",
+        "truong-hoc.san-truong.word.pn",
+        "do-bep.cai-chao.word.cs",
+        "co-the.ngon-tay.word.lr",
+        "trai-cay.qua-dao.word.pn",
+        "thoi-tiet.troi-mat.word.pn",
+        "quan-ao.that-lung.word.cs",
+        "nha-cua.nha-rong.word.lr",
+        "thoi-tiet.nang-sang.word.lr",
+        "an-toan.den-to.word.lr",
+        "mua-va-le-tet.xuan-nho.word.lr",
+        "mua-va-le-tet.le-xuan.word.lr",
+        "ca-va-bien.cac-ca.word.lr",
+        "do-dung-hoc-tap.xep-but.word.pn",
+        "co-the.nam-tay.word.pn",
+        "do-bep.cai-bat-moi.word.cs",
+        "ca-va-bien.ca-voi-trang.word.pn",
+        "phuong-tien.may-bay-rong.word.pn",
+        "thoi-gian.cuoi-tuan-vui.word.cs",
+        "truong-hoc.phong-ve-sang.word.lr",
+        "so-dem.bay-vien-moi.word.lr",
+        "phuong-tien.xe-buyt-ben.word.lr",
+        "nghe-nghiep.dau-bep-tam.word.lr",
+        "do-dung-hoc-tap.phan-trang-sang.word.pn",
+        "thoi-tiet.troi-mua-to.word.pn",
+        "truong-hoc.nhieu-lop-hoc.phrase.pn",
+        "rau-cu.khoai-lang-dai.phrase.lr",
+        "con-trung.ngam-ve-sau.phrase.lr",
+        "phuong-tien.xe-tai-xanh.phrase.lr",
+        "trai-cay.moi-du-du.phrase.lr",
+        "hinh-khoi.moi-khoi-cau.phrase.lr",
+        "hinh-khoi.xep-duong-cong.phrase.lr",
+        "hanh-dong.doc-sach-tot.phrase.lr",
+        "trai-cay.qua-le-xanh.phrase.lr",
+        "do-bep.hai-cai-bat-moi.phrase.cs",
+        "thoi-tiet.cung-xem-may-trang-tuoi.phrase.cs",
+        "chim.noi-ve-hai-au-trang.phrase.pn",
+        "hinh-khoi.cung-xem-net-thang-tron.phrase.pn",
+        "thien-nhien.nu-hoa-rat-sang.phrase.pn",
+        "thien-nhien.yeu-quy-hoa-hong-to.phrase.pn",
+        "rau-cu.nhan-biet-cu-toi-trang.phrase.lr",
+        "phuong-tien.yeu-quy-con-duong-do.phrase.lr",
+        "co-the.ngon-cai-mui-dep.phrase.lr",
+        "con-trung.be-noi-de-men-xanh.sentence.lr",
+        "vi-tri-va-phuong-huong.me-chi-ngoai-ngo-dep.sentence.lr",
+        "thoi-gian.be-noi-chu-nhat-ngan.sentence.lr",
+        "do-dung-hoc-tap.buoi-chieu-em-tim-hieu-quyen-sach-ben.sentence.lr",
+        "rau-cu.be-vui-ve-ke-ve-cu-hanh-dep.sentence.lr",
+        "mau-sac.ong-ba-mim-cuoi-nhin-trang-tinh-diu.sentence.lr",
+        "hanh-dong.o-lop-co-day-ve-trong-cay-tot.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 10,
+      "batchId": "batch-10",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-10-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "gia-dinh.ong-noi.word.lr",
+        "truong-hoc.san-truong.word.cs",
+        "co-the.mai-toc.word.pn",
+        "thoi-tiet.anh-nang.word.lr",
+        "trai-cay.qua-dao.word.cs",
+        "chao-hoi-va-le-phep.tam-biet.word.lr",
+        "thien-nhien.canh-cay.word.cs",
+        "rau-cu.bi-non.word.lr",
+        "ca-va-bien.ca-hong.word.lr",
+        "rau-cu.bi-dai.word.lr",
+        "ca-va-bien.mot-ca.word.lr",
+        "mua-va-le-tet.le-xuan.word.pn",
+        "vi-tri-va-phuong-huong.xem-tren.word.lr",
+        "cam-xuc.trao-vui.word.lr",
+        "phuong-tien.qua-xe.word.lr",
+        "ca-va-bien.ca-heo-xanh.word.cs",
+        "ca-va-bien.ca-voi-trang.word.cs",
+        "vi-tri-va-phuong-huong.phia-truoc-nho.word.cs",
+        "quan-ao.mu-rong-mem.word.lr",
+        "chim.chim-thien-cao.word.pn",
+        "cam-xuc.thanh-thoi-lon.word.lr",
+        "chim.chim-cong-nau.word.lr",
+        "quan-ao.quan-ngan-mat.word.pn",
+        "do-choi.xep-hinh-xanh.word.lr",
+        "thien-nhien.ngoi-sao-rong.word.lr",
+        "ca-va-bien.ca-vang-dep.phrase.cs",
+        "rau-cu.khoai-lang-dai.phrase.pn",
+        "nghe-nghiep.hoi-ca-si.phrase.lr",
+        "thoi-tiet.troi-nang-thu.phrase.pn",
+        "con-vat.con-meo-xinh.phrase.pn",
+        "phuong-tien.cac-xe-may.phrase.lr",
+        "ca-va-bien.san-ho-to.phrase.lr",
+        "ca-va-bien.song-bien-dep.phrase.lr",
+        "do-choi.nhieu-con-quay.phrase.lr",
+        "gia-dinh.chao-ong-noi-cuoi.phrase.lr",
+        "chim.giu-gin-chim-sao-xinh.phrase.lr",
+        "do-uong.nhan-biet-sua-tuoi-nho.phrase.lr",
+        "trai-cay.giu-gin-qua-hong-vang.phrase.pn",
+        "chim.ba-chim-non-dep.phrase.pn",
+        "so-dem.yeu-quy-so-hai-chan.phrase.lr",
+        "thuc-an.nhan-biet-chao-am-ngon.phrase.lr",
+        "thoi-tiet.yeu-quy-suong-mai-som.phrase.lr",
+        "hanh-dong.noi-ve-mua-hat-cung.phrase.lr",
+        "ca-va-bien.me-chi-sao-bien-khoe.sentence.lr",
+        "do-choi.be-thay-xich-du-do.sentence.lr",
+        "do-uong.be-noi-binh-nuoc-moi.sentence.lr",
+        "mua-va-le-tet.em-cung-me-xem-mua-ha-hong.sentence.lr",
+        "thuc-an.be-vui-ve-ke-ve-canh-rau-dep.sentence.lr",
+        "gia-dinh.be-vui-ve-ke-ve-ba-noi-vui.sentence.lr",
+        "nghe-nghiep.o-lop-co-day-ve-hoa-si-men.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 11,
+      "batchId": "batch-11",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-11-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "trai-cay.qua-tao.word.lr",
+        "trai-cay.qua-le.word.lr",
+        "trai-cay.qua-nho.word.lr",
+        "thoi-tiet.hat-mua.word.pn",
+        "rau-cu.cu-hanh.word.lr",
+        "chao-hoi-va-le-phep.tam-biet.word.cs",
+        "do-bep.bep-dien.word.pn",
+        "cam-xuc.vui-am.word.lr",
+        "ca-va-bien.ca-hong.word.pn",
+        "con-vat.meo-xam.word.pn",
+        "do-uong.nuoc-lanh.word.pn",
+        "hinh-khoi.hai-hinh.word.lr",
+        "thien-nhien.trong-cay.word.pn",
+        "thuc-an.moi-com.word.lr-2817",
+        "phuong-tien.qua-xe.word.pn",
+        "vi-tri-va-phuong-huong.ben-tren-thoang.word.lr",
+        "gia-dinh.ba-ngoai-gan.word.cs",
+        "trai-cay.qua-oi-do.word.cs",
+        "chao-hoi-va-le-phep.chao-chi-tuoi.word.cs",
+        "nha-cua.chan-am-yen.word.lr",
+        "so-dem.nam-bong-them.word.lr",
+        "thoi-tiet.gio-mat-tuoi.word.lr",
+        "thoi-tiet.suong-som-diu.word.lr",
+        "thien-nhien.canh-dong-xanh.word.pn",
+        "do-choi.vong-quay-moi.word.pn",
+        "vi-tri-va-phuong-huong.xem-ben-duoi.phrase.lr",
+        "hanh-dong.em-mua-hat.phrase.lr",
+        "chim.nhung-hai-au.phrase.lr",
+        "do-dung-hoc-tap.cac-giay-ve.phrase.lr",
+        "do-bep.bon-bep-dien.phrase.pn",
+        "truong-hoc.truong-hoc-to.phrase.lr",
+        "con-trung.con-nhen-non.phrase.lr",
+        "trai-cay.dua-hau-to.phrase.lr",
+        "vi-tri-va-phuong-huong.ben-trai-gan.phrase.lr",
+        "trai-cay.nam-qua-tao-ngon.phrase.lr",
+        "do-dung-hoc-tap.giu-gin-quyen-vo-xanh.phrase.lr",
+        "nha-cua.cai-ghe-rat-xinh.phrase.pn",
+        "nha-cua.giu-gin-chan-am-moi.phrase.pn",
+        "thoi-tiet.noi-ve-gio-xuan-am.phrase.pn",
+        "nghe-nghiep.nhan-biet-dau-bep-tuoi.phrase.lr",
+        "do-choi.xe-do-rat-sang.phrase.lr",
+        "an-toan.cung-xem-bao-ve-ro.phrase.lr",
+        "do-dung-hoc-tap.nhan-biet-but-muc-moi.phrase.lr",
+        "cam-xuc.me-chi-hanh-phuc-diu.sentence.lr",
+        "truong-hoc.be-noi-phong-ve-sang.sentence.lr",
+        "con-trung.co-day-chau-chau-do.sentence.lr",
+        "quan-ao.ca-nha-cung-noi-ve-ao-bong-mem.sentence.lr",
+        "do-uong.be-vui-ve-ke-ve-tra-dao-nhat.sentence.lr",
+        "thien-nhien.buoi-chieu-em-tim-hieu-tham-co-xanh.sentence.lr",
+        "cam-xuc.ca-nha-cung-noi-ve-vui-ve-mai.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 12,
+      "batchId": "batch-12",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-12-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "trai-cay.qua-chuoi.word.pn",
+        "phuong-tien.o-to.word.cs",
+        "phuong-tien.thuyen-buom.word.cs",
+        "chao-hoi-va-le-phep.chao-chi.word.lr",
+        "rau-cu.cu-cai.word.pn",
+        "thien-nhien.mat-trang.word.pn",
+        "phuong-tien.con-duong.word.lr",
+        "do-dung-hoc-tap.but-moi.word.pn",
+        "thien-nhien.cay-dai.word.pn",
+        "thuc-an.com-to.word.lr",
+        "thuc-an.com-vang.word.lr",
+        "thien-nhien.ba-cay.word.pn",
+        "hinh-khoi.nhieu-hinh.word.pn",
+        "mau-sac.to-do.word.lr",
+        "thien-nhien.hoa-dep.word.lr",
+        "trai-cay.qua-cam-mong.word.pn",
+        "co-the.cai-mui-nho.word.lr",
+        "rau-cu.bap-cai-dep.word.lr",
+        "thoi-tiet.anh-nang-hien.word.pn",
+        "ca-va-bien.so-bien-vui.word.pn",
+        "hanh-dong.xep-do-ngoan.word.lr",
+        "ca-va-bien.ca-chep-sach.word.lr",
+        "vi-tri-va-phuong-huong.phia-sau-cao.word.lr",
+        "so-dem.so-muoi-dung.word.lr",
+        "so-dem.bon-qua-moi.word.lr",
+        "phuong-tien.xe-dap-dep.phrase.cs",
+        "phuong-tien.o-to-nho.phrase.cs",
+        "do-dung-hoc-tap.nhieu-bang-den.phrase.lr",
+        "trai-cay.sau-qua-hong.phrase.pn",
+        "so-dem.nam-bong-them.phrase.lr",
+        "mua-va-le-tet.mua-thu-do.phrase.lr",
+        "trai-cay.qua-dua-ngot.phrase.lr",
+        "truong-hoc.cong-truong-yen.phrase.lr",
+        "do-bep.moi-cai-dia.phrase.lr",
+        "an-toan.den-do-rat-dung.phrase.cs",
+        "thien-nhien.cung-xem-hoa-sen-yen.phrase.cs",
+        "mau-sac.nhan-biet-mau-trang-ro.phrase.lr",
+        "rau-cu.giu-gin-dua-chuot-moi.phrase.pn",
+        "do-choi.nhan-biet-vong-quay-ben.phrase.lr",
+        "rau-cu.nhan-biet-khoai-lang-to.phrase.lr",
+        "thoi-gian.nhin-ngam-dau-tuan-nay.phrase.lr",
+        "con-vat.noi-ve-con-gau-non.phrase.lr",
+        "nghe-nghiep.giu-gin-thay-giao-nhanh.phrase.lr",
+        "trai-cay.be-noi-qua-nho-dep.sentence.lr",
+        "hinh-khoi.me-chi-mat-phang-vuong.sentence.lr",
+        "gia-dinh.em-yeu-ba-noi-gan.sentence.lr",
+        "do-bep.buoi-chieu-em-tim-hieu-cai-am-hong.sentence.lr",
+        "thien-nhien.ca-nha-cung-noi-ve-mat-trang-nho.sentence.lr",
+        "mua-va-le-tet.buoi-chieu-em-tim-hieu-trang-ram-dep.sentence.lr",
+        "truong-hoc.buoi-chieu-em-tim-hieu-bai-hoc-moi.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 13,
+      "batchId": "batch-13",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-13-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "thoi-tiet.mua-rao.word.lr",
+        "trai-cay.qua-le.word.cs",
+        "co-the.cai-mieng.word.pn",
+        "quan-ao.mu-len.word.pn",
+        "quan-ao.khan-quang.word.pn",
+        "thuc-an.xoi-dau.word.pn",
+        "rau-cu.muop-huong.word.lr",
+        "do-uong.nuoc-ngon.word.pn",
+        "nha-cua.nha-mat.word.lr",
+        "quan-ao.ao-rong.word.lr",
+        "thoi-gian.sang-nay.word.lr",
+        "thoi-tiet.giot-nang.word.lr",
+        "chim.nhieu-se.word.pn",
+        "thoi-tiet.don-nang.word.lr",
+        "chao-hoi-va-le-phep.ngoan-chao.word.lr",
+        "thoi-tiet.mua-rao-nho.word.lr",
+        "thoi-gian.ban-ngay-nay.word.lr",
+        "quan-ao.vay-hoa-am.word.lr",
+        "an-toan.ngan-nap-gon.word.cs",
+        "con-vat.con-nai-beo.word.pn",
+        "ca-va-bien.ca-vang-trang.word.lr",
+        "thoi-tiet.mua-rao-trong.word.pn",
+        "do-choi.canh-dieu-nhanh.word.lr",
+        "gia-dinh.chu-bac-men.word.lr",
+        "gia-dinh.gia-dinh-cuoi.word.lr",
+        "thoi-gian.cuoi-buoi-trua.phrase.lr",
+        "do-dung-hoc-tap.hai-quyen-vo.phrase.lr",
+        "vi-tri-va-phuong-huong.huong-ben-trong.phrase.lr",
+        "rau-cu.cac-dua-chuot.phrase.lr",
+        "chim.chim-se-hien.phrase.lr",
+        "quan-ao.hai-quan-dai.phrase.lr",
+        "vi-tri-va-phuong-huong.xung-quanh-ro.phrase.lr",
+        "thuc-an.com-trang-moi.phrase.lr",
+        "mau-sac.mau-tim-tuoi.phrase.lr",
+        "thuc-an.cung-xem-banh-mi-dep.phrase.cs",
+        "ca-va-bien.giu-gin-ca-chim-xinh.phrase.pn",
+        "nha-cua.noi-ve-phong-ngu-mat.phrase.lr",
+        "con-trung.nhin-ngam-ong-vang-nau.phrase.lr",
+        "con-vat.con-cao-rat-hien.phrase.lr",
+        "nha-cua.giu-gin-mai-ngoi-ben.phrase.lr",
+        "do-uong.thich-sua-tuoi-lanh.phrase.lr",
+        "mua-va-le-tet.ruoc-den-rat-vang.phrase.lr",
+        "vi-tri-va-phuong-huong.noi-ve-ben-phai-nho.phrase.lr",
+        "vi-tri-va-phuong-huong.me-chi-ben-canh-cao.sentence.lr",
+        "phuong-tien.be-thay-xe-noi-trang.sentence.lr",
+        "cam-xuc.be-biet-vui-ve-nhe.sentence.lr",
+        "phuong-tien.buoi-chieu-em-tim-hieu-thuyen-buom-trang.sentence.lr",
+        "hinh-khoi.em-cung-me-xem-o-vuong-rong.sentence.lr",
+        "hanh-dong.o-lop-co-day-ve-doc-sach-tot.sentence.lr",
+        "do-uong.o-lop-co-day-ve-sua-dau-thanh.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 14,
+      "batchId": "batch-14",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-14-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "co-the.ban-tay.word.cs",
+        "co-the.doi-tai.word.cs",
+        "thoi-tiet.bau-troi.word.pn",
+        "an-toan.ngan-nap.word.lr",
+        "thien-nhien.khu-rung.word.pn",
+        "con-vat.con-gau.word.lr",
+        "cam-xuc.tuoi-cuoi.word.lr",
+        "truong-hoc.truong-rong.word.lr",
+        "con-trung.ong-trang.word.lr",
+        "truong-hoc.truong-mat.word.lr",
+        "thien-nhien.mot-cay.word.pn",
+        "mua-va-le-tet.dem-xuan.word.pn",
+        "do-dung-hoc-tap.nhung-but.word.pn",
+        "thoi-tiet.don-nang.word.pn",
+        "hinh-khoi.xem-hinh.word.lr",
+        "thoi-tiet.nang-am-to.word.pn",
+        "co-the.cai-mui-nho.word.cs",
+        "rau-cu.bap-cai-dep.word.cs",
+        "mua-va-le-tet.mua-lan-xinh.word.lr",
+        "nha-cua.cai-tu-xinh.word.lr",
+        "chim.chim-non-dep.word.lr",
+        "trai-cay.qua-le-vang.word.lr",
+        "co-the.mai-toc-am.word.lr",
+        "rau-cu.cu-toi-ngon.word.pn",
+        "con-vat.con-gau-nho.word.pn",
+        "rau-cu.bi-do-to.phrase.lr",
+        "ca-va-bien.yeu-ca-chim.phrase.lr",
+        "thoi-gian.hen-ngay-mai.phrase.lr",
+        "do-choi.choi-cau-truot.phrase.pn",
+        "nghe-nghiep.tho-moc-kheo.phrase.lr",
+        "hinh-khoi.sau-hinh-vuong.phrase.lr",
+        "do-dung-hoc-tap.nhieu-cap-sach.phrase.lr",
+        "phuong-tien.cac-con-duong.phrase.lr",
+        "thoi-tiet.xem-mua-rao.phrase.lr",
+        "con-vat.cung-xem-con-tho-khoe.phrase.pn",
+        "do-choi.yeu-quy-con-quay-mem.phrase.pn",
+        "hanh-dong.kheo-trong-cay-tuoi.phrase.lr",
+        "con-trung.nhin-ngam-ong-vang-nau.phrase.pn",
+        "con-vat.con-cao-rat-hien.phrase.pn",
+        "do-bep.giu-gin-doi-dua-sach.phrase.lr",
+        "mau-sac.mot-mau-trang-tuoi.phrase.lr",
+        "quan-ao.nhin-ngam-ao-so-ngan.phrase.lr",
+        "truong-hoc.em-yeu-lop-hoc-cao.sentence.lr",
+        "nha-cua.be-thay-phong-khach-sang.sentence.lr",
+        "mua-va-le-tet.be-biet-trang-ram-am.sentence.lr",
+        "nghe-nghiep.co-day-dau-bep-dep.sentence.lr",
+        "rau-cu.em-cung-me-xem-ca-chua-to.sentence.lr",
+        "con-vat.buoi-sang-be-thay-con-de-nho.sentence.lr",
+        "ca-va-bien.buoi-chieu-em-tim-hieu-song-bien-tuoi.sentence.lr",
+        "mau-sac.o-lop-co-day-ve-mau-nau-hien.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 15,
+      "batchId": "batch-15",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-15-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "rau-cu.ca-rot.word.pn",
+        "chao-hoi-va-le-phep.chao-co.word.lr",
+        "chao-hoi-va-le-phep.chao-thay.word.lr",
+        "thien-nhien.con-suoi.word.cs",
+        "thuc-an.canh-rau.word.pn",
+        "con-vat.con-gau.word.pn",
+        "mau-sac.tim-nhat.word.lr",
+        "do-dung-hoc-tap.but-sach.word.lr",
+        "cam-xuc.vui-lon.word.lr",
+        "do-uong.nuoc-nho.word.pn",
+        "so-dem.mot-nhieu.word.lr",
+        "rau-cu.ba-bi.word.pn",
+        "co-the.giu-tay.word.lr",
+        "hanh-dong.biet-doc.word.lr",
+        "rau-cu.khoai-xanh.word.lr",
+        "quan-ao.ao-so-do.word.lr",
+        "chao-hoi-va-le-phep.chao-bo-gioi.word.lr",
+        "an-toan.can-than-ro.word.lr",
+        "do-dung-hoc-tap.bang-den-dai.word.cs",
+        "phuong-tien.banh-xe-an.word.lr",
+        "do-uong.coc-sua-sach.word.pn",
+        "thien-nhien.hoa-hong-trong.word.pn",
+        "co-the.mai-toc-am.word.pn",
+        "thuc-an.ca-kho-nong.word.lr",
+        "do-bep.binh-tra-sach.word.pn",
+        "rau-cu.ca-rot-ngot.phrase.pn",
+        "chao-hoi-va-le-phep.mim-chao-thay.phrase.lr",
+        "trai-cay.hai-qua-na.phrase.lr",
+        "con-trung.buom-hoa-nhe.phrase.lr",
+        "phuong-tien.bon-ben-cang.phrase.pn",
+        "thien-nhien.yeu-hoa-hong.phrase.pn",
+        "mau-sac.vang-tuoi-diu.phrase.lr",
+        "mau-sac.tim-nhat-ro.phrase.lr",
+        "gia-dinh.chi-gai-am.phrase.lr",
+        "thuc-an.bat-pho-rat-day.phrase.cs",
+        "so-dem.nhin-ngam-so-nam-dung.phrase.lr",
+        "so-dem.nhan-biet-so-bay-dep.phrase.lr",
+        "chim.nhin-ngam-ga-trong-vang.phrase.lr",
+        "co-the.khuon-mat-rat-hong.phrase.pn",
+        "phuong-tien.cung-xem-xe-dap-ben.phrase.pn",
+        "so-dem.nhin-ngam-mot-doi-cao.phrase.lr",
+        "ca-va-bien.yeu-quy-nuoc-bien-khoe.phrase.lr",
+        "vi-tri-va-phuong-huong.em-yeu-ben-duoi-mat.sentence.lr",
+        "nha-cua.co-day-san-nha-am.sentence.lr",
+        "gia-dinh.em-yeu-gia-dinh-quy.sentence.lr",
+        "trai-cay.be-biet-qua-chuoi-tron.sentence.lr",
+        "nha-cua.o-lop-co-day-ve-cua-chinh-am.sentence.lr",
+        "con-trung.o-lop-co-day-ve-bo-canh-nau.sentence.lr",
+        "nghe-nghiep.buoi-chieu-em-tim-hieu-tho-moc-khoe.sentence.lr",
+        "phuong-tien.anh-chi-huong-dan-xem-xe-buyt-xanh.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 16,
+      "batchId": "batch-16",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-16-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "quan-ao.ao-khoac.word.pn",
+        "rau-cu.khoai-lang.word.cs",
+        "thien-nhien.dong-song.word.lr",
+        "mua-va-le-tet.mua-lan.word.lr",
+        "con-vat.con-nhim.word.cs",
+        "mua-va-le-tet.dem-ram.word.cs",
+        "mau-sac.trang-tinh.word.cs",
+        "ca-va-bien.ca-dep.word.lr",
+        "chim.se-xanh.word.lr",
+        "thoi-tiet.nang-diu.word.pn",
+        "thuc-an.mot-com.word.lr",
+        "chim.bon-se.word.lr",
+        "trai-cay.nhieu-tao.word.lr",
+        "thuc-an.an-com.word.pn",
+        "con-vat.cho-nho.word.pn",
+        "chao-hoi-va-le-phep.chao-ong-am.word.cs",
+        "rau-cu.khoai-lang-dai.word.cs",
+        "thuc-an.banh-quy-dep.word.pn",
+        "mua-va-le-tet.mam-ngu-hay.word.cs",
+        "phuong-tien.banh-xe-an.word.pn",
+        "ca-va-bien.cat-trang-dep.word.lr",
+        "nha-cua.ngoi-nha-thoang.word.lr",
+        "rau-cu.bap-cai-do.word.lr",
+        "thuc-an.ca-kho-nong.word.pn",
+        "phuong-tien.nha-ga-to.word.lr",
+        "quan-ao.ao-am-trang.phrase.pn",
+        "thien-nhien.la-cay-trong.phrase.lr",
+        "trai-cay.ro-qua-buoi.phrase.pn",
+        "co-the.canh-tay-den.phrase.pn",
+        "thien-nhien.ngam-nu-hoa.phrase.lr",
+        "nha-cua.cac-mai-ngoi.phrase.lr",
+        "thuc-an.banh-quy-trang.phrase.lr",
+        "thoi-tiet.tia-troi-mua.phrase.lr",
+        "gia-dinh.ong-ngoai-vui.phrase.lr",
+        "con-vat.con-cho-rat-hien.phrase.pn",
+        "gia-dinh.nhin-ngam-bo-me-yeu.phrase.lr",
+        "thoi-tiet.lan-gio-rat-xuan.phrase.lr",
+        "do-uong.giu-gin-nuoc-mia-nong.phrase.pn",
+        "con-trung.nhen-nho-rat-vang.phrase.pn",
+        "truong-hoc.yeu-quy-lop-hoc-sach.phrase.pn",
+        "quan-ao.nhan-biet-doi-dep-gon.phrase.lr",
+        "trai-cay.noi-ve-qua-hong-thom.phrase.lr",
+        "do-bep.be-thay-cai-bat-moi.sentence.lr",
+        "do-bep.co-day-cai-noi-dep.sentence.lr",
+        "co-the.em-yeu-dau-goi-dai.sentence.lr",
+        "truong-hoc.be-biet-san-truong-xinh.sentence.lr",
+        "thoi-gian.em-cung-me-xem-buoi-trua-tot.sentence.lr",
+        "do-choi.anh-chi-huong-dan-xem-bap-benh-ben.sentence.lr",
+        "truong-hoc.buoi-sang-be-thay-tieng-trong-am.sentence.lr",
+        "hinh-khoi.buoi-sang-be-thay-duong-thang-cao.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 17,
+      "batchId": "batch-17",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-17-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "an-toan.den-do.word.lr",
+        "thuc-an.banh-bao.word.lr",
+        "an-toan.mu-bao.word.lr",
+        "do-dung-hoc-tap.bang-den.word.cs",
+        "mua-va-le-tet.cho-xuan.word.pn",
+        "con-trung.buom-trang.word.lr",
+        "nha-cua.bong-den.word.pn",
+        "thoi-gian.sang-mat.word.lr",
+        "chim.se-xanh.word.pn",
+        "hinh-khoi.hinh-cao.word.lr",
+        "thuc-an.mot-com.word.pn",
+        "hinh-khoi.nam-hinh.word.lr",
+        "con-trung.nhieu-ong.word.pn",
+        "co-the.cham-tay.word.lr",
+        "con-vat.yeu-meo.word.lr",
+        "thuc-an.bat-pho-sach.word.lr",
+        "thuc-an.banh-chung-nho.word.lr",
+        "do-dung-hoc-tap.cap-sach-nho.word.pn",
+        "con-trung.bo-canh-non.word.lr",
+        "thuc-an.canh-rau-thom.word.lr",
+        "do-dung-hoc-tap.ho-dan-do.word.lr",
+        "cam-xuc.hanh-phuc-that.word.lr",
+        "truong-hoc.gio-hoc-rong.word.lr",
+        "truong-hoc.phong-ve-yen.word.lr",
+        "phuong-tien.xe-noi-moi.word.pn",
+        "thien-nhien.ngam-hoa-hong.phrase.pn",
+        "do-choi.hai-con-quay.phrase.pn",
+        "nha-cua.quet-phong-ngu.phrase.pn",
+        "con-vat.con-nhim-xam.phrase.pn",
+        "thien-nhien.ngam-nu-hoa.phrase.pn",
+        "do-bep.nhung-cai-chao.phrase.lr",
+        "thoi-gian.hom-nay-dep.phrase.lr",
+        "so-dem.nam-bong-moi.phrase.lr",
+        "co-the.cai-mui-dep.phrase.lr",
+        "quan-ao.treo-ao-so-do.phrase.cs",
+        "do-bep.giu-gin-cai-chao-sach.phrase.lr",
+        "phuong-tien.noi-ve-tau-thuy-rong.phrase.lr",
+        "do-dung-hoc-tap.nhin-ngam-mau-nuoc-dep.phrase.pn",
+        "vi-tri-va-phuong-huong.cuoi-duong-rat-yen.phrase.lr",
+        "so-dem.nhan-biet-so-nam-dep.phrase.lr",
+        "chim.yeu-quy-chim-cut-nhanh.phrase.lr",
+        "truong-hoc.cot-co-rat-nho.phrase.lr",
+        "phuong-tien.be-thay-xe-dap-dep.sentence.lr",
+        "phuong-tien.co-day-tau-hoa-cao.sentence.lr",
+        "quan-ao.em-yeu-doi-tat-rong.sentence.lr",
+        "do-bep.me-chi-doi-dua-xinh.sentence.lr",
+        "chao-hoi-va-le-phep.em-cung-me-xem-chao-ba-gioi.sentence.lr",
+        "quan-ao.em-cung-me-xem-mu-len-trang.sentence.lr",
+        "thuc-an.buoi-sang-be-thay-com-trang-tuoi.sentence.lr",
+        "so-dem.buoi-chieu-em-tim-hieu-so-nam-dung.sentence.lr"
+      ]
+    },
+    {
+      "batchIndex": 18,
+      "batchId": "batch-18",
+      "totalInBatch": 500,
+      "sampleSize": 50,
+      "sampleRate": 0.1,
+      "seed": "speakup-10k-batch-18-seed-v1",
+      "sampleErrors": 0,
+      "status": "PENDING_HUMAN_SAMPLE",
+      "sampledSlugs": [
+        "do-dung-hoc-tap.but-mau.word.lr",
+        "an-toan.via-he.word.cs",
+        "do-choi.xe-do.word.lr",
+        "do-uong.sua-chua.word.pn",
+        "mua-va-le-tet.cho-xuan.word.cs",
+        "do-choi.bap-benh.word.cs",
+        "nha-cua.bong-den.word.cs",
+        "ca-va-bien.ca-to.word.lr",
+        "do-uong.nuoc-tuoi.word.lr",
+        "do-choi.bong-xanh.word.pn",
+        "chao-hoi-va-le-phep.chao-am.word.lr",
+        "chim.hai-se.word.lr",
+        "quan-ao.moi-ao.word.pn",
+        "so-dem.tap-mot.word.lr",
+        "hinh-khoi.khoi-to.word.lr",
+        "an-toan.den-xanh-thang.word.cs",
+        "thien-nhien.hoa-sen-dai.word.cs",
+        "do-dung-hoc-tap.quyen-vo-xinh.word.cs",
+        "mau-sac.mau-xam-sang.word.lr",
+        "nghe-nghiep.nhac-si-vui.word.lr",
+        "hinh-khoi.mat-phang-vuong.word.pn",
+        "cam-xuc.nu-cuoi-nhe.word.lr",
+        "truong-hoc.gio-hoc-rong.word.pn",
+        "thoi-tiet.may-xanh-am.word.lr",
+        "chim.ga-mai-dep.word.pn",
+        "thien-nhien.ngam-hoa-hong.phrase.cs",
+        "rau-cu.vuon-khoai-tay.phrase.lr",
+        "co-the.ham-rang-sach.phrase.lr",
+        "con-trung.ong-vang-bay.phrase.lr",
+        "mua-va-le-tet.chuc-loc-xuan.phrase.lr",
+        "thoi-gian.buoi-chieu-nay.phrase.lr",
+        "mau-sac.mau-trang-tuoi.phrase.lr",
+        "cam-xuc.tam-hien-hoa.phrase.lr",
+        "trai-cay.bon-qua-buoi.phrase.lr",
+        "nha-cua.cung-xem-cua-chinh-sang.phrase.lr",
+        "thuc-an.giu-gin-banh-giay-mem.phrase.lr",
+        "phuong-tien.noi-ve-tau-thuy-rong.phrase.pn",
+        "thien-nhien.yeu-quy-mat-troi-cao.phrase.lr",
+        "chim.chim-go-rat-non.phrase.pn",
+        "do-choi.yeu-quy-bup-be-mem.phrase.lr",
+        "ca-va-bien.yeu-quy-sao-bien-xanh.phrase.lr",
+        "vi-tri-va-phuong-huong.noi-ve-duoi-san-sang.phrase.lr",
+        "hinh-khoi.em-yeu-hinh-vuong-dai.sentence.lr",
+        "mua-va-le-tet.be-biet-mua-lan-xinh.sentence.lr",
+        "chim.be-thay-ga-trong-khoe.sentence.lr",
+        "mau-sac.co-day-mau-tim-vui.sentence.lr",
+        "so-dem.be-vui-ve-ke-ve-so-bon-dau.sentence.lr",
+        "do-bep.anh-chi-huong-dan-xem-khay-go-nau.sentence.lr",
+        "mau-sac.o-lop-co-day-ve-mau-do-hien.sentence.lr",
+        "mua-va-le-tet.ong-ba-mim-cuoi-nhin-hoa-mai-am.sentence.lr"
+      ]
+    }
+  ],
+  "manifestSha256": "ed524abca2a02bcaf92367ad035f7cb8c0bbee459a4989a768a6d8e7bf88ca48",
+  "ttsManifest": {
+    "path": "docs/evidence/tts-manifest-v1.jsonl",
+    "status": "SUPERSEDED_AWAITING_REAL_TTS_AUDIO",
+    "supersededNoticePath": "docs/evidence/tts-manifest-v1-superseded.json",
+    "entries": 200,
+    "voices": [
+      "vieneu-north-v1",
+      "vieneu-south-v1"
+    ]
+  },
+  "sampleItems": [
+    {
+      "slug": "con-vat.con-meo.word.lr",
+      "title": "Con mèo",
+      "targetText": "con mèo",
+      "acceptedAnswers": [
+        "con mèo"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "con vật",
+      "tags": [
+        "con vật",
+        "động vật"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "huyền"
+      ],
+      "initials": [
+        "c",
+        "m"
+      ],
+      "rhymes": [
+        "on",
+        "eo"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/70abaf3505e1e4487efc0498.ogg",
+      "modelAudioDurationMs": 1363,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "thuc-an.bat-com.word.cs",
+      "title": "Bát cơm",
+      "targetText": "bát cơm",
+      "acceptedAnswers": [
+        "bát cơm"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "CHOICE_SPEAK",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "thức ăn",
+      "tags": [
+        "thức ăn",
+        "bữa ăn"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "ngang"
+      ],
+      "initials": [
+        "b",
+        "c"
+      ],
+      "rhymes": [
+        "at",
+        "ơm"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": [
+        "bát cơm",
+        "đường thẳng",
+        "nhà ga"
+      ],
+      "modelAudio": "content/v1/e02cfe41d91f001029b1efba.ogg",
+      "modelAudioDurationMs": 1558,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "do-dung-hoc-tap.but-chi.word.pn",
+      "title": "Bút chì",
+      "targetText": "bút chì",
+      "acceptedAnswers": [
+        "bút chì"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "PICTURE_NAMING",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "đồ dùng học tập",
+      "tags": [
+        "đồ dùng học tập",
+        "góc học tập"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "huyền"
+      ],
+      "initials": [
+        "b",
+        "ch"
+      ],
+      "rhymes": [
+        "ut",
+        "i"
+      ],
+      "difficulty": 1,
+      "illustrationRef": "/illustrations/items/but-chi.svg",
+      "promptImage": "/illustrations/items/but-chi.svg",
+      "choices": null,
+      "modelAudio": "content/v1/0cb1759b40c44844561f1573.ogg",
+      "modelAudioDurationMs": 1319,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "mua-va-le-tet.mua-xuan.word.lr",
+      "title": "Mùa xuân",
+      "targetText": "mùa xuân",
+      "acceptedAnswers": [
+        "mùa xuân"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "mùa và lễ Tết",
+      "tags": [
+        "mùa và lễ Tết",
+        "lễ hội"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "huyền",
+        "ngang"
+      ],
+      "initials": [
+        "m",
+        "x"
+      ],
+      "rhymes": [
+        "ua",
+        "uân"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/aa397bf66f4d166db8ce74fe.ogg",
+      "modelAudioDurationMs": 1397,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "con-vat.con-cho.word.lr",
+      "title": "Con chó",
+      "targetText": "con chó",
+      "acceptedAnswers": [
+        "con chó"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "con vật",
+      "tags": [
+        "con vật",
+        "động vật"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "sắc"
+      ],
+      "initials": [
+        "c",
+        "ch"
+      ],
+      "rhymes": [
+        "on",
+        "o"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/6c9ac232b804420c9eee30ed.ogg",
+      "modelAudioDurationMs": 1372,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "thuc-an.bat-pho.word.cs",
+      "title": "Bát phở",
+      "targetText": "bát phở",
+      "acceptedAnswers": [
+        "bát phở"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "CHOICE_SPEAK",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "thức ăn",
+      "tags": [
+        "thức ăn",
+        "bữa ăn"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "hỏi"
+      ],
+      "initials": [
+        "b",
+        "ph"
+      ],
+      "rhymes": [
+        "at",
+        "ơ"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": [
+        "bát phở",
+        "giờ chơi",
+        "cái giường"
+      ],
+      "modelAudio": "content/v1/138908a831af36183976d993.ogg",
+      "modelAudioDurationMs": 1321,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "do-dung-hoc-tap.but-mau.word.pn",
+      "title": "Bút màu",
+      "targetText": "bút màu",
+      "acceptedAnswers": [
+        "bút màu"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "PICTURE_NAMING",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "đồ dùng học tập",
+      "tags": [
+        "đồ dùng học tập",
+        "góc học tập"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "huyền"
+      ],
+      "initials": [
+        "b",
+        "m"
+      ],
+      "rhymes": [
+        "ut",
+        "au"
+      ],
+      "difficulty": 1,
+      "illustrationRef": "/illustrations/items/but-mau.svg",
+      "promptImage": "/illustrations/items/but-mau.svg",
+      "choices": null,
+      "modelAudio": "content/v1/7380711d64db24e3ccaa32ea.ogg",
+      "modelAudioDurationMs": 1388,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "mua-va-le-tet.mua-ha.word.lr",
+      "title": "Mùa hạ",
+      "targetText": "mùa hạ",
+      "acceptedAnswers": [
+        "mùa hạ"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "mùa và lễ Tết",
+      "tags": [
+        "mùa và lễ Tết",
+        "lễ hội"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "huyền",
+        "nặng"
+      ],
+      "initials": [
+        "m",
+        "h"
+      ],
+      "rhymes": [
+        "ua",
+        "a"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/f9287f84ae2e5a861cf38a7d.ogg",
+      "modelAudioDurationMs": 1304,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "con-vat.con-tho.word.lr",
+      "title": "Con thỏ",
+      "targetText": "con thỏ",
+      "acceptedAnswers": [
+        "con thỏ"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "con vật",
+      "tags": [
+        "con vật",
+        "động vật"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "hỏi"
+      ],
+      "initials": [
+        "c",
+        "th"
+      ],
+      "rhymes": [
+        "on",
+        "o"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/9ea8835632b31066464be79b.ogg",
+      "modelAudioDurationMs": 1236,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "thuc-an.banh-mi.word.cs",
+      "title": "Bánh mì",
+      "targetText": "bánh mì",
+      "acceptedAnswers": [
+        "bánh mì"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "CHOICE_SPEAK",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "thức ăn",
+      "tags": [
+        "thức ăn",
+        "bữa ăn"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "huyền"
+      ],
+      "initials": [
+        "b",
+        "m"
+      ],
+      "rhymes": [
+        "anh",
+        "i"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": [
+        "bánh mì",
+        "khăn quàng",
+        "quyển sách"
+      ],
+      "modelAudio": "content/v1/06b3dbb294d0308ddf307e47.ogg",
+      "modelAudioDurationMs": 1535,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "do-dung-hoc-tap.but-muc.word.pn",
+      "title": "Bút mực",
+      "targetText": "bút mực",
+      "acceptedAnswers": [
+        "bút mực"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "PICTURE_NAMING",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "đồ dùng học tập",
+      "tags": [
+        "đồ dùng học tập",
+        "góc học tập"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "nặng"
+      ],
+      "initials": [
+        "b",
+        "m"
+      ],
+      "rhymes": [
+        "ut",
+        "ưc"
+      ],
+      "difficulty": 1,
+      "illustrationRef": "/illustrations/items/but-muc.svg",
+      "promptImage": "/illustrations/items/but-muc.svg",
+      "choices": null,
+      "modelAudio": "content/v1/5af478a37decd26b34712e1d.ogg",
+      "modelAudioDurationMs": 1404,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "mua-va-le-tet.mua-thu.word.lr",
+      "title": "Mùa thu",
+      "targetText": "mùa thu",
+      "acceptedAnswers": [
+        "mùa thu"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "mùa và lễ Tết",
+      "tags": [
+        "mùa và lễ Tết",
+        "lễ hội"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "huyền",
+        "ngang"
+      ],
+      "initials": [
+        "m",
+        "th"
+      ],
+      "rhymes": [
+        "ua",
+        "u"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/ba3ee68578b67e5e69b7be87.ogg",
+      "modelAudioDurationMs": 1298,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "con-vat.con-rua.word.lr",
+      "title": "Con rùa",
+      "targetText": "con rùa",
+      "acceptedAnswers": [
+        "con rùa"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "con vật",
+      "tags": [
+        "con vật",
+        "động vật"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "huyền"
+      ],
+      "initials": [
+        "c",
+        "r"
+      ],
+      "rhymes": [
+        "on",
+        "ua"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/14a61748e7a8cb4032110474.ogg",
+      "modelAudioDurationMs": 1256,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "thuc-an.banh-bao.word.cs",
+      "title": "Bánh bao",
+      "targetText": "bánh bao",
+      "acceptedAnswers": [
+        "bánh bao"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "CHOICE_SPEAK",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "thức ăn",
+      "tags": [
+        "thức ăn",
+        "bữa ăn"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "ngang"
+      ],
+      "initials": [
+        "b",
+        "b"
+      ],
+      "rhymes": [
+        "anh",
+        "ao"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": [
+        "bánh bao",
+        "ong vàng",
+        "đôi mắt"
+      ],
+      "modelAudio": "content/v1/22aa757b6ffc268f02bddee7.ogg",
+      "modelAudioDurationMs": 1344,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "do-dung-hoc-tap.thuoc-ke.word.pn",
+      "title": "Thước kẻ",
+      "targetText": "thước kẻ",
+      "acceptedAnswers": [
+        "thước kẻ"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "PICTURE_NAMING",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "đồ dùng học tập",
+      "tags": [
+        "đồ dùng học tập",
+        "góc học tập"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "hỏi"
+      ],
+      "initials": [
+        "th",
+        "k"
+      ],
+      "rhymes": [
+        "ươc",
+        "e"
+      ],
+      "difficulty": 1,
+      "illustrationRef": "/illustrations/items/thuoc-ke.svg",
+      "promptImage": "/illustrations/items/thuoc-ke.svg",
+      "choices": null,
+      "modelAudio": "content/v1/00ef54068728f9602b9965b2.ogg",
+      "modelAudioDurationMs": 1459,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "mua-va-le-tet.mua-dong.word.lr",
+      "title": "Mùa đông",
+      "targetText": "mùa đông",
+      "acceptedAnswers": [
+        "mùa đông"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "mùa và lễ Tết",
+      "tags": [
+        "mùa và lễ Tết",
+        "lễ hội"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "huyền",
+        "ngang"
+      ],
+      "initials": [
+        "m",
+        "đ"
+      ],
+      "rhymes": [
+        "ua",
+        "ông"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/ff4c1a2320893137aa658b95.ogg",
+      "modelAudioDurationMs": 1476,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "con-vat.con-voi.word.lr",
+      "title": "Con voi",
+      "targetText": "con voi",
+      "acceptedAnswers": [
+        "con voi"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "con vật",
+      "tags": [
+        "con vật",
+        "động vật"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "ngang"
+      ],
+      "initials": [
+        "c",
+        "v"
+      ],
+      "rhymes": [
+        "on",
+        "oi"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/3a4a878d87e8ee7a85523c69.ogg",
+      "modelAudioDurationMs": 1442,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "thuc-an.banh-chung.word.cs",
+      "title": "Bánh chưng",
+      "targetText": "bánh chưng",
+      "acceptedAnswers": [
+        "bánh chưng"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "CHOICE_SPEAK",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "thức ăn",
+      "tags": [
+        "thức ăn",
+        "bữa ăn"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "ngang"
+      ],
+      "initials": [
+        "b",
+        "ch"
+      ],
+      "rhymes": [
+        "anh",
+        "ưng"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": [
+        "bánh chưng",
+        "vòng quay",
+        "cơm trắng"
+      ],
+      "modelAudio": "content/v1/5c0e2ec6a7367f07a4c09ccc.ogg",
+      "modelAudioDurationMs": 1336,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "do-dung-hoc-tap.cuc-tay.word.pn",
+      "title": "Cục tẩy",
+      "targetText": "cục tẩy",
+      "acceptedAnswers": [
+        "cục tẩy"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "PICTURE_NAMING",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "đồ dùng học tập",
+      "tags": [
+        "đồ dùng học tập",
+        "góc học tập"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "nặng",
+        "hỏi"
+      ],
+      "initials": [
+        "c",
+        "t"
+      ],
+      "rhymes": [
+        "uc",
+        "ây"
+      ],
+      "difficulty": 1,
+      "illustrationRef": "/illustrations/items/cuc-tay.svg",
+      "promptImage": "/illustrations/items/cuc-tay.svg",
+      "choices": null,
+      "modelAudio": "content/v1/be95463e0544274df87cbeca.ogg",
+      "modelAudioDurationMs": 1359,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "mua-va-le-tet.hoa-dao.word.lr",
+      "title": "Hoa đào",
+      "targetText": "hoa đào",
+      "acceptedAnswers": [
+        "hoa đào"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "mùa và lễ Tết",
+      "tags": [
+        "mùa và lễ Tết",
+        "lễ hội"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "huyền"
+      ],
+      "initials": [
+        "h",
+        "đ"
+      ],
+      "rhymes": [
+        "oa",
+        "ao"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/bcbbb70898a883dd724fc5a0.ogg",
+      "modelAudioDurationMs": 1235,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "con-vat.con-khi.word.lr",
+      "title": "Con khỉ",
+      "targetText": "con khỉ",
+      "acceptedAnswers": [
+        "con khỉ"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "con vật",
+      "tags": [
+        "con vật",
+        "động vật"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "hỏi"
+      ],
+      "initials": [
+        "c",
+        "kh"
+      ],
+      "rhymes": [
+        "on",
+        "i"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/10575e9df96e244361725f5b.ogg",
+      "modelAudioDurationMs": 1553,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "thuc-an.banh-giay.word.cs",
+      "title": "Bánh giầy",
+      "targetText": "bánh giầy",
+      "acceptedAnswers": [
+        "bánh giầy"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "CHOICE_SPEAK",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "thức ăn",
+      "tags": [
+        "thức ăn",
+        "bữa ăn"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "huyền"
+      ],
+      "initials": [
+        "b",
+        "gi"
+      ],
+      "rhymes": [
+        "anh",
+        "ây"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": [
+        "bánh giầy",
+        "cát trắng",
+        "quả mận"
+      ],
+      "modelAudio": "content/v1/345365105c938e3a566116fa.ogg",
+      "modelAudioDurationMs": 1315,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "do-dung-hoc-tap.quyen-vo.word.pn",
+      "title": "Quyển vở",
+      "targetText": "quyển vở",
+      "acceptedAnswers": [
+        "quyển vở"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "PICTURE_NAMING",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "đồ dùng học tập",
+      "tags": [
+        "đồ dùng học tập",
+        "góc học tập"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "hỏi",
+        "hỏi"
+      ],
+      "initials": [
+        "qu",
+        "v"
+      ],
+      "rhymes": [
+        "yên",
+        "ơ"
+      ],
+      "difficulty": 1,
+      "illustrationRef": "/illustrations/items/quyen-vo.svg",
+      "promptImage": "/illustrations/items/quyen-vo.svg",
+      "choices": null,
+      "modelAudio": "content/v1/069b3dce039fc8a408a20cf9.ogg",
+      "modelAudioDurationMs": 1511,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "mua-va-le-tet.hoa-mai.word.lr",
+      "title": "Hoa mai",
+      "targetText": "hoa mai",
+      "acceptedAnswers": [
+        "hoa mai"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "mùa và lễ Tết",
+      "tags": [
+        "mùa và lễ Tết",
+        "lễ hội"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "ngang"
+      ],
+      "initials": [
+        "h",
+        "m"
+      ],
+      "rhymes": [
+        "oa",
+        "ai"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/f36cf04dff472af533729663.ogg",
+      "modelAudioDurationMs": 1236,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "con-vat.con-ngua.word.lr",
+      "title": "Con ngựa",
+      "targetText": "con ngựa",
+      "acceptedAnswers": [
+        "con ngựa"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "con vật",
+      "tags": [
+        "con vật",
+        "động vật"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "nặng"
+      ],
+      "initials": [
+        "c",
+        "ng"
+      ],
+      "rhymes": [
+        "on",
+        "ưa"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/1bb2ca7489d87fc0abdded72.ogg",
+      "modelAudioDurationMs": 1310,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "thuc-an.banh-quy.word.cs",
+      "title": "Bánh quy",
+      "targetText": "bánh quy",
+      "acceptedAnswers": [
+        "bánh quy"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "CHOICE_SPEAK",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "thức ăn",
+      "tags": [
+        "thức ăn",
+        "bữa ăn"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "sắc",
+        "ngang"
+      ],
+      "initials": [
+        "b",
+        "qu"
+      ],
+      "rhymes": [
+        "anh",
+        "y"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": [
+        "bánh quy",
+        "xe đạp",
+        "chào mào"
+      ],
+      "modelAudio": "content/v1/1811ff93fd22125bd0bb154e.ogg",
+      "modelAudioDurationMs": 1431,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "do-dung-hoc-tap.quyen-sach.word.pn",
+      "title": "Quyển sách",
+      "targetText": "quyển sách",
+      "acceptedAnswers": [
+        "quyển sách"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "PICTURE_NAMING",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "đồ dùng học tập",
+      "tags": [
+        "đồ dùng học tập",
+        "góc học tập"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "hỏi",
+        "sắc"
+      ],
+      "initials": [
+        "qu",
+        "s"
+      ],
+      "rhymes": [
+        "yên",
+        "ach"
+      ],
+      "difficulty": 1,
+      "illustrationRef": "/illustrations/items/quyen-sach.svg",
+      "promptImage": "/illustrations/items/quyen-sach.svg",
+      "choices": null,
+      "modelAudio": "content/v1/3e809c83f678be9792c1bab0.ogg",
+      "modelAudioDurationMs": 1470,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "cam-xuc.than-thuong.word.lr",
+      "title": "Thân thương",
+      "targetText": "thân thương",
+      "acceptedAnswers": [
+        "thân thương"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "cảm xúc",
+      "tags": [
+        "cảm xúc",
+        "tâm trạng"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "ngang"
+      ],
+      "initials": [
+        "th",
+        "th"
+      ],
+      "rhymes": [
+        "ân",
+        "ương"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/88ab90ada087a30e8bb3c7b4.ogg",
+      "modelAudioDurationMs": 1557,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "con-trung.dom-dom.word.lr",
+      "title": "Đom đóm",
+      "targetText": "đom đóm",
+      "acceptedAnswers": [
+        "đom đóm"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "LISTEN_REPEAT",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "côn trùng",
+      "tags": [
+        "côn trùng",
+        "côn trùng nhỏ"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngang",
+        "sắc"
+      ],
+      "initials": [
+        "đ",
+        "đ"
+      ],
+      "rhymes": [
+        "om",
+        "om"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": null,
+      "modelAudio": "content/v1/9b319630841864f92323c893.ogg",
+      "modelAudioDurationMs": 1399,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    },
+    {
+      "slug": "do-uong.sua-am.word.cs",
+      "title": "Sữa ấm",
+      "targetText": "sữa ấm",
+      "acceptedAnswers": [
+        "sữa ấm"
+      ],
+      "contentUnit": "WORD",
+      "interactionMode": "CHOICE_SPEAK",
+      "ageBands": [
+        "4-6"
+      ],
+      "topic": "đồ uống",
+      "tags": [
+        "đồ uống",
+        "thức uống"
+      ],
+      "syllableCount": 2,
+      "tones": [
+        "ngã",
+        "sắc"
+      ],
+      "initials": [
+        "s",
+        ""
+      ],
+      "rhymes": [
+        "ưa",
+        "âm"
+      ],
+      "difficulty": 1,
+      "illustrationRef": null,
+      "promptImage": null,
+      "choices": [
+        "sữa ấm",
+        "nước ép",
+        "hải âu"
+      ],
+      "modelAudio": "content/v1/41e0d26fcfc988cb38c8dbb1.ogg",
+      "modelAudioDurationMs": 1284,
+      "source": "generated-validator-v2",
+      "licenseId": "PROJECT-OWNED-1.0",
+      "approvalTier": "VALIDATED",
+      "batchId": "core-priority-1000",
+      "contentPackId": "core-v1",
+      "version": 1
+    }
+  ]
+}

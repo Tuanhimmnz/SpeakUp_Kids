@@ -1,0 +1,19 @@
+{
+  "source": "C:\\Users\\linzi\\Downloads\\SpeakUp_Kids_SEP490_Detailed_Proposal.docx",
+  "sha256": "eefb4685fcab28f3f0d6862e01d9c5d03d6d3a0ed3a5fdc1df7adb3449f8d39b",
+  "body_blocks": 297,
+  "nonempty_extracted_blocks": 267,
+  "tables": 17,
+  "media": [
+    "media\\image1.png",
+    "media\\image2.png",
+    "media\\image3.png",
+    "media\\image4.png",
+    "media\\image5.png"
+  ],
+  "drawing_count": 6,
+  "extra_xml": [
+    "[word/footer1.xml] SpeakUp Kids — SEP490 Project Proposal   |   "
+  ],
+  "limit": "XML extraction has no verified page numbers; embedded images require separate visual inspection."
+}

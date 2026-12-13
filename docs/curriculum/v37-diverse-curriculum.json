@@ -1,0 +1,2195 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-07T14:13:58.757617+00:00",
+  "childData": false,
+  "mediaSource": "VERIFIED_VI_STUDIO_V30",
+  "mediaLicense": "PROJECT-STUDIO-V30-1.0",
+  "totalItems": 92,
+  "totalContrastFoilWavs": 30,
+  "items": [
+    {
+      "slug": "v37-ln-la-non",
+      "title": "Đảo âm L/N: Lá non xanh",
+      "targetText": "lá non",
+      "acceptedAnswers": [
+        "lá non"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "ná lon",
+      "minimalPairAudio": "/audio/v37-diverse/v37-ln-la-non-foil.wav",
+      "minimalPairImage": "/illustrations/items/la-cay.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-la-non.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-bamboo-leaf.svg",
+      "wavSha256": "447052afde7244bcb9b15ea7cfb81cdab2432a84a24f5128d150419473531ba8",
+      "durationMs": 1810
+    },
+    {
+      "slug": "v37-ln-luon-nuong",
+      "title": "Nhảy cọc L/N: Lươn nướng thơm",
+      "targetText": "lươn nướng",
+      "acceptedAnswers": [
+        "lươn nướng"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "nươn lướng",
+      "minimalPairAudio": "/audio/v37-diverse/v37-ln-luon-nuong-foil.wav",
+      "minimalPairImage": "/illustrations/items/cai-chao.svg",
+      "dialoguePrompt": null,
+      "topic": "thức ăn",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-luon-nuong.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-hot-pot.svg",
+      "wavSha256": "ed62bb9b22abeee0949733e4dd2293711fde859615341d03e5ad9dc12a82288a",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-ln-lua-nep",
+      "title": "Nhảy cọc L/N: Lúa nếp vàng",
+      "targetText": "lúa nếp",
+      "acceptedAnswers": [
+        "lúa nếp"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "núa lếp",
+      "minimalPairAudio": "/audio/v37-diverse/v37-ln-lua-nep-foil.wav",
+      "minimalPairImage": "/illustrations/items/canh-dong.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-lua-nep.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-rice-harvest.svg",
+      "wavSha256": "590dc87ecbd808b86856002900c9661992696b4c73e0eb87c93e9135f57ead51",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-ln-nang-len",
+      "title": "Nhảy cọc L/N: Nắng lên cao",
+      "targetText": "nắng lên",
+      "acceptedAnswers": [
+        "nắng lên"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lắng nên",
+      "minimalPairAudio": "/audio/v37-diverse/v37-ln-nang-len-foil.wav",
+      "minimalPairImage": "/illustrations/items/nang-mai.svg",
+      "dialoguePrompt": null,
+      "topic": "thời tiết",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-nang-len.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-sunrise-hill.svg",
+      "wavSha256": "6469a741adfcd696b5d090a0a1fafc1b9b128cff4f27b180c993cbdb9a8a3b89",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-ln-noi-lon",
+      "title": "Nhảy cọc L/N: Nồi lớn đầy",
+      "targetText": "nồi lớn",
+      "acceptedAnswers": [
+        "nồi lớn"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lồi nớn",
+      "minimalPairAudio": "/audio/v37-diverse/v37-ln-noi-lon-foil.wav",
+      "minimalPairImage": "/illustrations/ln-v1/ln-cai-noi.svg",
+      "dialoguePrompt": null,
+      "topic": "đồ bếp",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-noi-lon.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-hot-pot.svg",
+      "wavSha256": "3cf873dc7b0af0667d25d440fac51c7a5c53f8c18647137888dc4106730ffcd1",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-ln-loi-nho",
+      "title": "Nhảy cọc L/N: Lối nhỏ xinh",
+      "targetText": "lối nhỏ",
+      "acceptedAnswers": [
+        "lối nhỏ"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-loi-nho.wav",
+      "promptImage": "/illustrations/ln-v1/ln-loi-mon.svg",
+      "wavSha256": "9b85bbf80c0fbb2f055e416f285137abd93c28b0c47ecee4b71b854c65636f3d",
+      "durationMs": 1330
+    },
+    {
+      "slug": "v37-ln-nuoc-lanh",
+      "title": "Nhảy cọc L/N: Nước lạnh mát",
+      "targetText": "nước lạnh",
+      "acceptedAnswers": [
+        "nước lạnh"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "l/n",
+      "minimalPairText": "lước nạnh",
+      "minimalPairAudio": "/audio/v37-diverse/v37-ln-nuoc-lanh-foil.wav",
+      "minimalPairImage": "/illustrations/items/coc-nuoc.svg",
+      "dialoguePrompt": null,
+      "topic": "đồ uống",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-nuoc-lanh.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-rdgi-river-dew.svg",
+      "wavSha256": "1cfd076ade9be22785e9ae50723f224a9fcb21269e89cd87652d1b595687291e",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-ln-noi-nuoc-leo",
+      "title": "Líu lưỡi 3 tiếng: Nồi nước lèo",
+      "targetText": "nồi nước lèo",
+      "acceptedAnswers": [
+        "nồi nước lèo"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thức ăn",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-noi-nuoc-leo.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-hot-pot.svg",
+      "wavSha256": "ac071d7c4214c0f27c662a09acd858189a1ea78bb2fceb67930b4ca2fee509e8",
+      "durationMs": 2218
+    },
+    {
+      "slug": "v37-ln-lua-nep-nuong",
+      "title": "Líu lưỡi 3 tiếng: Lúa nếp nương",
+      "targetText": "lúa nếp nương",
+      "acceptedAnswers": [
+        "lúa nếp nương"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-lua-nep-nuong.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-rice-harvest.svg",
+      "wavSha256": "8fe87f5610cfe7f9e7caa4b690f8aa7712cee5515d474de380f0822a530ace3e",
+      "durationMs": 2194
+    },
+    {
+      "slug": "v37-ln-long-luoc-lan-luot",
+      "title": "Thử thách L/N: Lần lượt lấp lánh",
+      "targetText": "lần lượt lấp lánh",
+      "acceptedAnswers": [
+        "lần lượt lấp lánh"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "hành động",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-long-luoc-lan-luot.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ng-starry-night.svg",
+      "wavSha256": "291153d65c8388341b02e2e5c596769a89177191231defd9507d96f7234d7c50",
+      "durationMs": 2290
+    },
+    {
+      "slug": "v37-ln-noi-nieu-lan-loc",
+      "title": "Thử thách L/N: Nồi niêu sáng loáng",
+      "targetText": "nồi niêu sáng loáng",
+      "acceptedAnswers": [
+        "nồi niêu sáng loáng"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "đồ bếp",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-noi-nieu-lan-loc.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-hot-pot.svg",
+      "wavSha256": "5c351dff36e391904751bdf795dbf6499a4fd293a019cc3f864e1cfc81d9ab74",
+      "durationMs": 2386
+    },
+    {
+      "slug": "v37-ln-non-la-lung-linh",
+      "title": "Câu vần L/N: Nón lá lung linh nắng mới",
+      "targetText": "nón lá lung linh nắng mới",
+      "acceptedAnswers": [
+        "nón lá lung linh nắng mới"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "quần áo",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ln-non-la-lung-linh.wav",
+      "promptImage": "/illustrations/ln-v1/ln-cai-non.svg",
+      "wavSha256": "652d78e356bd27cd3c59bad4a902c07ac7824105ffd83683ca0b8b0a4014c5f4",
+      "durationMs": 2530
+    },
+    {
+      "slug": "v37-trch-tre-xanh",
+      "title": "Cụm âm TR/CH: Tre xanh trước chòi",
+      "targetText": "tre xanh trước chòi",
+      "acceptedAnswers": [
+        "tre xanh trước chòi"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-trch-tre-xanh.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-trch-bamboo-bird.svg",
+      "wavSha256": "c9c48738b7a3a578eb8f7e1ed360c4989d935206c54eebc25111884491aec00a",
+      "durationMs": 2458
+    },
+    {
+      "slug": "v37-trch-chim-chich",
+      "title": "Cụm âm TR/CH: Chim chích chuyền cành tre",
+      "targetText": "chim chích chuyền cành tre",
+      "acceptedAnswers": [
+        "chim chích chuyền cành tre"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "chim",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-trch-chim-chich.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-trch-bamboo-bird.svg",
+      "wavSha256": "daa1870d5bdad7c4c34c83328c2754271ec4c20f9baa511fbeaaa27bbfcfec56",
+      "durationMs": 2530
+    },
+    {
+      "slug": "v37-trch-trang-tron",
+      "title": "Cụm âm TR/CH: Trăng tròn chiếu sáng",
+      "targetText": "trăng tròn chiếu sáng",
+      "acceptedAnswers": [
+        "trăng tròn chiếu sáng"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-trch-trang-tron.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ng-starry-night.svg",
+      "wavSha256": "fe1dab4175bdefb180ee07fa6b0ec568a9e26f0ebff5b887fb748a1ac3c883e8",
+      "durationMs": 2146
+    },
+    {
+      "slug": "v37-trch-chau-cha",
+      "title": "Hội thoại TR/CH: Cháu chào chú trên đồi tre",
+      "targetText": "cháu chào chú trên đồi tre",
+      "acceptedAnswers": [
+        "cháu chào chú trên đồi tre"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Khi gặp chú bác trên đường làng rợp bóng tre, bé nói lời chào thế nào nhỉ?",
+      "topic": "gia đình",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-trch-chau-cha.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-trch-bamboo-bird.svg",
+      "wavSha256": "fcf5be4d8fdad4278ac9f7b7bf2654a9ed2e55b109e24dc724082c9840b107ac",
+      "durationMs": 2938
+    },
+    {
+      "slug": "v37-sx-sen-sang",
+      "title": "Cụm âm S/X: Sen sáng soi sương sớm",
+      "targetText": "sen sáng soi sương sớm",
+      "acceptedAnswers": [
+        "sen sáng soi sương sớm"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-sx-sen-sang.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-sx-lotus-pond.svg",
+      "wavSha256": "13ee5cd25f156cdfcef1ab17dbe21a3667671348130e33eab52644151f84c0f1",
+      "durationMs": 2650
+    },
+    {
+      "slug": "v37-sx-soc-nau",
+      "title": "Cụm âm S/X: Sóc xinh xắn xuống sân",
+      "targetText": "sóc xinh xắn xuống sân",
+      "acceptedAnswers": [
+        "sóc xinh xắn xuống sân"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "con vật",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-sx-soc-nau.wav",
+      "promptImage": "/illustrations/items/con-soc.svg",
+      "wavSha256": "f7aae0b1baaa2f7af7cc81b1f7d58b29e0552b58bcc5259d3826e5a22b635285",
+      "durationMs": 2530
+    },
+    {
+      "slug": "v37-sx-xe-xanh",
+      "title": "Từ ghép S/X: Xe xanh sạch sẽ",
+      "targetText": "xe xanh sạch sẽ",
+      "acceptedAnswers": [
+        "xe xanh sạch sẽ"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "phương tiện",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-sx-xe-xanh.wav",
+      "promptImage": "/illustrations/items/xe-dap.svg",
+      "wavSha256": "a1b28d6cf74e8483deaa95ae17c2ba893ea010bfef75f830487ba548f9b44605",
+      "durationMs": 1906
+    },
+    {
+      "slug": "v37-sx-sao-sau",
+      "title": "Đồng dao S/X: Sáo sậu sải cánh sang sông",
+      "targetText": "sáo sậu sải cánh sang sông",
+      "acceptedAnswers": [
+        "sáo sậu sải cánh sang sông"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "chim",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-sx-sao-sau.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-tone-folk-stork.svg",
+      "wavSha256": "4f08b3a06648eabc001e111023f5d471546c0ff89d7cede931e81b5934123d73",
+      "durationMs": 2986
+    },
+    {
+      "slug": "v37-rdgi-ro-rau",
+      "title": "Cụm âm R/D/GI: Rổ rau dền xanh rì",
+      "targetText": "rổ rau dền xanh rì",
+      "acceptedAnswers": [
+        "rổ rau dền xanh rì"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thức ăn",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-rdgi-ro-rau.wav",
+      "promptImage": "/illustrations/items/cai-ro.svg",
+      "wavSha256": "ce0dbae2acae292c315526a4d2c51275fafd60728a787b87e8696b233dfeb86f",
+      "durationMs": 2626
+    },
+    {
+      "slug": "v37-rdgi-giot-suong",
+      "title": "Cụm âm R/D/GI: Giọt sương rơi rì rào",
+      "targetText": "giọt sương rơi rì rào",
+      "acceptedAnswers": [
+        "giọt sương rơi rì rào"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thời tiết",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-rdgi-giot-suong.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-rdgi-river-dew.svg",
+      "wavSha256": "2902aac55024f7bb33181d2572be84f4ef58e83195a78d434ef7e83a1455ba76",
+      "durationMs": 2578
+    },
+    {
+      "slug": "v37-rdgi-dong-song",
+      "title": "Câu êm R/D/GI: Gió dịu dàng dạo quanh rặng dừa",
+      "targetText": "gió dịu dàng dạo quanh rặng dừa",
+      "acceptedAnswers": [
+        "gió dịu dàng dạo quanh rặng dừa"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-rdgi-dong-song.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-rdgi-river-dew.svg",
+      "wavSha256": "c2b445f531c0b43a4e8493bff67854b6dbc6bab075b89acfa2d72c288f7b8be7",
+      "durationMs": 2962
+    },
+    {
+      "slug": "v37-ng-ngoi-sao",
+      "title": "Cụm âm NG/NGH: Ngôi sao ngời sáng",
+      "targetText": "ngôi sao ngời sáng",
+      "acceptedAnswers": [
+        "ngôi sao ngời sáng"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ng-ngoi-sao.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ng-starry-night.svg",
+      "wavSha256": "0d93dc5381e8b8f174f1f15c766ea603e6a58041579ceb68cc565d9bf9c7c12c",
+      "durationMs": 2338
+    },
+    {
+      "slug": "v37-ng-nghi-ngoi",
+      "title": "Cụm âm NG/NGH: Nghỉ ngơi nghe nhạc",
+      "targetText": "nghỉ ngơi nghe nhạc",
+      "acceptedAnswers": [
+        "nghỉ ngơi nghe nhạc"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "hành động",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ng-nghi-ngoi.wav",
+      "promptImage": "/illustrations/ln-v1/ln-not-la.svg",
+      "wavSha256": "c99173959546e56bc89cdce3cfa9d784e71ff0a2c4d727afd4561b1f68c3827b",
+      "durationMs": 1666
+    },
+    {
+      "slug": "v37-ng-nghe-ngoan",
+      "title": "Câu kể NG/NGH: Chú nghé ngoan ngước nhìn trăng",
+      "targetText": "chú nghé ngoan ngước nhìn trăng",
+      "acceptedAnswers": [
+        "chú nghé ngoan ngước nhìn trăng"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Đêm trăng sáng bên bờ đê, chú nghé con đang làm gì thế bé ơi?",
+      "topic": "con vật",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ng-nghe-ngoan.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ng-starry-night.svg",
+      "wavSha256": "1fff6599346f322d203c1ab1fe0caac4494daee08e46f7cdd672cfed3d30b8cb",
+      "durationMs": 2674
+    },
+    {
+      "slug": "v37-ckq-qua-cam",
+      "title": "Chính tả C/K/Q: Giỏ quả cam căng mọng",
+      "targetText": "giỏ quả cam căng mọng",
+      "acceptedAnswers": [
+        "giỏ quả cam căng mọng"
+      ],
+      "contentUnit": "PHRASE",
+      "curriculumStage": "STAGE_3_WORD_POSITION",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "trái cây",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ckq-qua-cam.wav",
+      "promptImage": "/illustrations/ln-v1/ln-nua-cam.svg",
+      "wavSha256": "768227ccd53a77391847f484a9793533225f027f2bdc4abba88c68fc66ef1518",
+      "durationMs": 2266
+    },
+    {
+      "slug": "v37-ckq-kien-con",
+      "title": "Câu kể C/K/Q: Kiến con kéo cành củi khô qua cầu",
+      "targetText": "kiến con kéo cành củi khô qua cầu",
+      "acceptedAnswers": [
+        "kiến con kéo cành củi khô qua cầu"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "côn trùng",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-ckq-kien-con.wav",
+      "promptImage": "/illustrations/items/con-kien.svg",
+      "wavSha256": "833f290e9e3d2b17da045bc783f7b2a268cb4c2cbbf6eb5e06d79a0e2913a7e7",
+      "durationMs": 3418
+    },
+    {
+      "slug": "v37-tone-mo-cua-so",
+      "title": "Thanh Hỏi/Ngã: Mở cửa sổ nhỏ đón gió",
+      "targetText": "mở cửa sổ nhỏ đón gió",
+      "acceptedAnswers": [
+        "mở cửa sổ nhỏ đón gió"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "nhà cửa",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-tone-mo-cua-so.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-hoinga-open-window.svg",
+      "wavSha256": "bf487242de82780d76350e43746c468e4f538905e83a813f01c2bc5f15ba635a",
+      "durationMs": 2986
+    },
+    {
+      "slug": "v37-tone-ve-tranh-nha",
+      "title": "Thanh Hỏi/Ngã: Bé vẽ kỹ những ngọn cỏ",
+      "targetText": "bé vẽ kỹ những ngọn cỏ",
+      "acceptedAnswers": [
+        "bé vẽ kỹ những ngọn cỏ"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "màu sắc",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-tone-ve-tranh-nha.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-bamboo-leaf.svg",
+      "wavSha256": "f6f5d22e3fca5a74e08dc398692b50fa6b9ff68e133cba29ab6eeca95de7c911",
+      "durationMs": 2866
+    },
+    {
+      "slug": "v37-tone-ca-vang-boi",
+      "title": "Giai điệu 6 Thanh: Cá vàng bơi nhẹ dưới hồ",
+      "targetText": "cá vàng bơi nhẹ dưới hồ",
+      "acceptedAnswers": [
+        "cá vàng bơi nhẹ dưới hồ"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "cá và biển",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-tone-ca-vang-boi.wav",
+      "promptImage": "/illustrations/items/ca-vang.svg",
+      "wavSha256": "0b18c4404abb2f52b1f68292be40ba98499702d30eacdcf62e4677b957ed4aa7",
+      "durationMs": 2674
+    },
+    {
+      "slug": "v37-folk-con-co",
+      "title": "Đồng dao Việt: Cánh cò bay lả trên đồng",
+      "targetText": "cánh cò bay lả trên đồng",
+      "acceptedAnswers": [
+        "cánh cò bay lả trên đồng"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Chim Chích đố bé đọc câu đồng dao về cánh cò trắng bay qua cánh đồng làng!",
+      "topic": "chim",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-con-co.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-tone-folk-stork.svg",
+      "wavSha256": "7920b5ad3575795c6c2227131c8ae4a70b04279a3eb98f12b728521d52c8280a",
+      "durationMs": 2482
+    },
+    {
+      "slug": "v37-folk-bau-oi",
+      "title": "Ca dao yêu thương: Bầu ơi thương lấy bí cùng",
+      "targetText": "bầu ơi thương lấy bí cùng",
+      "acceptedAnswers": [
+        "bầu ơi thương lấy bí cùng"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Ông bà ta có câu ca dao nào nhắc anh em một nhà luôn thương yêu đùm bọc nhau?",
+      "topic": "gia đình",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-bau-oi.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-story-village-home.svg",
+      "wavSha256": "ca2e2d9553e22d63b8d3eed78a6f59d39c5ec4fcc1144a5e39168b82d3f99645",
+      "durationMs": 3034
+    },
+    {
+      "slug": "v37-story-me-mua-non",
+      "title": "Kể chuyện L/N: Mẹ đi chợ mua nón lá mới",
+      "targetText": "mẹ đi chợ mua nón lá mới",
+      "acceptedAnswers": [
+        "mẹ đi chợ mua nón lá mới"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Sáng chủ nhật mẹ đi chợ phiên làng quê và mang về món quà gì cho bé?",
+      "topic": "gia đình",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-story-me-mua-non.wav",
+      "promptImage": "/illustrations/ln-v1/ln-cai-non.svg",
+      "wavSha256": "9081ce39576269f1a769424587ba72d49f05003cbca1bd83267771ae99b2fdec",
+      "durationMs": 2674
+    },
+    {
+      "slug": "v37-story-chim-hot",
+      "title": "Kể chuyện L/N: Sáng sớm chim hót líu lo trên cành",
+      "targetText": "sáng sớm chim hót líu lo trên cành",
+      "acceptedAnswers": [
+        "sáng sớm chim hót líu lo trên cành"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Khi ông mặt trời vừa thức dậy, khu vườn nhỏ vang lên âm thanh gì vui tai nhỉ?",
+      "topic": "chim",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-story-chim-hot.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-trch-bamboo-bird.svg",
+      "wavSha256": "532997c7a4d6c7db026121c220b209c9327ba07d19224a5f01b07dae40f2794b",
+      "durationMs": 3466
+    },
+    {
+      "slug": "v37-story-quay-quan",
+      "title": "Kể chuyện tối: Buổi tối cả nhà quây quần đọc sách",
+      "targetText": "buổi tối cả nhà quây quần đọc sách",
+      "acceptedAnswers": [
+        "buổi tối cả nhà quây quần đọc sách"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Sau bữa cơm tối ấm áp, cả gia đình bé thường cùng nhau làm hoạt động gì?",
+      "topic": "trường học",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-story-quay-quan.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-story-village-home.svg",
+      "wavSha256": "0454a3cf18fcf9a4b28349e5ebfe284975f88d63c8fe4a63972e5d291d37012d",
+      "durationMs": 3082
+    },
+    {
+      "slug": "v37-mp-trch-tre-che",
+      "title": "Cặp đối lập TR/CH: trẻ (đối chiếu chẻ)",
+      "targetText": "trẻ",
+      "acceptedAnswers": [
+        "trẻ"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": "chẻ",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-trch-tre-che-foil.wav",
+      "minimalPairImage": "/illustrations/items/khoi-go.svg",
+      "dialoguePrompt": null,
+      "topic": "gia đình",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-trch-tre-che.wav",
+      "promptImage": "/illustrations/items/em-be.svg",
+      "wavSha256": "f94fb4a24e53eb38d4b844475d5df6dc843cce1d788de7a269719d5715d5389e",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-trch-cay-tre",
+      "title": "Cặp đối lập TR/CH: cây tre (đối chiếu ô che)",
+      "targetText": "cây tre",
+      "acceptedAnswers": [
+        "cây tre"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": "ô che",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-trch-cay-tre-foil.wav",
+      "minimalPairImage": "/illustrations/items/mu-rong.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-trch-cay-tre.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-trch-bamboo-bird.svg",
+      "wavSha256": "7f516011843fc255b595980b3b225a917ceb8ce222c9592bc92e94f12bf94f85",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-trch-con-trau",
+      "title": "Cặp đối lập TR/CH: con trâu (đối chiếu viên châu)",
+      "targetText": "con trâu",
+      "acceptedAnswers": [
+        "con trâu"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": "viên châu",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-trch-con-trau-foil.wav",
+      "minimalPairImage": "/illustrations/items/vien-bi.svg",
+      "dialoguePrompt": null,
+      "topic": "con vật",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-trch-con-trau.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-trch-buffalo-field.svg",
+      "wavSha256": "eef50d301f2553b102eeede293bde7385ece99082b4abc44c0a2f6b92ed8d21b",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-trch-buc-tranh",
+      "title": "Cặp đối lập TR/CH: bức tranh (đối chiếu quả chanh)",
+      "targetText": "bức tranh",
+      "acceptedAnswers": [
+        "bức tranh"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": "quả chanh",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-trch-buc-tranh-foil.wav",
+      "minimalPairImage": "/illustrations/items/qua-chanh.svg",
+      "dialoguePrompt": null,
+      "topic": "trường học",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-trch-buc-tranh.wav",
+      "promptImage": "/illustrations/items/giay-ve.svg",
+      "wavSha256": "246effe1371f087308b46ff7c8e31810959d32b039aa1fadf94ae956ec9d26b6",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-sx-nuoc-soi",
+      "title": "Cặp đối lập S/X: nước sôi (đối chiếu đĩa xôi)",
+      "targetText": "nước sôi",
+      "acceptedAnswers": [
+        "nước sôi"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "s/x",
+      "minimalPairText": "đĩa xôi",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-sx-nuoc-soi-foil.wav",
+      "minimalPairImage": "/illustrations/items/xoi-gac.svg",
+      "dialoguePrompt": null,
+      "topic": "đồ bếp",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-sx-nuoc-soi.wav",
+      "promptImage": "/illustrations/items/cai-am.svg",
+      "wavSha256": "fb4d175a0fcd8a48074dd1e95d1caf9f74b01dbc24429820b90d2670e1f518a3",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-sx-ngoi-sao",
+      "title": "Cặp đối lập S/X: ngôi sao (đối chiếu xôn xao)",
+      "targetText": "ngôi sao",
+      "acceptedAnswers": [
+        "ngôi sao"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "s/x",
+      "minimalPairText": "xôn xao",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-sx-ngoi-sao-foil.wav",
+      "minimalPairImage": "/illustrations/items/lan-gio.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-sx-ngoi-sao.wav",
+      "promptImage": "/illustrations/items/ngoi-sao.svg",
+      "wavSha256": "8818222f7c0fe73268b594cb9d95d73171cb705970c6fbf2c70e8b6225194ab6",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-sx-giot-suong",
+      "title": "Cặp đối lập S/X: giọt sương (đối chiếu khung xương)",
+      "targetText": "giọt sương",
+      "acceptedAnswers": [
+        "giọt sương"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "s/x",
+      "minimalPairText": "khung xương",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-sx-giot-suong-foil.wav",
+      "minimalPairImage": "/illustrations/items/ban-tay.svg",
+      "dialoguePrompt": null,
+      "topic": "thời tiết",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-sx-giot-suong.wav",
+      "promptImage": "/illustrations/items/suong-mai.svg",
+      "wavSha256": "dc8c5101c9bc287254b702ebf34f9770eca521d6344f25d333a739fa54d5a72b",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-sx-dong-song",
+      "title": "Cặp đối lập S/X: dòng sông (đối chiếu xông hơi)",
+      "targetText": "dòng sông",
+      "acceptedAnswers": [
+        "dòng sông"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "s/x",
+      "minimalPairText": "xông hơi",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-sx-dong-song-foil.wav",
+      "minimalPairImage": "/illustrations/v37-diverse/v37-ln-hot-pot.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-sx-dong-song.wav",
+      "promptImage": "/illustrations/items/dong-song.svg",
+      "wavSha256": "5fb8ef8d3e7d59401c9607794bb8c0d8458978100affd599eaef4b936aa8b231",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-rdgi-cai-ro",
+      "title": "Cặp đối lập R/D/GI: cái rổ (đối chiếu dỗ dành)",
+      "targetText": "cái rổ",
+      "acceptedAnswers": [
+        "cái rổ"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": "dỗ dành",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-rdgi-cai-ro-foil.wav",
+      "minimalPairImage": "/illustrations/items/ba-me.svg",
+      "dialoguePrompt": null,
+      "topic": "đồ bếp",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-rdgi-cai-ro.wav",
+      "promptImage": "/illustrations/items/cai-ro.svg",
+      "wavSha256": "c26b63999e34a3425fa83c983835fa4ecba89d020cca34a7811f49e6bad6e7bf",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-rdgi-xanh-ri",
+      "title": "Cặp đối lập R/D/GI: xanh rì (đối chiếu cái gì)",
+      "targetText": "xanh rì",
+      "acceptedAnswers": [
+        "xanh rì"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": "cái gì",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-rdgi-xanh-ri-foil.wav",
+      "minimalPairImage": "/illustrations/items/hop-vuong.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-rdgi-xanh-ri.wav",
+      "promptImage": "/illustrations/items/tham-co.svg",
+      "wavSha256": "9893c435176f097d8eda3ccc751533fb7b8e7d4355f4e1fbeb444bbbdfb95813",
+      "durationMs": 1330
+    },
+    {
+      "slug": "v37-mp-rdgi-bo-rau",
+      "title": "Cặp đối lập R/D/GI: bó rau (đối chiếu con dao)",
+      "targetText": "bó rau",
+      "acceptedAnswers": [
+        "bó rau"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": "con dao",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-rdgi-bo-rau-foil.wav",
+      "minimalPairImage": "/illustrations/items/dao.svg",
+      "dialoguePrompt": null,
+      "topic": "rau củ",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-rdgi-bo-rau.wav",
+      "promptImage": "/illustrations/items/rau-cai.svg",
+      "wavSha256": "359e2137f31391dc381ab959f2665aaf1b00ecd3dd54473e1e4e402c8fe1b821",
+      "durationMs": 1330
+    },
+    {
+      "slug": "v37-mp-rdgi-la-roi",
+      "title": "Cặp đối lập R/D/GI: lá rơi (đối chiếu con dơi)",
+      "targetText": "lá rơi",
+      "acceptedAnswers": [
+        "lá rơi"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": "con dơi",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-rdgi-la-roi-foil.wav",
+      "minimalPairImage": "/illustrations/items/con-doi.svg",
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-rdgi-la-roi.wav",
+      "promptImage": "/illustrations/items/la-cay.svg",
+      "wavSha256": "4f84c0ad41c89ef067a35cd82db68321aed9ffa8d6d28312d4d0935c5cff5348",
+      "durationMs": 1330
+    },
+    {
+      "slug": "v37-mp-ng-nga-voi",
+      "title": "Đối chiếu chính tả NG/NGH: ngà voi (đối chiếu nghề mộc)",
+      "targetText": "ngà voi",
+      "acceptedAnswers": [
+        "ngà voi"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": "nghề mộc",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-ng-nga-voi-foil.wav",
+      "minimalPairImage": "/illustrations/items/khoi-go.svg",
+      "dialoguePrompt": null,
+      "topic": "con vật",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-ng-nga-voi.wav",
+      "promptImage": "/illustrations/items/con-voi.svg",
+      "wavSha256": "178a75977dd4e132a1ebe6ca702ac5581e2683593c5d6947a56ad81286ee1e0a",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-ng-di-ngu",
+      "title": "Đối chiếu chính tả NG/NGH: đi ngủ (đối chiếu nghỉ hè)",
+      "targetText": "đi ngủ",
+      "acceptedAnswers": [
+        "đi ngủ"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": "nghỉ hè",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-ng-di-ngu-foil.wav",
+      "minimalPairImage": "/illustrations/items/bai-bien.svg",
+      "dialoguePrompt": null,
+      "topic": "hành động",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-ng-di-ngu.wav",
+      "promptImage": "/illustrations/items/cai-giuong.svg",
+      "wavSha256": "17535d619e57eb5c217e8e9ae46bdf025512465c757c57188e4fb098bb37e5c6",
+      "durationMs": 1786
+    },
+    {
+      "slug": "v37-mp-ng-bap-ngo",
+      "title": "Đối chiếu chính tả NG/NGH: bắp ngô (đối chiếu củ nghệ)",
+      "targetText": "bắp ngô",
+      "acceptedAnswers": [
+        "bắp ngô"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": "củ nghệ",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-ng-bap-ngo-foil.wav",
+      "minimalPairImage": "/illustrations/v37-diverse/v37-ng-corn-turmeric.svg",
+      "dialoguePrompt": null,
+      "topic": "rau củ",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-ng-bap-ngo.wav",
+      "promptImage": "/illustrations/items/bap-ngo.svg",
+      "wavSha256": "b3008e609af91672bc82ae0d6d392787ebeb617f085a563ab5ba5b3011b39211",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-ng-ngoi-nha",
+      "title": "Đối chiếu chính tả NG/NGH: ngôi nhà (đối chiếu lắng nghe)",
+      "targetText": "ngôi nhà",
+      "acceptedAnswers": [
+        "ngôi nhà"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": "lắng nghe",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-ng-ngoi-nha-foil.wav",
+      "minimalPairImage": "/illustrations/items/lang-nghe.svg",
+      "dialoguePrompt": null,
+      "topic": "nhà cửa",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-ng-ngoi-nha.wav",
+      "promptImage": "/illustrations/items/ngoi-nha.svg",
+      "wavSha256": "81d99411f46b5a6efedaf6d328ed3f1518949148ea703f4352ec038aaaa59451",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-ckq-co-do",
+      "title": "Đối chiếu âm – chữ C/K/Q: cờ đỏ (đối chiếu bờ kè)",
+      "targetText": "cờ đỏ",
+      "acceptedAnswers": [
+        "cờ đỏ"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": "bờ kè",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-ckq-co-do-foil.wav",
+      "minimalPairImage": "/illustrations/items/ben-cang.svg",
+      "dialoguePrompt": null,
+      "topic": "trường học",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-ckq-co-do.wav",
+      "promptImage": "/illustrations/items/cot-co.svg",
+      "wavSha256": "5afe7136fbb2acd4817368c790b0f448100c1e94a14fbd3567510853b9d4654c",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-ckq-qua-cam",
+      "title": "Đối chiếu âm – chữ C/K/Q: quả cam (đối chiếu que kem)",
+      "targetText": "quả cam",
+      "acceptedAnswers": [
+        "quả cam"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": "que kem",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-ckq-qua-cam-foil.wav",
+      "minimalPairImage": "/illustrations/items/sinh-to.svg",
+      "dialoguePrompt": null,
+      "topic": "trái cây",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-ckq-qua-cam.wav",
+      "promptImage": "/illustrations/items/qua-cam.svg",
+      "wavSha256": "8b7e718d9e421a7beadddebbf4926eefcd785f7fddc598bab8d18c88ce7f2cf9",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-ckq-con-cua",
+      "title": "Đối chiếu âm – chữ C/K/Q: con cua (đối chiếu quả quýt)",
+      "targetText": "con cua",
+      "acceptedAnswers": [
+        "con cua"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": "quả quýt",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-ckq-con-cua-foil.wav",
+      "minimalPairImage": "/illustrations/items/qua-quyt.svg",
+      "dialoguePrompt": null,
+      "topic": "cá và biển",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-ckq-con-cua.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ckq-crab-fruit.svg",
+      "wavSha256": "c38ec395a792b8e37e61777074ff2a975815c082da572f0a1e3efe7f1a4d44e0",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-ckq-ca-chep",
+      "title": "Đối chiếu âm – chữ C/K/Q: cá chép (đối chiếu kẹo ngọt)",
+      "targetText": "cá chép",
+      "acceptedAnswers": [
+        "cá chép"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": "kẹo ngọt",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-ckq-ca-chep-foil.wav",
+      "minimalPairImage": "/illustrations/items/keo.svg",
+      "dialoguePrompt": null,
+      "topic": "cá và biển",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-ckq-ca-chep.wav",
+      "promptImage": "/illustrations/items/ca-chep.svg",
+      "wavSha256": "6b223dd61a03e0aa2b2511a9688d07361c32f955ca8062f739b86ec8263a4398",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-hn-mo-cua",
+      "title": "Cặp thanh Hỏi/Ngã: mở cửa (đối chiếu dầu mỡ)",
+      "targetText": "mở cửa",
+      "acceptedAnswers": [
+        "mở cửa"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": "dầu mỡ",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-hn-mo-cua-foil.wav",
+      "minimalPairImage": "/illustrations/items/cai-chao.svg",
+      "dialoguePrompt": null,
+      "topic": "nhà cửa",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-hn-mo-cua.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-hoinga-open-window.svg",
+      "wavSha256": "922d4b733625c1166dcd774cd01cf0faf971121f6c526f865f60ad537146aab9",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-hn-cai-co",
+      "title": "Cặp thanh Hỏi/Ngã: cái cổ (đối chiếu mâm cỗ)",
+      "targetText": "cái cổ",
+      "acceptedAnswers": [
+        "cái cổ"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": "mâm cỗ",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-hn-cai-co-foil.wav",
+      "minimalPairImage": "/illustrations/items/mam-ngu.svg",
+      "dialoguePrompt": null,
+      "topic": "cơ thể",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-hn-cai-co.wav",
+      "promptImage": "/illustrations/items/khan-quang.svg",
+      "wavSha256": "1ac7fb4ec7d59b78a7dbfba9c571ba476487788f6a674b856a003526be441a85",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-hn-quyen-vo",
+      "title": "Cặp thanh Hỏi/Ngã: quyển vở (đối chiếu đổ vỡ)",
+      "targetText": "quyển vở",
+      "acceptedAnswers": [
+        "quyển vở"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": "đổ vỡ",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-hn-quyen-vo-foil.wav",
+      "minimalPairImage": "/illustrations/items/cai-bat.svg",
+      "dialoguePrompt": null,
+      "topic": "đồ dùng học tập",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-hn-quyen-vo.wav",
+      "promptImage": "/illustrations/items/quyen-vo.svg",
+      "wavSha256": "eb682837d25ba9c38be3a38f15062b3de9c01b7edf8d264779b80b0d525e99f6",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-mp-hn-cu-sa",
+      "title": "Cặp thanh Hỏi/Ngã: củ sả (đối chiếu ngã tư)",
+      "targetText": "củ sả",
+      "acceptedAnswers": [
+        "củ sả"
+      ],
+      "contentUnit": "WORD",
+      "curriculumStage": "STAGE_2_SYLLABLE_TONE",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": "ngã tư",
+      "minimalPairAudio": "/audio/v37-diverse/v37-mp-hn-cu-sa-foil.wav",
+      "minimalPairImage": "/illustrations/items/con-duong.svg",
+      "dialoguePrompt": null,
+      "topic": "rau củ",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-mp-hn-cu-sa.wav",
+      "promptImage": "/illustrations/items/cu-hanh.svg",
+      "wavSha256": "8dff1c30028bd0352e901cc1445f1297d7e5df89740c52de97b5eb88ebf15949",
+      "durationMs": 2122
+    },
+    {
+      "slug": "v37-folk-nu-na-nu-nong",
+      "title": "Đồng dao L/N: Nu na nu nống đánh trống phất cờ",
+      "targetText": "nu na nu nống đánh trống phất cờ",
+      "acceptedAnswers": [
+        "nu na nu nống đánh trống phất cờ"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "mùa và lễ Tết",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-nu-na-nu-nong.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-folk-drum-flag.svg",
+      "wavSha256": "d398252ff531a3760647ca4021aa7ac252d21dedb516853b5fd1c3bb9e7e3ee9",
+      "durationMs": 3370
+    },
+    {
+      "slug": "v37-folk-dung-dang-dung-de",
+      "title": "Đồng dao R/D/GI: Dung dăng dung dẻ dắt trẻ đi chơi",
+      "targetText": "dung dăng dung dẻ dắt trẻ đi chơi",
+      "acceptedAnswers": [
+        "dung dăng dung dẻ dắt trẻ đi chơi"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "đồ chơi",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-dung-dang-dung-de.wav",
+      "promptImage": "/illustrations/items/ban-be.svg",
+      "wavSha256": "0cfb78200cfb71706a1acc085b7f3bafad75b969deda7a90fe9917c0668cbdbe",
+      "durationMs": 3154
+    },
+    {
+      "slug": "v37-folk-rong-ran-len-may",
+      "title": "Đồng dao trò chơi: Rồng rắn lên mây có cây lúc lắc",
+      "targetText": "rồng rắn lên mây có cây lúc lắc",
+      "acceptedAnswers": [
+        "rồng rắn lên mây có cây lúc lắc"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "đồ chơi",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-rong-ran-len-may.wav",
+      "promptImage": "/illustrations/items/cay-xanh.svg",
+      "wavSha256": "aa7db93a05362e7843f71e5e1f6d212f0fc9701e3c4744906ff77e39e73827b7",
+      "durationMs": 3274
+    },
+    {
+      "slug": "v37-folk-con-co-be-be",
+      "title": "Đồng dao thiếu nhi: Con cò bé bé đậu cành tre xanh",
+      "targetText": "con cò bé bé đậu cành tre xanh",
+      "acceptedAnswers": [
+        "con cò bé bé đậu cành tre xanh"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "chim",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-con-co-be-be.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-tone-folk-stork.svg",
+      "wavSha256": "01c0145eb6ab7b7eef4998d8f1e56f04be9aacf27b619c911f0902f5c700802e",
+      "durationMs": 3154
+    },
+    {
+      "slug": "v37-folk-keo-cua-lua-xe",
+      "title": "Đồng dao C/K/Q: Kéo cưa lừa xẻ ông thợ khỏe tay",
+      "targetText": "kéo cưa lừa xẻ ông thợ khỏe tay",
+      "acceptedAnswers": [
+        "kéo cưa lừa xẻ ông thợ khỏe tay"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "nghề nghiệp",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-keo-cua-lua-xe.wav",
+      "promptImage": "/illustrations/items/khoi-go.svg",
+      "wavSha256": "143acdff8cb6f56672d9ed6235b60a3b36c644eae99aa59bc61745f82df34549",
+      "durationMs": 3178
+    },
+    {
+      "slug": "v37-folk-trang-ram-sang-to",
+      "title": "Câu thơ 6 Thanh: Trăng rằm sáng tỏ sân nhà em vui",
+      "targetText": "trăng rằm sáng tỏ sân nhà em vui",
+      "acceptedAnswers": [
+        "trăng rằm sáng tỏ sân nhà em vui"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "mùa và lễ Tết",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-trang-ram-sang-to.wav",
+      "promptImage": "/illustrations/items/trang-ram.svg",
+      "wavSha256": "cd9b5509b4ceb9ef648f0ddb6aec10cd2491f396358949c64f624035843484c3",
+      "durationMs": 3274
+    },
+    {
+      "slug": "v37-folk-hoa-sen-no-tham",
+      "title": "Câu thơ S/X: Hoa sen nở thắm mặt hồ mùa thu",
+      "targetText": "hoa sen nở thắm mặt hồ mùa thu",
+      "acceptedAnswers": [
+        "hoa sen nở thắm mặt hồ mùa thu"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-hoa-sen-no-tham.wav",
+      "promptImage": "/illustrations/items/hoa-sen.svg",
+      "wavSha256": "9cacbf1cabccd959aa103a192ea11d1ada51231288ee6e964cc355cbbcaaaa4c",
+      "durationMs": 3394
+    },
+    {
+      "slug": "v37-folk-mua-xuan-phoi-phoi",
+      "title": "Câu thơ mùa xuân: Mưa xuân phơi phới tưới xanh vườn chè",
+      "targetText": "mưa xuân phơi phới tưới xanh vườn chè",
+      "acceptedAnswers": [
+        "mưa xuân phơi phới tưới xanh vườn chè"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "thời tiết",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-mua-xuan-phoi-phoi.wav",
+      "promptImage": "/illustrations/items/mua-xuan.svg",
+      "wavSha256": "13213a13c797591f18479d1b89f25ff8691f1d5f9d36e4e874cfc3f9e018db18",
+      "durationMs": 3466
+    },
+    {
+      "slug": "v37-folk-chi-chi-chanh-chanh",
+      "title": "Đồng dao nhịp tay: Chi chi chành chành",
+      "targetText": "chi chi chành chành",
+      "acceptedAnswers": [
+        "chi chi chành chành"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "đồ chơi",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-chi-chi-chanh-chanh.wav",
+      "promptImage": "/illustrations/items/oan-tu-ti.svg",
+      "wavSha256": "9dd9090f693a7866993826691c0f9b383f7b0ac25084f4ca2b994d469620c393",
+      "durationMs": 2290
+    },
+    {
+      "slug": "v37-folk-oan-tu-ti",
+      "title": "Đồng dao vui nhộn: Oẳn tù tì ra cái gì",
+      "targetText": "oẳn tù tì ra cái gì",
+      "acceptedAnswers": [
+        "oẳn tù tì ra cái gì"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_4_PHRASE_CARRIER",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": null,
+      "topic": "đồ chơi",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-oan-tu-ti.wav",
+      "promptImage": "/illustrations/items/oan-tu-ti.svg",
+      "wavSha256": "42859bbbf65353d880b921596f26daca2c1c12f53ab401d96682199665955c13",
+      "durationMs": 2866
+    },
+    {
+      "slug": "v37-folk-hat-gao-lang-ta",
+      "title": "Thơ quê hương L/N: Hạt gạo làng ta thơm hương phù sa",
+      "targetText": "hạt gạo làng ta thơm hương phù sa",
+      "acceptedAnswers": [
+        "hạt gạo làng ta thơm hương phù sa"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Ngắm cánh đồng lúa chín vàng quê hương, bé đọc câu thơ nào ca ngợi hạt gạo làng ta?",
+      "topic": "thiên nhiên",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-hat-gao-lang-ta.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-ln-rice-harvest.svg",
+      "wavSha256": "65212197ce8905d9443b18df4f683806a9c09bf4d1223cc82d7c8220ef0220f1",
+      "durationMs": 3466
+    },
+    {
+      "slug": "v37-folk-nghe-o-theo-me",
+      "title": "Đồng dao NG/NGH: Nghé ọ nghé ơi theo mẹ ra đồng",
+      "targetText": "nghé ọ nghé ơi theo mẹ ra đồng",
+      "acceptedAnswers": [
+        "nghé ọ nghé ơi theo mẹ ra đồng"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Buổi sáng trên cánh đồng xanh, chú nghé con cất tiếng gọi mẹ vui tai thế nào nhỉ?",
+      "topic": "con vật",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-nghe-o-theo-me.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-trch-buffalo-field.svg",
+      "wavSha256": "486255982b809f158e58ed8cb9905207426dc82fc9c3312a08ce697a0b510145",
+      "durationMs": 3442
+    },
+    {
+      "slug": "v37-folk-gio-mua-thu-ru",
+      "title": "Lời ru 6 Thanh: Gió mùa thu mẹ ru con ngủ kỹ",
+      "targetText": "gió mùa thu mẹ ru con ngủ kỹ",
+      "acceptedAnswers": [
+        "gió mùa thu mẹ ru con ngủ kỹ"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Trong làn gió thu mát dịu, lời hát ru ấm áp của mẹ vang lên như thế nào?",
+      "topic": "gia đình",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-gio-mua-thu-ru.wav",
+      "promptImage": "/illustrations/items/mua-thu.svg",
+      "wavSha256": "72ae0ac9644e1dd6744563aff191a4b70554f97fbfcc2af242674212502a9dd3",
+      "durationMs": 3178
+    },
+    {
+      "slug": "v37-folk-ruoc-den-ong-sao",
+      "title": "Đồng dao Trung thu: Rước đèn ông sao vui đêm trăng sáng",
+      "targetText": "rước đèn ông sao vui đêm trăng sáng",
+      "acceptedAnswers": [
+        "rước đèn ông sao vui đêm trăng sáng"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Đêm rằm Trung thu rộn ràng tiếng trống, các bạn nhỏ cùng nhau làm gì dưới ánh trăng?",
+      "topic": "mùa và lễ Tết",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-folk-ruoc-den-ong-sao.wav",
+      "promptImage": "/illustrations/items/ruoc-den.svg",
+      "wavSha256": "6cb07906bf3a8bbe7a5de75e71b4687ffb3661fc4eb7d8531bd87c170f3992da",
+      "durationMs": 3298
+    },
+    {
+      "slug": "v37-dlg-ln-moi-com-nong",
+      "title": "Hội thoại bữa cơm L/N: Mời bố mẹ ăn cơm nóng",
+      "targetText": "con mời bố mẹ ăn cơm nóng",
+      "acceptedAnswers": [
+        "con mời bố mẹ ăn cơm nóng",
+        "dạ con mời bố mẹ ăn cơm nóng"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Mẹ vừa bưng nồi cơm nếp thơm phức ra bàn, bé lễ phép mời bố mẹ thế nào?",
+      "topic": "gia đình",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-ln-moi-com-nong.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-dialogue-family-meal.svg",
+      "wavSha256": "847ae51301146dd0703cac482cc9c25e5ba7ff5e1bc65f319c81264316870ac6",
+      "durationMs": 2746
+    },
+    {
+      "slug": "v37-dlg-ln-xin-nuoc-loc",
+      "title": "Hội thoại lễ phép L/N: Xin mẹ cốc nước lọc",
+      "targetText": "cho con xin nước lọc",
+      "acceptedAnswers": [
+        "cho con xin nước lọc",
+        "mẹ cho con xin nước lọc",
+        "cho con xin cốc nước lọc"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Đi chơi ngoài sân về hơi khát nước, bé nói với mẹ thế nào nhỉ?",
+      "topic": "đồ uống",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-ln-xin-nuoc-loc.wav",
+      "promptImage": "/illustrations/items/nuoc-loc.svg",
+      "wavSha256": "9e4518fec046ca58739e8fa36c1a810faa24c4d5f79bdf7da9d944f588356416",
+      "durationMs": 2074
+    },
+    {
+      "slug": "v37-dlg-ln-doi-non-la",
+      "title": "Hội thoại ra nắng L/N: Đội nón lá che nắng",
+      "targetText": "mình đội nón lá lên nhé",
+      "acceptedAnswers": [
+        "mình đội nón lá lên nhé",
+        "em đội nón lá lên nhé"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "l/n",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Trời trưa nắng lên cao rồi, trước khi ra vườn bé nhắc em nhỏ điều gì?",
+      "topic": "quần áo",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-ln-doi-non-la.wav",
+      "promptImage": "/illustrations/ln-v1/ln-cai-non.svg",
+      "wavSha256": "bc67767e28321f748cfb5ed6f6e37751dabc915759a654f5da2684d3b1b18e7f",
+      "durationMs": 2266
+    },
+    {
+      "slug": "v37-dlg-trch-moi-chen-tra",
+      "title": "Hội thoại hiếu thảo TR/CH: Mời ông uống chén trà",
+      "targetText": "cháu mời ông uống chén trà",
+      "acceptedAnswers": [
+        "cháu mời ông uống chén trà",
+        "dạ cháu mời ông uống chén trà",
+        "cháu mời ông uống trà"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Ông nội ngồi nghỉ mát ngoài hiên nhà, bé bưng khay trà ra mời ông thế nào?",
+      "topic": "chào hỏi và lễ phép",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-trch-moi-chen-tra.wav",
+      "promptImage": "/illustrations/items/binh-tra.svg",
+      "wavSha256": "a361475894422221d2b84fe15f8bbcdf440732530a33f9af949c9f5cc6d7512e",
+      "durationMs": 2962
+    },
+    {
+      "slug": "v37-dlg-trch-choi-tron-tim",
+      "title": "Hội thoại sân trường TR/CH: Rủ bạn chơi trốn tìm",
+      "targetText": "mình chơi trốn tìm nhé",
+      "acceptedAnswers": [
+        "mình chơi trốn tìm nhé",
+        "chúng mình chơi trốn tìm nhé"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Giờ ra chơi dưới bóng cây sân trường, bé rủ các bạn cùng chơi trò gì?",
+      "topic": "trường học",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-trch-choi-tron-tim.wav",
+      "promptImage": "/illustrations/items/tron-tim.svg",
+      "wavSha256": "8130bd739641486d6b14b2e1c677ccef9e9d3dbbb552e0961043e44b0c5ac78e",
+      "durationMs": 2098
+    },
+    {
+      "slug": "v37-dlg-trch-dan-trau-gam-co",
+      "title": "Hội thoại đồng quê TR/CH: Đàn trâu chăm chỉ gặm cỏ",
+      "targetText": "đàn trâu chăm chỉ gặm cỏ",
+      "acceptedAnswers": [
+        "đàn trâu chăm chỉ gặm cỏ",
+        "con trâu chăm chỉ gặm cỏ"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "tr/ch",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Đi dạo cùng bố qua cánh đồng làng buổi chiều, bé nhìn thấy đàn trâu đang làm gì?",
+      "topic": "con vật",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-trch-dan-trau-gam-co.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-trch-buffalo-field.svg",
+      "wavSha256": "54f8a97e51b66c3fc50923d47ad0d9d6f7608366921620b0c335fd0137919b2f",
+      "durationMs": 2986
+    },
+    {
+      "slug": "v37-dlg-sx-xep-sach-sach-se",
+      "title": "Hội thoại góc học tập S/X: Xếp sách sạch sẽ",
+      "targetText": "con xếp sách sạch sẽ",
+      "acceptedAnswers": [
+        "con xếp sách sạch sẽ",
+        "con xếp sách sạch sẽ rồi",
+        "dạ con xếp sách sạch sẽ"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Sau khi đọc truyện xong ở bàn học, bố hỏi bé đã thu dọn góc học tập chưa?",
+      "topic": "đồ dùng học tập",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-sx-xep-sach-sach-se.wav",
+      "promptImage": "/illustrations/items/quyen-sach.svg",
+      "wavSha256": "c7e888dbd30f07e0e9ac64919d675a2fc9c668e835138a642f1b9cf80d28879f",
+      "durationMs": 2554
+    },
+    {
+      "slug": "v37-dlg-sx-dap-xe-quanh-san",
+      "title": "Hội thoại buổi sáng S/X: Đạp xe xanh quanh sân",
+      "targetText": "con đạp xe xanh quanh sân",
+      "acceptedAnswers": [
+        "con đạp xe xanh quanh sân",
+        "con đạp xe quanh sân nhé"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Sáng thứ bảy nắng đẹp, bé xin phép bố mang chiếc xe đạp nhỏ đi đâu?",
+      "topic": "phương tiện",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-sx-dap-xe-quanh-san.wav",
+      "promptImage": "/illustrations/items/xe-dap.svg",
+      "wavSha256": "99918703e60fdc8c164440b27f67d7d1f66676d8017170c3f685a2df54171d88",
+      "durationMs": 2866
+    },
+    {
+      "slug": "v37-dlg-sx-an-xoi-uong-sua",
+      "title": "Hội thoại bữa sáng S/X: Ăn xôi và uống sữa ấm",
+      "targetText": "con ăn xôi uống sữa ấm",
+      "acceptedAnswers": [
+        "con ăn xôi uống sữa ấm",
+        "dạ con ăn xôi uống sữa ấm"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "s/x",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Trước khi đeo cặp đến trường buổi sớm, mẹ hỏi bé đã dùng bữa sáng thế nào?",
+      "topic": "thức ăn",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-sx-an-xoi-uong-sua.wav",
+      "promptImage": "/illustrations/items/coc-sua.svg",
+      "wavSha256": "85209f0995a9248e1b7072fdf003584a2a0034585a0de7e51e3a938233fa9871",
+      "durationMs": 2866
+    },
+    {
+      "slug": "v37-dlg-rdgi-rua-ro-rau",
+      "title": "Hội thoại bếp ấm R/D/GI: Giúp mẹ rửa rổ rau",
+      "targetText": "con giúp mẹ rửa rổ rau",
+      "acceptedAnswers": [
+        "con giúp mẹ rửa rổ rau",
+        "để con giúp mẹ rửa rổ rau",
+        "con rửa rổ rau giúp mẹ"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Thấy mẹ đang chuẩn bị nấu canh trong bếp, bé chạy vào xin phụ mẹ việc gì?",
+      "topic": "đồ bếp",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-rdgi-rua-ro-rau.wav",
+      "promptImage": "/illustrations/items/cai-ro.svg",
+      "wavSha256": "7d1efbd9ff1f859774e5657587aac307e4188b8b54cac7f5c0afe684002cf6a7",
+      "durationMs": 2938
+    },
+    {
+      "slug": "v37-dlg-rdgi-ra-dong-tha-dieu",
+      "title": "Hội thoại chiều mát R/D/GI: Ra đồng thả diều",
+      "targetText": "ra đồng thả diều nhé",
+      "acceptedAnswers": [
+        "ra đồng thả diều nhé",
+        "mình ra đồng thả diều nhé"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Chiều hè gió mát thổi rì rào ngoài triền đê, anh rủ bé đi đâu chơi?",
+      "topic": "đồ chơi",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-rdgi-ra-dong-tha-dieu.wav",
+      "promptImage": "/illustrations/items/canh-dieu.svg",
+      "wavSha256": "006f7d8ce5a570294ea210724bc780ece648d2e9941eead5f7926853585b43bb",
+      "durationMs": 2650
+    },
+    {
+      "slug": "v37-dlg-rdgi-giay-dep-ngay-ngan",
+      "title": "Hội thoại ngăn nắp R/D/GI: Để giày dép ngay ngắn",
+      "targetText": "con để giày dép ngay ngắn",
+      "acceptedAnswers": [
+        "con để giày dép ngay ngắn",
+        "dạ con để giày dép ngay ngắn"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "r/d/gi",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Khi đi học về bước qua hiên nhà, bé cất đôi giày của mình như thế nào?",
+      "topic": "nhà cửa",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-rdgi-giay-dep-ngay-ngan.wav",
+      "promptImage": "/illustrations/items/doi-giay.svg",
+      "wavSha256": "24033e501294a3b4868c879a3c35384586e7c8a61aa9eca857983d1349775f41",
+      "durationMs": 2578
+    },
+    {
+      "slug": "v37-dlg-ng-chuc-ngu-ngon",
+      "title": "Hội thoại tối ấm NG/NGH: Chúc bố mẹ ngủ ngon",
+      "targetText": "chúc bố mẹ ngủ ngon",
+      "acceptedAnswers": [
+        "chúc bố mẹ ngủ ngon",
+        "con chúc bố mẹ ngủ ngon",
+        "chúc bố mẹ ngủ ngon ạ"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Đèn phòng ngủ đã bật dịu êm rồi, trước khi nhắm mắt bé nói lời gì với bố mẹ?",
+      "topic": "gia đình",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-ng-chuc-ngu-ngon.wav",
+      "promptImage": "/illustrations/items/phong-ngu.svg",
+      "wavSha256": "9bf167f636e7aef28cd9ca426dcb01077884c8dd7861ca378267a8b2e1820c1b",
+      "durationMs": 2530
+    },
+    {
+      "slug": "v37-dlg-ng-ngoi-ngay-ngan-nghe",
+      "title": "Hội thoại lớp học NG/NGH: Ngồi ngay ngắn lắng nghe",
+      "targetText": "con ngồi ngay ngắn lắng nghe",
+      "acceptedAnswers": [
+        "con ngồi ngay ngắn lắng nghe",
+        "em ngồi ngay ngắn lắng nghe"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "ng/ngh",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Khi vào tiết học kể chuyện ở lớp, cô giáo khen bé có tư thế học tập thế nào?",
+      "topic": "trường học",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-ng-ngoi-ngay-ngan-nghe.wav",
+      "promptImage": "/illustrations/items/lop-hoc.svg",
+      "wavSha256": "187ae3778fe9659b03736e6ae5260f7b70cc3d61d2e21c21a0cff460274e4660",
+      "durationMs": 2482
+    },
+    {
+      "slug": "v37-dlg-ckq-cam-on-qua-ba",
+      "title": "Hội thoại lễ phép C/K/Q: Cảm ơn quà của bà",
+      "targetText": "cháu cảm ơn quà của bà",
+      "acceptedAnswers": [
+        "cháu cảm ơn quà của bà",
+        "dạ cháu cảm ơn quà của bà"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Dịp Tết về thăm quê, bà ngoại mừng tuổi cho bé món quà xinh, bé lễ phép thưa thế nào?",
+      "topic": "chào hỏi và lễ phép",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-ckq-cam-on-qua-ba.wav",
+      "promptImage": "/illustrations/items/cam-on.svg",
+      "wavSha256": "d061ccad0789f053e89601a0106ed679da4fe0266afcf274cc7f763ac23809d5",
+      "durationMs": 2554
+    },
+    {
+      "slug": "v37-dlg-ckq-cat-keo-gon-gang",
+      "title": "Hội thoại thủ công C/K/Q: Cất kéo gọn gàng",
+      "targetText": "con cất kéo gọn gàng",
+      "acceptedAnswers": [
+        "con cất kéo gọn gàng",
+        "dạ con cất kéo gọn gàng"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "c/k/q",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Làm xong bức tranh cắt dán thủ công trên bàn, mẹ nhắc bé thu dọn dụng cụ thế nào?",
+      "topic": "đồ dùng học tập",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-ckq-cat-keo-gon-gang.wav",
+      "promptImage": "/illustrations/items/keo-thu.svg",
+      "wavSha256": "4bbe4c5781e6afe91b39a457240ee4ff206de447308ca67126c1bcaf022a4015",
+      "durationMs": 2578
+    },
+    {
+      "slug": "v37-dlg-hn-rua-tay-ky",
+      "title": "Hội thoại vệ sinh Hỏi/Ngã: Rửa tay kỹ trước bữa ăn",
+      "targetText": "con rửa tay kỹ rồi",
+      "acceptedAnswers": [
+        "con rửa tay kỹ rồi",
+        "dạ con rửa tay kỹ rồi",
+        "con rửa tay kỹ rồi ạ"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Trước khi ngồi vào mâm cơm gia đình, bố hỏi bé đã giữ đôi tay sạch chưa?",
+      "topic": "cơ thể",
+      "ageBands": [
+        "4-6",
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-hn-rua-tay-ky.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-dialogue-family-meal.svg",
+      "wavSha256": "0e5c46b1e9952647cdadaf12e80e79ccbc8be4966c3999f96f4735957e3a2bd5",
+      "durationMs": 2602
+    },
+    {
+      "slug": "v37-dlg-hn-mo-cua-ngam-nui",
+      "title": "Hội thoại đón nắng Hỏi/Ngã: Mở cửa sổ ngắm dãy núi",
+      "targetText": "mình mở cửa sổ ngắm dãy núi",
+      "acceptedAnswers": [
+        "mình mở cửa sổ ngắm dãy núi",
+        "con mở cửa sổ ngắm dãy núi"
+      ],
+      "contentUnit": "SENTENCE",
+      "curriculumStage": "STAGE_5_DIALOGUE_STORY",
+      "phonologicalPair": "hỏi/ngã",
+      "minimalPairText": null,
+      "minimalPairAudio": null,
+      "minimalPairImage": null,
+      "dialoguePrompt": "Buổi sáng thức dậy thấy nắng mai ấm áp, bé rủ chị mở cửa sổ ra ngắm cảnh gì?",
+      "topic": "nhà cửa",
+      "ageBands": [
+        "7-8"
+      ],
+      "modelAudio": "/audio/v37-diverse/v37-dlg-hn-mo-cua-ngam-nui.wav",
+      "promptImage": "/illustrations/v37-diverse/v37-hoinga-open-window.svg",
+      "wavSha256": "0776ce89b810455be45694184f1f36b046dc9c693c3bafde5aa4efae6124575a",
+      "durationMs": 2818
+    }
+  ]
+}

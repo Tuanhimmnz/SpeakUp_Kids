@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-23T18:55:00+07:00",
+  "purpose": "LOCAL_AI_COPILOT_AND_GUARDRAILS_VERIFICATION_SUMMARY",
+  "evidenceKind": "fake-provider-and-local-deterministic-guard-smoke",
+  "isChildDataBenchmark": false,
+  "relatedEvidence": [
+    "docs/evidence/ai-evaluation.json",
+    "docs/evidence/ai-models.json"
+  ],
+  "pythonUnitTests": {
+    "command": ".\\.venv\\Scripts\\python.exe -m unittest discover -s services/ai -p \"test_*.py\" -v",
+    "total": 7,
+    "passed": 7,
+    "failed": 0
+  },
+  "nodeIntegrationTests": {
+    "command": "npx tsx --tsconfig apps/api/tsconfig.json --test apps/api/test/ai-features.test.ts",
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "semanticSearch10kP95Ms": 26.86
+  },
+  "guardrails": {
+    "piiRedactorVerified": true,
+    "childDataFirewallVerified": true,
+    "safetyOutputFilterVerified": true,
+    "deterministicFallbackWhenAiDown": true,
+    "zeroPronunciationScoreOrPercentage": true
+  }
+}

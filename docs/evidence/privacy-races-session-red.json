@@ -1,0 +1,8 @@
+{
+  "started": "2026-10-13T18:19:42.283Z",
+  "finished": "2026-10-13T18:19:46.037Z",
+  "status": "FAIL",
+  "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'SESSION_CLOSED'\n- 'CONSENT_REQUIRED'\n",
+  "outcomes": [],
+  "noFakeSubstitute": true
+}

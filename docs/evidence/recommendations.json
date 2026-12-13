@@ -1,0 +1,21 @@
+{
+  "at": "2026-10-23T11:44:10.108Z",
+  "timeZone": "Asia/Ho_Chi_Minh",
+  "status": "PASS",
+  "checks": [
+    "anonymous-outsider-unassigned-and-no-consent-denied",
+    "cold-start-age-media-approval-mode-and-no-store",
+    "ordered-plan-idempotent-replay-actor-and-pin-validation",
+    "specialist-pin-audit-and-concurrent-revision-conflict",
+    "unassignment-fences-plan-reads-writes-and-recommendations",
+    "unavailable-content-cannot-be-pinned-started-or-restored-by-stale-plan",
+    "real-upload-db-effective-review-changes-ranking-without-double-count",
+    "revoke-race-purges-plan-and-regrant-rejects-old-epoch-and-observations",
+    "deleted-profile-fences-read-and-write"
+  ],
+  "data": "synthetic profiles and generated silent WAV only",
+  "provider": "FAKE_PROVIDER_NO_ACCURACY_EVIDENCE",
+  "transport": "real HTTP PostgreSQL private S3",
+  "childBenchmark": "NOT_VERIFIED",
+  "independentReview": false
+}

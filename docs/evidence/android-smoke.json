@@ -1,0 +1,24 @@
+{
+  "at": "2026-10-15T17:14:45.294Z",
+  "status": "PASS",
+  "checks": [
+    "standalone-release-apk-login-real-api",
+    "native-system-permission-denial-no-attempt",
+    "native-m4a-silence-real-upload-queue-decoder-rejected-not-child-failure",
+    "native-real-report-window-and-null-denominator-after-technical-reject",
+    "native-real-pinned-recommendation-and-no-weakness-from-silence",
+    "native-home-background-stops-discards-and-cancels",
+    "force-stop-restart-purges-orphan-audio-and-requires-login"
+  ],
+  "device": "owned AOSP API36 x86_64 emulator, WHPX, no physical microphone",
+  "audio": {
+    "codec": "native AAC/M4A",
+    "quality": "TOO_QUIET",
+    "durationSeconds": 14.08,
+    "provider": "faster-whisper"
+  },
+  "physicalDevice": "NOT_VERIFIED",
+  "spokenVietnamese": "NOT_VERIFIED",
+  "backgroundCall": "NOT_VERIFIED",
+  "recoveryControllerTests": "separate fake-adapter Node tests"
+}

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-23T18:55:00+07:00",
+  "purpose": "VIETNAMESE_10K_EXERCISE_LIBRARY_VERIFICATION_SUMMARY",
+  "evidenceKind": "deterministic-unit-validation-and-live-db-import",
+  "isChildDataBenchmark": false,
+  "relatedEvidence": [
+    "docs/evidence/content-library-10k.json",
+    "docs/evidence/content-10k-import.json",
+    "docs/evidence/content-10k-import-benchmark.json"
+  ],
+  "totalGenerated": 10000,
+  "byApprovalTier": {
+    "REVIEWED": 1000,
+    "SAMPLED": 9000
+  },
+  "byContentUnit": {
+    "WORD": 5000,
+    "PHRASE": 3500,
+    "SENTENCE": 1500
+  },
+  "byInteractionMode": {
+    "LISTEN_REPEAT": 6500,
+    "PICTURE_NAMING": 2500,
+    "CHOICE_SPEAK": 1000
+  },
+  "topicCount": 30,
+  "svgAssetCount": 30,
+  "validatorErrors": 0,
+  "livePostgresImport": {
+    "firstPassInserted": 10000,
+    "secondPassInserted": 0,
+    "totalApprovedEnabledInDb": 10001,
+    "paginatedExercisesP50Ms": 4.22,
+    "paginatedExercisesP95Ms": 5.76,
+    "recommendations10kP95Ms": 24.16
+  }
+}

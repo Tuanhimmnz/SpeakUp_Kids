@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-10-23T17:54:44.302Z",
+  "profile": "Windows native verification only; not Docker gate",
+  "artifacts": [
+    {
+      "name": "postgres-17.11-5.zip",
+      "url": "https://get.enterprisedb.com/postgresql/postgresql-17.11-5-windows-x64-binaries.zip",
+      "sha256": "80379b2c04d51c30225532e0ae04509899141e9957ed096fe749d7fd9df8f82f",
+      "sourceVerification": "Official EDB redirect and multipart ETag 6cb314b462a4f8976abec7c421c3f01e-46; SHA256 locally pinned, not publisher signature"
+    },
+    {
+      "name": "redis-7.4.11.zip",
+      "url": "https://github.com/redis-windows/redis-windows/releases/download/7.4.11/Redis-7.4.11-Windows-x64-cygwin.zip",
+      "sha256": "835999942bbef27e2b01f4a36955522cf19fff6511e67bbfe3fee322f6586705",
+      "sourceVerification": "GitHub publisher release asset SHA256; third-party Windows port"
+    },
+    {
+      "name": "s3proxy-4.1.1.jar",
+      "url": "https://github.com/gaul/s3proxy/releases/download/s3proxy-4.1.1/s3proxy",
+      "sha256": "cd2e81919e7e1b8d8a23750c9792bb306a2f841a0222a80919b72e989eedd94b",
+      "sourceVerification": "GitHub publisher release asset SHA256"
+    }
+  ],
+  "childDataUsed": false,
+  "warning": "Redis is a third-party Windows port, not an upstream supported deployment. Local credentials and data stay ignored."
+}

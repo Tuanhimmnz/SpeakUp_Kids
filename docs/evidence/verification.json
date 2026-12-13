@@ -1,0 +1,673 @@
+{
+  "createdAt": "2026-10-11T19:32:16.753Z",
+  "status": "LOCAL_PASS_WITH_LIMITATIONS",
+  "localDate": "2026-10-12",
+  "timezone": "Asia/Saigon",
+  "profile": "Windows portable real PostgreSQL/Redis/S3Proxy; not Docker runtime",
+  "historicalChecks": [
+    {
+      "command": "node --import tsx --test apps/api/test/http-surface.test.ts",
+      "at": "2026-10-11T17:46:55.386Z",
+      "exitCode": 1,
+      "expected": "RED"
+    },
+    {
+      "command": "tsx --tsconfig apps/api/tsconfig.json --test apps/api/test/http-surface.test.ts",
+      "at": "2026-10-11T17:47:33.213Z",
+      "exitCode": 1,
+      "expected": "RED"
+    },
+    {
+      "command": "tsx --tsconfig apps/api/tsconfig.json --test apps/api/test/http-surface.test.ts",
+      "at": "2026-10-11T17:48:12.585Z",
+      "exitCode": 0,
+      "expected": "GREEN"
+    },
+    {
+      "command": "tsx --tsconfig apps/api/tsconfig.json --test --test-name-pattern \"malformed JSON\" apps/api/test/http-surface.test.ts",
+      "at": "2026-10-11T17:48:13.841Z",
+      "exitCode": 1,
+      "expected": "RED"
+    },
+    {
+      "command": "tsx --tsconfig apps/api/tsconfig.json --test apps/api/test/http-surface.test.ts",
+      "at": "2026-10-11T17:49:41.714Z",
+      "exitCode": 0,
+      "expected": "GREEN"
+    },
+    {
+      "command": "tsx --tsconfig apps/api/tsconfig.json --test apps/api/test/upload-fence.test.ts",
+      "at": "2026-10-11T17:53:52.318Z",
+      "exitCode": 1,
+      "expected": "RED"
+    },
+    {
+      "command": "tsx --tsconfig apps/api/tsconfig.json --test apps/api/test/upload-fence.test.ts",
+      "at": "2026-10-11T17:53:52.672Z",
+      "exitCode": 0,
+      "expected": "GREEN"
+    },
+    {
+      "command": "npm run db:generate && npm run typecheck",
+      "at": "2026-10-11T17:54:53.798Z",
+      "exitCode": 2
+    },
+    {
+      "command": "npm run typecheck && npm test",
+      "at": "2026-10-11T17:56:08.808Z",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run db:deploy && npm run db:seed",
+      "at": "2026-10-11T17:58:31.339Z",
+      "exitCode": 0,
+      "profile": "portable"
+    },
+    {
+      "command": "npm run test:live",
+      "at": "2026-10-11T17:59:27.356Z",
+      "exitCode": 1,
+      "profile": "portable-real-services"
+    },
+    {
+      "command": "npm run test:live",
+      "at": "2026-10-11T18:00:04.938Z",
+      "exitCode": 0,
+      "profile": "portable-real-services"
+    },
+    {
+      "command": "npm run typecheck && npm run build:web",
+      "at": "2026-10-11T18:15:54.089Z",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run test:privacy",
+      "at": "2026-10-11T18:15:54.089Z",
+      "exitCode": 0,
+      "profile": "real services + network fault proxy, real 90s lease"
+    },
+    {
+      "command": "npm run test:web:audio",
+      "at": "2026-10-11T18:25:55.512Z",
+      "exitCode": 0,
+      "profile": "actual Chromium + virtual WAV microphone + real API/worker/model"
+    },
+    {
+      "command": "npm run test:web:layout",
+      "at": "2026-10-11T18:25:57.363Z",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run typecheck && npm run contracts:export",
+      "at": "2026-10-11T18:31:59.048Z",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run db:generate && npm run db:deploy && npm run typecheck",
+      "at": "2026-10-11T18:36:07.409Z",
+      "exitCode": 1,
+      "profile": "isolated native PostgreSQL"
+    },
+    {
+      "command": "npm run db:deploy && npm run typecheck && npm run build:web",
+      "at": "2026-10-11T18:38:09.217Z",
+      "exitCode": 0,
+      "profile": "local native SQL"
+    },
+    {
+      "command": "tsx --tsconfig apps/api/tsconfig.json --test apps/api/test/telemetry.test.ts",
+      "at": "2026-10-11T19:00:51.114Z",
+      "exitCode": 1,
+      "expected": "RED"
+    },
+    {
+      "command": "tsx --tsconfig apps/api/tsconfig.json --test apps/api/test/telemetry.test.ts",
+      "at": "2026-10-11T19:00:51.464Z",
+      "exitCode": 0,
+      "expected": "GREEN"
+    },
+    {
+      "command": "npm test && npm run typecheck && npm run contracts:export && npm run build:web && docker compose --env-file .env -f infra/compose.yml config --quiet",
+      "at": "2026-10-11T19:01:02.548Z",
+      "exitCode": 125
+    },
+    {
+      "command": "npm run db:generate (API/worker stopped)",
+      "at": "2026-10-11T19:05:15.235Z",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run typecheck && npm run build:web",
+      "at": "2026-10-11T19:05:24.529Z",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run test:live (canonical response schemas)",
+      "at": "2026-10-11T19:07:28.556Z",
+      "exitCode": 1
+    },
+    {
+      "command": "bundled docker-compose.exe --env-file .env -f infra/compose.yml config --quiet",
+      "at": "2026-10-11T19:07:28.964Z",
+      "exitCode": 0,
+      "scope": "configuration syntax only; engine unavailable"
+    },
+    {
+      "command": "npm run test:live && npm run contracts:export",
+      "at": "2026-10-11T19:08:43.352Z",
+      "exitCode": 0,
+      "proof": "SessionResponse includes actual completedAt wire field"
+    },
+    {
+      "command": "python -m unittest discover -s scripts -p test_fixture.py -v",
+      "at": "2026-10-11T19:19:35.514Z",
+      "exitCode": 1,
+      "expected": "RED"
+    },
+    {
+      "command": "python -m unittest discover -s scripts -p test_fixture.py -v",
+      "at": "2026-10-11T19:20:45.519Z",
+      "exitCode": 0,
+      "expected": "GREEN"
+    },
+    {
+      "command": "python -m unittest discover -s scripts -p test_fixture.py -v (exact clean error)",
+      "at": "2026-10-11T19:33:51.244Z",
+      "exitCode": 1,
+      "expected": "RED",
+      "finding": "QA-FIXTURE-01 Python3.10 safe error compatibility"
+    },
+    {
+      "command": "python -m unittest discover -s scripts -p test_fixture.py -v (exact clean error)",
+      "at": "2026-10-11T19:33:51.566Z",
+      "exitCode": 0,
+      "expected": "GREEN",
+      "finding": "QA-FIXTURE-01"
+    }
+  ],
+  "finalChecks": [
+    {
+      "label": "node-unit",
+      "startedAt": "2026-10-11T19:21:15.113Z",
+      "finishedAt": "2026-10-11T19:21:16.556Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "13 behavior tests; does not establish model accuracy",
+      "command": [
+        "node",
+        "node_modules/tsx/dist/cli.mjs",
+        "--tsconfig",
+        "apps/api/tsconfig.json",
+        "--test",
+        "packages/contracts/test/*.test.ts",
+        "apps/api/test/*.test.ts"
+      ],
+      "status": "PASS",
+      "stdout": "✔ HTTP rate-limit errors preserve the public correlation envelope (127.1762ms)\n✔ malformed JSON is a safe 400 error with a server correlation ID (10.4918ms)\n✔ revoked, deleted, and old-epoch results cannot publish even after regrant (0.8502ms)\n✔ duplicate, expired, and replaced leases cannot publish twice (0.7138ms)\n✔ passwords are salted and bad credentials do not verify (110.0835ms)\n✔ tokens require a valid signature and scope claims (3.6794ms)\n✔ malformed queue data never becomes raw failure log content (2.083ms)\n✔ late upload cannot resurrect an expired or replaced attempt (0.8665ms)\n✔ Unicode canonical forms match while original transcript remains unchanged (2.2771ms)\n✔ empty transcript never matches an empty normalization (0.2987ms)\n✔ clients cannot inject roles into adult registration or change consent version (0.9401ms)\n✔ queue contract rejects target prompts and unsupported schema versions (0.7016ms)\n✔ missing Vietnamese diacritics abstains rather than accepting the target (1.6454ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1270.1813\n",
+      "stderr": ""
+    },
+    {
+      "label": "typecheck",
+      "startedAt": "2026-10-11T19:21:15.119Z",
+      "finishedAt": "2026-10-11T19:21:20.296Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "API, web, canonical contracts",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/c",
+        "npm run typecheck"
+      ],
+      "status": "PASS",
+      "stdout": "\n> speakup-kids@0.1.0 typecheck\n> tsc --noEmit -p apps/api/tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json && tsc --noEmit -p packages/contracts/tsconfig.json\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "python-audio",
+      "startedAt": "2026-10-11T19:21:15.128Z",
+      "finishedAt": "2026-10-11T19:21:15.419Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "real decoder with synthetic audio; no ASR accuracy",
+      "command": [
+        "E:/MovieRecapTool_2.0.2_Upgraded/runtime/python.exe",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "services/speech",
+        "-p",
+        "test_audio.py",
+        "-v"
+      ],
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "test_clipped_audio_is_rejected (test_audio.AudioQualityTests) ... ok\r\ntest_invalid_audio_is_not_renamed_to_valid_codec (test_audio.AudioQualityTests) ... ok\r\ntest_long_audio_is_bounded (test_audio.AudioQualityTests) ... ok\r\ntest_real_resampling_preserves_duration (test_audio.AudioQualityTests) ... ok\r\ntest_silence_is_not_a_child_mismatch (test_audio.AudioQualityTests) ... ok\r\n\r\n----------------------------------------------------------------------\r\nRan 5 tests in 0.052s\r\n\r\nOK\r\n"
+    },
+    {
+      "label": "npm-audit",
+      "startedAt": "2026-10-11T19:21:15.134Z",
+      "finishedAt": "2026-10-11T19:21:16.379Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "dependency advisory snapshot, not a security audit",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/c",
+        "npm audit --json"
+      ],
+      "status": "PASS",
+      "stdout": "{\"vulnerabilities\":{\"info\":0,\"low\":0,\"moderate\":0,\"high\":0,\"critical\":0,\"total\":0},\"dependencies\":{\"prod\":211,\"dev\":50,\"optional\":73,\"peer\":0,\"peerOptional\":0,\"total\":306}}",
+      "stderr": ""
+    },
+    {
+      "label": "fixture-existing",
+      "startedAt": "2026-10-11T19:32:16.754Z",
+      "finishedAt": "2026-10-11T19:32:16.863Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Existing legacy WAV accepted by frozen hash without overwrite",
+      "command": [
+        "E:/MovieRecapTool_2.0.2_Upgraded/runtime/python.exe",
+        "scripts/prepare_fixture.py",
+        "--verify-only"
+      ],
+      "status": "PASS",
+      "stdout": "{\"status\": \"PASS\", \"sourceSha256\": \"63a4b1e4c1dc655ac70961ffbf518acd249df237e5a0152faae9a4a836949715\", \"wavSha256\": \"d4a9e57efc28c56ee8ad4701886f15b0c9475c68ed68d493626377275cdcdc4a\", \"childData\": false, \"audioLicense\": \"NOT_INDEPENDENTLY_VERIFIED_LOCAL_TEST_ONLY\"}\r\n",
+      "stderr": ""
+    },
+    {
+      "label": "fixture-clean-download",
+      "startedAt": "2026-10-11T19:32:16.761Z",
+      "finishedAt": "2026-10-11T19:32:17.803Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Real frozen upstream download + SHA256 + PyAV/WAV generation in isolated workspace directory",
+      "command": [
+        "E:/MovieRecapTool_2.0.2_Upgraded/runtime/python.exe",
+        "scripts/prepare_fixture.py",
+        "--directory",
+        ".cache/fixture-repro-20261012"
+      ],
+      "status": "PASS",
+      "stdout": "{\"status\": \"PASS\", \"sourceSha256\": \"63a4b1e4c1dc655ac70961ffbf518acd249df237e5a0152faae9a4a836949715\", \"wavSha256\": \"b9e1ae4e0837e7b99f05e4f61f70f5732320a56614ab4514d803fa85f9a563c4\", \"childData\": false, \"audioLicense\": \"NOT_INDEPENDENTLY_VERIFIED_LOCAL_TEST_ONLY\"}\r\n",
+      "stderr": ""
+    },
+    {
+      "label": "contracts-export",
+      "startedAt": "2026-10-11T19:32:16.766Z",
+      "finishedAt": "2026-10-11T19:32:17.079Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Generated canonical schemas/OpenAPI",
+      "command": [
+        "node",
+        "node_modules/tsx/dist/cli.mjs",
+        "scripts/export-contracts.ts"
+      ],
+      "status": "PASS",
+      "stdout": "Generated current G1 request/response contracts from canonical Zod schemas\n",
+      "stderr": ""
+    },
+    {
+      "label": "compose-config",
+      "startedAt": "2026-10-11T19:32:16.772Z",
+      "finishedAt": "2026-10-11T19:32:16.993Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Configuration syntax only; Docker runtime remains blocked",
+      "command": [
+        "C:/Program Files/Docker/Docker/resources/cli-plugins/docker-compose.exe",
+        "--env-file",
+        ".env",
+        "-f",
+        "infra/compose.yml",
+        "config",
+        "--quiet"
+      ],
+      "status": "PASS",
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "docs-structural",
+      "startedAt": "2026-10-11T19:32:16.775Z",
+      "finishedAt": "2026-10-11T19:32:17.048Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Source unchanged, requirements/tickets/statuses/phases/sequences/routes/local links",
+      "command": [
+        "node",
+        "node_modules/tsx/dist/cli.mjs",
+        "scripts/validate-docs.ts"
+      ],
+      "status": "PASS",
+      "stdout": "Verified unchanged source hash, 17 tables/5 images, 15 requirements, 27 tickets/statuses, 7 phases, 5 sequences, 13 OpenAPI operations and 14 local links. Structural validation only, not clinical/native/Docker acceptance.\n",
+      "stderr": ""
+    },
+    {
+      "label": "web-production-build",
+      "startedAt": "2026-10-11T19:32:41.714Z",
+      "finishedAt": "2026-10-11T19:32:46.309Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Actual Next production build, local fonts, no system changes",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/c",
+        "npm run build:web"
+      ],
+      "status": "PASS",
+      "stdout": "\n> speakup-kids@0.1.0 build:web\n> npm run build --workspace @speakup/web\n\n\n> @speakup/web@0.1.0 build\n> next build\n\n▲ Next.js 16.4.0 (Turbopack)\n✓ Running next.config.mjs took 13ms\n\n  Creating an optimized production build ...\n✓ Compiled successfully in 241ms\n  Running TypeScript ...\n  Finished TypeScript in 1628ms ...\n  Collecting page data using 4 workers ...\n  Generating static pages using 4 workers (0/3) ...\n✓ Generating static pages using 4 workers (3/3) in 510ms\n  Finalizing page optimization ...\n\nRoute (app)\n┌ ○ /\n└ ○ /_not-found\n\n\n○  (Static)  prerendered as static content\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "privacy-live-final",
+      "startedAt": "2026-10-11T19:32:41.724Z",
+      "finishedAt": "2026-10-11T19:34:40.100Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Real services/network faults/91-second upload lease; not an actual process-crash test",
+      "command": [
+        "node",
+        "node_modules/tsx/dist/cli.mjs",
+        "--tsconfig",
+        "apps/api/tsconfig.json",
+        "scripts/privacy-races.ts"
+      ],
+      "status": "PASS",
+      "stdout": "Verified late-upload/rearmed-cleanup race against actual S3.\nWaiting for the real 90-second upload lease; no test-only clock override.\nActual privacy/storage race checks passed in their recorded scope.\n",
+      "stderr": ""
+    },
+    {
+      "label": "docker-engine-status",
+      "startedAt": "2026-10-11T19:33:23.982Z",
+      "finishedAt": "2026-10-11T19:33:24.127Z",
+      "exitCode": 1,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Read-only engine connectivity check; failure is a documented environment blocker",
+      "command": [
+        "docker",
+        "version",
+        "--format",
+        "{{json .}}"
+      ],
+      "status": "BLOCKED",
+      "stdout": "{\"Client\":{\"Version\":\"29.1.3\",\"ApiVersion\":\"1.52\",\"DefaultAPIVersion\":\"1.52\",\"GitCommit\":\"f52814d\",\"GoVersion\":\"go1.25.5\",\"Os\":\"windows\",\"Arch\":\"amd64\",\"BuildTime\":\"Fri Dec 12 14:51:52 2025\",\"Context\":\"desktop-linux\"},\"Server\":null}\n",
+      "stderr": "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.\n"
+    },
+    {
+      "label": "fixture-cli-final",
+      "startedAt": "2026-10-11T19:33:23.989Z",
+      "finishedAt": "2026-10-11T19:33:24.287Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "3 public CLI tests, no child data or network",
+      "command": [
+        "E:/MovieRecapTool_2.0.2_Upgraded/runtime/python.exe",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_fixture.py",
+        "-v"
+      ],
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "test_mismatched_source_is_rejected_without_overwriting (test_fixture.FixtureCommandTests) ... ok\r\ntest_missing_fixture_does_not_download_in_verify_only_mode (test_fixture.FixtureCommandTests) ... ok\r\ntest_output_directory_cannot_escape_workspace (test_fixture.FixtureCommandTests) ... ok\r\n\r\n----------------------------------------------------------------------\r\nRan 3 tests in 0.220s\r\n\r\nOK\r\n"
+    },
+    {
+      "label": "live-integration-final",
+      "startedAt": "2026-10-11T19:35:13.091Z",
+      "finishedAt": "2026-10-11T19:35:14.542Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Real parent scope/consent/replay/Redis/model/PostgreSQL and canonical response schemas",
+      "command": [
+        "node",
+        "node_modules/tsx/dist/cli.mjs",
+        "scripts/live-smoke.ts"
+      ],
+      "status": "PASS",
+      "stdout": "Actual integration checks passed in recorded scope.\n",
+      "stderr": ""
+    },
+    {
+      "label": "fixture-cli-safe-errors-final",
+      "startedAt": "2026-10-11T19:35:49.837Z",
+      "finishedAt": "2026-10-11T19:35:50.130Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "3 exact safe CLI error tests on actual Python3.10.9",
+      "command": [
+        "E:/MovieRecapTool_2.0.2_Upgraded/runtime/python.exe",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_fixture.py",
+        "-v"
+      ],
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "test_mismatched_source_is_rejected_without_overwriting (test_fixture.FixtureCommandTests) ... ok\r\ntest_missing_fixture_does_not_download_in_verify_only_mode (test_fixture.FixtureCommandTests) ... ok\r\ntest_output_directory_cannot_escape_workspace (test_fixture.FixtureCommandTests) ... ok\r\n\r\n----------------------------------------------------------------------\r\nRan 3 tests in 0.212s\r\n\r\nOK\r\n"
+    },
+    {
+      "label": "fixture-pcm-equivalence",
+      "startedAt": "2026-10-11T19:35:49.839Z",
+      "finishedAt": "2026-10-11T19:35:49.897Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Real fresh download normalization matches historical waveform; different WAV headers",
+      "command": [
+        "E:/MovieRecapTool_2.0.2_Upgraded/runtime/python.exe",
+        "-c",
+        "import wave,hashlib,json; old=wave.open(\".cache/fixtures/jfk.wav\",\"rb\"); fresh=wave.open(\".cache/fixture-repro-20261012/jfk.wav\",\"rb\"); original=old.readframes(old.getnframes()); regenerated=fresh.readframes(fresh.getnframes()); assert original==regenerated; print(json.dumps({\"samePCM\":True,\"sha256\":hashlib.sha256(regenerated).hexdigest(),\"samples\":len(regenerated)//2,\"scope\":\"adult English local smoke only\"}))"
+      ],
+      "status": "PASS",
+      "stdout": "{\"samePCM\": true, \"sha256\": \"252fca5b7c2acd89dfd4c01b27c67e7e6a6f5ab7d9973e9963732f8307a744d3\", \"samples\": 176000, \"scope\": \"adult English local smoke only\"}\r\n",
+      "stderr": ""
+    },
+    {
+      "label": "browser-audio-final",
+      "startedAt": "2026-10-11T19:38:17.764Z",
+      "finishedAt": "2026-10-11T19:38:34.191Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Final production build; actual Chromium/virtual microphone/real backend, controlled response-loss faults",
+      "command": [
+        "node",
+        "node_modules/tsx/dist/cli.mjs",
+        "scripts/web-audio-smoke.ts"
+      ],
+      "status": "PASS",
+      "stdout": "Real browser recording/API/ASR recovery and denied-permission checks passed. Virtual microphone, not physical-device evidence.\n",
+      "stderr": ""
+    },
+    {
+      "label": "browser-layout-final",
+      "startedAt": "2026-10-11T19:39:05.980Z",
+      "finishedAt": "2026-10-11T19:39:07.553Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Final production landing layout at desktop/mobile viewport; separate from native/device evidence",
+      "command": [
+        "node",
+        "node_modules/tsx/dist/cli.mjs",
+        "scripts/web-smoke.ts"
+      ],
+      "status": "PASS",
+      "stdout": "Desktop and 390px web viewport load without horizontal overflow or page errors. Not native evidence.\n",
+      "stderr": ""
+    },
+    {
+      "label": "speech-http-final",
+      "startedAt": "2026-10-11T19:40:10.573Z",
+      "finishedAt": "2026-10-11T19:40:11.168Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Real decoder/model/canonical schema and malformed audio422; no queue/database",
+      "command": [
+        "node",
+        "node_modules/tsx/dist/cli.mjs",
+        "scripts/speech-http-smoke.ts"
+      ],
+      "status": "PASS",
+      "stdout": "Actual speech HTTP/schema and malformed-audio mapping passed. Not a full-stack or child benchmark.\n",
+      "stderr": ""
+    },
+    {
+      "label": "asr-two-configs-final",
+      "startedAt": "2026-10-11T19:41:25.188Z",
+      "finishedAt": "2026-10-11T19:41:34.019Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "tiny/base CPU int8 with same adult English WAV, language=en; warmup +3 repetitions, no gold accuracy or load P95",
+      "command": [
+        "E:/MovieRecapTool_2.0.2_Upgraded/runtime/python.exe",
+        "scripts/benchmark_smoke.py"
+      ],
+      "status": "PASS",
+      "stdout": "Loading CPU int8 configuration tiny\r\nCompleted tiny\r\nLoading CPU int8 configuration base\r\nCompleted base\r\nSaved actual measurements; no accuracy claim\r\n",
+      "stderr": ""
+    },
+    {
+      "label": "shutdown-cleanup-check",
+      "startedAt": "2026-10-11T19:45:24.291Z",
+      "finishedAt": "2026-10-11T19:45:24.529Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Read-only pending cleanup and in-flight counts before stopping owned QA services",
+      "command": [
+        "node",
+        "--import",
+        "dotenv/config",
+        "--input-type=module",
+        "-e",
+        "const {PrismaClient}=await import(\"@prisma/client\"); const db=new PrismaClient();try{console.log(JSON.stringify({pendingCleanup:await db.cleanupTask.count({where:{completedAt:null}}),inFlightAttempts:await db.practiceAttempt.count({where:{status:{in:[\"QUEUED\",\"PROCESSING\"]}}}),scope:\"Read-only counts in isolated local QA database; not disk/backup erasure\"}));}finally{await db.$disconnect();}"
+      ],
+      "status": "PASS",
+      "stdout": "{\"pendingCleanup\":0,\"inFlightAttempts\":0,\"scope\":\"Read-only counts in isolated local QA database; not disk/backup erasure\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "docs-structural-final",
+      "startedAt": "2026-10-11T19:45:24.298Z",
+      "finishedAt": "2026-10-11T19:45:24.549Z",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "scope": "Final updated artifacts, statuses, links, source hash and13 actual API operations",
+      "command": [
+        "node",
+        "node_modules/tsx/dist/cli.mjs",
+        "scripts/validate-docs.ts"
+      ],
+      "status": "PASS",
+      "stdout": "Verified unchanged source hash, 17 tables/5 images, 15 requirements, 27 tickets/statuses, 7 phases, 5 sequences, 13 OpenAPI operations and 14 local links. Structural validation only, not clinical/native/Docker acceptance.\n",
+      "stderr": ""
+    }
+  ],
+  "limitations": [
+    "Same agent sequential role passes; no independent review",
+    "No child dataset, physical microphone, Android/iOS, production or public release",
+    "HEAD404 is API absence, not disk/backup erasure",
+    "Earlier composite exit125 belongs to Docker CLI discovery after Node/build steps; verify final steps separately",
+    "Expected RED and recorded transient failures preserved; older records lack full per-command output/timing"
+  ],
+  "artifactSecretScan": {
+    "checkedAt": "2026-10-11T19:52:36.639Z",
+    "fileCount": 79,
+    "matchedSecretCount": 0,
+    "scope": "Exact local credential-value scan in all final docs/README/glossary, not a complete secret scanner"
+  },
+  "runtime": {
+    "node": "24.15.0",
+    "python": "3.10.9",
+    "speech": "faster-whisper/1.2.1",
+    "language": "vi",
+    "device": "cpu",
+    "computeType": "int8"
+  },
+  "gates": {
+    "G0Planning": "PASS_WITH_LIMITATIONS",
+    "G1LocalRealPipeline": "PASS",
+    "DockerComposeConfiguration": "PASS",
+    "DockerRuntime": "BLOCKED",
+    "NativeAndroidIOS": "NOT_VERIFIED",
+    "VietnameseChildAccuracy": "NOT_VERIFIED",
+    "IndependentReview": "NOT_AVAILABLE",
+    "FullMVP": "NOT_COMPLETE"
+  },
+  "historicalInterpretation": [
+    {
+      "command": "npm test && npm run typecheck && npm run contracts:export && npm run build:web && docker compose ... config --quiet",
+      "exitCode": 125,
+      "note": "Composite command reached Docker CLI/Compose discovery failure; final independent unit/typecheck/export/build results confirm those steps separately."
+    },
+    {
+      "command": "npm run db:generate && npm run db:deploy && npm run typecheck",
+      "exitCode": 1,
+      "note": "Windows query-engine DLL was held by owned API/worker; stopped those processes and reran db:generate successfully. No DLL deletion or unrelated process termination."
+    },
+    {
+      "note": "Historical expected=RED is recorded intent; true behavior failures are grounded in preserved red artifacts. Other transient failures are retained; not all older stdout/step boundaries can be reconstructed."
+    }
+  ],
+  "finishedAt": "2026-10-11T19:52:36.619Z",
+  "testCounts": {
+    "node": {
+      "passed": 13,
+      "failed": 0
+    },
+    "pythonAudio": {
+      "passed": 5,
+      "failed": 0
+    },
+    "fixtureCLI": {
+      "passed": 3,
+      "failed": 0
+    }
+  },
+  "screenshotManifest": "docs/evidence/screenshots/manifest.json",
+  "installationScope": "Existing installed package/runtime profile; fresh fixture download/normalization verified. Full clean venv/Compose install not verified. Model revisions are observed in provenance, not download-pinned.",
+  "runtimeShutdown": "docs/evidence/runtime-shutdown.json",
+  "postShutdownDocsValidation": {
+    "checkedAt": "2026-10-11T19:52:36.619Z",
+    "command": [
+      "node",
+      "node_modules/tsx/dist/cli.mjs",
+      "scripts/validate-docs.ts"
+    ],
+    "exitCode": 0,
+    "scope": "Re-run after final README/status edits; source hash/13 operations/27 ticket statuses/14 local links PASS"
+  }
+}

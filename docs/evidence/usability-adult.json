@@ -1,0 +1,45 @@
+{
+  "at": "2026-10-23T18:41:40.642Z",
+  "status": "PASS",
+  "protocol": "docs/quality/adult-usability-protocol.md",
+  "participantScope": "AUTOMATED_ADULT_ROLE_WALKTHROUGH_NO_CHILD_PARTICIPANTS",
+  "tasksCompleted": 4,
+  "taskResults": [
+    {
+      "taskId": "T1_T2_GUARDIAN_ONBOARDING_AND_CONSENT",
+      "status": "PASS"
+    },
+    {
+      "taskId": "T3_GUARDIAN_ASSIGNMENT_AND_SCHEDULED_PLAN",
+      "status": "PASS"
+    },
+    {
+      "taskId": "T4_SPECIALIST_AUDIO_STREAM_AND_IMMUTABLE_REVIEW",
+      "status": "PASS"
+    },
+    {
+      "taskId": "T5_ADMIN_CONTENT_APPROVAL_WORKFLOW",
+      "status": "PASS"
+    }
+  ],
+  "a11yChecks": [
+    {
+      "route": "/",
+      "viewport": "1320x1000",
+      "unlabeledCount": 0,
+      "recordButtonHeight": 62,
+      "horizontalOverflow": false
+    },
+    {
+      "route": "/workspace",
+      "viewport": "1320x1000",
+      "unlabeledCount": 0,
+      "horizontalOverflow": false
+    }
+  ],
+  "nonPunitiveCopyVerified": true,
+  "limits": [
+    "Automated Playwright walkthrough + accessibility/copy verification on synthetic adult roles",
+    "Not a clinical trial or real child usability study (child pilot remains NOT_VERIFIED)"
+  ]
+}

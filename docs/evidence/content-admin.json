@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-23T09:46:39.976Z",
+  "status": "PASS",
+  "checks": [
+    "admin-role-guard",
+    "nfc-normalization-and-diacritic-validation",
+    "magic-bytes-media-sniff",
+    "draft-approve-disable-lifecycle",
+    "listen-repeat-and-picture-naming-modes"
+  ],
+  "independentReview": false
+}

@@ -1,0 +1,59 @@
+{
+  "at": "2026-10-13T18:51:33.239Z",
+  "artifact": "artifacts/android/SpeakUp-Kids-0.2.0-local-demo.apk",
+  "sourceHashes": [
+    {
+      "path": "apps/mobile/App.tsx",
+      "sha256": "a6725b0eb8cc58fbbe80f52c93acab705fcdf1d14215e6d1ca9ae25b0dbc7815"
+    },
+    {
+      "path": "apps/mobile/app.json",
+      "sha256": "59a67371a6b2e6b22e2e42cddb6798b1f3566f45e49166a95df882cd090ada88"
+    },
+    {
+      "path": "apps/mobile/package.json",
+      "sha256": "6e46d919a02a7caf1ca4d594e9f3cb55aa156fd1d58a632e4597098ed7ba7ff0"
+    },
+    {
+      "path": "apps/mobile/plugins/withLocalPrivacy.cjs",
+      "sha256": "0b0debc7147fa62add11d92cdda346916bebee4fceda36f1d5880bf1b2b75482"
+    },
+    {
+      "path": "apps/mobile/src/PracticePanel.tsx",
+      "sha256": "1d89bcc15ebb8a1afe95713910611c5a272937fc4e65d1bb280fe7e7c2192b22"
+    },
+    {
+      "path": "apps/mobile/src/practice.ts",
+      "sha256": "d03b76326f444ad2411f7ed20805c8c7eba00df1e2de96c7bc39aef3f415ecff"
+    },
+    {
+      "path": "apps/mobile/src/api.ts",
+      "sha256": "be7ff00b4ab060154ca3969727dc36cf3f1d4ddc121c14fd5aa122c85dd9a942"
+    },
+    {
+      "path": "apps/mobile/src/messages.ts",
+      "sha256": "29ef9c5df6f35b5c940468f13eda61f5415d27fa343289d3d08a48bcee44d95e"
+    },
+    {
+      "path": "apps/mobile/src/styles.ts",
+      "sha256": "92c088e68a774f1b6602fb3033962558e7deec69ee11ff3c21faff74429020a3"
+    },
+    {
+      "path": "apps/mobile/src/ui.tsx",
+      "sha256": "4ce61b4b1147eb81ccd115f5bf7bcf3be7496e84deb9994fde5f6969bd32d377"
+    },
+    {
+      "path": "apps/mobile/src/app/index.tsx",
+      "sha256": "a8890293f54756b72caefb23f8f4146415c8d2dc8b35f7869a2321c554572441"
+    },
+    {
+      "path": "apps/mobile/src/app/_layout.tsx",
+      "sha256": "338e8a7d89f0ad28f3f3de47968fb512e37fc5a3b3d0d3de45247415fdd6fd13"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "682a3da26b45f5b63536fa9fa70ef0b4df72a818b1d75e1e6bd4e8cb0430cc99"
+    }
+  ],
+  "note": "Application source frozen after verified native smoke; dependency lock may include development lint dependencies not shipped in APK."
+}

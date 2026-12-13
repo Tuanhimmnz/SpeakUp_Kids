@@ -1,0 +1,8 @@
+{
+  "started": "2026-10-13T18:21:18.943Z",
+  "finished": "2026-10-13T18:21:36.068Z",
+  "status": "FAIL",
+  "reason": "FAULT_BARRIER_NOT_REACHED",
+  "outcomes": [],
+  "noFakeSubstitute": true
+}

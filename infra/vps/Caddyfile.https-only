@@ -1,0 +1,8 @@
+{
+	auto_https disable_redirects
+	cert_issuer acme {
+		disable_http_challenge
+	}
+}
+
+import /etc/caddy/Caddyfile.routes

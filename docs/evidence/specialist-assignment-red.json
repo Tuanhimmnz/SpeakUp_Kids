@@ -1,0 +1,6 @@
+{
+  "at": "2026-10-13T18:57:37.497Z",
+  "status": "FAIL",
+  "checks": [],
+  "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'SPECIALIST'\n"
+}

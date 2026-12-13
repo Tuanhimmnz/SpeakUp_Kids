@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "evidenceKind": "integration-db-import",
+  "startedAt": "2026-10-23T11:42:44.618Z",
+  "finishedAt": "2026-10-23T11:42:48.276Z",
+  "durationMs": 3658,
+  "manifestSha256": "3678d93b4b2d58b018b6da4ad41709c38c05890264687a9ddef9664f00f6bf1a",
+  "validatorErrors": 0,
+  "firstPassInserted": 0,
+  "secondPassInserted": 0,
+  "idempotentVerified": true,
+  "countsInDb": {
+    "reviewedPackItems": 1000,
+    "sampledPackItems": 9000,
+    "totalApprovedEnabled": 10001
+  },
+  "limits": [
+    "Content library generated and validated deterministically; TTS audio manifest recorded in docs/evidence/tts-manifest-v1.jsonl",
+    "Not child-data benchmark evidence"
+  ]
+}
