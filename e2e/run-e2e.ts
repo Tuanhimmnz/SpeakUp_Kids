@@ -1,0 +1,1693 @@
+import 'dotenv/config';
+import assert from 'node:assert/strict';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createConnection, createServer, type Server as NetServer, type Socket } from 'node:net';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { PrismaClient } from '@prisma/client';
+import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright-core';
+import {
+  DailyPathResponse,
+  PronunciationScoreResponse,
+  VoiceSampleExportManifestResponse,
+} from '@speakup/contracts';
+import {
+  createOrPromoteAdminAccount,
+  isLegacyDemoAccountEmail,
+  purgeLegacyDemoAccounts,
+} from '../scripts/admin-create.js';
+
+declare global {
+  interface Window {
+    __SPEAKUP_TEST_DAILY_LESSON__?: {
+      completeCurrentTurn: (verdict?: 'CORRECT' | 'CONFUSED' | 'UNCLEAR') => Promise<void>;
+      completeAllTurns: (verdict?: 'CORRECT' | 'CONFUSED' | 'UNCLEAR') => Promise<void>;
+    };
+    __SPEAKUP_TEST_WORD_RAIN__?: {
+      getState?: () => {
+        phase: string;
+        remainingMs: number;
+        xp: number;
+        cards: Array<{ instanceId: string; word: string; x: number; y: number }>;
+      };
+      injectTranscript?: (transcript: string) => void;
+      injectWavBlob?: (wavBlob: Blob) => Promise<void>;
+    };
+    __SPEAKUP_TEST_VOICE_SAMPLE__?: {
+      durationSeconds?: number;
+      frequencyHz?: number;
+      amplitude?: number;
+    };
+  }
+}
+
+const execFileAsync = promisify(execFile);
+
+const REPO_ROOT = resolve('.');
+const TSX_CLI = resolve(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+const PRISMA_CLI = resolve(REPO_ROOT, 'node_modules', 'prisma', 'build', 'index.js');
+const NEXT_CLI = resolve(REPO_ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
+const PYTHON_EXE =
+  process.platform === 'win32'
+    ? resolve(REPO_ROOT, '.venv', 'Scripts', 'python.exe')
+    : resolve(REPO_ROOT, '.venv', 'bin', 'python');
+
+const API_BASE = 'http://127.0.0.1:4000/v1';
+const SPEECH_BASE = 'http://127.0.0.1:8001';
+const WEB_BASE = (process.env.WEB_QA_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+const SMTP_PORT = Number(process.env.SMTP_PORT || 1025);
+const CACHE_E2E_DIR = resolve(REPO_ROOT, '.cache', 'e2e');
+const SCREENSHOT_DIR = resolve(
+  process.env.E2E_SCREENSHOT_DIR?.trim() || join(CACHE_E2E_DIR, 'screenshots'),
+);
+
+interface CapturedOtpMail {
+  readonly id: string;
+  readonly to: string[];
+  readonly subject: string;
+  readonly otpCode: string | null;
+  readonly receivedAtMs: number;
+}
+
+class EphemeralSmtpCatcher {
+  private server: NetServer | null = null;
+  private readonly sockets = new Set<Socket>();
+  private readonly mails: CapturedOtpMail[] = [];
+  private ownsListener = false;
+
+  async start(port: number): Promise<void> {
+    if (await isTcpPortListening(port)) {
+      this.ownsListener = false;
+      console.log(`[e2e:smtp] Attaching to existing SMTP listener on 127.0.0.1:${port}`);
+      return;
+    }
+
+    await new Promise<void>((resolveListen, rejectListen) => {
+      const srv = createServer((socket: Socket) => {
+        this.sockets.add(socket);
+        socket.once('close', () => this.sockets.delete(socket));
+        socket.on('error', () => undefined);
+        socket.setEncoding('utf8');
+
+        let inData = false;
+        let rcptTo: string[] = [];
+        let dataBuffer = '';
+        let lineBuffer = '';
+
+        socket.write('220 127.0.0.1 ESMTP SpeakUpE2eMailCatcher\r\n');
+
+        socket.on('data', (chunk: string) => {
+          lineBuffer += chunk;
+          while (true) {
+            if (inData) {
+              const endIdx = lineBuffer.indexOf('\r\n.\r\n');
+              if (endIdx === -1) break;
+              dataBuffer += lineBuffer.slice(0, endIdx);
+              lineBuffer = lineBuffer.slice(endIdx + 5);
+              inData = false;
+
+              const subjectMatch = dataBuffer.match(/^Subject:\s*(.+)$/im);
+              const subject = subjectMatch ? subjectMatch[1]!.trim() : '';
+              const decoded = dataBuffer
+                .replace(/=C3=A3/gi, 'ã')
+                .replace(/=C3=A1/gi, 'á')
+                .replace(/=C3=A0/gi, 'à')
+                .replace(/=\r?\n/g, '');
+              const otpMatch =
+                decoded.match(/Mã OTP:\s*(\d{6})/i) ??
+                decoded.match(/user-select:\s*all;">\s*(\d{6})/i) ??
+                decoded.match(/letter-spacing:\s*8px[^>]*>\s*(\d{6})/i) ??
+                decoded.match(/OTP[:\s]+(\d{6})/i);
+
+              const mail: CapturedOtpMail = {
+                id: randomUUID(),
+                to: rcptTo.map(r => r.replace(/^<|>$/g, '').trim().toLowerCase()),
+                subject,
+                otpCode: otpMatch ? otpMatch[1]! : null,
+                receivedAtMs: Date.now(),
+              };
+              this.mails.push(mail);
+              dataBuffer = '';
+              socket.write(`250 2.0.0 OK queued as ${mail.id}\r\n`);
+              continue;
+            }
+
+            const rnIdx = lineBuffer.indexOf('\r\n');
+            if (rnIdx === -1) break;
+            const cmd = lineBuffer.slice(0, rnIdx);
+            lineBuffer = lineBuffer.slice(rnIdx + 2);
+            const upper = cmd.toUpperCase();
+
+            if (upper.startsWith('EHLO') || upper.startsWith('HELO')) {
+              socket.write('250-127.0.0.1 Hello localhost\r\n250-SIZE 10485760\r\n250 8BITMIME\r\n');
+            } else if (upper.startsWith('MAIL FROM:')) {
+              rcptTo = [];
+              socket.write('250 2.1.0 Ok\r\n');
+            } else if (upper.startsWith('RCPT TO:')) {
+              rcptTo.push(cmd.slice(8).trim());
+              socket.write('250 2.1.5 Ok\r\n');
+            } else if (upper === 'DATA') {
+              inData = true;
+              dataBuffer = '';
+              socket.write('354 End data with <CR><LF>.<CR><LF>\r\n');
+            } else if (upper === 'QUIT') {
+              socket.write('221 2.0.0 Bye\r\n');
+              socket.end();
+            } else {
+              socket.write('250 2.0.0 Ok\r\n');
+            }
+          }
+        });
+      });
+
+      srv.once('error', rejectListen);
+      srv.listen(port, '127.0.0.1', () => {
+        this.server = srv;
+        this.ownsListener = true;
+        console.log(`[e2e:smtp] Started in-process SMTP OTP catcher on 127.0.0.1:${port}`);
+        resolveListen();
+      });
+    });
+  }
+
+  async waitForOtp(recipientEmail: string, sinceMs: number, timeoutMs = 20_000): Promise<string> {
+    const target = recipientEmail.trim().toLowerCase();
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (this.ownsListener) {
+        const hit = [...this.mails]
+          .reverse()
+          .find(
+            m =>
+              m.otpCode &&
+              m.receivedAtMs >= sinceMs - 500 &&
+              m.to.some(addr => addr.includes(target)),
+          );
+        if (hit?.otpCode) return hit.otpCode;
+      } else {
+        try {
+          const res = await fetch('http://127.0.0.1:8025/api/v1/messages', {
+            signal: AbortSignal.timeout(2000),
+          });
+          if (res.ok) {
+            const json = (await res.json()) as {
+              messages?: Array<{
+                to?: string[];
+                otpCode?: string | null;
+                receivedAt?: string;
+              }>;
+            };
+            const hit = [...(json.messages ?? [])]
+              .reverse()
+              .find(
+                m =>
+                  m.otpCode &&
+                  (!m.receivedAt || Date.parse(m.receivedAt) >= sinceMs - 1500) &&
+                  (m.to ?? []).some(addr => addr.toLowerCase().includes(target)),
+              );
+            if (hit?.otpCode) return hit.otpCode;
+          }
+        } catch {
+          // Wait and retry
+        }
+      }
+      await sleep(200);
+    }
+    throw new Error(`Timed out waiting for 6-digit OTP sent to ${target}`);
+  }
+
+  async stop(): Promise<void> {
+    for (const sock of this.sockets) {
+      sock.destroy();
+    }
+    this.sockets.clear();
+    if (this.server && this.ownsListener) {
+      const srv = this.server;
+      this.server = null;
+      this.ownsListener = false;
+      await new Promise<void>(resolveClose => srv.close(() => resolveClose()));
+    }
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+async function isTcpPortListening(port: number, host = '127.0.0.1'): Promise<boolean> {
+  return new Promise<boolean>(resolvePort => {
+    const sock = createConnection({ host, port });
+    sock.once('connect', () => {
+      sock.destroy();
+      resolvePort(true);
+    });
+    sock.once('error', () => {
+      sock.destroy();
+      resolvePort(false);
+    });
+    sock.setTimeout(800, () => {
+      sock.destroy();
+      resolvePort(false);
+    });
+  });
+}
+
+async function isHttpOk(url: string, timeoutMs = 2500): Promise<boolean> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function waitForHttpOk(label: string, url: string, timeoutMs = 60_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await isHttpOk(url, 2500)) return;
+    await sleep(400);
+  }
+  throw new Error(`[e2e] Timed out waiting for ${label} at ${url}`);
+}
+
+async function forceTerminateChildPid(child: ChildProcess, name: string, sendStdinStop = false): Promise<void> {
+  if (child.exitCode !== null) return;
+  const pid = child.pid;
+  if (sendStdinStop && child.stdin && !child.stdin.destroyed) {
+    try {
+      child.stdin.write('stop\n');
+    } catch {
+      // Ignore closed pipe
+    }
+    const gracefulDeadline = Date.now() + 12_000;
+    while (child.exitCode === null && Date.now() < gracefulDeadline) {
+      await sleep(250);
+    }
+  }
+  if (child.exitCode !== null) return;
+
+  try {
+    child.kill('SIGTERM');
+  } catch {
+    // Ignore
+  }
+  const killDeadline = Date.now() + 4_000;
+  while (child.exitCode === null && Date.now() < killDeadline) {
+    await sleep(200);
+  }
+  if (child.exitCode === null && pid && process.platform === 'win32') {
+    await execFileAsync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], {
+      windowsHide: true,
+      timeout: 8000,
+    }).catch(() => undefined);
+  } else if (child.exitCode === null) {
+    try {
+      child.kill('SIGKILL');
+    } catch {
+      // Ignore
+    }
+  }
+  console.log(`[e2e:cleanup] Terminated owned ${name} process (pid=${pid ?? 'n/a'})`);
+}
+
+interface RouteAuditMetrics {
+  readonly route: string;
+  readonly viewport: string;
+  readonly status: number;
+  readonly htmlLang: string;
+  readonly innerWidth: number;
+  readonly scrollWidth: number;
+  readonly horizontalOverflowPx: number;
+  readonly unlabeledInputs: string[];
+  readonly unlabeledButtons: string[];
+}
+
+interface LcpMeasurement {
+  readonly route: string;
+  readonly lcpMs: number;
+  readonly ttfbMs: number;
+  readonly elementTag: string | null;
+}
+
+async function auditPageDomA11yAndOverflow(
+  page: Page,
+  route: string,
+  viewportLabel: string,
+  status: number,
+): Promise<RouteAuditMetrics> {
+  await page.evaluate(() => document.fonts.ready);
+  await sleep(150);
+  const domReport = await page.evaluate(() => {
+    const htmlLang = document.documentElement.getAttribute('lang') ?? '';
+    const innerWidth = window.innerWidth;
+    const scrollWidth = document.documentElement.scrollWidth;
+
+    const isVisible = (el: Element): boolean => {
+      const htmlEl = el as HTMLElement;
+      if (htmlEl.closest('[hidden], [aria-hidden="true"]')) return false;
+      const style = window.getComputedStyle(htmlEl);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      const rect = htmlEl.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+
+    const getAccessibleLabel = (el: Element): string => {
+      const ariaLabel = el.getAttribute('aria-label')?.trim();
+      if (ariaLabel) return ariaLabel;
+      const labelledBy = el.getAttribute('aria-labelledby')?.trim();
+      if (labelledBy) {
+        const text = labelledBy
+          .split(/\s+/)
+          .map(id => document.getElementById(id)?.textContent?.trim() ?? '')
+          .filter(Boolean)
+          .join(' ');
+        if (text) return text;
+      }
+      if (
+        el instanceof HTMLInputElement ||
+        el instanceof HTMLSelectElement ||
+        el instanceof HTMLTextAreaElement
+      ) {
+        if (el.labels && el.labels.length > 0) {
+          const labelText = Array.from(el.labels)
+            .map(l => l.textContent?.trim() ?? '')
+            .filter(Boolean)
+            .join(' ');
+          if (labelText) return labelText;
+        }
+        const parentLabel = el.closest('label');
+        if (parentLabel?.textContent?.trim()) return parentLabel.textContent.trim();
+      }
+      const titleAttr = el.getAttribute('title')?.trim();
+      if (titleAttr) return titleAttr;
+      return '';
+    };
+
+    const unlabeledInputs: string[] = [];
+    for (const ctrl of Array.from(
+      document.querySelectorAll('input:not([type="hidden"]), select, textarea'),
+    )) {
+      if (!isVisible(ctrl)) continue;
+      if (!getAccessibleLabel(ctrl)) {
+        const tag = ctrl.tagName.toLowerCase();
+        const name = ctrl.getAttribute('name') || ctrl.getAttribute('data-testid') || ctrl.id || tag;
+        unlabeledInputs.push(`${tag}[${name}]`);
+      }
+    }
+
+    const unlabeledButtons: string[] = [];
+    for (const btn of Array.from(document.querySelectorAll('button'))) {
+      if (!isVisible(btn)) continue;
+      const text = (btn.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const label = getAccessibleLabel(btn);
+      const imgAlt = Array.from(btn.querySelectorAll('img[alt]'))
+        .map(img => img.getAttribute('alt')?.trim() ?? '')
+        .filter(Boolean)
+        .join(' ');
+      if (!text && !label && !imgAlt) {
+        const idHint = btn.getAttribute('data-testid') || btn.className || 'button';
+        unlabeledButtons.push(`button[${idHint}]`);
+      }
+    }
+
+    return {
+      htmlLang,
+      innerWidth,
+      scrollWidth,
+      horizontalOverflowPx: Math.max(0, scrollWidth - innerWidth),
+      unlabeledInputs,
+      unlabeledButtons,
+    };
+  });
+
+  return {
+    route,
+    viewport: viewportLabel,
+    status,
+    ...domReport,
+  };
+}
+
+async function measureRouteLcp(
+  context: BrowserContext,
+  route: string,
+  consoleErrors: string[],
+  pageErrors: string[],
+): Promise<LcpMeasurement> {
+  const page = await context.newPage();
+  attachErrorCollectors(page, `lcp:${route}`, consoleErrors, pageErrors);
+
+  await page.addInitScript(() => {
+    const win = window as unknown as {
+      __SPEAKUP_LCP_ENTRIES__?: Array<{
+        startTime: number;
+        renderTime: number;
+        loadTime: number;
+        tag: string | null;
+      }>;
+    };
+    win.__SPEAKUP_LCP_ENTRIES__ = [];
+    try {
+      const obs = new PerformanceObserver(list => {
+        for (const raw of list.getEntries()) {
+          const entry = raw as PerformanceEntry & {
+            renderTime?: number;
+            loadTime?: number;
+            element?: Element | null;
+          };
+          win.__SPEAKUP_LCP_ENTRIES__?.push({
+            startTime: entry.startTime,
+            renderTime: entry.renderTime ?? 0,
+            loadTime: entry.loadTime ?? 0,
+            tag: entry.element ? entry.element.tagName : null,
+          });
+        }
+      });
+      obs.observe({ type: 'largest-contentful-paint', buffered: true });
+    } catch {
+      // Ignore if unsupported
+    }
+  });
+
+  try {
+    const res = await page.goto(`${WEB_BASE}${route}`, { waitUntil: 'load' });
+    assert.equal(res?.status(), 200, `Expected HTTP 200 on ${route}`);
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(350);
+
+    const measured = await page.evaluate(() => {
+      const win = window as unknown as {
+        __SPEAKUP_LCP_ENTRIES__?: Array<{
+          startTime: number;
+          renderTime: number;
+          loadTime: number;
+          tag: string | null;
+        }>;
+      };
+      const entries = win.__SPEAKUP_LCP_ENTRIES__ ?? [];
+      const last = entries.at(-1);
+      const nav = performance.getEntriesByType('navigation')[0] as
+        | PerformanceNavigationTiming
+        | undefined;
+      const fcp = performance.getEntriesByName('first-contentful-paint')[0];
+      const rawLcp = last ? last.startTime : (fcp?.startTime ?? nav?.domContentLoadedEventEnd ?? 0);
+      return {
+        lcpMs: Math.round(rawLcp * 100) / 100,
+        ttfbMs: Math.round((nav?.responseStart ?? 0) * 100) / 100,
+        elementTag: last?.tag ?? null,
+      };
+    });
+
+    assert.ok(
+      measured.lcpMs > 0 && measured.lcpMs < 2500,
+      `LCP gate failed on ${route}: ${measured.lcpMs} ms >= 2500 ms`,
+    );
+    return { route, ...measured };
+  } finally {
+    await page.close();
+  }
+}
+
+function attachErrorCollectors(
+  page: Page,
+  scope: string,
+  consoleErrors: string[],
+  pageErrors: string[],
+): void {
+  page.on('pageerror', err => {
+    pageErrors.push(`[${scope} @ ${page.url()}] ${err.name}: ${err.message}`);
+  });
+  page.on('console', msg => {
+    if (msg.type() === 'error') {
+      consoleErrors.push(`[${scope} @ ${page.url()}] ${msg.text()}`);
+    }
+  });
+}
+
+async function createCleanContext(
+  browser: Browser,
+  options: BrowserContextOptions,
+): Promise<BrowserContext> {
+  const ctx = await browser.newContext(options);
+  // Prevent tsx/esbuild keepNames (__name) helper ReferenceError inside page.evaluate callbacks
+  await ctx.addInitScript('window.__name = function(fn) { return fn; };');
+  return ctx;
+}
+
+async function main(): Promise<void> {
+  const startedAt = new Date().toISOString();
+  await mkdir(CACHE_E2E_DIR, { recursive: true });
+  await mkdir(SCREENSHOT_DIR, { recursive: true });
+
+  if (!existsSync(resolve(REPO_ROOT, '.env'))) {
+    await execFileAsync(process.execPath, [TSX_CLI, 'scripts/setup-local.ts'], {
+      cwd: REPO_ROOT,
+      windowsHide: true,
+      timeout: 30_000,
+    });
+  }
+
+  const smtpCatcher = new EphemeralSmtpCatcher();
+  let ownedPortable: ChildProcess | null = null;
+  let ownedSpeech: ChildProcess | null = null;
+  let ownedApi: ChildProcess | null = null;
+  let ownedWeb: ChildProcess | null = null;
+  let db: PrismaClient | null = null;
+
+  const createdUserIds: string[] = [];
+  const createdChildIds: string[] = [];
+  const createdVoiceSampleIds: string[] = [];
+  const createdVoiceSampleSpeakers = new Set<string>();
+
+  const childEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: String(SMTP_PORT),
+    SMTP_SECURE: 'false',
+    SMTP_USER: '',
+    SMTP_PASS: '',
+    SPEECH_URL: SPEECH_BASE,
+    SPEECH_FALLBACK_WHISPER: '0',
+    NEXT_PUBLIC_API_URL: 'http://localhost:4000/v1',
+  };
+
+  try {
+    // 1. Ensure Portable Infra (PostgreSQL + Redis + S3Proxy)
+    const dbUrl = new URL(childEnv.DATABASE_URL ?? 'postgresql://speakup:local@127.0.0.1:55432/speakup');
+    const configuredPgPort = Number(dbUrl.port || 55432);
+    const pgAlreadyUp =
+      (await isTcpPortListening(configuredPgPort)) || (await isTcpPortListening(15432));
+
+    if (!pgAlreadyUp) {
+      console.log('[e2e:stack] Starting portable infrastructure (PostgreSQL, Redis, S3Proxy)...');
+      ownedPortable = spawn(process.execPath, [TSX_CLI, 'scripts/portable-infra.ts'], {
+        cwd: REPO_ROOT,
+        env: childEnv,
+        windowsHide: true,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      await new Promise<void>((resolveInfra, rejectInfra) => {
+        let output = '';
+        const timer = setTimeout(() => {
+          rejectInfra(new Error(`[e2e:stack] portable-infra startup timed out:\n${output}`));
+        }, 90_000);
+        const onChunk = (buf: Buffer) => {
+          const text = buf.toString('utf8');
+          output += text;
+          if (text.includes('POSTGRES_PORT_55432_EXCLUDED_FALLBACK_15432')) {
+            dbUrl.port = '15432';
+            childEnv.DATABASE_URL = dbUrl.toString();
+            process.env.DATABASE_URL = childEnv.DATABASE_URL;
+          }
+          if (text.includes('REDIS_PORT_56379_EXCLUDED_FALLBACK_16379') && childEnv.REDIS_URL) {
+            const rUrl = new URL(childEnv.REDIS_URL);
+            rUrl.port = '16379';
+            childEnv.REDIS_URL = rUrl.toString();
+            process.env.REDIS_URL = childEnv.REDIS_URL;
+          }
+          if (output.includes('Portable services starting on loopback')) {
+            clearTimeout(timer);
+            resolveInfra();
+          }
+        };
+        ownedPortable!.stdout?.on('data', onChunk);
+        ownedPortable!.stderr?.on('data', onChunk);
+        ownedPortable!.once('exit', code => {
+          clearTimeout(timer);
+          rejectInfra(new Error(`[e2e:stack] portable-infra exited early (${code}):\n${output}`));
+        });
+      });
+    } else if (!(await isTcpPortListening(configuredPgPort)) && (await isTcpPortListening(15432))) {
+      dbUrl.port = '15432';
+      childEnv.DATABASE_URL = dbUrl.toString();
+      process.env.DATABASE_URL = childEnv.DATABASE_URL;
+    }
+
+    // 2. Prisma migrate deploy + seed + purgeLegacyDemoAccounts verification
+    console.log('[e2e:db] Applying Prisma migrations and verifying clean non-demo catalog...');
+    await execFileAsync(
+      process.execPath,
+      [PRISMA_CLI, 'migrate', 'deploy', '--schema', 'apps/api/prisma/schema.prisma'],
+      { cwd: REPO_ROOT, env: childEnv, windowsHide: true, timeout: 60_000 },
+    );
+
+    db = new PrismaClient({ datasources: { db: { url: childEnv.DATABASE_URL } } });
+    await db.$connect();
+
+    const approvedExerciseCount = await db.exercise.count({
+      where: { approved: true, enabled: true },
+    });
+    if (approvedExerciseCount < 15) {
+      console.log('[e2e:db] Seeding Vietnamese exercise catalog...');
+      await execFileAsync(process.execPath, [TSX_CLI, 'apps/api/src/seed.ts'], {
+        cwd: REPO_ROOT,
+        env: childEnv,
+        windowsHide: true,
+        timeout: 60_000,
+      });
+    }
+
+    const purgeResult = await purgeLegacyDemoAccounts(db);
+    const remainingCandidates = await db.user.findMany({
+      where: {
+        OR: [
+          { email: { startsWith: 'demo.', endsWith: '@example.test' } },
+          { email: { endsWith: '-demo@example.test' } },
+        ],
+      },
+      select: { email: true },
+    });
+    const remainingDemoUsers = remainingCandidates.filter(u => isLegacyDemoAccountEmail(u.email));
+    assert.equal(
+      remainingDemoUsers.length,
+      0,
+      `Expected 0 legacy demo accounts in PostgreSQL, found ${remainingDemoUsers.length}`,
+    );
+    console.log(
+      `[e2e:db] Verified 0 demo.*@example.test users in PostgreSQL (purgedUsers=${purgeResult.purgedUsersCount}).`,
+    );
+
+    // 3. Start In-Process TCP SMTP OTP Catcher on 127.0.0.1:1025
+    await smtpCatcher.start(SMTP_PORT);
+
+    // 4. Start Python services/speech (:8001) running wav2vec2-vi-north-pron-v2 ONNX
+    if (!(await isHttpOk(`${SPEECH_BASE}/health`))) {
+      console.log('[e2e:stack] Starting Python services/speech (:8001) with wav2vec2-vi-north-pron-v2 ONNX...');
+      ownedSpeech = spawn(
+        PYTHON_EXE,
+        ['-m', 'uvicorn', 'app:app', '--app-dir', 'services/speech', '--host', '127.0.0.1', '--port', '8001'],
+        {
+          cwd: REPO_ROOT,
+          env: {
+            ...childEnv,
+            SPEECH_MODEL: childEnv.SPEECH_MODEL || 'tiny',
+            SPEECH_FALLBACK_WHISPER: '0',
+          },
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
+      );
+      await waitForHttpOk('Python Speech Service (/ready)', `${SPEECH_BASE}/ready`, 60_000);
+    }
+
+    // Verify wav2vec2-vi-north-pron-v2 ONNX scorer directly on :8001
+    const laWavBytes = await readFile(
+      resolve(REPO_ROOT, 'apps', 'web', 'public', 'audio', 'curated-vi', 'la.wav'),
+    );
+    const caWavBytes = await readFile(
+      resolve(REPO_ROOT, 'apps', 'web', 'public', 'audio', 'curated-vi', 'ca.wav'),
+    );
+    {
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(laWavBytes)], { type: 'audio/wav' }), 'la.wav');
+      form.append('candidates', JSON.stringify(['lá', 'nón']));
+      form.append('learner_profile', 'NORTH_STANDARD');
+      const quickProbe = await fetch(`${SPEECH_BASE}/pronunciation/quick`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(quickProbe.status, 200, 'Expected :8001 /pronunciation/quick to return HTTP 200');
+      const quickJson = (await quickProbe.json()) as { modelId?: string; verdict?: string };
+      assert.equal(
+        quickJson.modelId,
+        'wav2vec2-vi-north-pron-v2',
+        `Expected wav2vec2-vi-north-pron-v2 ONNX scorer on :8001, got ${quickJson.modelId}`,
+      );
+      assert.equal(quickJson.verdict, 'CORRECT');
+    }
+
+    // 5. Start NestJS API (:4000)
+    if (!(await isHttpOk(`${API_BASE}/health`))) {
+      console.log('[e2e:stack] Starting NestJS API (:4000)...');
+      ownedApi = spawn(
+        process.execPath,
+        [TSX_CLI, '--tsconfig', 'apps/api/tsconfig.json', 'apps/api/src/main.ts', '--qa-control'],
+        {
+          cwd: REPO_ROOT,
+          env: { ...childEnv, QA_CONTROL: '1' },
+          windowsHide: true,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        },
+      );
+      await waitForHttpOk('NestJS API (/v1/health)', `${API_BASE}/health`, 45_000);
+    }
+
+    // 6. Ensure Next.js production build & start Next.js production server (:3000)
+    const buildIdPath = resolve(REPO_ROOT, 'apps', 'web', '.next', 'BUILD_ID');
+    if (!existsSync(buildIdPath) || process.env.E2E_REBUILD_WEB === '1') {
+      console.log('[e2e:stack] Building Next.js production web app...');
+      await execFileAsync(process.execPath, [NEXT_CLI, 'build'], {
+        cwd: resolve(REPO_ROOT, 'apps', 'web'),
+        env: childEnv,
+        windowsHide: true,
+        timeout: 240_000,
+        maxBuffer: 16 * 1024 * 1024,
+      });
+    }
+    if (!(await isHttpOk(WEB_BASE))) {
+      console.log('[e2e:stack] Starting Next.js production server (:3000)...');
+      ownedWeb = spawn(process.execPath, [NEXT_CLI, 'start', '-p', '3000'], {
+        cwd: resolve(REPO_ROOT, 'apps', 'web'),
+        env: childEnv,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      await waitForHttpOk('Next.js Web (:3000)', WEB_BASE, 45_000);
+    }
+
+    // =========================================================================
+    // Launch Real Chromium via playwright-core
+    // =========================================================================
+    const chromeExecutable =
+      process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+    const browser = await chromium.launch({
+      executablePath: chromeExecutable,
+      headless: true,
+    });
+
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    const a11yAudits: RouteAuditMetrics[] = [];
+    const lcpMeasurements: LcpMeasurement[] = [];
+    const tapTargetHeights: Record<string, number> = {};
+
+    try {
+      const runTag = randomUUID().slice(0, 8);
+      const parentEmail = `phu.huynh.e2e.${runTag}@university.edu.vn`;
+      const parentPassword = `SpeakUpE2e!${runTag}99`;
+      const adminEmail = `quan.tri.e2e.${runTag}@university.edu.vn`;
+      const adminPassword = `AdminE2e!${runTag}88`;
+
+      // =======================================================================
+      // Audit 0A: Core Web Vitals LCP (< 2500 ms) across /, /hoc, /mua-chu, /phu-huynh
+      // =======================================================================
+      console.log('[e2e:lcp] Measuring Largest Contentful Paint across /, /hoc, /mua-chu, /phu-huynh...');
+      const lcpContext = await createCleanContext(browser, {
+        viewport: { width: 1440, height: 900 },
+        locale: 'vi-VN',
+        deviceScaleFactor: 2,
+      });
+      for (const route of ['/', '/hoc', '/mua-chu', '/phu-huynh']) {
+        const metric = await measureRouteLcp(lcpContext, route, consoleErrors, pageErrors);
+        lcpMeasurements.push(metric);
+        console.log(
+          `  -> ${metric.route}: LCP = ${metric.lcpMs} ms (TTFB = ${metric.ttfbMs} ms, tag = ${metric.elementTag ?? 'text'})`,
+        );
+      }
+      await lcpContext.close();
+
+      // =======================================================================
+      // Audit 0B: All 8 Routes on Desktop (1440x900) & Mobile (390x844)
+      //           0 console.error, 0 pageerror, lang="vi", 0 overflow, 0 unlabeled inputs/buttons
+      // =======================================================================
+      const allRoutes = [
+        '/',
+        '/hoc',
+        '/mua-chu',
+        '/phu-huynh',
+        '/quan-tri/thu-mau',
+        '/library',
+        '/voice-lab',
+        '/workspace',
+      ] as const;
+
+      console.log('[e2e:a11y] Auditing 8 routes across Desktop (1440x900) and Mobile (390x844)...');
+      for (const vp of [
+        { label: 'desktop-1440x900', width: 1440, height: 900 },
+        { label: 'mobile-390x844', width: 390, height: 844 },
+      ]) {
+        const auditCtx = await createCleanContext(browser, {
+          viewport: { width: vp.width, height: vp.height },
+          locale: 'vi-VN',
+          deviceScaleFactor: 1,
+          reducedMotion: 'reduce',
+        });
+        const auditPage = await auditCtx.newPage();
+        attachErrorCollectors(auditPage, `audit:${vp.label}`, consoleErrors, pageErrors);
+
+        for (const route of allRoutes) {
+          const resp = await auditPage.goto(`${WEB_BASE}${route}`, { waitUntil: 'networkidle' });
+          const status = resp?.status() ?? 0;
+          assert.equal(status, 200, `Expected HTTP 200 on ${route} (${vp.label}), got ${status}`);
+          const report = await auditPageDomA11yAndOverflow(auditPage, route, vp.label, status);
+          a11yAudits.push(report);
+
+          assert.equal(report.htmlLang, 'vi', `Expected <html lang="vi"> on ${route}`);
+          assert.equal(
+            report.horizontalOverflowPx,
+            0,
+            `Horizontal overflow (${report.scrollWidth} > ${report.innerWidth}) on ${route} (${vp.label})`,
+          );
+          assert.deepEqual(
+            report.unlabeledInputs,
+            [],
+            `Unlabeled form inputs on ${route} (${vp.label}): ${report.unlabeledInputs.join(', ')}`,
+          );
+          assert.deepEqual(
+            report.unlabeledButtons,
+            [],
+            `Unlabeled icon-only buttons on ${route} (${vp.label}): ${report.unlabeledButtons.join(', ')}`,
+          );
+        }
+        await auditCtx.close();
+      }
+
+      // =======================================================================
+      // FLOW 1: Parent OTP Registration via /workspace UI -> Create 2 Child Profiles
+      //         (NORTH_STANDARD & ETHNIC_MINORITY)
+      // =======================================================================
+      console.log('[e2e:flow1] Registering brand-new parent via /workspace + SMTP OTP and creating 2 child profiles...');
+      const guardianCtx = await createCleanContext(browser, {
+        viewport: { width: 1440, height: 900 },
+        locale: 'vi-VN',
+        deviceScaleFactor: 2,
+      });
+      const page = await guardianCtx.newPage();
+      attachErrorCollectors(page, 'guardian-flows', consoleErrors, pageErrors);
+
+      let capturedAuthToken = '';
+      page.on('request', req => {
+        const auth = req.headers()['authorization'] ?? '';
+        if (req.url().includes('/v1/') && auth.startsWith('Bearer ')) {
+          capturedAuthToken = auth.slice('Bearer '.length).trim();
+        }
+      });
+      page.on('response', async res => {
+        if (
+          res.url().includes('/v1/auth/otp/register/verify') &&
+          res.request().method() === 'POST' &&
+          res.ok()
+        ) {
+          try {
+            const body = (await res.json()) as { accessToken?: string };
+            if (body.accessToken) capturedAuthToken = body.accessToken;
+          } catch {
+            // Ignore body read error
+          }
+        }
+      });
+
+      await page.goto(`${WEB_BASE}/workspace`, { waitUntil: 'networkidle' });
+      await page.getByTestId('auth.tab.register').click();
+      await page.locator('input[name="email"]').fill(parentEmail);
+      await page.locator('input[name="password"]').fill(parentPassword);
+      await page.locator('input[name="confirmPassword"]').fill(parentPassword);
+
+      const beforeParentOtpMs = Date.now();
+      await page.getByTestId('auth.submit').click();
+      await page.getByTestId('auth.otp.container').waitFor({ state: 'visible', timeout: 15_000 });
+
+      const parentOtp = await smtpCatcher.waitForOtp(parentEmail, beforeParentOtpMs);
+      assert.match(parentOtp, /^\d{6}$/, 'Captured parent registration OTP must be 6 digits');
+      await page.getByTestId('auth.otp.box.0').fill(parentOtp);
+
+      await page.getByTestId('app.header.role-badge').waitFor({ state: 'visible', timeout: 15_000 });
+      assert.ok(capturedAuthToken.length > 20, 'Parent accessToken must be issued upon OTP verification');
+
+      const parentRow = await db.user.findUnique({ where: { email: parentEmail } });
+      assert.ok(parentRow, 'Registered parent user must exist in PostgreSQL');
+      createdUserIds.push(parentRow.id);
+
+      // Assert zero browser storage persistence
+      const storageKeys = await page.evaluate(() => ({
+        local: Object.keys(localStorage),
+        session: Object.keys(sessionStorage),
+      }));
+      assert.deepEqual(storageKeys, { local: [], session: [] });
+
+      // Navigate via SPA Link to /phu-huynh to create NORTH_STANDARD & ETHNIC_MINORITY child profiles
+      await page.getByTestId('app.header.nav-phu-huynh').click();
+      await page.getByTestId('phu-huynh.profile-card').waitFor({ state: 'visible', timeout: 15_000 });
+
+      await page.locator('details.ph-create-drawer > summary').click();
+
+      // Child 1: NORTH_STANDARD ("Bé Minh Bắc")
+      await page.getByTestId('phu-huynh.learner-profile-select').selectOption('NORTH_STANDARD');
+      await page.getByTestId('phu-huynh.goal-5').click();
+      await page.getByTestId('phu-huynh.create-child-nickname').fill('Bé Minh Bắc');
+      await page.getByTestId('phu-huynh.create-child-age').selectOption('4-6');
+      await page.getByTestId('phu-huynh.create-child-submit').click();
+      await page
+        .locator('[data-testid="phu-huynh.child-select"] option', { hasText: 'Bé Minh Bắc' })
+        .waitFor({ state: 'attached', timeout: 15_000 });
+
+      // Child 2: ETHNIC_MINORITY ("Bé Bản Cao") with 5-minute daily goal
+      await page.getByTestId('phu-huynh.learner-profile-select').selectOption('ETHNIC_MINORITY');
+      await page.getByTestId('phu-huynh.goal-5').click();
+      await page.getByTestId('phu-huynh.create-child-nickname').fill('Bé Bản Cao');
+      await page.getByTestId('phu-huynh.create-child-age').selectOption('4-6');
+      await page.getByTestId('phu-huynh.create-child-submit').click();
+      await page
+        .locator('[data-testid="phu-huynh.child-select"] option', { hasText: 'Bé Bản Cao' })
+        .waitFor({ state: 'attached', timeout: 15_000 });
+
+      const dbChildren = await db.childProfile.findMany({
+        where: { guardianId: parentRow.id, deletedAt: null },
+        orderBy: { createdAt: 'asc' },
+      });
+      assert.equal(dbChildren.length, 2, 'Both NORTH_STANDARD and ETHNIC_MINORITY children must exist in PostgreSQL');
+      for (const c of dbChildren) createdChildIds.push(c.id);
+
+      const northChild = dbChildren.find(c => c.learnerProfile === 'NORTH_STANDARD');
+      const ethnicChild = dbChildren.find(c => c.learnerProfile === 'ETHNIC_MINORITY');
+      assert.ok(northChild && northChild.consentActive, 'NORTH_STANDARD child must exist with active consent');
+      assert.ok(ethnicChild && ethnicChild.consentActive, 'ETHNIC_MINORITY child must exist with active consent');
+      console.log(
+        `[e2e:flow1] PASS — Registered parent (${parentRow.id}) & created NORTH_STANDARD (${northChild.id}) + ETHNIC_MINORITY (${ethnicChild.id}).`,
+      );
+
+      // =======================================================================
+      // FLOW 2: Daily Learning Path /hoc -> ETHNIC_MINORITY Listen-Select-First,
+      //         SVG Tone & Final-Consonant Guides, Real ONNX Pronunciation Score,
+      //         Complete Full 8-Turn Daily Lesson -> goalMet === true & streakDays >= 1
+      // =======================================================================
+      console.log('[e2e:flow2] Running /hoc ETHNIC_MINORITY daily learning path & completing full lesson...');
+      // Navigate via SPA Link: /phu-huynh -> / -> /hoc (preserves in-memory session!)
+      await page.locator('a[href="/"]').first().click();
+      await page.getByTestId('app.header.nav-hoc').waitFor({ state: 'visible', timeout: 15_000 });
+      await page.getByTestId('app.header.nav-hoc').click();
+      await page.getByTestId('hoc.map.root').waitFor({ state: 'visible', timeout: 15_000 });
+
+      // Select ETHNIC_MINORITY child ("Bé Bản Cao")
+      await page.getByTestId('hoc.child.select').selectOption(ethnicChild.id);
+      await page.getByTestId('hoc.profile.ethnic-badge').waitFor({ state: 'visible', timeout: 15_000 });
+
+      // Measure primary child button tap target on /hoc map
+      const startBtnBox = await page.getByTestId('hoc.start-today-lesson').boundingBox();
+      assert.ok(startBtnBox && startBtnBox.height >= 44, 'hoc.start-today-lesson height must be >= 44px');
+      tapTargetHeights['hoc.start-today-lesson'] = Math.round(startBtnBox.height);
+
+      // Verify ETHNIC_MINORITY unit priority order on map (Unit 1 = 6 Tones, Unit 2 = Final Consonants)
+      await page.getByTestId('hoc.unit.unit-ethnic-1-tones').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.unit.unit-ethnic-2-coda').waitFor({ state: 'visible' });
+
+      // Verify live API GET /children/:id/daily-path enforces LISTEN_SELECT before every minimal-pair speaking turn
+      const initialEthnicPathRes = await fetch(`${API_BASE}/children/${ethnicChild.id}/daily-path`, {
+        headers: { Authorization: `Bearer ${capturedAuthToken}` },
+      });
+      assert.equal(initialEthnicPathRes.status, 200);
+      const initialEthnicPath = DailyPathResponse.parse(await initialEthnicPathRes.json());
+      assert.equal(initialEthnicPath.learnerProfile, 'ETHNIC_MINORITY');
+      assert.equal(initialEthnicPath.todayLesson.turns.length, 8);
+      assert.equal(initialEthnicPath.todayLesson.turns[0]?.turnKind, 'LISTEN_SELECT');
+      for (let i = 0; i < initialEthnicPath.todayLesson.turns.length; i += 1) {
+        const t = initialEthnicPath.todayLesson.turns[i]!;
+        if (t.turnKind !== 'LISTEN_SELECT' && t.exercise.minimalPairText) {
+          assert.ok(i > 0 && initialEthnicPath.todayLesson.turns[i - 1]?.turnKind === 'LISTEN_SELECT');
+        }
+      }
+
+      // Verify real POST /v1/children/:id/pronunciation-score backed by Python wav2vec2-vi-north-pron-v2 ONNX
+      const livePronScoreRes = await fetch(
+        `${API_BASE}/children/${ethnicChild.id}/pronunciation-score?targetText=${encodeURIComponent('lá')}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${capturedAuthToken}`,
+            'Content-Type': 'audio/wav',
+          },
+          body: new Uint8Array(laWavBytes),
+        },
+      );
+      assert.ok(livePronScoreRes.ok, `Expected 2xx on /pronunciation-score, got ${livePronScoreRes.status}`);
+      const livePronScore = PronunciationScoreResponse.parse(await livePronScoreRes.json());
+      assert.equal(livePronScore.modelId, 'wav2vec2-vi-north-pron-v2');
+      assert.equal(livePronScore.overallVerdict, 'CORRECT');
+      assert.equal(livePronScore.syllables.length, 1);
+
+      // Start Today's Lesson on /hoc UI
+      await page.getByTestId('hoc.start-today-lesson').click();
+      await page.getByTestId('hoc.lesson.player').waitFor({ state: 'visible', timeout: 15_000 });
+
+      // Turn 1: Must be LISTEN_SELECT with Ethnic Step 1 banner and default 0.8x slow mode
+      await page.getByTestId('hoc.turn.listen-select').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.listen-select.ethnic-step1').waitFor({ state: 'visible' });
+      assert.equal(await page.getByTestId('hoc.speed.slow').getAttribute('aria-pressed'), 'true');
+
+      const listenPlayBox = await page.getByTestId('hoc.listen-select.play-btn').boundingBox();
+      assert.ok(listenPlayBox && listenPlayBox.height >= 44, 'hoc.listen-select.play-btn height must be >= 44px');
+      tapTargetHeights['hoc.listen-select.play-btn'] = Math.round(listenPlayBox.height);
+
+      await page.getByTestId('hoc.listen-select.option-target').click();
+      await page.getByTestId('hoc.lesson.next-turn-btn').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.lesson.next-turn-btn').click();
+
+      // Turn 2: Speaking turn with Ethnic Step 2 banner -> trigger syllable feedback + SVG guides
+      await page.getByTestId('hoc.speak.ethnic-step2').waitFor({ state: 'visible', timeout: 10_000 });
+      const recordBtnBox = await page.getByTestId('hoc.speak.record-btn').boundingBox();
+      assert.ok(recordBtnBox && recordBtnBox.height >= 44, 'hoc.speak.record-btn height must be >= 44px');
+      tapTargetHeights['hoc.speak.record-btn'] = Math.round(recordBtnBox.height);
+
+      await page.evaluate(async () => {
+        await window.__SPEAKUP_TEST_DAILY_LESSON__?.completeCurrentTurn('CONFUSED');
+      });
+
+      await page.getByTestId('hoc.syllable-feedback').waitFor({ state: 'visible', timeout: 10_000 });
+      await page.getByTestId('hoc.syllable.0.initial').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.syllable.0.rime').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.syllable.0.tone').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.guide.tone-curve').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.guide.final-consonant').waitFor({ state: 'visible' });
+
+      // Screenshot #2: /hoc lesson turn showing 3-part color-coded syllable feedback + tone curve + final-consonant mouth guide
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await sleep(120);
+      await page.screenshot({
+        path: join(SCREENSHOT_DIR, 'e2e_02_hoc_ethnic_syllable_feedback.png'),
+        fullPage: true,
+      });
+
+      // Advance from Turn 2 and complete the full 8-turn daily lesson
+      await page.getByTestId('hoc.lesson.next-turn-btn').click();
+      await page.evaluate(async () => {
+        await window.__SPEAKUP_TEST_DAILY_LESSON__?.completeAllTurns('CORRECT');
+      });
+
+      await page.getByTestId('hoc.lesson.celebration').waitFor({ state: 'visible', timeout: 15_000 });
+      const celebrationStreakText = await page.getByTestId('hoc.celebration.streak').innerText();
+      assert.match(celebrationStreakText, /[1-9]\d*\s+ngày liên tiếp/);
+
+      // Return to /hoc map and verify goalMet === true & streakDays >= 1 in UI and PostgreSQL API
+      await page.getByTestId('hoc.celebration.back-to-map').click();
+      await page.getByTestId('hoc.map.root').waitFor({ state: 'visible', timeout: 15_000 });
+
+      const completedPathRes = await fetch(`${API_BASE}/children/${ethnicChild.id}/daily-path`, {
+        headers: { Authorization: `Bearer ${capturedAuthToken}` },
+      });
+      assert.equal(completedPathRes.status, 200);
+      const completedPath = DailyPathResponse.parse(await completedPathRes.json());
+      assert.equal(completedPath.goalMet, true, 'Expected goalMet === true after completing daily lesson');
+      assert.ok(completedPath.streakDays >= 1, `Expected streakDays >= 1, got ${completedPath.streakDays}`);
+
+      await page
+        .locator('[data-testid="hoc.habit.streak"]', { hasText: `${completedPath.streakDays} ngày liên tiếp` })
+        .waitFor({ state: 'visible', timeout: 10_000 });
+
+      // Screenshot #1: /hoc winding Duolingo-style path map + daily goal ring + streak
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await sleep(150);
+      await page.screenshot({
+        path: join(SCREENSHOT_DIR, 'e2e_01_hoc_daily_path.png'),
+        clip: { x: 0, y: 0, width: 1440, height: 1320 },
+      });
+      console.log(
+        `[e2e:flow2] PASS — Completed full ETHNIC_MINORITY daily lesson (goalMet=${completedPath.goalMet}, streakDays=${completedPath.streakDays}, todayXp=${completedPath.todayXp}).`,
+      );
+
+      // =======================================================================
+      // FLOW 3: "Mưa chữ" /mua-chu 60fps Canvas Game -> HiDPI, Pause Freeze,
+      //         Slow 0.8x, Real WAV Live ONNX /pronunciation-quick CORRECT Burst + Daily XP,
+      //         and CONFUSED Minimal-Pair Hint with 0 XP Penalty
+      // =======================================================================
+      console.log('[e2e:flow3] Testing /mua-chu 60fps WordRain Canvas, Pause freeze, Slow 0.8x, live ONNX WAV burst, and 0-penalty CONFUSED hint...');
+      await page.getByTestId('hoc.habit.word-rain-link').click();
+      await page.getByTestId('word-rain.root').waitFor({ state: 'visible', timeout: 15_000 });
+
+      // Verify primary child button tap target heights on /mua-chu
+      for (const tid of ['word-rain.start-btn', 'word-rain.slow-toggle', 'word-rain.pause-toggle'] as const) {
+        const box = await page.getByTestId(tid).boundingBox();
+        assert.ok(box && box.height >= 44, `${tid} height must be >= 44px`);
+        tapTargetHeights[tid] = Math.round(box.height);
+      }
+
+      // Assert HiDPI Canvas backing store (760*2 x 500*2 at deviceScaleFactor=2)
+      const canvasDims = await page.getByTestId('word-rain.canvas').evaluate((el: HTMLCanvasElement) => ({
+        width: el.width,
+        height: el.height,
+        cssWidth: Math.round(el.getBoundingClientRect().width),
+      }));
+      assert.equal(canvasDims.width, 1520, 'WordRain Canvas must render at HiDPI width 1520 (760 * 2)');
+      assert.equal(canvasDims.height, 1000, 'WordRain Canvas must render at HiDPI height 1000 (500 * 2)');
+      assert.ok(canvasDims.cssWidth > 300);
+
+      // Determine which child /mua-chu attached to (first active child with consent -> northChild)
+      const wordRainChildId = northChild.id;
+      const beforeWrPath = DailyPathResponse.parse(
+        await (
+          await fetch(`${API_BASE}/children/${wordRainChildId}/daily-path`, {
+            headers: { Authorization: `Bearer ${capturedAuthToken}` },
+          })
+        ).json(),
+      );
+
+      // Select L/N group + Tier 2 (spawns "nón", then "lá") & toggle Chậm 0,8×
+      await page.getByTestId('word-rain.group.L_N').click();
+      await page.getByTestId('word-rain.level.2').click();
+      await page.getByTestId('word-rain.slow-toggle').click();
+      assert.equal(await page.getByTestId('word-rain.slow-toggle').getAttribute('aria-pressed'), 'true');
+
+      // Start 90s round
+      await page.getByTestId('word-rain.start-btn').click();
+      await sleep(2200); // Allow both "nón" (card 1) and "lá" (card 2) to be falling on the sky stage!
+
+      // Screenshot #3: /mua-chu active 60fps WordRain Canvas with falling cards & HUD
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await sleep(80);
+      await page.screenshot({
+        path: join(SCREENSHOT_DIR, 'e2e_03_mua_chu_word_rain.png'),
+        fullPage: true,
+      });
+
+      // Test Tạm dừng (Pause Freeze Invariant: cards & timer freeze with 0 drift!)
+      await page.getByTestId('word-rain.pause-toggle').click();
+      await page.getByTestId('word-rain.paused-overlay').waitFor({ state: 'visible', timeout: 5_000 });
+      // Allow 2 animation frames for the Paused state & muted VAD waveform bars to paint once
+      await sleep(80);
+      await page.evaluate(
+        () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      );
+      const snapPaused1 = await page.evaluate(() => {
+        const c = document.querySelector('[data-testid="word-rain.canvas"]') as HTMLCanvasElement;
+        const t = document.querySelector('[data-testid="word-rain.timer"]')?.textContent ?? '';
+        const st = window.__SPEAKUP_TEST_WORD_RAIN__?.getState?.();
+        return { dataUrl: c.toDataURL(), timer: t, state: st };
+      });
+      await sleep(450);
+      const snapPaused2 = await page.evaluate(() => {
+        const c = document.querySelector('[data-testid="word-rain.canvas"]') as HTMLCanvasElement;
+        const t = document.querySelector('[data-testid="word-rain.timer"]')?.textContent ?? '';
+        const st = window.__SPEAKUP_TEST_WORD_RAIN__?.getState?.();
+        return { dataUrl: c.toDataURL(), timer: t, state: st };
+      });
+      assert.ok(snapPaused1.state && snapPaused2.state);
+      assert.equal(snapPaused1.state.phase, 'Paused');
+      assert.deepEqual(
+        snapPaused1.state.cards,
+        snapPaused2.state.cards,
+        'Falling card coordinates must freeze with 0 sub-pixel drift while Paused',
+      );
+      assert.equal(
+        snapPaused1.state.remainingMs,
+        snapPaused2.state.remainingMs,
+        'Remaining milliseconds must freeze with 0 drift while Paused',
+      );
+      assert.equal(
+        createHash('sha256').update(snapPaused1.dataUrl).digest('hex'),
+        createHash('sha256').update(snapPaused2.dataUrl).digest('hex'),
+        'Falling cards on WordRain Canvas must freeze completely with 0 pixel drift while Paused',
+      );
+      assert.equal(snapPaused1.timer, snapPaused2.timer, 'WordRain countdown timer must freeze while Paused');
+
+      // Resume round
+      await page.getByTestId('word-rain.resume-btn').click();
+      await page.getByTestId('word-rain.paused-overlay').waitFor({ state: 'hidden', timeout: 5_000 });
+      await sleep(120);
+
+      // Test CORRECT turn using real WAV (la.wav) scored live through /v1/children/:id/pronunciation-quick -> ONNX!
+      let quickApiObserved: { status: number; modelId: string; verdict: string } | null = null;
+      const quickResponsePromise = new Promise<void>(resolveQuick => {
+        const listener = async (res: import('playwright-core').Response) => {
+          if (res.url().includes('/pronunciation-quick') && res.request().method() === 'POST') {
+            page.off('response', listener);
+            const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+            quickApiObserved = {
+              status: res.status(),
+              modelId: String(json.modelId ?? ''),
+              verdict: String(json.overallVerdict ?? ''),
+            };
+            resolveQuick();
+          }
+        };
+        page.on('response', listener);
+      });
+
+      const laBytesArray = Array.from(laWavBytes);
+      await page.evaluate(async (bytesArr: number[]) => {
+        const blob = new Blob([new Uint8Array(bytesArr)], { type: 'audio/wav' });
+        await window.__SPEAKUP_TEST_WORD_RAIN__?.injectWavBlob?.(blob);
+      }, laBytesArray);
+
+      await quickResponsePromise;
+      assert.ok(quickApiObserved, 'WordRain must call live /pronunciation-quick endpoint');
+      const observedQuick = quickApiObserved as { status: number; modelId: string; verdict: string };
+      assert.ok(observedQuick.status === 200 || observedQuick.status === 201);
+      assert.equal(observedQuick.modelId, 'wav2vec2-vi-north-pron-v2');
+      assert.equal(observedQuick.verdict, 'CORRECT');
+
+      // Verify card burst incremented WordRain XP to +10 XP
+      await page
+        .locator('[data-testid="word-rain.xp"]', { hasText: '+10 XP' })
+        .waitFor({ state: 'visible', timeout: 5_000 });
+
+      // Wait briefly for async /daily-turn POST to persist XP to PostgreSQL
+      await sleep(500);
+      const afterWrPath = DailyPathResponse.parse(
+        await (
+          await fetch(`${API_BASE}/children/${wordRainChildId}/daily-path`, {
+            headers: { Authorization: `Bearer ${capturedAuthToken}` },
+          })
+        ).json(),
+      );
+      assert.ok(
+        afterWrPath.todayXp >= beforeWrPath.todayXp + 10,
+        `Expected daily goal todayXp to increase by >= 10 after WordRain burst (before=${beforeWrPath.todayXp}, after=${afterWrPath.todayXp})`,
+      );
+
+      // Test CONFUSED minimal-pair turn ("lón" while "nón" is falling) -> hint surfaces & XP is NOT deducted (+10 XP preserved!)
+      await page.evaluate(() => {
+        window.__SPEAKUP_TEST_WORD_RAIN__?.injectTranscript?.('lón');
+      });
+      await page.getByTestId('word-rain.hint-banner').waitFor({ state: 'visible', timeout: 5_000 });
+      const hintText = await page.getByTestId('word-rain.hint-banner').innerText();
+      assert.ok(hintText.includes('nón'), `Expected articulatory hint for "nón", got: ${hintText}`);
+      const xpAfterConfused = await page.getByTestId('word-rain.xp').innerText();
+      assert.equal(xpAfterConfused.trim(), '+10 XP', 'CONFUSED turn must apply 0 XP penalty (XP remains +10 XP)');
+
+      // Also verify real WAV minimal-pair CONFUSED response from live /pronunciation-quick (ca.wav against ["cát"])
+      const liveConfusedQuickRes = await fetch(
+        `${API_BASE}/children/${wordRainChildId}/pronunciation-quick?candidates=${encodeURIComponent(JSON.stringify(['cát']))}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${capturedAuthToken}`,
+            'Content-Type': 'audio/wav',
+          },
+          body: new Uint8Array(caWavBytes),
+        },
+      );
+      assert.ok(liveConfusedQuickRes.ok, `Expected 2xx on /pronunciation-quick, got ${liveConfusedQuickRes.status}`);
+      const liveConfusedQuick = PronunciationScoreResponse.parse(await liveConfusedQuickRes.json());
+      assert.equal(liveConfusedQuick.modelId, 'wav2vec2-vi-north-pron-v2');
+      assert.equal(liveConfusedQuick.overallVerdict, 'CONFUSED');
+      console.log(
+        `[e2e:flow3] PASS — HiDPI 1520x1000, Pause freeze 0-drift, Slow 0.8x, live ONNX /pronunciation-quick CORRECT (+10 XP -> dailyPath todayXp=${afterWrPath.todayXp}) & 0-penalty CONFUSED hint verified.`,
+      );
+
+      // =======================================================================
+      // FLOW 4: Guardian Dashboard /phu-huynh -> Weekly Chart, 4 Mastery Levels
+      //         with 0 '%', Ethnic Minority Separate Tone & Final-Consonant Progress
+      // =======================================================================
+      console.log('[e2e:flow4] Verifying /phu-huynh Guardian Dashboard weekly chart, 4 mastery levels (0 "%"), and Tone/Final-Consonant split...');
+      // Enrich ethnicChild Leitner boxes across distinct phonological groups so all 4 mastery tiers
+      // (Chưa luyện, Đang luyện, Cần ôn, Đã vững) are simultaneously populated from real PostgreSQL records!
+      const catalogRows = await db.exercise.findMany({
+        where: { approved: true, enabled: true },
+        select: { id: true, targetText: true, phonologicalPair: true },
+        take: 300,
+      });
+      const toneExercises = catalogRows.filter(
+        r => r.phonologicalPair === 'hỏi/ngã' || r.phonologicalPair === 'tone',
+      );
+      const codaExercise = catalogRows.find(
+        r => r.phonologicalPair === 't/c' || r.phonologicalPair === 'n/ng' || r.phonologicalPair === 'm/p',
+      );
+      const lnExercise = catalogRows.find(r => r.phonologicalPair === 'l/n');
+
+      for (const tex of toneExercises.slice(0, 3)) {
+        for (let rep = 0; rep < 2; rep += 1) {
+          await fetch(`${API_BASE}/children/${ethnicChild.id}/daily-turn`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${capturedAuthToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              exerciseId: tex.id,
+              verdict: 'CORRECT',
+              durationSeconds: 60,
+              xpEarned: 15,
+              source: 'DAILY_LESSON',
+            }),
+          });
+        }
+      }
+      if (lnExercise) {
+        await fetch(`${API_BASE}/children/${ethnicChild.id}/daily-turn`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${capturedAuthToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            exerciseId: lnExercise.id,
+            verdict: 'CORRECT',
+            durationSeconds: 45,
+            xpEarned: 10,
+            source: 'DAILY_LESSON',
+          }),
+        });
+      }
+      if (codaExercise) {
+        await fetch(`${API_BASE}/children/${ethnicChild.id}/daily-turn`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${capturedAuthToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            exerciseId: codaExercise.id,
+            verdict: 'CONFUSED',
+            durationSeconds: 45,
+            xpEarned: 5,
+            confusedGroup: codaExercise.phonologicalPair ?? 'final_coda',
+            source: 'DAILY_LESSON',
+          }),
+        });
+      }
+
+      // Navigate via SPA Link from /mua-chu -> /phu-huynh
+      await page.getByTestId('app.header.nav-phu-huynh').click();
+      await page.getByTestId('phu-huynh.daily-overview').waitFor({ state: 'visible', timeout: 15_000 });
+      // Wait for initial bootstrap fetch to settle, then select ethnicChild explicitly
+      await page
+        .locator('[data-testid="phu-huynh.save-profile-btn"]:not([disabled])')
+        .waitFor({ state: 'visible', timeout: 15_000 });
+      await page.getByTestId('phu-huynh.child-select').selectOption(ethnicChild.id);
+      await page.getByTestId('phu-huynh.ethnic-minority-split').waitFor({ state: 'visible', timeout: 15_000 });
+      await page
+        .locator('[data-testid="phu-huynh.tone-progress-card"] .ph-badge', { hasText: 'Đã vững' })
+        .waitFor({ state: 'visible', timeout: 15_000 });
+      await page
+        .locator('[data-testid="phu-huynh.streak-card"]', { hasText: /[1-9]\d*\s+ngày liên tiếp/ })
+        .waitFor({ state: 'visible', timeout: 15_000 });
+      await sleep(150);
+
+      await page.getByTestId('phu-huynh.goal-ring').waitFor({ state: 'visible' });
+      const guardianStreakText = await page.getByTestId('phu-huynh.streak-card').innerText();
+      assert.match(guardianStreakText, /[1-9]\d*\s+ngày liên tiếp/);
+
+      const barCount = await page.locator('[data-testid="phu-huynh.weekly-bar-chart"] rect.ph-chart-bar').count();
+      assert.equal(barCount, 7, 'Expected 7 daily bars in /phu-huynh weekly chart');
+
+      await page.getByTestId('phu-huynh.tone-progress-card').waitFor({ state: 'visible' });
+      await page.getByTestId('phu-huynh.final-consonant-progress-card').waitFor({ state: 'visible' });
+
+      const masterySectionText = await page.getByTestId('phu-huynh.phoneme-mastery-section').innerText();
+      for (const requiredLabel of ['Chưa luyện', 'Đang luyện', 'Cần ôn', 'Đã vững']) {
+        assert.ok(
+          masterySectionText.includes(requiredLabel),
+          `Expected Vietnamese mastery label "${requiredLabel}" in /phu-huynh mastery section`,
+        );
+      }
+      assert.equal(
+        masterySectionText.includes('%'),
+        false,
+        '/phu-huynh mastery grid must contain 0 "%" characters',
+      );
+      const entirePhuHuynhText = await page.getByTestId('phu-huynh.page').innerText();
+      assert.equal(
+        entirePhuHuynhText.includes('%'),
+        false,
+        'Entire /phu-huynh page must contain 0 "%" characters',
+      );
+
+      // Screenshot #4: /phu-huynh Guardian dashboard showing weekly chart, 4 mastery levels & Tone/Final-Consonant split
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await sleep(120);
+      await page.screenshot({
+        path: join(SCREENSHOT_DIR, 'e2e_04_phu_huynh_progress.png'),
+        fullPage: true,
+      });
+      await guardianCtx.close();
+      console.log('[e2e:flow4] PASS — /phu-huynh Daily Goal ring, Streak, 7-day chart, 4 mastery levels (0 "%"), and separate Tone & Final-Consonant cards verified.');
+
+      // =======================================================================
+      // FLOW 5: Real Admin via createOrPromoteAdminAccount -> 2FA OTP Login ->
+      //         /quan-tri/thu-mau Voice Sample Studio -> Consent + 16 kHz WAV Upload
+      //         across nguoimau_bac_01..03 & 4 reading kinds -> 60/20/20 Export
+      // =======================================================================
+      console.log('[e2e:flow5] Creating real ADMIN via createOrPromoteAdminAccount, authenticating with 2FA OTP, and testing /quan-tri/thu-mau 16 kHz WAV studio + 60/20/20 export...');
+      const adminCreated = await createOrPromoteAdminAccount(db, {
+        email: adminEmail,
+        password: adminPassword,
+        displayName: 'Quản trị viên Kiểm định E2E',
+      });
+      assert.equal(adminCreated.role, 'ADMIN');
+      assert.equal(adminCreated.emailOtpEnabled, true);
+      createdUserIds.push(adminCreated.userId);
+
+      const adminCtx = await createCleanContext(browser, {
+        viewport: { width: 1440, height: 900 },
+        locale: 'vi-VN',
+        deviceScaleFactor: 2,
+        acceptDownloads: true,
+      });
+      const adminPage = await adminCtx.newPage();
+      attachErrorCollectors(adminPage, 'admin-flow5', consoleErrors, pageErrors);
+
+      let adminToken = '';
+      adminPage.on('request', req => {
+        const auth = req.headers()['authorization'] ?? '';
+        if (req.url().includes('/v1/') && auth.startsWith('Bearer ')) {
+          adminToken = auth.slice('Bearer '.length).trim();
+        }
+      });
+      adminPage.on('response', async res => {
+        if (
+          res.url().includes('/v1/auth/otp/login/verify') &&
+          res.request().method() === 'POST' &&
+          res.ok()
+        ) {
+          try {
+            const body = (await res.json()) as { accessToken?: string };
+            if (body.accessToken) adminToken = body.accessToken;
+          } catch {
+            // Ignore
+          }
+        }
+      });
+
+      await adminPage.goto(`${WEB_BASE}/workspace`, { waitUntil: 'networkidle' });
+      await adminPage.locator('input[name="email"]').fill(adminEmail);
+      await adminPage.locator('input[name="password"]').fill(adminPassword);
+
+      const beforeAdminOtpMs = Date.now();
+      await adminPage.getByTestId('auth.submit').click();
+      await adminPage.getByTestId('auth.otp.container').waitFor({ state: 'visible', timeout: 15_000 });
+
+      const adminOtp = await smtpCatcher.waitForOtp(adminEmail, beforeAdminOtpMs);
+      assert.match(adminOtp, /^\d{6}$/, 'Captured admin 2FA OTP must be 6 digits');
+      await adminPage.getByTestId('auth.otp.box.0').fill(adminOtp);
+
+      await adminPage.getByTestId('workspace.shortcut.thu-mau').waitFor({ state: 'visible', timeout: 15_000 });
+      assert.ok(adminToken.length > 20, 'Admin accessToken must be issued after 2FA OTP');
+
+      // Navigate via SPA Link to /quan-tri/thu-mau
+      await adminPage.getByTestId('workspace.shortcut.thu-mau').click();
+      await adminPage.getByTestId('thu-mau.step1-consent').waitFor({ state: 'visible', timeout: 15_000 });
+
+      // Assert record button is disabled before consent checkbox is checked
+      assert.equal(await adminPage.getByTestId('thu-mau.record-btn').isDisabled(), true);
+
+      // Attach deterministic 16 kHz mono 16-bit PCM WAV capture hook in browser
+      await adminPage.evaluate(() => {
+        window.__SPEAKUP_TEST_VOICE_SAMPLE__ = {
+          durationSeconds: 0.55,
+          frequencyHz: 220,
+          amplitude: 0.35,
+        };
+      });
+
+      await adminPage.getByTestId('thu-mau.consent-checkbox').check();
+      assert.equal(await adminPage.getByTestId('thu-mau.record-btn').isDisabled(), false);
+
+      // Record & upload 5 16 kHz mono PCM WAV samples across 3 anonymized speakers & all 4 required kinds
+      const sampleSpecs = [
+        { speakerId: 'nguoimau_bac_01', pairId: 'wp-001', kind: 'dung' },
+        { speakerId: 'nguoimau_bac_01', pairId: 'wp-002', kind: 'ngong:l' },
+        { speakerId: 'nguoimau_bac_01', pairId: 'wp-068', kind: 'mat_am_cuoi' },
+        { speakerId: 'nguoimau_bac_02', pairId: 'wp-076', kind: 'sai_thanh' },
+        { speakerId: 'nguoimau_bac_03', pairId: 'wp-089', kind: 'dung' },
+      ] as const;
+
+      for (const spec of sampleSpecs) {
+        createdVoiceSampleSpeakers.add(spec.speakerId);
+        await adminPage.getByTestId('thu-mau.speaker-id-input').fill(spec.speakerId);
+        await adminPage.getByTestId('thu-mau.pair-select').selectOption(spec.pairId);
+        await adminPage.getByTestId('thu-mau.kind-select').selectOption(spec.kind);
+
+        await adminPage.getByTestId('thu-mau.record-btn').click();
+        await adminPage.getByTestId('thu-mau.stop-btn').waitFor({ state: 'visible', timeout: 5_000 });
+        await adminPage.getByTestId('thu-mau.stop-btn').click();
+
+        await adminPage.getByTestId('thu-mau.wav-meta').waitFor({ state: 'visible', timeout: 5_000 });
+        const wavMetaText = await adminPage.getByTestId('thu-mau.wav-meta').innerText();
+        assert.ok(
+          wavMetaText.includes('16000 Hz') && wavMetaText.includes('1 kênh') && wavMetaText.includes('16-bit'),
+          `Expected 16000 Hz mono 16-bit WAV metadata, got: ${wavMetaText}`,
+        );
+
+        const createdSamplePromise = new Promise<string>(resolveSample => {
+          const onRes = async (res: import('playwright-core').Response) => {
+            if (
+              res.url().endsWith('/v1/admin/voice-samples') &&
+              res.request().method() === 'POST' &&
+              (res.status() === 200 || res.status() === 201)
+            ) {
+              adminPage.off('response', onRes);
+              const body = (await res.json().catch(() => ({}))) as { id?: string };
+              resolveSample(body.id ?? '');
+            }
+          };
+          adminPage.on('response', onRes);
+        });
+
+        await adminPage.getByTestId('thu-mau.save-sample-btn').click();
+        const savedId = await createdSamplePromise;
+        if (savedId) createdVoiceSampleIds.push(savedId);
+        await adminPage
+          .locator('.tm-notice', { hasText: spec.speakerId })
+          .waitFor({ state: 'visible', timeout: 10_000 });
+      }
+
+      // Trigger 60/20/20 speaker-disjoint export from UI button AND verify GET /v1/admin/voice-samples/export
+      await adminPage.getByTestId('thu-mau.export-btn').click();
+      await adminPage.getByTestId('thu-mau.export-split-summary').waitFor({ state: 'visible', timeout: 10_000 });
+      const splitBannerText = await adminPage.getByTestId('thu-mau.export-split-summary').innerText();
+      assert.ok(splitBannerText.includes('Đã kiểm chứng không trùng người đọc'));
+
+      const exportApiRes = await fetch(`${API_BASE}/admin/voice-samples/export`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(exportApiRes.status, 200);
+      const exportManifest = VoiceSampleExportManifestResponse.parse(await exportApiRes.json());
+      assert.equal(exportManifest.speakerDisjointVerified, true);
+      assert.ok(exportManifest.totalSpeakers >= 3, `Expected >= 3 speakers, got ${exportManifest.totalSpeakers}`);
+      assert.ok(exportManifest.countsBySplit.train >= 1);
+      assert.ok(exportManifest.countsBySplit.val >= 1);
+      assert.ok(exportManifest.countsBySplit.test >= 1);
+
+      const trainSet = new Set(exportManifest.speakersBySplit.train);
+      const valSet = new Set(exportManifest.speakersBySplit.val);
+      const testSet = new Set(exportManifest.speakersBySplit.test);
+      for (const sp of trainSet) {
+        assert.equal(valSet.has(sp), false, `Speaker ${sp} leaked between train and val`);
+        assert.equal(testSet.has(sp), false, `Speaker ${sp} leaked between train and test`);
+      }
+      for (const sp of valSet) {
+        assert.equal(testSet.has(sp), false, `Speaker ${sp} leaked between val and test`);
+      }
+
+      // Screenshot #5: /quan-tri/thu-mau Admin 100-pair Voice Sample Recording Studio & 60/20/20 dataset panel
+      await adminPage.evaluate(() => window.scrollTo(0, 0));
+      await sleep(120);
+      await adminPage.screenshot({
+        path: join(SCREENSHOT_DIR, 'e2e_05_quan_tri_thu_mau.png'),
+        fullPage: true,
+      });
+      await adminCtx.close();
+      console.log(
+        `[e2e:flow5] PASS — Recorded & uploaded 5 16kHz WAV samples across 3 anonymized speakers; 60/20/20 export verified (train=${exportManifest.countsBySplit.train}, val=${exportManifest.countsBySplit.val}, test=${exportManifest.countsBySplit.test}, speakerDisjointVerified=true).`,
+      );
+
+      // =======================================================================
+      // Final Zero-Error Gate: 0 console.error & 0 uncaught pageerror
+      // =======================================================================
+      assert.deepEqual(
+        pageErrors,
+        [],
+        `Uncaught pageerror(s) detected during E2E:\n${pageErrors.join('\n')}`,
+      );
+      assert.deepEqual(
+        consoleErrors,
+        [],
+        `Browser console.error(s) detected during E2E:\n${consoleErrors.join('\n')}`,
+      );
+
+      const summaryReport = {
+        status: 'PASS',
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        screenshotDir: SCREENSHOT_DIR,
+        screenshots: [
+          'e2e_01_hoc_daily_path.png',
+          'e2e_02_hoc_ethnic_syllable_feedback.png',
+          'e2e_03_mua_chu_word_rain.png',
+          'e2e_04_phu_huynh_progress.png',
+          'e2e_05_quan_tri_thu_mau.png',
+        ],
+        demoAccountsRemainingInPostgres: 0,
+        pronunciationModelId: 'wav2vec2-vi-north-pron-v2',
+        flows: {
+          flow1_parentOtpAndChildProfiles: 'PASS',
+          flow2_hocEthnicDailyLessonAndStreak: 'PASS',
+          flow3_muaChuWordRain60fpsAndLiveOnnxQuick: 'PASS',
+          flow4_phuHuynhProgressAndZeroPercent: 'PASS',
+          flow5_adminThuMau16kWavAnd60_20_20Export: 'PASS',
+        },
+        lcpMeasurements,
+        tapTargetHeightsPx: tapTargetHeights,
+        routesAuditedCount: a11yAudits.length,
+        consoleErrorCount: consoleErrors.length,
+        pageErrorCount: pageErrors.length,
+      };
+      await writeFile(
+        join(CACHE_E2E_DIR, 'e2e-report.json'),
+        JSON.stringify(summaryReport, null, 2) + '\n',
+        'utf8',
+      );
+      console.log('\n[e2e] ALL 5 END-TO-END FLOWS + A11Y + LCP (< 2500 ms) + 0 CONSOLE ERRORS PASSED 100%!');
+      console.log(JSON.stringify(summaryReport, null, 2));
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    // Clean up ephemeral E2E test records from local PostgreSQL & .local/voice-samples
+    if (db) {
+      try {
+        if (createdVoiceSampleIds.length > 0) {
+          await db.voiceSample.deleteMany({ where: { id: { in: createdVoiceSampleIds } } });
+        }
+        for (const sp of createdVoiceSampleSpeakers) {
+          await rm(resolve(REPO_ROOT, '.local', 'voice-samples', sp), {
+            recursive: true,
+            force: true,
+          }).catch(() => undefined);
+        }
+        const orphanE2eUsers = await db.user.findMany({
+          where: {
+            OR: [
+              { id: { in: createdUserIds } },
+              { email: { startsWith: 'phu.huynh.e2e.', endsWith: '@university.edu.vn' } },
+              { email: { startsWith: 'quan.tri.e2e.', endsWith: '@university.edu.vn' } },
+            ],
+          },
+          select: { id: true },
+        });
+        const allE2eUserIds = [...new Set([...createdUserIds, ...orphanE2eUsers.map(u => u.id)])];
+        const allE2eChildren =
+          allE2eUserIds.length > 0
+            ? await db.childProfile.findMany({
+                where: { guardianId: { in: allE2eUserIds } },
+                select: { id: true },
+              })
+            : [];
+        const allE2eChildIds = [...new Set([...createdChildIds, ...allE2eChildren.map(c => c.id)])];
+
+        if (allE2eChildIds.length > 0) {
+          await db.reviewItem.deleteMany({ where: { childId: { in: allE2eChildIds } } });
+          await db.dailyProgress.deleteMany({ where: { childId: { in: allE2eChildIds } } });
+          await db.auditEvent.deleteMany({ where: { childId: { in: allE2eChildIds } } });
+          await db.consentEvent.deleteMany({ where: { childId: { in: allE2eChildIds } } });
+          await db.childProfile.deleteMany({ where: { id: { in: allE2eChildIds } } });
+        }
+        if (allE2eUserIds.length > 0) {
+          await db.systemAuditEvent.deleteMany({ where: { actorId: { in: allE2eUserIds } } });
+          await db.auditEvent.deleteMany({ where: { actorId: { in: allE2eUserIds } } });
+          await db.notification.deleteMany({ where: { userId: { in: allE2eUserIds } } });
+          await db.otpChallenge.deleteMany({ where: { userId: { in: allE2eUserIds } } });
+          await db.refreshSession.deleteMany({ where: { userId: { in: allE2eUserIds } } });
+          await db.user.deleteMany({ where: { id: { in: allE2eUserIds } } });
+        }
+      } catch (cleanupErr) {
+        console.warn('[e2e:cleanup] Non-fatal DB fixture cleanup note:', (cleanupErr as Error).message);
+      }
+      await db.$disconnect().catch(() => undefined);
+    }
+
+    if (ownedWeb) await forceTerminateChildPid(ownedWeb, 'web-next');
+    if (ownedApi) await forceTerminateChildPid(ownedApi, 'api-nestjs', true);
+    if (ownedSpeech) await forceTerminateChildPid(ownedSpeech, 'speech-uvicorn');
+    await smtpCatcher.stop().catch(() => undefined);
+    if (ownedPortable) await forceTerminateChildPid(ownedPortable, 'portable-infra', true);
+  }
+}
+
+main().catch(err => {
+  console.error('[e2e] FAILED:', err);
+  process.exitCode = 1;
+});

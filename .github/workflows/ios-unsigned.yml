@@ -1,0 +1,139 @@
+name: iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base:
+        description: 'LAN API base URL cho iPhone (ví dụ: https://192.168.1.10:4443/v1 hoặc http://192.168.1.10:4000/v1 khi bật allow_insecure_lan)'
+        required: true
+        default: 'https://192.168.1.10:4443/v1'
+        type: string
+      allow_insecure_lan:
+        description: 'Cho phép HTTP nội bộ RFC1918 theo ADR 0008 (1 = bật, 0 = chỉ HTTPS)'
+        required: false
+        default: '0'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-unsigned-ipa:
+    name: Build unsigned Release IPA (macos-15)
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      COCOAPODS_DISABLE_STATS: 'true'
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Select pinned Xcode 16
+        run: |
+          if [ -d "/Applications/Xcode_16.4.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_16.4.app
+          elif [ -d "/Applications/Xcode_16.3.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_16.3.app
+          elif [ -d "/Applications/Xcode_16.2.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_16.2.app
+          fi
+          xcodebuild -version
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Validate non-loopback LAN API base and mobile gates
+        env:
+          EXPO_PUBLIC_API_BASE_URL: ${{ inputs.api_base }}
+          EXPO_PUBLIC_ALLOW_INSECURE_LAN: ${{ inputs.allow_insecure_lan }}
+        run: |
+          node -e "
+            const raw = process.env.EXPO_PUBLIC_API_BASE_URL || '';
+            const url = new URL(raw);
+            if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]') {
+              console.error('Device IPA must not use localhost/127.0.0.1');
+              process.exit(1);
+            }
+          "
+          npm run typecheck:mobile
+          npm run test:mobile
+
+      - name: Expo prebuild iOS (no pod install yet)
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_API_BASE_URL: ${{ inputs.api_base }}
+          EXPO_PUBLIC_ALLOW_INSECURE_LAN: ${{ inputs.allow_insecure_lan }}
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-pods-${{ hashFiles('apps/mobile/ios/Podfile', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
+
+      - name: Install CocoaPods
+        working-directory: apps/mobile/ios
+        run: pod install
+
+      - name: Build unsigned Release for iphoneos
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_API_BASE_URL: ${{ inputs.api_base }}
+          EXPO_PUBLIC_ALLOW_INSECURE_LAN: ${{ inputs.allow_insecure_lan }}
+          NODE_ENV: production
+        run: |
+          WORKSPACE_PATH=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          SCHEME_NAME=$(basename "$WORKSPACE_PATH" .xcworkspace)
+          xcodebuild \
+            -workspace "$WORKSPACE_PATH" \
+            -scheme "$SCHEME_NAME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Package unsigned IPA and compute SHA-256
+        working-directory: apps/mobile
+        run: |
+          APP_VERSION=$(node -p "require('./app.json').expo.version")
+          APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Không tìm thấy thư mục .app sau khi build" >&2
+            exit 1
+          fi
+          rm -rf ios/build/Payload
+          mkdir -p ios/build/Payload
+          cp -R "$APP_PATH" ios/build/Payload/
+          IPA_NAME="SpeakUp-Kids-${APP_VERSION}-ios-unsigned.ipa"
+          (cd ios/build && zip -qry "$IPA_NAME" Payload)
+          shasum -a 256 "ios/build/$IPA_NAME" | tee "ios/build/${IPA_NAME}.sha256"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpeakUp-Kids-ios-unsigned
+          path: |
+            apps/mobile/ios/build/*.ipa
+            apps/mobile/ios/build/*.ipa.sha256
+          retention-days: 7
+          if-no-files-found: error
