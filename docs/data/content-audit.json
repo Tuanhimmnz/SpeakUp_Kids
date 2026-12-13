@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-12-13T09:48:59.428Z",
+  "totalApproved": 2606,
+  "validCount": 2606,
+  "invalidCount": 0,
+  "audioVerifiedCount": 2605,
+  "byGroup": {
+    "l/n": 385,
+    "tr/ch": 449,
+    "s/x": 350,
+    "r/d/gi": 304,
+    "ng/ngh": 196,
+    "c/k/q": 214,
+    "hỏi/ngã": 229,
+    "n/ng": 136,
+    "t/c": 94,
+    "m/p": 89,
+    "other": 160
+  },
+  "byStage": {
+    "STAGE_1_ARTICULATION": 297,
+    "STAGE_2_SYLLABLE_TONE": 598,
+    "STAGE_3_WORD_POSITION": 841,
+    "STAGE_4_PHRASE_CARRIER": 568,
+    "STAGE_5_DIALOGUE_STORY": 302
+  },
+  "issues": []
+}

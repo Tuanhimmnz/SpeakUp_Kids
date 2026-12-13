@@ -1,0 +1,5048 @@
+{
+  "schemaVersion": 1,
+  "dialect": "NORTHERN_VIETNAMESE",
+  "totalPairs": 100,
+  "groupCounts": {
+    "l_n": 30,
+    "s_x": 10,
+    "tr_ch": 10,
+    "final_coda": 25,
+    "tone": 25
+  },
+  "pairs": [
+    {
+      "id": "wp-001",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nón",
+      "foil": "lón",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nón",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "o",
+          "coda": "n",
+          "rime": "on",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "o",
+            "-n"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lón",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "o",
+          "coda": "n",
+          "rime": "on",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "o",
+            "-n"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Khép đầu lưỡi chạm lợi trên để hơi ngân qua mũi cho âm 'n' trong 'nón'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-002",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lá",
+      "foil": "ná",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lá",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "a"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "ná",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "a"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Chạm nhẹ đầu lưỡi lên lợi trên rồi bật xuống cho âm 'l' trong 'lá'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-003",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nồi",
+      "foil": "lồi",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nồi",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "j",
+          "rime": "ôj",
+          "tone": 2,
+          "ctc_tokens": [
+            "n",
+            "ô",
+            "-j"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lồi",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "j",
+          "rime": "ôj",
+          "tone": 2,
+          "ctc_tokens": [
+            "l",
+            "ô",
+            "-j"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Giữ đầu lưỡi áp lợi trên để âm mũi 'n' ngân rõ trong 'nồi'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-004",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lúa",
+      "foil": "núa",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lúa",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "uô",
+          "coda": "",
+          "rime": "uô",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "uô"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "núa",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "uô",
+          "coda": "",
+          "rime": "uô",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "uô"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Bật nhẹ đầu lưỡi khỏi lợi trên cho âm bên 'l' trong 'lúa'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-005",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "năm",
+      "foil": "lăm",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "năm",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "m",
+          "rime": "ăm",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "ă",
+            "-m"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lăm",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "m",
+          "rime": "ăm",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "ă",
+            "-m"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Đẩy luồng hơi ngân qua mũi khi đọc âm 'n' trong 'năm'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-006",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "na",
+      "foil": "la",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "na",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "a"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "la",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "a"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Khép đầu lưỡi ở lợi trên và ngân mũi cho tiếng 'na'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-007",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "no",
+      "foil": "lo",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "no",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "o",
+          "coda": "",
+          "rime": "o",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "o"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lo",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "o",
+          "coda": "",
+          "rime": "o",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "o"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Ngân nhẹ qua mũi ở âm đầu 'n' cho tiếng 'no', không bật lưỡi sang bên như 'lo'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-008",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nửa",
+      "foil": "lửa",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nửa",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ươ",
+          "coda": "",
+          "rime": "ươ",
+          "tone": 4,
+          "ctc_tokens": [
+            "n",
+            "ươ"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lửa",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ươ",
+          "coda": "",
+          "rime": "ươ",
+          "tone": 4,
+          "ctc_tokens": [
+            "l",
+            "ươ"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Giữ luồng hơi qua mũi cho âm 'n' trong 'nửa', phân biệt với 'lửa'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-009",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lửa",
+      "foil": "nửa",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lửa",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ươ",
+          "coda": "",
+          "rime": "ươ",
+          "tone": 4,
+          "ctc_tokens": [
+            "l",
+            "ươ"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nửa",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ươ",
+          "coda": "",
+          "rime": "ươ",
+          "tone": 4,
+          "ctc_tokens": [
+            "n",
+            "ươ"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Bật đầu lưỡi gọn không qua mũi cho âm 'l' trong 'lửa'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-010",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nàng",
+      "foil": "làng",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nàng",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 2,
+          "ctc_tokens": [
+            "n",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "làng",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 2,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Ngân âm mũi đầu lưỡi 'n' trong 'nàng', phân biệt với 'làng'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-011",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "làng",
+      "foil": "nàng",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "làng",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 2,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nàng",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 2,
+          "ctc_tokens": [
+            "n",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Chạm đầu lưỡi vào lợi trên rồi hạ nhanh cho âm 'l' trong 'làng'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-012",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nên",
+      "foil": "lên",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nên",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ê",
+          "coda": "n",
+          "rime": "ên",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "ê",
+            "-n"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lên",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ê",
+          "coda": "n",
+          "rime": "ên",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "ê",
+            "-n"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Ngân mũi rõ ở âm đầu 'n' của tiếng 'nên'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-013",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lên",
+      "foil": "nên",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lên",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ê",
+          "coda": "n",
+          "rime": "ên",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "ê",
+            "-n"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nên",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ê",
+          "coda": "n",
+          "rime": "ên",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "ê",
+            "-n"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Bật nhẹ đầu lưỡi cho âm 'l' của tiếng 'lên', không đẩy hơi lên mũi.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-014",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nông",
+      "foil": "lông",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nông",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "ng",
+          "rime": "ông",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "ô",
+            "-ng"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lông",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "ng",
+          "rime": "ông",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "ô",
+            "-ng"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Ngân nhẹ qua mũi ở đầu tiếng 'nông'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-015",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lông",
+      "foil": "nông",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lông",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "ng",
+          "rime": "ông",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "ô",
+            "-ng"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nông",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "ng",
+          "rime": "ông",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "ô",
+            "-ng"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Bật đầu lưỡi dứt khoát cho âm 'l' ở đầu tiếng 'lông'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-016",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nạc",
+      "foil": "lạc",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nạc",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "c",
+          "rime": "ac",
+          "tone": 6,
+          "ctc_tokens": [
+            "n",
+            "a",
+            "-c"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lạc",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "c",
+          "rime": "ac",
+          "tone": 6,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-c"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Giữ hơi ngân mũi đầu tiếng 'nạc', phân biệt với củ 'lạc'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-017",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lạc",
+      "foil": "nạc",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lạc",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "c",
+          "rime": "ac",
+          "tone": 6,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-c"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nạc",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "c",
+          "rime": "ac",
+          "tone": 6,
+          "ctc_tokens": [
+            "n",
+            "a",
+            "-c"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Hạ nhanh đầu lưỡi cho âm bên 'l' trong 'lạc'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-018",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nai",
+      "foil": "lai",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nai",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "j",
+          "rime": "aj",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "a",
+            "-j"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lai",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "j",
+          "rime": "aj",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-j"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Đặt đầu lưỡi kín lợi trên cho âm mũi 'n' trong 'nai'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-019",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lan",
+      "foil": "nan",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lan",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nan",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Mở hai bên lưỡi cho hơi thoát qua miệng ở âm 'l' trong 'lan'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-020",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nâu",
+      "foil": "lâu",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nâu",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "w",
+          "rime": "âw",
+          "tone": 1,
+          "ctc_tokens": [
+            "n",
+            "â",
+            "-w"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lâu",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "w",
+          "rime": "âw",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "â",
+            "-w"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Ngân mũi nhẹ ở âm đầu 'n' cho màu 'nâu'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-021",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "núi",
+      "foil": "lúi",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "núi",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "u",
+          "coda": "j",
+          "rime": "uj",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "u",
+            "-j"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lúi",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "u",
+          "coda": "j",
+          "rime": "uj",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "u",
+            "-j"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Ngân hơi qua mũi cho âm đầu 'n' trong 'núi'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-022",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lát",
+      "foil": "nát",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lát",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "t",
+          "rime": "at",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-t"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nát",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "t",
+          "rime": "at",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "a",
+            "-t"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Bật nhẹ đầu lưỡi cho âm 'l' trong 'lát'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-023",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nắm",
+      "foil": "lắm",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nắm",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "m",
+          "rime": "ăm",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "ă",
+            "-m"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lắm",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "m",
+          "rime": "ăm",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "ă",
+            "-m"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Giữ âm mũi 'n' rõ ràng ở đầu tiếng 'nắm'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-024",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nặng",
+      "foil": "lặng",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nặng",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 6,
+          "ctc_tokens": [
+            "n",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lặng",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 6,
+          "ctc_tokens": [
+            "l",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Ngân mũi âm 'n' đầu tiếng 'nặng', phân biệt với yên 'lặng'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-025",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lặng",
+      "foil": "nặng",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lặng",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 6,
+          "ctc_tokens": [
+            "l",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nặng",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 6,
+          "ctc_tokens": [
+            "n",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Bật nhẹ đầu lưỡi khỏi lợi trên cho âm 'l' trong 'lặng'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-026",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nấm",
+      "foil": "lấm",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nấm",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "m",
+          "rime": "âm",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "â",
+            "-m"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lấm",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "m",
+          "rime": "âm",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "â",
+            "-m"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Đẩy hơi ngân qua mũi ở âm đầu 'n' trong cây 'nấm'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-027",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nắng",
+      "foil": "lắng",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nắng",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lắng",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Ngân mũi âm đầu 'n' trong 'nắng', không đọc thành 'lắng'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-028",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "lắng",
+      "foil": "nắng",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "lắng",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nắng",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "n"
+        }
+      ],
+      "articulatoryHint": "Bật nhẹ đầu lưỡi không ngân mũi cho âm 'l' trong 'lắng'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-029",
+      "group": "l_n",
+      "subgroup": "n_vs_l",
+      "focusUnit": "initial",
+      "target": "nón lá",
+      "foil": "lón lá",
+      "expectedUnit": "n",
+      "foilUnit": "l",
+      "targetPhones": [
+        {
+          "text": "nón",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "o",
+          "coda": "n",
+          "rime": "on",
+          "tone": 3,
+          "ctc_tokens": [
+            "n",
+            "o",
+            "-n"
+          ],
+          "colloquial_initial": "n"
+        },
+        {
+          "text": "lá",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "a"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lón",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "o",
+          "coda": "n",
+          "rime": "on",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "o",
+            "-n"
+          ],
+          "colloquial_initial": "l"
+        },
+        {
+          "text": "lá",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "a"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Tiếng đầu là 'nón' (âm mũi 'n'), tiếng sau là 'lá' (âm bên 'l') — chuyển lưỡi nhịp nhàng nhé!",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-030",
+      "group": "l_n",
+      "subgroup": "l_vs_n",
+      "focusUnit": "initial",
+      "target": "làm bài",
+      "foil": "nàm bài",
+      "expectedUnit": "l",
+      "foilUnit": "n",
+      "targetPhones": [
+        {
+          "text": "làm",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "m",
+          "rime": "am",
+          "tone": 2,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-m"
+          ],
+          "colloquial_initial": "l"
+        },
+        {
+          "text": "bài",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "j",
+          "rime": "aj",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-j"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nàm",
+          "initial": "n",
+          "ortho_initial": "n",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "m",
+          "rime": "am",
+          "tone": 2,
+          "ctc_tokens": [
+            "n",
+            "a",
+            "-m"
+          ],
+          "colloquial_initial": "n"
+        },
+        {
+          "text": "bài",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "j",
+          "rime": "aj",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-j"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Bật nhẹ đầu lưỡi cho âm 'l' trong 'làm bài', tránh ngân mũi thành 'nàm'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-031",
+      "group": "s_x",
+      "subgroup": "s_vs_x",
+      "focusUnit": "initial",
+      "target": "sôi",
+      "foil": "xôi",
+      "expectedUnit": "s",
+      "foilUnit": "x",
+      "targetPhones": [
+        {
+          "text": "sôi",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "j",
+          "rime": "ôj",
+          "tone": 1,
+          "ctc_tokens": [
+            "s",
+            "ô",
+            "-j"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "xôi",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "j",
+          "rime": "ôj",
+          "tone": 1,
+          "ctc_tokens": [
+            "x",
+            "ô",
+            "-j"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Cong nhẹ đầu lưỡi lên vòm trên khi xì hơi cho âm 's' trong nước 'sôi'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-032",
+      "group": "s_x",
+      "subgroup": "x_vs_s",
+      "focusUnit": "initial",
+      "target": "xôi",
+      "foil": "sôi",
+      "expectedUnit": "x",
+      "foilUnit": "s",
+      "targetPhones": [
+        {
+          "text": "xôi",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "j",
+          "rime": "ôj",
+          "tone": 1,
+          "ctc_tokens": [
+            "x",
+            "ô",
+            "-j"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "sôi",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "j",
+          "rime": "ôj",
+          "tone": 1,
+          "ctc_tokens": [
+            "s",
+            "ô",
+            "-j"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Hạ đầu lưỡi sát mặt sau răng cửa dưới khi xì hơi cho gói 'xôi'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-033",
+      "group": "s_x",
+      "subgroup": "s_vs_x",
+      "focusUnit": "initial",
+      "target": "sấu",
+      "foil": "xấu",
+      "expectedUnit": "s",
+      "foilUnit": "x",
+      "targetPhones": [
+        {
+          "text": "sấu",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "w",
+          "rime": "âw",
+          "tone": 3,
+          "ctc_tokens": [
+            "s",
+            "â",
+            "-w"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "xấu",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "w",
+          "rime": "âw",
+          "tone": 3,
+          "ctc_tokens": [
+            "x",
+            "â",
+            "-w"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Uốn nhẹ đầu lưỡi lên trên cho âm 's' trong quả 'sấu'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-034",
+      "group": "s_x",
+      "subgroup": "x_vs_s",
+      "focusUnit": "initial",
+      "target": "xấu",
+      "foil": "sấu",
+      "expectedUnit": "x",
+      "foilUnit": "s",
+      "targetPhones": [
+        {
+          "text": "xấu",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "w",
+          "rime": "âw",
+          "tone": 3,
+          "ctc_tokens": [
+            "x",
+            "â",
+            "-w"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "sấu",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "w",
+          "rime": "âw",
+          "tone": 3,
+          "ctc_tokens": [
+            "s",
+            "â",
+            "-w"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Giữ đầu lưỡi thẳng thấp sát răng dưới cho âm 'x' trong 'xấu'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-035",
+      "group": "s_x",
+      "subgroup": "s_vs_x",
+      "focusUnit": "initial",
+      "target": "sa",
+      "foil": "xa",
+      "expectedUnit": "s",
+      "foilUnit": "x",
+      "targetPhones": [
+        {
+          "text": "sa",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 1,
+          "ctc_tokens": [
+            "s",
+            "a"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "xa",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 1,
+          "ctc_tokens": [
+            "x",
+            "a"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Cong đầu lưỡi hướng vòm cứng cho âm 's' trong phù 'sa'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-036",
+      "group": "s_x",
+      "subgroup": "x_vs_s",
+      "focusUnit": "initial",
+      "target": "xa",
+      "foil": "sa",
+      "expectedUnit": "x",
+      "foilUnit": "s",
+      "targetPhones": [
+        {
+          "text": "xa",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 1,
+          "ctc_tokens": [
+            "x",
+            "a"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "sa",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 1,
+          "ctc_tokens": [
+            "s",
+            "a"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Đặt đầu lưỡi thấp gần răng cửa dưới, xì hơi êm cho tiếng 'xa'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-037",
+      "group": "s_x",
+      "subgroup": "s_vs_x",
+      "focusUnit": "initial",
+      "target": "sách",
+      "foil": "xách",
+      "expectedUnit": "s",
+      "foilUnit": "x",
+      "targetPhones": [
+        {
+          "text": "sách",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ch",
+          "rime": "ach",
+          "tone": 3,
+          "ctc_tokens": [
+            "s",
+            "a",
+            "-ch"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "xách",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ch",
+          "rime": "ach",
+          "tone": 3,
+          "ctc_tokens": [
+            "x",
+            "a",
+            "-ch"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Uốn nhẹ đầu lưỡi tạo âm xát 's' rõ cho quyển 'sách'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-038",
+      "group": "s_x",
+      "subgroup": "s_vs_x",
+      "focusUnit": "initial",
+      "target": "sao",
+      "foil": "xao",
+      "expectedUnit": "s",
+      "foilUnit": "x",
+      "targetPhones": [
+        {
+          "text": "sao",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "w",
+          "rime": "aw",
+          "tone": 1,
+          "ctc_tokens": [
+            "s",
+            "a",
+            "-w"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "xao",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "w",
+          "rime": "aw",
+          "tone": 1,
+          "ctc_tokens": [
+            "x",
+            "a",
+            "-w"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Cong nhẹ đầu lưỡi lên lợi sau cho ngôi 'sao'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-039",
+      "group": "s_x",
+      "subgroup": "s_vs_x",
+      "focusUnit": "initial",
+      "target": "sông",
+      "foil": "xông",
+      "expectedUnit": "s",
+      "foilUnit": "x",
+      "targetPhones": [
+        {
+          "text": "sông",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "ng",
+          "rime": "ông",
+          "tone": 1,
+          "ctc_tokens": [
+            "s",
+            "ô",
+            "-ng"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "xông",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "ng",
+          "rime": "ông",
+          "tone": 1,
+          "ctc_tokens": [
+            "x",
+            "ô",
+            "-ng"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Uốn đầu lưỡi lên vòm cứng khi xì hơi âm 's' trong dòng 'sông'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-040",
+      "group": "s_x",
+      "subgroup": "s_vs_x",
+      "focusUnit": "initial",
+      "target": "sen",
+      "foil": "xen",
+      "expectedUnit": "s",
+      "foilUnit": "x",
+      "targetPhones": [
+        {
+          "text": "sen",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "n",
+          "rime": "en",
+          "tone": 1,
+          "ctc_tokens": [
+            "s",
+            "e",
+            "-n"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "xen",
+          "initial": "x",
+          "ortho_initial": "x",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "n",
+          "rime": "en",
+          "tone": 1,
+          "ctc_tokens": [
+            "x",
+            "e",
+            "-n"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Cong nhẹ đầu lưỡi cho âm 's' trong hoa 'sen', phân biệt với 'xen'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-041",
+      "group": "tr_ch",
+      "subgroup": "tr_vs_ch",
+      "focusUnit": "initial",
+      "target": "tre",
+      "foil": "che",
+      "expectedUnit": "tr",
+      "foilUnit": "ch",
+      "targetPhones": [
+        {
+          "text": "tre",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 1,
+          "ctc_tokens": [
+            "tr",
+            "e"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "che",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 1,
+          "ctc_tokens": [
+            "ch",
+            "e"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Uốn cong đầu lưỡi chạm vòm cứng rồi bật âm 'tr' trong cây 'tre'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-042",
+      "group": "tr_ch",
+      "subgroup": "ch_vs_tr",
+      "focusUnit": "initial",
+      "target": "che",
+      "foil": "tre",
+      "expectedUnit": "ch",
+      "foilUnit": "tr",
+      "targetPhones": [
+        {
+          "text": "che",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 1,
+          "ctc_tokens": [
+            "ch",
+            "e"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "tre",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 1,
+          "ctc_tokens": [
+            "tr",
+            "e"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Nâng mặt lưỡi chạm vòm trước, giữ đầu lưỡi thẳng cho tiếng 'che'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-043",
+      "group": "tr_ch",
+      "subgroup": "tr_vs_ch",
+      "focusUnit": "initial",
+      "target": "tranh",
+      "foil": "chanh",
+      "expectedUnit": "tr",
+      "foilUnit": "ch",
+      "targetPhones": [
+        {
+          "text": "tranh",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "nh",
+          "rime": "anh",
+          "tone": 1,
+          "ctc_tokens": [
+            "tr",
+            "a",
+            "-nh"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "chanh",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "nh",
+          "rime": "anh",
+          "tone": 1,
+          "ctc_tokens": [
+            "ch",
+            "a",
+            "-nh"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Cong đầu lưỡi lên vòm cứng khi bật âm 'tr' trong bức 'tranh'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-044",
+      "group": "tr_ch",
+      "subgroup": "ch_vs_tr",
+      "focusUnit": "initial",
+      "target": "chanh",
+      "foil": "tranh",
+      "expectedUnit": "ch",
+      "foilUnit": "tr",
+      "targetPhones": [
+        {
+          "text": "chanh",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "nh",
+          "rime": "anh",
+          "tone": 1,
+          "ctc_tokens": [
+            "ch",
+            "a",
+            "-nh"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "tranh",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "nh",
+          "rime": "anh",
+          "tone": 1,
+          "ctc_tokens": [
+            "tr",
+            "a",
+            "-nh"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Giữ đầu lưỡi thấp, dùng mặt lưỡi bật nhẹ âm 'ch' trong quả 'chanh'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-045",
+      "group": "tr_ch",
+      "subgroup": "tr_vs_ch",
+      "focusUnit": "initial",
+      "target": "trâu",
+      "foil": "châu",
+      "expectedUnit": "tr",
+      "foilUnit": "ch",
+      "targetPhones": [
+        {
+          "text": "trâu",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "w",
+          "rime": "âw",
+          "tone": 1,
+          "ctc_tokens": [
+            "tr",
+            "â",
+            "-w"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "châu",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "â",
+          "coda": "w",
+          "rime": "âw",
+          "tone": 1,
+          "ctc_tokens": [
+            "ch",
+            "â",
+            "-w"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Uốn đầu lưỡi lên cao cho âm 'tr' trong con 'trâu'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-046",
+      "group": "tr_ch",
+      "subgroup": "tr_vs_ch",
+      "focusUnit": "initial",
+      "target": "trẻ",
+      "foil": "chẻ",
+      "expectedUnit": "tr",
+      "foilUnit": "ch",
+      "targetPhones": [
+        {
+          "text": "trẻ",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 4,
+          "ctc_tokens": [
+            "tr",
+            "e"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "chẻ",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 4,
+          "ctc_tokens": [
+            "ch",
+            "e"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Cong đầu lưỡi bật rõ âm 'tr' trong 'trẻ', không đọc bẹt thành 'chẻ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-047",
+      "group": "tr_ch",
+      "subgroup": "tr_vs_ch",
+      "focusUnit": "initial",
+      "target": "trăng",
+      "foil": "chăng",
+      "expectedUnit": "tr",
+      "foilUnit": "ch",
+      "targetPhones": [
+        {
+          "text": "trăng",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 1,
+          "ctc_tokens": [
+            "tr",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "chăng",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 1,
+          "ctc_tokens": [
+            "ch",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Uốn cong đầu lưỡi cho âm 'tr' trong vầng 'trăng'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-048",
+      "group": "tr_ch",
+      "subgroup": "tr_vs_ch",
+      "focusUnit": "initial",
+      "target": "trống",
+      "foil": "chống",
+      "expectedUnit": "tr",
+      "foilUnit": "ch",
+      "targetPhones": [
+        {
+          "text": "trống",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "ng",
+          "rime": "ông",
+          "tone": 3,
+          "ctc_tokens": [
+            "tr",
+            "ô",
+            "-ng"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "chống",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "ng",
+          "rime": "ông",
+          "tone": 3,
+          "ctc_tokens": [
+            "ch",
+            "ô",
+            "-ng"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Cong đầu lưỡi lên vòm trên khi bật tiếng cái 'trống'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-049",
+      "group": "tr_ch",
+      "subgroup": "tr_vs_ch",
+      "focusUnit": "initial",
+      "target": "trải",
+      "foil": "chải",
+      "expectedUnit": "tr",
+      "foilUnit": "ch",
+      "targetPhones": [
+        {
+          "text": "trải",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "j",
+          "rime": "aj",
+          "tone": 4,
+          "ctc_tokens": [
+            "tr",
+            "a",
+            "-j"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "chải",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "j",
+          "rime": "aj",
+          "tone": 4,
+          "ctc_tokens": [
+            "ch",
+            "a",
+            "-j"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Uốn đầu lưỡi cho âm 'tr' trong 'trải' chiếu, phân biệt với 'chải' tóc.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-050",
+      "group": "tr_ch",
+      "subgroup": "ch_vs_tr",
+      "focusUnit": "initial",
+      "target": "chải",
+      "foil": "trải",
+      "expectedUnit": "ch",
+      "foilUnit": "tr",
+      "targetPhones": [
+        {
+          "text": "chải",
+          "initial": "ch",
+          "ortho_initial": "ch",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "j",
+          "rime": "aj",
+          "tone": 4,
+          "ctc_tokens": [
+            "ch",
+            "a",
+            "-j"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "trải",
+          "initial": "tr",
+          "ortho_initial": "tr",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "j",
+          "rime": "aj",
+          "tone": 4,
+          "ctc_tokens": [
+            "tr",
+            "a",
+            "-j"
+          ],
+          "colloquial_initial": "ch"
+        }
+      ],
+      "articulatoryHint": "Đặt mặt lưỡi sát vòm trước, không cong đầu lưỡi cho tiếng 'chải'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD"
+      ]
+    },
+    {
+      "id": "wp-051",
+      "group": "final_coda",
+      "subgroup": "n_vs_ng",
+      "focusUnit": "rime",
+      "target": "bàn",
+      "foil": "bàng",
+      "expectedUnit": "an",
+      "foilUnit": "ang",
+      "targetPhones": [
+        {
+          "text": "bàn",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bàng",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Chạm đầu lưỡi lên lợi trên khi kết thúc âm cuối '-n' của cái 'bàn'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-052",
+      "group": "final_coda",
+      "subgroup": "ng_vs_n",
+      "focusUnit": "rime",
+      "target": "bàng",
+      "foil": "bàn",
+      "expectedUnit": "ang",
+      "foilUnit": "an",
+      "targetPhones": [
+        {
+          "text": "bàng",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bàn",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Nâng gốc lưỡi khép vòm mềm khi ngân âm cuối '-ng' của cây 'bàng'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-053",
+      "group": "final_coda",
+      "subgroup": "n_vs_ng",
+      "focusUnit": "rime",
+      "target": "đan",
+      "foil": "đang",
+      "expectedUnit": "an",
+      "foilUnit": "ang",
+      "targetPhones": [
+        {
+          "text": "đan",
+          "initial": "d_",
+          "ortho_initial": "đ",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 1,
+          "ctc_tokens": [
+            "d_",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "d_"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "đang",
+          "initial": "d_",
+          "ortho_initial": "đ",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 1,
+          "ctc_tokens": [
+            "d_",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "d_"
+        }
+      ],
+      "articulatoryHint": "Khép đầu lưỡi vào lợi trên ở cuối tiếng 'đan', không mở gốc lưỡi thành 'đang'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-054",
+      "group": "final_coda",
+      "subgroup": "ng_vs_n",
+      "focusUnit": "rime",
+      "target": "đang",
+      "foil": "đan",
+      "expectedUnit": "ang",
+      "foilUnit": "an",
+      "targetPhones": [
+        {
+          "text": "đang",
+          "initial": "d_",
+          "ortho_initial": "đ",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 1,
+          "ctc_tokens": [
+            "d_",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "d_"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "đan",
+          "initial": "d_",
+          "ortho_initial": "đ",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 1,
+          "ctc_tokens": [
+            "d_",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "d_"
+        }
+      ],
+      "articulatoryHint": "Nâng gốc lưỡi ngân âm cuối '-ng' cho tiếng 'đang'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-055",
+      "group": "final_coda",
+      "subgroup": "n_vs_ng",
+      "focusUnit": "rime",
+      "target": "than",
+      "foil": "thang",
+      "expectedUnit": "an",
+      "foilUnit": "ang",
+      "targetPhones": [
+        {
+          "text": "than",
+          "initial": "th",
+          "ortho_initial": "th",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 1,
+          "ctc_tokens": [
+            "th",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "th"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "thang",
+          "initial": "th",
+          "ortho_initial": "th",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 1,
+          "ctc_tokens": [
+            "th",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "th"
+        }
+      ],
+      "articulatoryHint": "Đặt đầu lưỡi chạm lợi trên ở cuối tiếng 'than'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-056",
+      "group": "final_coda",
+      "subgroup": "n_vs_ng",
+      "focusUnit": "rime",
+      "target": "lan",
+      "foil": "lang",
+      "expectedUnit": "an",
+      "foilUnit": "ang",
+      "targetPhones": [
+        {
+          "text": "lan",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lang",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 1,
+          "ctc_tokens": [
+            "l",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Kết thúc bằng đầu lưỡi chạm lợi trên cho âm cuối '-n' trong hoa 'lan'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-057",
+      "group": "final_coda",
+      "subgroup": "n_vs_ng",
+      "focusUnit": "rime",
+      "target": "bản",
+      "foil": "bảng",
+      "expectedUnit": "an",
+      "foilUnit": "ang",
+      "targetPhones": [
+        {
+          "text": "bản",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 4,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bảng",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "ng",
+          "rime": "ang",
+          "tone": 4,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-ng"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Khép đầu lưỡi chạm lợi trên ở cuối tiếng 'bản', phân biệt với tấm 'bảng'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-058",
+      "group": "final_coda",
+      "subgroup": "n_vs_ng",
+      "focusUnit": "rime",
+      "target": "khăn",
+      "foil": "khăng",
+      "expectedUnit": "ăn",
+      "foilUnit": "ăng",
+      "targetPhones": [
+        {
+          "text": "khăn",
+          "initial": "kh",
+          "ortho_initial": "kh",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "n",
+          "rime": "ăn",
+          "tone": 1,
+          "ctc_tokens": [
+            "kh",
+            "ă",
+            "-n"
+          ],
+          "colloquial_initial": "kh"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "khăng",
+          "initial": "kh",
+          "ortho_initial": "kh",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "ng",
+          "rime": "ăng",
+          "tone": 1,
+          "ctc_tokens": [
+            "kh",
+            "ă",
+            "-ng"
+          ],
+          "colloquial_initial": "kh"
+        }
+      ],
+      "articulatoryHint": "Giữ đầu lưỡi chạm lợi trên khi dứt âm cuối '-n' của cái 'khăn'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-059",
+      "group": "final_coda",
+      "subgroup": "n_vs_ng",
+      "focusUnit": "rime",
+      "target": "bùn",
+      "foil": "bùng",
+      "expectedUnit": "un",
+      "foilUnit": "ung",
+      "targetPhones": [
+        {
+          "text": "bùn",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "u",
+          "coda": "n",
+          "rime": "un",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "u",
+            "-n"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bùng",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "u",
+          "coda": "ng",
+          "rime": "ung",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "u",
+            "-ng"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Chạm đầu lưỡi vào lợi trên ở cuối tiếng 'bùn'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-060",
+      "group": "final_coda",
+      "subgroup": "t_vs_c",
+      "focusUnit": "rime",
+      "target": "mát",
+      "foil": "mác",
+      "expectedUnit": "at",
+      "foilUnit": "ac",
+      "targetPhones": [
+        {
+          "text": "mát",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "t",
+          "rime": "at",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "a",
+            "-t"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "mác",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "c",
+          "rime": "ac",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "a",
+            "-c"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Khép nhanh đầu lưỡi lên lợi trên ở cuối tiếng 'mát', không lùi gốc lưỡi thành 'mác'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-061",
+      "group": "final_coda",
+      "subgroup": "t_vs_c",
+      "focusUnit": "rime",
+      "target": "hạt",
+      "foil": "hạc",
+      "expectedUnit": "at",
+      "foilUnit": "ac",
+      "targetPhones": [
+        {
+          "text": "hạt",
+          "initial": "h",
+          "ortho_initial": "h",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "t",
+          "rime": "at",
+          "tone": 6,
+          "ctc_tokens": [
+            "h",
+            "a",
+            "-t"
+          ],
+          "colloquial_initial": "h"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "hạc",
+          "initial": "h",
+          "ortho_initial": "h",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "c",
+          "rime": "ac",
+          "tone": 6,
+          "ctc_tokens": [
+            "h",
+            "a",
+            "-c"
+          ],
+          "colloquial_initial": "h"
+        }
+      ],
+      "articulatoryHint": "Chạm gọn đầu lưỡi vào lợi trên cho âm cuối '-t' trong 'hạt'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-062",
+      "group": "final_coda",
+      "subgroup": "c_vs_t",
+      "focusUnit": "rime",
+      "target": "hạc",
+      "foil": "hạt",
+      "expectedUnit": "ac",
+      "foilUnit": "at",
+      "targetPhones": [
+        {
+          "text": "hạc",
+          "initial": "h",
+          "ortho_initial": "h",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "c",
+          "rime": "ac",
+          "tone": 6,
+          "ctc_tokens": [
+            "h",
+            "a",
+            "-c"
+          ],
+          "colloquial_initial": "h"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "hạt",
+          "initial": "h",
+          "ortho_initial": "h",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "t",
+          "rime": "at",
+          "tone": 6,
+          "ctc_tokens": [
+            "h",
+            "a",
+            "-t"
+          ],
+          "colloquial_initial": "h"
+        }
+      ],
+      "articulatoryHint": "Nâng gốc lưỡi khép gọn vòm mềm cho âm cuối '-c' trong chim 'hạc'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-063",
+      "group": "final_coda",
+      "subgroup": "t_vs_c",
+      "focusUnit": "rime",
+      "target": "mắt",
+      "foil": "mắc",
+      "expectedUnit": "ăt",
+      "foilUnit": "ăc",
+      "targetPhones": [
+        {
+          "text": "mắt",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "t",
+          "rime": "ăt",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "ă",
+            "-t"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "mắc",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "c",
+          "rime": "ăc",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "ă",
+            "-c"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Đưa đầu lưỡi chạm nhanh lợi trên ở cuối tiếng đôi 'mắt'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-064",
+      "group": "final_coda",
+      "subgroup": "t_vs_c",
+      "focusUnit": "rime",
+      "target": "quạt",
+      "foil": "quạc",
+      "expectedUnit": "wat",
+      "foilUnit": "wac",
+      "targetPhones": [
+        {
+          "text": "quạt",
+          "initial": "k",
+          "ortho_initial": "q",
+          "medial": "w",
+          "nucleus": "a",
+          "coda": "t",
+          "rime": "wat",
+          "tone": 6,
+          "ctc_tokens": [
+            "k",
+            "w",
+            "a",
+            "-t"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "quạc",
+          "initial": "k",
+          "ortho_initial": "q",
+          "medial": "w",
+          "nucleus": "a",
+          "coda": "c",
+          "rime": "wac",
+          "tone": 6,
+          "ctc_tokens": [
+            "k",
+            "w",
+            "a",
+            "-c"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "articulatoryHint": "Khép gọn đầu lưỡi vào lợi trên khi kết thúc tiếng cái 'quạt'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-065",
+      "group": "final_coda",
+      "subgroup": "t_vs_c",
+      "focusUnit": "rime",
+      "target": "tốt",
+      "foil": "tốc",
+      "expectedUnit": "ôt",
+      "foilUnit": "ôc",
+      "targetPhones": [
+        {
+          "text": "tốt",
+          "initial": "t",
+          "ortho_initial": "t",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "t",
+          "rime": "ôt",
+          "tone": 3,
+          "ctc_tokens": [
+            "t",
+            "ô",
+            "-t"
+          ],
+          "colloquial_initial": "t"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "tốc",
+          "initial": "t",
+          "ortho_initial": "t",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "c",
+          "rime": "ôc",
+          "tone": 3,
+          "ctc_tokens": [
+            "t",
+            "ô",
+            "-c"
+          ],
+          "colloquial_initial": "t"
+        }
+      ],
+      "articulatoryHint": "Dứt âm cuối '-t' bằng đầu lưỡi chạm lợi trên trong tiếng 'tốt'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-066",
+      "group": "final_coda",
+      "subgroup": "t_vs_c",
+      "focusUnit": "rime",
+      "target": "mứt",
+      "foil": "mức",
+      "expectedUnit": "ưt",
+      "foilUnit": "ưc",
+      "targetPhones": [
+        {
+          "text": "mứt",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "ư",
+          "coda": "t",
+          "rime": "ưt",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "ư",
+            "-t"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "mức",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "ư",
+          "coda": "c",
+          "rime": "ưc",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "ư",
+            "-c"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Khép đầu lưỡi vào lợi trên cho âm cuối '-t' của hộp 'mứt'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-067",
+      "group": "final_coda",
+      "subgroup": "t_vs_c",
+      "focusUnit": "rime",
+      "target": "bát",
+      "foil": "bác",
+      "expectedUnit": "at",
+      "foilUnit": "ac",
+      "targetPhones": [
+        {
+          "text": "bát",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "t",
+          "rime": "at",
+          "tone": 3,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-t"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bác",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "c",
+          "rime": "ac",
+          "tone": 3,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-c"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Chạm đầu lưỡi lên lợi trên khi đóng âm cuối '-t' trong cái 'bát'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-068",
+      "group": "final_coda",
+      "subgroup": "coda_deletion",
+      "focusUnit": "rime",
+      "target": "cát",
+      "foil": "cá",
+      "expectedUnit": "at",
+      "foilUnit": "a",
+      "targetPhones": [
+        {
+          "text": "cát",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "t",
+          "rime": "at",
+          "tone": 3,
+          "ctc_tokens": [
+            "k",
+            "a",
+            "-t"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "cá",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "k",
+            "a"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "articulatoryHint": "Nhớ đóng gọn đầu lưỡi cho âm cuối '-t' trong bãi 'cát', đừng bỏ rơi thành 'cá'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-069",
+      "group": "final_coda",
+      "subgroup": "coda_deletion",
+      "focusUnit": "rime",
+      "target": "đẹp",
+      "foil": "đẹ",
+      "expectedUnit": "ep",
+      "foilUnit": "e",
+      "targetPhones": [
+        {
+          "text": "đẹp",
+          "initial": "d_",
+          "ortho_initial": "đ",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "p",
+          "rime": "ep",
+          "tone": 6,
+          "ctc_tokens": [
+            "d_",
+            "e",
+            "-p"
+          ],
+          "colloquial_initial": "d_"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "đẹ",
+          "initial": "d_",
+          "ortho_initial": "đ",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 6,
+          "ctc_tokens": [
+            "d_",
+            "e"
+          ],
+          "colloquial_initial": "d_"
+        }
+      ],
+      "articulatoryHint": "Mím gọn hai môi ở cuối tiếng 'đẹp' để giữ rõ âm cuối '-p' nhé!",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-070",
+      "group": "final_coda",
+      "subgroup": "coda_deletion",
+      "focusUnit": "rime",
+      "target": "bắp",
+      "foil": "bắ",
+      "expectedUnit": "ăp",
+      "foilUnit": "ă",
+      "targetPhones": [
+        {
+          "text": "bắp",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "p",
+          "rime": "ăp",
+          "tone": 3,
+          "ctc_tokens": [
+            "b",
+            "ă",
+            "-p"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bắ",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "ă",
+          "coda": "",
+          "rime": "ă",
+          "tone": 3,
+          "ctc_tokens": [
+            "b",
+            "ă"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Khép hai môi dứt khoát ở cuối tiếng 'bắp' cho rõ âm '-p'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-071",
+      "group": "final_coda",
+      "subgroup": "coda_deletion",
+      "focusUnit": "rime",
+      "target": "học",
+      "foil": "họ",
+      "expectedUnit": "oc",
+      "foilUnit": "o",
+      "targetPhones": [
+        {
+          "text": "học",
+          "initial": "h",
+          "ortho_initial": "h",
+          "medial": "",
+          "nucleus": "o",
+          "coda": "c",
+          "rime": "oc",
+          "tone": 6,
+          "ctc_tokens": [
+            "h",
+            "o",
+            "-c"
+          ],
+          "colloquial_initial": "h"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "họ",
+          "initial": "h",
+          "ortho_initial": "h",
+          "medial": "",
+          "nucleus": "o",
+          "coda": "",
+          "rime": "o",
+          "tone": 6,
+          "ctc_tokens": [
+            "h",
+            "o"
+          ],
+          "colloquial_initial": "h"
+        }
+      ],
+      "articulatoryHint": "Khép gốc lưỡi và hai môi ở cuối tiếng 'học' để không mất âm cuối '-c'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-072",
+      "group": "final_coda",
+      "subgroup": "coda_deletion",
+      "focusUnit": "rime",
+      "target": "bàn",
+      "foil": "bà",
+      "expectedUnit": "an",
+      "foilUnit": "a",
+      "targetPhones": [
+        {
+          "text": "bàn",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "n",
+          "rime": "an",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a",
+            "-n"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bà",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Ngân rõ âm mũi đầu lưỡi '-n' ở cuối tiếng 'bàn', đừng nuốt thành 'bà'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-073",
+      "group": "final_coda",
+      "subgroup": "coda_deletion",
+      "focusUnit": "rime",
+      "target": "mát",
+      "foil": "má",
+      "expectedUnit": "at",
+      "foilUnit": "a",
+      "targetPhones": [
+        {
+          "text": "mát",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "t",
+          "rime": "at",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "a",
+            "-t"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "má",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Đóng gọn đầu lưỡi cho âm cuối '-t' trong gió 'mát', không bỏ âm cuối thành 'má'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-074",
+      "group": "final_coda",
+      "subgroup": "coda_deletion",
+      "focusUnit": "rime",
+      "target": "hộp",
+      "foil": "hộ",
+      "expectedUnit": "ôp",
+      "foilUnit": "ô",
+      "targetPhones": [
+        {
+          "text": "hộp",
+          "initial": "h",
+          "ortho_initial": "h",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "p",
+          "rime": "ôp",
+          "tone": 6,
+          "ctc_tokens": [
+            "h",
+            "ô",
+            "-p"
+          ],
+          "colloquial_initial": "h"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "hộ",
+          "initial": "h",
+          "ortho_initial": "h",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "",
+          "rime": "ô",
+          "tone": 6,
+          "ctc_tokens": [
+            "h",
+            "ô"
+          ],
+          "colloquial_initial": "h"
+        }
+      ],
+      "articulatoryHint": "Mím hai môi khép âm cuối '-p' ở cuối tiếng cái 'hộp'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-075",
+      "group": "final_coda",
+      "subgroup": "coda_deletion",
+      "focusUnit": "rime",
+      "target": "bút",
+      "foil": "bú",
+      "expectedUnit": "ut",
+      "foilUnit": "u",
+      "targetPhones": [
+        {
+          "text": "bút",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "u",
+          "coda": "t",
+          "rime": "ut",
+          "tone": 3,
+          "ctc_tokens": [
+            "b",
+            "u",
+            "-t"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bú",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "u",
+          "coda": "",
+          "rime": "u",
+          "tone": 3,
+          "ctc_tokens": [
+            "b",
+            "u"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Chạm đầu lưỡi lên lợi trên để giữ âm cuối '-t' cho cây 'bút'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-076",
+      "group": "tone",
+      "subgroup": "hoi_vs_nga",
+      "focusUnit": "tone",
+      "target": "mả",
+      "foil": "mã",
+      "expectedUnit": "hỏi",
+      "foilUnit": "ngã",
+      "targetPhones": [
+        {
+          "text": "mả",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 4,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "mã",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 5,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Thanh hỏi: hạ giọng xuống thấp rồi uốn nhẹ êm ái, không nghẹn cổ giữa chừng như thanh ngã.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-077",
+      "group": "tone",
+      "subgroup": "nga_vs_hoi",
+      "focusUnit": "tone",
+      "target": "mã",
+      "foil": "mả",
+      "expectedUnit": "ngã",
+      "foilUnit": "hỏi",
+      "targetPhones": [
+        {
+          "text": "mã",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 5,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "mả",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 4,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Thanh ngã: nhấn nghẹn nhẹ ở giữa rồi vút cao giọng ở nửa cuối tiếng 'mã'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-078",
+      "group": "tone",
+      "subgroup": "hoi_vs_nang",
+      "focusUnit": "tone",
+      "target": "mả",
+      "foil": "mạ",
+      "expectedUnit": "hỏi",
+      "foilUnit": "nặng",
+      "targetPhones": [
+        {
+          "text": "mả",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 4,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "mạ",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 6,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Thanh hỏi: hạ giọng mềm và ngân nhẹ cuối âm, đừng ngắt trầm đột ngột như 'mạ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-079",
+      "group": "tone",
+      "subgroup": "nga_vs_nang",
+      "focusUnit": "tone",
+      "target": "mã",
+      "foil": "mạ",
+      "expectedUnit": "ngã",
+      "foilUnit": "nặng",
+      "targetPhones": [
+        {
+          "text": "mã",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 5,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "mạ",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 6,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Thanh ngã: nhớ vút cao giọng lên ở cuối tiếng 'mã', đừng hạ trầm hẳn thành 'mạ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-080",
+      "group": "tone",
+      "subgroup": "nang_vs_hoi",
+      "focusUnit": "tone",
+      "target": "mạ",
+      "foil": "mả",
+      "expectedUnit": "nặng",
+      "foilUnit": "hỏi",
+      "targetPhones": [
+        {
+          "text": "mạ",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 6,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "mả",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 4,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Thanh nặng: hạ giọng thấp và dứt gọn ở cuối tiếng cây 'mạ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-081",
+      "group": "tone",
+      "subgroup": "hoi_vs_nga",
+      "focusUnit": "tone",
+      "target": "cổ",
+      "foil": "cỗ",
+      "expectedUnit": "hỏi",
+      "foilUnit": "ngã",
+      "targetPhones": [
+        {
+          "text": "cổ",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "",
+          "rime": "ô",
+          "tone": 4,
+          "ctc_tokens": [
+            "k",
+            "ô"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "cỗ",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "",
+          "rime": "ô",
+          "tone": 5,
+          "ctc_tokens": [
+            "k",
+            "ô"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "articulatoryHint": "Thanh hỏi: hạ giọng êm đều cho tiếng 'cổ', không nghẹn vút cao như mâm 'cỗ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-082",
+      "group": "tone",
+      "subgroup": "nga_vs_hoi",
+      "focusUnit": "tone",
+      "target": "cỗ",
+      "foil": "cổ",
+      "expectedUnit": "ngã",
+      "foilUnit": "hỏi",
+      "targetPhones": [
+        {
+          "text": "cỗ",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "",
+          "rime": "ô",
+          "tone": 5,
+          "ctc_tokens": [
+            "k",
+            "ô"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "cổ",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "",
+          "rime": "ô",
+          "tone": 4,
+          "ctc_tokens": [
+            "k",
+            "ô"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "articulatoryHint": "Thanh ngã: nhấn nhẹ giữa âm rồi vút cao giọng cho tiếng mâm 'cỗ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-083",
+      "group": "tone",
+      "subgroup": "hoi_vs_nang",
+      "focusUnit": "tone",
+      "target": "cổ",
+      "foil": "cộ",
+      "expectedUnit": "hỏi",
+      "foilUnit": "nặng",
+      "targetPhones": [
+        {
+          "text": "cổ",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "",
+          "rime": "ô",
+          "tone": 4,
+          "ctc_tokens": [
+            "k",
+            "ô"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "cộ",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "",
+          "rime": "ô",
+          "tone": 6,
+          "ctc_tokens": [
+            "k",
+            "ô"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "articulatoryHint": "Thanh hỏi: uốn giọng mềm ở tiếng 'cổ', không dứt trầm nặng như 'cộ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-084",
+      "group": "tone",
+      "subgroup": "nga_vs_nang",
+      "focusUnit": "tone",
+      "target": "cỗ",
+      "foil": "cộ",
+      "expectedUnit": "ngã",
+      "foilUnit": "nặng",
+      "targetPhones": [
+        {
+          "text": "cỗ",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "",
+          "rime": "ô",
+          "tone": 5,
+          "ctc_tokens": [
+            "k",
+            "ô"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "cộ",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ô",
+          "coda": "",
+          "rime": "ô",
+          "tone": 6,
+          "ctc_tokens": [
+            "k",
+            "ô"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "articulatoryHint": "Thanh ngã: nâng cao giọng ở nửa sau tiếng 'cỗ', phân biệt với thanh nặng 'cộ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-085",
+      "group": "tone",
+      "subgroup": "hoi_vs_nga",
+      "focusUnit": "tone",
+      "target": "vẻ",
+      "foil": "vẽ",
+      "expectedUnit": "hỏi",
+      "foilUnit": "ngã",
+      "targetPhones": [
+        {
+          "text": "vẻ",
+          "initial": "v",
+          "ortho_initial": "v",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 4,
+          "ctc_tokens": [
+            "v",
+            "e"
+          ],
+          "colloquial_initial": "v"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "vẽ",
+          "initial": "v",
+          "ortho_initial": "v",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 5,
+          "ctc_tokens": [
+            "v",
+            "e"
+          ],
+          "colloquial_initial": "v"
+        }
+      ],
+      "articulatoryHint": "Thanh hỏi: hạ giọng xuống mềm mại ở tiếng 'vẻ', không nghẹn cao như 'vẽ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-086",
+      "group": "tone",
+      "subgroup": "nga_vs_hoi",
+      "focusUnit": "tone",
+      "target": "vẽ",
+      "foil": "vẻ",
+      "expectedUnit": "ngã",
+      "foilUnit": "hỏi",
+      "targetPhones": [
+        {
+          "text": "vẽ",
+          "initial": "v",
+          "ortho_initial": "v",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 5,
+          "ctc_tokens": [
+            "v",
+            "e"
+          ],
+          "colloquial_initial": "v"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "vẻ",
+          "initial": "v",
+          "ortho_initial": "v",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 4,
+          "ctc_tokens": [
+            "v",
+            "e"
+          ],
+          "colloquial_initial": "v"
+        }
+      ],
+      "articulatoryHint": "Thanh ngã: nhấn nhẹ rồi vút cao giọng ở cuối tiếng tập 'vẽ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-087",
+      "group": "tone",
+      "subgroup": "hoi_vs_nang",
+      "focusUnit": "tone",
+      "target": "vẻ",
+      "foil": "vẹ",
+      "expectedUnit": "hỏi",
+      "foilUnit": "nặng",
+      "targetPhones": [
+        {
+          "text": "vẻ",
+          "initial": "v",
+          "ortho_initial": "v",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 4,
+          "ctc_tokens": [
+            "v",
+            "e"
+          ],
+          "colloquial_initial": "v"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "vẹ",
+          "initial": "v",
+          "ortho_initial": "v",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 6,
+          "ctc_tokens": [
+            "v",
+            "e"
+          ],
+          "colloquial_initial": "v"
+        }
+      ],
+      "articulatoryHint": "Thanh hỏi: ngân uốn nhẹ cuối tiếng 'vẻ', không dứt nặng thành 'vẹ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-088",
+      "group": "tone",
+      "subgroup": "nga_vs_nang",
+      "focusUnit": "tone",
+      "target": "vẽ",
+      "foil": "vẹ",
+      "expectedUnit": "ngã",
+      "foilUnit": "nặng",
+      "targetPhones": [
+        {
+          "text": "vẽ",
+          "initial": "v",
+          "ortho_initial": "v",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 5,
+          "ctc_tokens": [
+            "v",
+            "e"
+          ],
+          "colloquial_initial": "v"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "vẹ",
+          "initial": "v",
+          "ortho_initial": "v",
+          "medial": "",
+          "nucleus": "e",
+          "coda": "",
+          "rime": "e",
+          "tone": 6,
+          "ctc_tokens": [
+            "v",
+            "e"
+          ],
+          "colloquial_initial": "v"
+        }
+      ],
+      "articulatoryHint": "Thanh ngã: vút cao nửa sau âm tiết 'vẽ', không hạ trầm dứt gấp như 'vẹ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-089",
+      "group": "tone",
+      "subgroup": "nga_vs_hoi",
+      "focusUnit": "tone",
+      "target": "sữa",
+      "foil": "sửa",
+      "expectedUnit": "ngã",
+      "foilUnit": "hỏi",
+      "targetPhones": [
+        {
+          "text": "sữa",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "ươ",
+          "coda": "",
+          "rime": "ươ",
+          "tone": 5,
+          "ctc_tokens": [
+            "s",
+            "ươ"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "sửa",
+          "initial": "s",
+          "ortho_initial": "s",
+          "medial": "",
+          "nucleus": "ươ",
+          "coda": "",
+          "rime": "ươ",
+          "tone": 4,
+          "ctc_tokens": [
+            "s",
+            "ươ"
+          ],
+          "colloquial_initial": "s"
+        }
+      ],
+      "articulatoryHint": "Thanh ngã: nhấn nghẹn nhẹ rồi nâng cao cuối tiếng hộp 'sữa', phân biệt với 'sửa'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-090",
+      "group": "tone",
+      "subgroup": "hoi_vs_nang",
+      "focusUnit": "tone",
+      "target": "cửa",
+      "foil": "cựa",
+      "expectedUnit": "hỏi",
+      "foilUnit": "nặng",
+      "targetPhones": [
+        {
+          "text": "cửa",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ươ",
+          "coda": "",
+          "rime": "ươ",
+          "tone": 4,
+          "ctc_tokens": [
+            "k",
+            "ươ"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "cựa",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "ươ",
+          "coda": "",
+          "rime": "ươ",
+          "tone": 6,
+          "ctc_tokens": [
+            "k",
+            "ươ"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "articulatoryHint": "Thanh hỏi: hạ giọng êm rồi mở nhẹ cuối tiếng cánh 'cửa'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-091",
+      "group": "tone",
+      "subgroup": "hoi_vs_nga",
+      "focusUnit": "tone",
+      "target": "nghỉ",
+      "foil": "nghĩ",
+      "expectedUnit": "hỏi",
+      "foilUnit": "ngã",
+      "targetPhones": [
+        {
+          "text": "nghỉ",
+          "initial": "ng",
+          "ortho_initial": "ngh",
+          "medial": "",
+          "nucleus": "i",
+          "coda": "",
+          "rime": "i",
+          "tone": 4,
+          "ctc_tokens": [
+            "ng",
+            "i"
+          ],
+          "colloquial_initial": "ng"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nghĩ",
+          "initial": "ng",
+          "ortho_initial": "ngh",
+          "medial": "",
+          "nucleus": "i",
+          "coda": "",
+          "rime": "i",
+          "tone": 5,
+          "ctc_tokens": [
+            "ng",
+            "i"
+          ],
+          "colloquial_initial": "ng"
+        }
+      ],
+      "articulatoryHint": "Thanh hỏi: hạ giọng trầm mềm ở tiếng 'nghỉ' ngơi, không vút cao như suy 'nghĩ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-092",
+      "group": "tone",
+      "subgroup": "nga_vs_hoi",
+      "focusUnit": "tone",
+      "target": "nghĩ",
+      "foil": "nghỉ",
+      "expectedUnit": "ngã",
+      "foilUnit": "hỏi",
+      "targetPhones": [
+        {
+          "text": "nghĩ",
+          "initial": "ng",
+          "ortho_initial": "ngh",
+          "medial": "",
+          "nucleus": "i",
+          "coda": "",
+          "rime": "i",
+          "tone": 5,
+          "ctc_tokens": [
+            "ng",
+            "i"
+          ],
+          "colloquial_initial": "ng"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "nghỉ",
+          "initial": "ng",
+          "ortho_initial": "ngh",
+          "medial": "",
+          "nucleus": "i",
+          "coda": "",
+          "rime": "i",
+          "tone": 4,
+          "ctc_tokens": [
+            "ng",
+            "i"
+          ],
+          "colloquial_initial": "ng"
+        }
+      ],
+      "articulatoryHint": "Thanh ngã: nhấn nhẹ giữa âm rồi vút cao giọng cho tiếng suy 'nghĩ'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-093",
+      "group": "tone",
+      "subgroup": "sac_vs_huyen",
+      "focusUnit": "tone",
+      "target": "má",
+      "foil": "mà",
+      "expectedUnit": "sắc",
+      "foilUnit": "huyền",
+      "targetPhones": [
+        {
+          "text": "má",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "mà",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 2,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Thanh sắc: đưa cao độ giọng vút lên sáng rõ cho tiếng 'má'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-094",
+      "group": "tone",
+      "subgroup": "huyen_vs_sac",
+      "focusUnit": "tone",
+      "target": "mà",
+      "foil": "má",
+      "expectedUnit": "huyền",
+      "foilUnit": "sắc",
+      "targetPhones": [
+        {
+          "text": "mà",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 2,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "má",
+          "initial": "m",
+          "ortho_initial": "m",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "m",
+            "a"
+          ],
+          "colloquial_initial": "m"
+        }
+      ],
+      "articulatoryHint": "Thanh huyền: thả giọng đi xuống trầm và êm đều cho tiếng 'mà'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-095",
+      "group": "tone",
+      "subgroup": "sac_vs_huyen",
+      "focusUnit": "tone",
+      "target": "lá",
+      "foil": "là",
+      "expectedUnit": "sắc",
+      "foilUnit": "huyền",
+      "targetPhones": [
+        {
+          "text": "lá",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "a"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "là",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 2,
+          "ctc_tokens": [
+            "l",
+            "a"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Thanh sắc: nâng cao giọng sáng rõ ở tiếng chiếc 'lá'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-096",
+      "group": "tone",
+      "subgroup": "huyen_vs_sac",
+      "focusUnit": "tone",
+      "target": "là",
+      "foil": "lá",
+      "expectedUnit": "huyền",
+      "foilUnit": "sắc",
+      "targetPhones": [
+        {
+          "text": "là",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 2,
+          "ctc_tokens": [
+            "l",
+            "a"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "lá",
+          "initial": "l",
+          "ortho_initial": "l",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "l",
+            "a"
+          ],
+          "colloquial_initial": "l"
+        }
+      ],
+      "articulatoryHint": "Thanh huyền: hạ giọng trầm đều từ đầu đến cuối tiếng 'là'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-097",
+      "group": "tone",
+      "subgroup": "sac_vs_huyen",
+      "focusUnit": "tone",
+      "target": "cá",
+      "foil": "cà",
+      "expectedUnit": "sắc",
+      "foilUnit": "huyền",
+      "targetPhones": [
+        {
+          "text": "cá",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "k",
+            "a"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "cà",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 2,
+          "ctc_tokens": [
+            "k",
+            "a"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "articulatoryHint": "Thanh sắc: đưa giọng đi lên cao cho con 'cá', phân biệt với quả 'cà'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-098",
+      "group": "tone",
+      "subgroup": "huyen_vs_sac",
+      "focusUnit": "tone",
+      "target": "cà",
+      "foil": "cá",
+      "expectedUnit": "huyền",
+      "foilUnit": "sắc",
+      "targetPhones": [
+        {
+          "text": "cà",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 2,
+          "ctc_tokens": [
+            "k",
+            "a"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "cá",
+          "initial": "k",
+          "ortho_initial": "c",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "k",
+            "a"
+          ],
+          "colloquial_initial": "k"
+        }
+      ],
+      "articulatoryHint": "Thanh huyền: giữ giọng trầm xuống êm cho quả 'cà'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-099",
+      "group": "tone",
+      "subgroup": "sac_vs_huyen",
+      "focusUnit": "tone",
+      "target": "bá",
+      "foil": "bà",
+      "expectedUnit": "sắc",
+      "foilUnit": "huyền",
+      "targetPhones": [
+        {
+          "text": "bá",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "b",
+            "a"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bà",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Thanh sắc: nâng cao giọng ở tiếng 'bá', không hạ trầm như 'bà'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    {
+      "id": "wp-100",
+      "group": "tone",
+      "subgroup": "huyen_vs_sac",
+      "focusUnit": "tone",
+      "target": "bà",
+      "foil": "bá",
+      "expectedUnit": "huyền",
+      "foilUnit": "sắc",
+      "targetPhones": [
+        {
+          "text": "bà",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 2,
+          "ctc_tokens": [
+            "b",
+            "a"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "foilPhones": [
+        {
+          "text": "bá",
+          "initial": "b",
+          "ortho_initial": "b",
+          "medial": "",
+          "nucleus": "a",
+          "coda": "",
+          "rime": "a",
+          "tone": 3,
+          "ctc_tokens": [
+            "b",
+            "a"
+          ],
+          "colloquial_initial": "b"
+        }
+      ],
+      "articulatoryHint": "Thanh huyền: thả giọng trầm ấm đi xuống cho tiếng 'bà'.",
+      "learnerProfiles": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    }
+  ]
+}
