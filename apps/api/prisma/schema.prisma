@@ -79,6 +79,7 @@ model ChildProfile {
   reviewItems ReviewItem[]
   @@index([guardianId, deletedAt])
   @@index([currentStage, deletedAt])
+  @@index([deletedAt, createdAt])
 }
 
 model ConsentEvent {
@@ -90,6 +91,7 @@ model ConsentEvent {
   dataEpoch Int
   actorId String @db.Uuid
   createdAt DateTime @default(now())
+  @@index([childId, dataEpoch, createdAt])
 }
 
 model SpecialistAssignment {
@@ -186,6 +188,8 @@ model PracticeSession {
   completedAt DateTime?
   attempts PracticeAttempt[]
   @@index([childId, state])
+  @@index([childId, createdAt])
+  @@index([state, expiresAt])
   @@index([createdAt])
 }
 
@@ -218,8 +222,11 @@ model PracticeAttempt {
   auditEvents AuditEvent[]
   @@unique([childId, idempotencyKey])
   @@index([status, createdAt])
+  @@index([status, completedAt])
+  @@index([status, uploadDeadline])
   @@index([sessionId])
   @@index([childId, dataEpoch, createdAt])
+  @@index([childId, dataEpoch, status, createdAt])
 }
 
 model AuditEvent {
@@ -235,6 +242,7 @@ model AuditEvent {
   createdAt DateTime @default(now())
   @@index([attemptId, createdAt])
   @@index([childId, dataEpoch])
+  @@index([createdAt])
 }
 
 model ReviewRevision {
@@ -309,6 +317,8 @@ model SystemAuditEvent {
   createdAt DateTime @default(now())
   @@index([actorId, createdAt])
   @@index([action, createdAt])
+  @@index([action, targetId, createdAt])
+  @@index([createdAt])
 }
 
 model PracticeSchedule {
@@ -365,6 +375,7 @@ model AiGeneration {
   reviewerId String? @db.Uuid
   createdAt DateTime @default(now())
   @@index([kind, createdAt])
+  @@index([createdAt])
 }
 
 model AiJob {
@@ -397,6 +408,7 @@ model OtpChallenge {
   createdAt DateTime @default(now())
   @@index([emailHash, purpose, createdAt])
   @@index([userId, purpose, createdAt])
+  @@index([createdAt])
 }
 
 model EmailDeliveryLog {
@@ -412,6 +424,7 @@ model EmailDeliveryLog {
   sentAt DateTime?
   @@index([status, purpose, createdAt])
   @@index([recipientHash, createdAt])
+  @@index([createdAt])
 }
 
 model ContentSampleBatch {
@@ -484,7 +497,7 @@ model DailyProgress {
   goalMet Boolean @default(false)
   updatedAt DateTime @default(now())
   @@unique([childId, day])
-  @@index([childId, day])
+  @@index([childId, goalMet, day])
 }
 
 model ReviewItem {
@@ -500,6 +513,8 @@ model ReviewItem {
   updatedAt DateTime @default(now())
   @@unique([childId, exerciseId])
   @@index([childId, dueAt])
+  @@index([childId, box, dueAt])
+  @@index([exerciseId])
 }
 
 model VoiceSample {
@@ -515,6 +530,8 @@ model VoiceSample {
   recordedById String? @db.Uuid
   createdAt DateTime @default(now())
   @@index([speakerId, createdAt])
+  @@index([speakerId, word, kind, createdAt])
   @@index([pairGroup, kind])
+  @@index([createdAt])
 }
 

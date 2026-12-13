@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, posix, resolve, sep } from 'node:path';
 import {
   ContrastSpeechResponse,
+  DEFAULT_ARTICULATORY_CUES_BY_PAIR,
+  GameVoiceTurnResponse,
   MAX_AUDIO_BYTES,
   PronunciationScoreResponse,
   SyllableScoreSchema,
@@ -10,20 +12,35 @@ import {
   VoiceSampleExportManifestResponse,
   VoiceSampleListResponse,
   VoiceSampleManifestEntry,
+  VoiceSampleQcSchema,
   VoiceSampleResponse,
   analyzeVietnameseSyllable,
   analyzeVietnameseText,
+  analyzeVietnameseUtteranceAlignment,
+  buildLnChildFeedbackCopy,
+  buildLnParentDirectionalTip,
+  computeEncouragingAiScore,
+  deriveLnMinimalFoil,
+  detectPhonologicalPairGroup,
   normalizeVietnameseText,
+  sanitizeObservedTranscriptForCompanion,
+  scanTextForForbiddenUiTerms,
   type AgeBandType,
+  type DialectModeType,
+  type GameVoiceTurnResponseType,
   type LearnerProfileType,
   type PronunciationCandidateScoreType,
   type PronunciationScoreResponseType,
   type PronunciationVerdictType,
+  type SyllableAlignmentStatus,
   type SyllableScoreType,
+  type VietnameseTone,
   type VoiceSampleCreateInputType,
   type VoiceSampleExportManifestResponseType,
   type VoiceSampleListResponseType,
   type VoiceSampleManifestEntryType,
+  type VoiceSampleQcType,
+  type VoiceSampleQcWarningType,
   type VoiceSampleResponseType,
   type VoiceSampleSplitType,
 } from '@speakup/contracts';
@@ -32,7 +49,9 @@ import {
   callSpeechWithOptionalContrast,
   deriveAnyFastPartialContrastFoil,
   derivePhonologicalMinimalFoil10Group,
+  evaluateRegionalHomeSoftening,
   fuseHybridLnVerdict,
+  resolveContrastGroupMargins,
   shuffleCandidatesBlind,
 } from './ln-contrast-fusion.js';
 
@@ -48,6 +67,17 @@ export interface VerifiedWav16kMono {
   readonly durationSeconds: number;
   readonly rms: number;
   readonly byteSize: number;
+  readonly qc: VoiceSampleQcType;
+}
+
+function lerpPercentile(sortedAsc: readonly number[], q: number): number {
+  if (sortedAsc.length === 0) return 0;
+  if (sortedAsc.length === 1) return sortedAsc[0]!;
+  const pos = Math.min(sortedAsc.length - 1, Math.max(0, q * (sortedAsc.length - 1)));
+  const lo = Math.floor(pos);
+  const hi = Math.min(sortedAsc.length - 1, lo + 1);
+  const frac = pos - lo;
+  return sortedAsc[lo]! * (1 - frac) + sortedAsc[hi]! * frac;
 }
 
 export function tryInspectWavDurationSeconds(bytes: Buffer): number | null {
@@ -150,14 +180,107 @@ export function validateVoiceSampleWav16kMono(bytes: Buffer): VerifiedWav16kMono
   }
 
   let sumSq = 0;
+  let peakAbs = 0;
+  let clippedSamples = 0;
   for (let i = 0; i < frameCount; i += 1) {
     const sample = bytes.readInt16LE(dataStart + i * 2) / 32768.0;
     sumSq += sample * sample;
+    const absVal = Math.abs(sample);
+    if (absVal > peakAbs) peakAbs = absVal;
+    if (absVal >= 0.99) clippedSamples += 1;
   }
   const rms = frameCount > 0 ? Math.sqrt(sumSq / frameCount) : 0;
   if (rms < 0.0005) {
     throw new ApiError('INVALID_AUDIO', 422, 'SILENT_AUDIO', 'SILENT_AUDIO');
   }
+
+  const clippingRatio =
+    frameCount > 0 ? Math.round((clippedSamples / frameCount) * 10000) / 10000 : 0;
+  if (clippingRatio > 0.12) {
+    throw new ApiError('INVALID_AUDIO', 422, 'CLIPPED_AUDIO', 'CLIPPED_AUDIO');
+  }
+
+  const winSamples = Math.min(frameCount, 320); // 20 ms @ 16 kHz
+  const hopSamples = 160; // 10 ms @ 16 kHz
+  const winRmsList: number[] = [];
+  if (winSamples > 0) {
+    for (let start = 0; start + winSamples <= frameCount; start += hopSamples) {
+      let wSq = 0;
+      for (let k = 0; k < winSamples; k += 1) {
+        const s = bytes.readInt16LE(dataStart + (start + k) * 2) / 32768.0;
+        wSq += s * s;
+      }
+      winRmsList.push(Math.sqrt(wSq / winSamples));
+    }
+  }
+  if (winRmsList.length === 0) {
+    winRmsList.push(rms);
+  }
+
+  const sortedWinRms = [...winRmsList].sort((a, b) => a - b);
+  const p95Rms = lerpPercentile(sortedWinRms, 0.95);
+  const p10Rms = lerpPercentile(sortedWinRms, 0.1);
+  const peakDbFs = Math.min(0, Math.round(20 * Math.log10(Math.max(1e-5, peakAbs)) * 100) / 100);
+  const snrDb =
+    Math.round(20 * Math.log10(Math.max(1e-5, p95Rms) / Math.max(1e-5, p10Rms)) * 100) / 100;
+
+  const activeThreshold = Math.max(0.004, 0.12 * p95Rms);
+  let activeWinCount = 0;
+  let firstActiveWin = -1;
+  let lastActiveWin = -1;
+  for (let w = 0; w < winRmsList.length; w += 1) {
+    if (winRmsList[w]! >= activeThreshold) {
+      activeWinCount += 1;
+      if (firstActiveWin < 0) firstActiveWin = w;
+      lastActiveWin = w;
+    }
+  }
+
+  const totalDurationMs = Math.round(durationSeconds * 1000);
+  const hopMs = (hopSamples / sampleRate) * 1000;
+  const winMs = (winSamples / sampleRate) * 1000;
+  const activeSpeechMs =
+    activeWinCount > 0
+      ? Math.min(totalDurationMs, Math.round((activeWinCount - 1) * hopMs + winMs))
+      : 0;
+  const leadingSilenceMs =
+    firstActiveWin >= 0
+      ? Math.min(totalDurationMs, Math.round(firstActiveWin * hopMs))
+      : totalDurationMs;
+  const lastActiveEndSample =
+    lastActiveWin >= 0 ? Math.min(frameCount, lastActiveWin * hopSamples + winSamples) : 0;
+  const trailingSilenceMs =
+    lastActiveWin >= 0
+      ? Math.max(0, Math.round(((frameCount - lastActiveEndSample) / sampleRate) * 1000))
+      : 0;
+
+  if (durationSeconds > 0.2 && activeSpeechMs < 80 && activeWinCount <= 6) {
+    throw new ApiError('INVALID_AUDIO', 422, 'NO_ACTIVE_SPEECH', 'NO_ACTIVE_SPEECH');
+  }
+
+  const warnings: VoiceSampleQcWarningType[] = [];
+  if (snrDb < 12) {
+    warnings.push('WARN_LOW_SNR');
+  }
+  if (peakDbFs < -24 || rms < 0.015) {
+    warnings.push('WARN_TOO_QUIET');
+  }
+  if (leadingSilenceMs < 20 || trailingSilenceMs < 20) {
+    warnings.push('WARN_EDGE_TRUNCATED');
+  }
+  if (clippingRatio > 0.001) {
+    warnings.push('WARN_CLIPPING');
+  }
+
+  const qc = VoiceSampleQcSchema.parse({
+    peakDbFs,
+    snrDb,
+    clippingRatio,
+    activeSpeechMs,
+    leadingSilenceMs,
+    trailingSilenceMs,
+    warnings,
+  });
 
   return {
     sampleRate,
@@ -167,6 +290,7 @@ export function validateVoiceSampleWav16kMono(bytes: Buffer): VerifiedWav16kMono
     durationSeconds: Math.round(durationSeconds * 1000) / 1000,
     rms,
     byteSize: bytes.length,
+    qc,
   };
 }
 
@@ -233,7 +357,10 @@ export interface VoiceSampleDbDelegate {
   }) => Promise<VoiceSampleRowLike[]>;
 }
 
-export function formatVoiceSampleResponse(row: VoiceSampleRowLike): VoiceSampleResponseType {
+export function formatVoiceSampleResponse(
+  row: VoiceSampleRowLike,
+  qc?: VoiceSampleQcType,
+): VoiceSampleResponseType {
   const consentDate = row.consentAt instanceof Date ? row.consentAt : new Date(row.consentAt);
   const createdDate = row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt);
   return VoiceSampleResponse.parse({
@@ -255,6 +382,7 @@ export function formatVoiceSampleResponse(row: VoiceSampleRowLike): VoiceSampleR
     consentAt: consentDate.toISOString(),
     recordedById: row.recordedById ?? null,
     createdAt: createdDate.toISOString(),
+    ...(qc ? { qc } : {}),
   });
 }
 
@@ -360,13 +488,14 @@ export async function storeVoiceSampleAudio(params: {
   mimeType: string;
   storageDir?: string;
   putS3Object?: (key: string, bytes: Buffer, sha256: string) => Promise<void>;
+  deleteS3Object?: (key: string) => Promise<void>;
 }): Promise<VoiceSampleResponseType> {
   const baseMime = params.mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
   if (baseMime !== 'audio/wav' && baseMime !== 'audio/x-wav') {
     throw new ApiError('UNSUPPORTED_MEDIA', 415);
   }
   const wavMeta = validateVoiceSampleWav16kMono(params.bytes);
-  if (!params.delegate?.findUnique || !params.delegate.update) {
+  if (!params.delegate?.findUnique || (!params.delegate.updateMany && !params.delegate.update)) {
     throw new ApiError('STORAGE_UNAVAILABLE', 503);
   }
   const existing = await params.delegate.findUnique({ where: { id: params.sampleId } });
@@ -388,8 +517,9 @@ export async function storeVoiceSampleAudio(params: {
     throw new ApiError('INVALID_INPUT', 400);
   }
 
+  const tmpPath = `${targetAbs}.${randomUUID()}.tmp`;
   await mkdir(dirname(targetAbs), { recursive: true });
-  await writeFile(targetAbs, params.bytes, { mode: 0o600 });
+  await writeFile(tmpPath, params.bytes, { mode: 0o600 });
 
   const relativeObjectKey = posix.join(
     '.local',
@@ -397,16 +527,15 @@ export async function storeVoiceSampleAudio(params: {
     existing.speakerId,
     `${existing.id}.wav`,
   );
+  const s3Key = `voice-samples/${existing.speakerId}/${existing.id}.wav`;
   const sha256 = createHash('sha256').update(params.bytes).digest('hex');
+  let s3Uploaded = false;
 
   try {
-    if (params.putS3Object) {
+    if (params.putS3Object && typeof params.delegate.updateMany !== 'function') {
       try {
-        await params.putS3Object(
-          `voice-samples/${existing.speakerId}/${existing.id}.wav`,
-          params.bytes,
-          sha256,
-        );
+        await params.putS3Object(s3Key, params.bytes, sha256);
+        s3Uploaded = true;
       } catch {
         // Local `.local/voice-samples/` storage is authoritative for offline evaluation when S3/MinIO is absent.
       }
@@ -424,7 +553,18 @@ export async function storeVoiceSampleAudio(params: {
       if (condRes.count === 0) {
         throw new ApiError('CONFLICT', 409);
       }
-      const refreshed = await params.delegate.findUnique({ where: { id: existing.id } });
+      await rename(tmpPath, targetAbs);
+      if (params.putS3Object) {
+        try {
+          await params.putS3Object(s3Key, params.bytes, sha256);
+          s3Uploaded = true;
+        } catch {
+          // Local `.local/voice-samples/` storage is authoritative for offline evaluation when S3/MinIO is absent.
+        }
+      }
+      const refreshed = await params.delegate
+        .findUnique({ where: { id: existing.id } })
+        .catch(() => null);
       return formatVoiceSampleResponse(
         refreshed ?? {
           ...existing,
@@ -432,9 +572,13 @@ export async function storeVoiceSampleAudio(params: {
           byteSize: wavMeta.byteSize,
           durationSeconds: wavMeta.durationSeconds,
         },
+        wavMeta.qc,
       );
     }
 
+    if (!params.delegate.update) {
+      throw new ApiError('STORAGE_UNAVAILABLE', 503);
+    }
     const updated = await params.delegate.update({
       where: { id: existing.id },
       data: {
@@ -443,9 +587,13 @@ export async function storeVoiceSampleAudio(params: {
         durationSeconds: wavMeta.durationSeconds,
       },
     });
-    return formatVoiceSampleResponse(updated);
+    await rename(tmpPath, targetAbs);
+    return formatVoiceSampleResponse(updated, wavMeta.qc);
   } catch (error) {
-    await unlink(targetAbs).catch(() => undefined);
+    await unlink(tmpPath).catch(() => undefined);
+    if (s3Uploaded && !(error instanceof ApiError && error.status === 409)) {
+      await params.deleteS3Object?.(s3Key).catch(() => undefined);
+    }
     throw error;
   }
 }
@@ -1021,9 +1169,14 @@ export async function proxyPronunciationQuick(params: {
   ageBand: AgeBandType;
   correlationId: string;
   timeoutMs: number;
+  maxDurationSeconds?: number;
 }): Promise<PronunciationScoreResponseType> {
+  const maxAllowedDur =
+    typeof params.maxDurationSeconds === 'number' && Number.isFinite(params.maxDurationSeconds)
+      ? params.maxDurationSeconds + 0.05
+      : 1.55;
   const wavDur = tryInspectWavDurationSeconds(params.audioBytes);
-  if (wavDur !== null && wavDur > 1.55) {
+  if (wavDur !== null && wavDur > maxAllowedDur) {
     throw new ApiError('AUDIO_TOO_LONG', 422, 'AUDIO_TOO_LONG', 'AUDIO_TOO_LONG');
   }
 
@@ -1054,6 +1207,13 @@ export async function proxyPronunciationQuick(params: {
     form.append('target_text', explicitTargetNorm);
   }
   form.append('learner_profile', params.learnerProfile);
+  if (
+    typeof params.maxDurationSeconds === 'number' &&
+    Number.isFinite(params.maxDurationSeconds) &&
+    params.maxDurationSeconds > 0
+  ) {
+    form.append('max_duration_seconds', String(params.maxDurationSeconds));
+  }
 
   let upstreamStatus = 0;
   let busyReason: string | null = null;
@@ -1331,5 +1491,979 @@ export async function proxyPronunciationQuick(params: {
     targetText: effectiveTarget,
     learnerProfile: params.learnerProfile,
     calibrated: false,
+  });
+}
+
+export type CalibratedPronunciationProbeResult =
+  | { kind: 'CALIBRATED'; score: PronunciationScoreResponseType }
+  | { kind: 'FALLBACK' }
+  | { kind: 'INVALID_AUDIO'; reasonCode?: string }
+  | { kind: 'MODEL_BUSY' };
+
+function cleanPhraseForPronunciationProbe(raw: string): string {
+  return normalizeVietnameseText(raw)
+    .replace(/[^\p{L}\p{N}\p{M}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function handleCalibratedProbeResponse(
+  res: Response,
+  fallbackTargetText: string,
+  learnerProfile: LearnerProfileType,
+): Promise<CalibratedPronunciationProbeResult> {
+  if (res.status === 200) {
+    const rawJson = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (
+      !rawJson ||
+      typeof rawJson !== 'object' ||
+      !Array.isArray(rawJson.syllables) ||
+      (typeof rawJson.overallVerdict !== 'string' && typeof rawJson.verdict !== 'string')
+    ) {
+      return { kind: 'FALLBACK' };
+    }
+    try {
+      const normalized = normalizeUpstreamPronunciationPayload(
+        rawJson,
+        fallbackTargetText,
+        learnerProfile,
+      );
+      if (normalized.calibrated === true) {
+        return { kind: 'CALIBRATED', score: normalized };
+      }
+    } catch {
+      return { kind: 'FALLBACK' };
+    }
+    return { kind: 'FALLBACK' };
+  }
+
+  if (res.status === 422) {
+    const errBody = (await res.json().catch(() => null)) as {
+      code?: unknown;
+      detail?: unknown;
+      reasonCode?: unknown;
+    } | null;
+    const upstreamCode =
+      typeof errBody?.code === 'string' && errBody.code.trim()
+        ? errBody.code.trim()
+        : typeof errBody?.reasonCode === 'string' && errBody.reasonCode.trim()
+          ? errBody.reasonCode.trim()
+          : typeof errBody?.detail === 'string' && errBody.detail.trim()
+            ? errBody.detail.trim()
+            : undefined;
+    if (upstreamCode === 'AUDIO_TOO_LONG' || upstreamCode === 'QUICK_AUDIO_TOO_LONG') {
+      return { kind: 'FALLBACK' };
+    }
+    return { kind: 'INVALID_AUDIO', reasonCode: upstreamCode };
+  }
+
+  if (res.status === 503) {
+    const errBody = (await res.json().catch(() => null)) as { code?: unknown } | null;
+    if (errBody?.code === 'MODEL_BUSY') {
+      return { kind: 'MODEL_BUSY' };
+    }
+    return { kind: 'FALLBACK' };
+  }
+
+  await res.arrayBuffer().catch(() => undefined);
+  return { kind: 'FALLBACK' };
+}
+
+export async function tryCallCalibratedPronunciationScore(params: {
+  speechBase: string;
+  audioBytes: Buffer;
+  mimeType: string;
+  targetText: string;
+  learnerProfile: LearnerProfileType;
+  ageBand?: AgeBandType;
+  correlationId: string;
+  timeoutMs: number;
+}): Promise<CalibratedPronunciationProbeResult> {
+  const cleanTarget = cleanPhraseForPronunciationProbe(params.targetText);
+  if (!cleanTarget || cleanTarget.length > 160 || !analyzeVietnameseText(cleanTarget).valid) {
+    return { kind: 'FALLBACK' };
+  }
+  const effectiveTimeoutMs = Math.min(Math.max(250, params.timeoutMs), 8_500);
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob([new Uint8Array(params.audioBytes)], { type: params.mimeType }),
+    'pronunciation-score.wav',
+  );
+  form.append('target_text', cleanTarget);
+  form.append('learner_profile', params.learnerProfile);
+  if (params.ageBand) {
+    form.append('age_band', params.ageBand);
+  }
+
+  try {
+    const res = await fetch(`${params.speechBase}/pronunciation/score`, {
+      method: 'POST',
+      body: form,
+      headers: { 'X-Correlation-ID': params.correlationId },
+      signal: AbortSignal.timeout(effectiveTimeoutMs),
+    });
+    return await handleCalibratedProbeResponse(res, cleanTarget, params.learnerProfile);
+  } catch {
+    return { kind: 'FALLBACK' };
+  }
+}
+
+export async function tryCallCalibratedPronunciationQuick(params: {
+  speechBase: string;
+  audioBytes: Buffer;
+  mimeType: string;
+  candidates: readonly string[];
+  targetText?: string | null;
+  sendTargetText?: boolean;
+  learnerProfile: LearnerProfileType;
+  ageBand?: AgeBandType;
+  correlationId: string;
+  timeoutMs: number;
+  maxDurationSeconds?: number;
+}): Promise<CalibratedPronunciationProbeResult> {
+  const cleanCandidates: string[] = [];
+  const seenLower = new Set<string>();
+  for (const cand of params.candidates) {
+    if (cleanCandidates.length >= 6) break;
+    const norm = cleanPhraseForPronunciationProbe(cand);
+    if (!norm || norm.length > 120 || !analyzeVietnameseText(norm).valid) continue;
+    const key = norm.toLocaleLowerCase('vi-VN');
+    if (seenLower.has(key)) continue;
+    seenLower.add(key);
+    cleanCandidates.push(norm);
+  }
+  const cleanTarget = params.targetText
+    ? cleanPhraseForPronunciationProbe(params.targetText)
+    : '';
+  if (
+    cleanCandidates.length === 0 &&
+    (!cleanTarget || cleanTarget.length > 120 || !analyzeVietnameseText(cleanTarget).valid)
+  ) {
+    return { kind: 'FALLBACK' };
+  }
+  if (cleanCandidates.length === 0 && cleanTarget) {
+    cleanCandidates.push(cleanTarget);
+  }
+
+  if (
+    typeof params.maxDurationSeconds === 'number' &&
+    Number.isFinite(params.maxDurationSeconds) &&
+    params.maxDurationSeconds > 0
+  ) {
+    const wavDur = tryInspectWavDurationSeconds(params.audioBytes);
+    if (wavDur !== null && wavDur > params.maxDurationSeconds + 0.05) {
+      return { kind: 'FALLBACK' };
+    }
+  }
+
+  const primaryTarget =
+    cleanTarget && analyzeVietnameseText(cleanTarget).valid ? cleanTarget : cleanCandidates[0]!;
+  const maxCapMs =
+    typeof params.maxDurationSeconds === 'number' && params.maxDurationSeconds > 5 ? 8_500 : 4_500;
+  const effectiveTimeoutMs = Math.min(Math.max(250, params.timeoutMs), maxCapMs);
+
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob([new Uint8Array(params.audioBytes)], { type: params.mimeType }),
+    'pronunciation-quick.wav',
+  );
+  form.append('candidates', JSON.stringify(cleanCandidates));
+  if (params.sendTargetText && cleanTarget && analyzeVietnameseText(cleanTarget).valid) {
+    form.append('target_text', cleanTarget);
+  }
+  form.append('learner_profile', params.learnerProfile);
+  if (params.ageBand) {
+    form.append('age_band', params.ageBand);
+  }
+  if (
+    typeof params.maxDurationSeconds === 'number' &&
+    Number.isFinite(params.maxDurationSeconds) &&
+    params.maxDurationSeconds > 0
+  ) {
+    form.append('max_duration_seconds', String(params.maxDurationSeconds));
+  }
+
+  try {
+    const res = await fetch(`${params.speechBase}/pronunciation/quick`, {
+      method: 'POST',
+      body: form,
+      headers: { 'X-Correlation-ID': params.correlationId },
+      signal: AbortSignal.timeout(effectiveTimeoutMs),
+    });
+    return await handleCalibratedProbeResponse(res, primaryTarget, params.learnerProfile);
+  } catch {
+    return { kind: 'FALLBACK' };
+  }
+}
+
+const PRON_VOWEL_TONE_TABLE: Readonly<Record<string, Readonly<Record<VietnameseTone, string>>>> = {
+  a: { ngang: 'a', huyền: 'à', sắc: 'á', hỏi: 'ả', ngã: 'ã', nặng: 'ạ' },
+  ă: { ngang: 'ă', huyền: 'ằ', sắc: 'ắ', hỏi: 'ẳ', ngã: 'ẵ', nặng: 'ặ' },
+  â: { ngang: 'â', huyền: 'ầ', sắc: 'ấ', hỏi: 'ẩ', ngã: 'ẫ', nặng: 'ậ' },
+  e: { ngang: 'e', huyền: 'è', sắc: 'é', hỏi: 'ẻ', ngã: 'ẽ', nặng: 'ẹ' },
+  ê: { ngang: 'ê', huyền: 'ề', sắc: 'ế', hỏi: 'ể', ngã: 'ễ', nặng: 'ệ' },
+  i: { ngang: 'i', huyền: 'ì', sắc: 'í', hỏi: 'ỉ', ngã: 'ĩ', nặng: 'ị' },
+  o: { ngang: 'o', huyền: 'ò', sắc: 'ó', hỏi: 'ỏ', ngã: 'õ', nặng: 'ọ' },
+  ô: { ngang: 'ô', huyền: 'ồ', sắc: 'ố', hỏi: 'ổ', ngã: 'ỗ', nặng: 'ộ' },
+  ơ: { ngang: 'ơ', huyền: 'ờ', sắc: 'ớ', hỏi: 'ở', ngã: 'ỡ', nặng: 'ợ' },
+  u: { ngang: 'u', huyền: 'ù', sắc: 'ú', hỏi: 'ủ', ngã: 'ũ', nặng: 'ụ' },
+  ư: { ngang: 'ư', huyền: 'ừ', sắc: 'ứ', hỏi: 'ử', ngã: 'ữ', nặng: 'ự' },
+  y: { ngang: 'y', huyền: 'ỳ', sắc: 'ý', hỏi: 'ỷ', ngã: 'ỹ', nặng: 'ỵ' },
+};
+
+function g2pInitialToOrthographic(rawInitial: string, rime: string): string {
+  const ini = rawInitial.trim().toLowerCase();
+  if (!ini || ini === '∅') return '';
+  if (ini === 'd_') return 'đ';
+  if (ini === 'f') return 'ph';
+  if (ini === 'z') return 'd';
+  const isFront = /^[eêi]/u.test(rime);
+  if (ini === 'k') return isFront ? 'k' : 'c';
+  if (ini === 'ng') return isFront ? 'ngh' : 'ng';
+  if (ini === 'g') return isFront ? 'gh' : 'g';
+  return ini;
+}
+
+function applyVietnameseToneToTonelessRime(rawRime: string, toneName: string): string {
+  let rime = rawRime.trim().toLowerCase().replace(/^-/, '');
+  if (!rime) return '';
+  if (rime.endsWith('-w')) rime = `${rime.slice(0, -2)}o`;
+  else if (rime.endsWith('-j')) rime = `${rime.slice(0, -2)}i`;
+  else rime = rime.replace(/-(ch|ng|nh|c|m|n|p|t)$/u, '$1');
+
+  const validTones: ReadonlySet<string> = new Set([
+    'ngang',
+    'huyền',
+    'sắc',
+    'hỏi',
+    'ngã',
+    'nặng',
+  ]);
+  const tone: VietnameseTone = validTones.has(toneName)
+    ? (toneName as VietnameseTone)
+    : 'ngang';
+  if (tone === 'ngang') return rime;
+
+  const chars = Array.from(rime);
+  const vowelIndices: number[] = [];
+  for (let idx = 0; idx < chars.length; idx += 1) {
+    if (Object.prototype.hasOwnProperty.call(PRON_VOWEL_TONE_TABLE, chars[idx]!)) {
+      vowelIndices.push(idx);
+    }
+  }
+  if (vowelIndices.length === 0) return rime;
+
+  let targetVowelIdx = vowelIndices[0]!;
+  const diacriticVowelIdx = vowelIndices.find(idx => 'ăâêôơư'.includes(chars[idx]!));
+  if (diacriticVowelIdx !== undefined) {
+    // For ươ / iê / uô diphthongs, place tone on the second vowel (ơ, ê, ô)
+    if (
+      vowelIndices.length >= 2 &&
+      chars[vowelIndices[0]!] === 'ư' &&
+      chars[vowelIndices[1]!] === 'ơ'
+    ) {
+      targetVowelIdx = vowelIndices[1]!;
+    } else {
+      targetVowelIdx = diacriticVowelIdx;
+    }
+  } else if (vowelIndices.length >= 2) {
+    const hasCoda = vowelIndices[vowelIndices.length - 1]! < chars.length - 1;
+    targetVowelIdx = hasCoda ? vowelIndices[vowelIndices.length - 1]! : vowelIndices[0]!;
+  }
+
+  const baseChar = chars[targetVowelIdx]!;
+  chars[targetVowelIdx] = PRON_VOWEL_TONE_TABLE[baseChar]?.[tone] ?? baseChar;
+  return chars.join('').normalize('NFC');
+}
+
+function reconstructObservedVietnameseSyllable(params: {
+  targetToken: string;
+  targetParsed: ReturnType<typeof analyzeVietnameseSyllable>;
+  initialOk: boolean;
+  heardInitial: string;
+  rimeOk: boolean;
+  heardRime: string;
+  toneOk: boolean;
+  heardTone: string;
+  foilToken?: string;
+}): string {
+  if (params.initialOk && params.rimeOk && params.toneOk) {
+    return params.targetToken;
+  }
+
+  const effRime = params.rimeOk ? params.targetParsed.rhyme : params.heardRime || params.targetParsed.rhyme;
+  const effTone = params.toneOk ? params.targetParsed.tone : params.heardTone || params.targetParsed.tone;
+  const effInit = params.initialOk
+    ? params.targetParsed.initial
+    : g2pInitialToOrthographic(params.heardInitial, effRime);
+
+  if (params.foilToken) {
+    const fParsed = analyzeVietnameseSyllable(params.foilToken);
+    if (
+      fParsed.valid &&
+      (params.initialOk || fParsed.initial === effInit) &&
+      (params.rimeOk || fParsed.rhyme === effRime) &&
+      (params.toneOk || fParsed.tone === effTone)
+    ) {
+      return params.foilToken;
+    }
+  }
+
+  const tonedRime = applyVietnameseToneToTonelessRime(effRime, effTone);
+  const candidate =
+    effInit === 'qu' && tonedRime.startsWith('u')
+      ? `q${tonedRime}`.normalize('NFC')
+      : `${effInit}${tonedRime}`.normalize('NFC');
+  if (candidate && analyzeVietnameseSyllable(candidate).valid) {
+    return candidate;
+  }
+  if (params.foilToken && analyzeVietnameseSyllable(params.foilToken).valid) {
+    return params.foilToken;
+  }
+  return params.targetToken;
+}
+
+export function mapCalibratedPronunciationToGameVoiceTurn(params: {
+  pronScore: PronunciationScoreResponseType;
+  targetText: string;
+  acceptedAnswers: readonly string[];
+  candidateFoil: string | null;
+  derivedLnFoil: ReturnType<typeof deriveLnMinimalFoil>;
+  ageBand: AgeBandType;
+  dialectMode: DialectModeType;
+  game?: 'G1' | 'G2' | 'G3';
+  isFastPartial: boolean;
+}): GameVoiceTurnResponseType {
+  const cleanTarget = normalizeVietnameseText(params.targetText);
+  const cleanComparable = (s: string) =>
+    cleanPhraseForPronunciationProbe(s).toLocaleLowerCase('vi-VN');
+
+  const targetComparable = cleanComparable(cleanTarget);
+  const acceptedSet = new Set(
+    [cleanTarget, ...params.acceptedAnswers].map(cleanComparable).filter(Boolean),
+  );
+  const cleanFoil = params.candidateFoil ? normalizeVietnameseText(params.candidateFoil) : null;
+  const foilComparable = cleanFoil ? cleanComparable(cleanFoil) : null;
+  const foilIsDistinctNonTarget = Boolean(foilComparable && !acceptedSet.has(foilComparable));
+
+  const matchedComparable = params.pronScore.matchedTarget
+    ? cleanComparable(params.pronScore.matchedTarget)
+    : null;
+  const scoredTargetComparable = params.pronScore.targetText
+    ? cleanComparable(params.pronScore.targetText)
+    : targetComparable;
+
+  const matchedAccepted =
+    matchedComparable !== null &&
+    acceptedSet.has(matchedComparable) &&
+    params.pronScore.overallVerdict === 'CORRECT';
+
+  const foilSelectedAsPrimary =
+    foilIsDistinctNonTarget &&
+    (matchedComparable === foilComparable || scoredTargetComparable === foilComparable);
+
+  const targetCandScore = params.pronScore.candidateScores?.find(c =>
+    acceptedSet.has(cleanComparable(c.text)),
+  );
+  const foilCandScore = foilIsDistinctNonTarget
+    ? params.pronScore.candidateScores?.find(c => cleanComparable(c.text) === foilComparable)
+    : undefined;
+
+  const avgMinUnitMargin =
+    params.pronScore.syllables.length > 0
+      ? Math.round(
+          (params.pronScore.syllables.reduce(
+            (acc, s) => acc + Math.min(s.initial.margin, s.rime.margin, s.tone.margin),
+            0,
+          ) /
+            params.pronScore.syllables.length) *
+            10000,
+        ) / 10000
+      : null;
+
+  const targetLogProb = targetCandScore ? targetCandScore.acousticScore : null;
+  const foilLogProb = foilCandScore ? foilCandScore.acousticScore : null;
+  const contrastMargin =
+    targetLogProb !== null && foilLogProb !== null
+      ? Math.round((targetLogProb - foilLogProb) * 10000) / 10000
+      : foilSelectedAsPrimary && avgMinUnitMargin !== null
+        ? -Math.abs(avgMinUnitMargin)
+        : avgMinUnitMargin;
+
+  const referencePhrase =
+    matchedAccepted && params.pronScore.matchedTarget
+      ? normalizeVietnameseText(params.pronScore.matchedTarget)
+      : cleanTarget;
+  const targetTokens = cleanPhraseForPronunciationProbe(referencePhrase)
+    .split(' ')
+    .filter(Boolean);
+  const foilTokens = cleanFoil
+    ? cleanPhraseForPronunciationProbe(cleanFoil).split(' ').filter(Boolean)
+    : [];
+
+  interface MappedOnnxSyllable {
+    index: number;
+    targetSyllable: string;
+    observedSyllable: string | null;
+    status: SyllableAlignmentStatus;
+    initialOk: boolean;
+    rimeOk: boolean;
+    toneOk: boolean;
+    isLn: boolean;
+    targetInitial: string;
+    heardInitialNorm: string;
+    sylVerdict: PronunciationVerdictType;
+  }
+
+  let hasLnInitialFailure = false;
+  let lnErrorDirection: 'L_TO_N' | 'N_TO_L' | null = null;
+  let detectedConfusionPair: string | null = null;
+
+  const mapped: MappedOnnxSyllable[] = targetTokens.map((tok, idx) => {
+    const tParsed = analyzeVietnameseSyllable(tok);
+    const isLn = tParsed.valid && (tParsed.initial === 'l' || tParsed.initial === 'n');
+    const rawSyl = params.pronScore.syllables[idx];
+    const foilTok = foilTokens[idx];
+    const fParsed = foilTok ? analyzeVietnameseSyllable(foilTok) : null;
+
+    let initialOk = false;
+    let rimeOk = false;
+    let toneOk = false;
+    let heardInitial = '∅';
+    let heardRime = '';
+    let heardTone: string = 'ngang';
+    let sylVerdict: PronunciationVerdictType = 'UNCLEAR';
+
+    if (matchedAccepted) {
+      initialOk = rawSyl ? rawSyl.initial.ok : true;
+      rimeOk = rawSyl ? rawSyl.rime.ok : true;
+      toneOk = rawSyl ? rawSyl.tone.ok : true;
+      heardInitial = rawSyl?.initial.heard ?? (tParsed.initial || '∅');
+      heardRime = rawSyl?.rime.heard ?? tParsed.rhyme;
+      heardTone = rawSyl?.tone.heard ?? tParsed.tone;
+      sylVerdict = initialOk && rimeOk && toneOk ? 'CORRECT' : (rawSyl?.verdict ?? 'CORRECT');
+    } else if (foilSelectedAsPrimary) {
+      if (
+        !rawSyl ||
+        params.pronScore.overallVerdict === 'UNCLEAR' ||
+        (rawSyl.verdict === 'UNCLEAR' && !rawSyl.initial.ok && !rawSyl.rime.ok)
+      ) {
+        sylVerdict = 'UNCLEAR';
+      } else if (fParsed && fParsed.valid && tParsed.valid) {
+        heardInitial = rawSyl.initial.ok ? fParsed.initial || '∅' : rawSyl.initial.heard;
+        heardRime = rawSyl.rime.ok ? fParsed.rhyme : rawSyl.rime.heard;
+        heardTone = rawSyl.tone.ok ? fParsed.tone : rawSyl.tone.heard;
+        const orthoHeardInit = g2pInitialToOrthographic(heardInitial, heardRime || tParsed.rhyme);
+        initialOk = orthoHeardInit === tParsed.initial;
+        rimeOk = heardRime === tParsed.rhyme;
+        toneOk = heardTone === tParsed.tone;
+        sylVerdict = initialOk && rimeOk && toneOk ? 'CORRECT' : 'CONFUSED';
+      }
+    } else if (rawSyl) {
+      initialOk = rawSyl.initial.ok;
+      rimeOk = rawSyl.rime.ok;
+      toneOk = rawSyl.tone.ok;
+      heardInitial = rawSyl.initial.heard;
+      heardRime = rawSyl.rime.heard;
+      heardTone = rawSyl.tone.heard;
+      sylVerdict = rawSyl.verdict;
+    }
+
+    const heardInitialNorm = g2pInitialToOrthographic(heardInitial, heardRime || tParsed.rhyme);
+
+    let status: SyllableAlignmentStatus;
+    let observedSyllable: string | null;
+    if (sylVerdict === 'UNCLEAR' && !initialOk && !rimeOk) {
+      status = 'MISSED';
+      observedSyllable = null;
+    } else if (initialOk && rimeOk && toneOk) {
+      status = 'EXACT';
+      observedSyllable = tok;
+    } else if (!initialOk && rimeOk) {
+      status = 'INITIAL_SHIFT';
+      observedSyllable = reconstructObservedVietnameseSyllable({
+        targetToken: tok,
+        targetParsed: tParsed,
+        initialOk,
+        heardInitial,
+        rimeOk,
+        heardRime,
+        toneOk,
+        heardTone,
+        foilToken: foilTok,
+      });
+    } else if (initialOk && rimeOk && !toneOk) {
+      status = 'TONE_SHIFT';
+      observedSyllable = reconstructObservedVietnameseSyllable({
+        targetToken: tok,
+        targetParsed: tParsed,
+        initialOk,
+        heardInitial,
+        rimeOk,
+        heardRime,
+        toneOk,
+        heardTone,
+        foilToken: foilTok,
+      });
+    } else if (!rimeOk && (initialOk || toneOk)) {
+      status = 'RHYME_NEAR';
+      observedSyllable = reconstructObservedVietnameseSyllable({
+        targetToken: tok,
+        targetParsed: tParsed,
+        initialOk,
+        heardInitial,
+        rimeOk,
+        heardRime,
+        toneOk,
+        heardTone,
+        foilToken: foilTok,
+      });
+    } else if (sylVerdict === 'UNCLEAR') {
+      status = 'MISSED';
+      observedSyllable = null;
+    } else {
+      status = 'INITIAL_SHIFT';
+      observedSyllable = reconstructObservedVietnameseSyllable({
+        targetToken: tok,
+        targetParsed: tParsed,
+        initialOk,
+        heardInitial,
+        rimeOk,
+        heardRime,
+        toneOk,
+        heardTone,
+        foilToken: foilTok,
+      });
+    }
+
+    // P0 L/N safety check: ANY !initial.ok on an l/n syllable when not pure silence/MISSED
+    if (isLn && !initialOk) {
+      const explicitLnHeardSwap =
+        (tParsed.initial === 'l' && heardInitialNorm === 'n') ||
+        (tParsed.initial === 'n' && heardInitialNorm === 'l');
+      if (
+        explicitLnHeardSwap ||
+        sylVerdict === 'CONFUSED' ||
+        params.pronScore.overallVerdict !== 'UNCLEAR' ||
+        rimeOk
+      ) {
+        hasLnInitialFailure = true;
+        if (!lnErrorDirection) {
+          lnErrorDirection = tParsed.initial === 'l' ? 'L_TO_N' : 'N_TO_L';
+        }
+        detectedConfusionPair = 'l/n';
+      }
+    }
+
+    if (!detectedConfusionPair && status !== 'EXACT' && status !== 'MISSED' && observedSyllable) {
+      const pairGrp = resolveContrastGroupMargins(tok, observedSyllable).group;
+      if (pairGrp !== 'default') {
+        detectedConfusionPair = pairGrp;
+      }
+    }
+
+    return {
+      index: idx,
+      targetSyllable: tok,
+      observedSyllable,
+      status,
+      initialOk,
+      rimeOk,
+      toneOk,
+      isLn,
+      targetInitial: tParsed.initial,
+      heardInitialNorm,
+      sylVerdict,
+    };
+  });
+
+  const effectiveOverallVerdict: PronunciationVerdictType =
+    foilSelectedAsPrimary && params.pronScore.overallVerdict !== 'UNCLEAR'
+      ? 'CONFUSED'
+      : params.pronScore.overallVerdict;
+
+  let prefixSpokenCount = 0;
+  for (const item of mapped) {
+    if (item.isLn && !item.initialOk) break;
+    if (item.initialOk && item.rimeOk && (params.game !== 'G2' || item.toneOk)) {
+      prefixSpokenCount += 1;
+    } else {
+      break;
+    }
+  }
+
+  let foilPrefixSpokenCount = 0;
+  if (foilTokens.length > 0) {
+    if (foilSelectedAsPrimary && params.pronScore.overallVerdict !== 'UNCLEAR') {
+      for (let i = 0; i < Math.min(foilTokens.length, params.pronScore.syllables.length); i += 1) {
+        const s = params.pronScore.syllables[i]!;
+        if (s.initial.ok && s.rime.ok) foilPrefixSpokenCount += 1;
+        else break;
+      }
+    } else {
+      for (let i = 0; i < Math.min(foilTokens.length, mapped.length); i += 1) {
+        const fAna = analyzeVietnameseSyllable(foilTokens[i]!);
+        const oAna = mapped[i]!.observedSyllable
+          ? analyzeVietnameseSyllable(mapped[i]!.observedSyllable!)
+          : null;
+        if (oAna && oAna.valid && fAna.valid && oAna.initial === fAna.initial && oAna.rhyme === fAna.rhyme) {
+          foilPrefixSpokenCount += 1;
+        } else {
+          break;
+        }
+      }
+    }
+  }
+
+  const totalSyllableCount = mapped.length;
+  const matchedSyllableCount = mapped.filter(m => m.status === 'EXACT').length;
+  const closeSyllableCount = mapped.filter(m => {
+    if (m.isLn && !m.initialOk) return false;
+    return (
+      m.status === 'EXACT' ||
+      m.status === 'TONE_SHIFT' ||
+      m.status === 'RHYME_NEAR' ||
+      m.status === 'INITIAL_SHIFT'
+    );
+  }).length;
+
+  const observedTokens = mapped
+    .map(m => m.observedSyllable)
+    .filter((s): s is string => Boolean(s));
+  const rawTranscript =
+    observedTokens.length > 0 ? observedTokens.join(' ') : null;
+  const sanitizedTranscript = rawTranscript
+    ? sanitizeObservedTranscriptForCompanion(rawTranscript)
+    : null;
+
+  const allTonesOk = mapped.every(m => m.toneOk);
+  const allLnFocusOk = mapped.every(m => !m.isLn || m.initialOk);
+  const exactRatio = totalSyllableCount > 0 ? matchedSyllableCount / totalSyllableCount : 0;
+  const closeRatio = totalSyllableCount > 0 ? closeSyllableCount / totalSyllableCount : 0;
+  const bullseyeThreshold =
+    params.game === 'G2'
+      ? 1.0
+      : params.ageBand === '4-6' && totalSyllableCount >= 3
+        ? 0.75
+        : totalSyllableCount >= 5
+          ? 0.8
+          : 1.0;
+  const closeThreshold = params.ageBand === '4-6' ? 0.5 : 0.6;
+
+  const pairKey =
+    detectedConfusionPair ??
+    (params.derivedLnFoil ? 'l/n' : detectPhonologicalPairGroup(cleanTarget) || 'other');
+  const defaultCue =
+    DEFAULT_ARTICULATORY_CUES_BY_PAIR[pairKey] ?? DEFAULT_ARTICULATORY_CUES_BY_PAIR.other!;
+  const safeUpstreamHint =
+    params.pronScore.coachingHint &&
+    params.pronScore.coachingHint.trim().length > 0 &&
+    scanTextForForbiddenUiTerms(params.pronScore.coachingHint).length === 0
+      ? params.pronScore.coachingHint.trim()
+      : null;
+
+  // 1. P0 invariant: L/N !initial.ok ALWAYS produces FOIL_HEARD, 0 stars, EFFORT_RETRY across ALL dialectModes!
+  if (hasLnInitialFailure) {
+    const directional = buildLnParentDirectionalTip(
+      lnErrorDirection,
+      params.derivedLnFoil?.targetInitial ?? null,
+    );
+    const childPrompt = buildLnChildFeedbackCopy({
+      verdict: 'FOIL_HEARD',
+      targetText: cleanTarget,
+      foilText: params.derivedLnFoil?.foilText ?? cleanFoil,
+      isBothSidesMeaningful: params.derivedLnFoil?.isBothSidesMeaningful ?? false,
+    });
+    return GameVoiceTurnResponse.parse({
+      outcome: 'EFFORT_RETRY',
+      rawTranscript,
+      sanitizedTranscript,
+      matchedSyllableCount,
+      closeSyllableCount,
+      totalSyllableCount,
+      starsDelta: 0,
+      pointsOutOf10: Math.min(6, Math.max(4, matchedSyllableCount > 0 ? 6 : 5)),
+      detectedConfusionPair: 'l/n',
+      focusVerdict: 'FOIL_HEARD',
+      evidence: 'ASR_CONTRAST',
+      errorDirection: lnErrorDirection,
+      childPrompt,
+      foilText: params.derivedLnFoil?.foilText ?? cleanFoil,
+      contrastMargin,
+      targetLogProb,
+      foilLogProb,
+      requiresAdultConfirm: false,
+      prefixSpokenCount,
+      foilPrefixSpokenCount,
+      pronunciationScore: params.pronScore,
+      pronunciationModel: params.pronScore.modelId,
+      calibrated: true,
+      articulatoryTip: directional.tip,
+      mouthAsset4d: directional.mouthAsset4d,
+      syllables: mapped.map(m => ({
+        index: m.index,
+        targetSyllable: m.targetSyllable,
+        observedSyllable: m.observedSyllable,
+        status: m.status,
+      })),
+      latencyMs: params.pronScore.latencyMs,
+      modelName: params.pronScore.modelId,
+    });
+  }
+
+  // 2. BULLSEYE check (requires allTonesOk for G2, allLnFocusOk, and exactRatio >= bullseyeThreshold including G3 4-6 >= 0.75 tolerance)
+  if (
+    totalSyllableCount > 0 &&
+    !foilSelectedAsPrimary &&
+    allLnFocusOk &&
+    (params.game !== 'G2' || allTonesOk) &&
+    exactRatio >= bullseyeThreshold
+  ) {
+    const starsDelta = totalSyllableCount >= 3 ? 3 : 2;
+    const directional = params.derivedLnFoil
+      ? buildLnParentDirectionalTip(null, params.derivedLnFoil.targetInitial)
+      : null;
+    const childPrompt = params.derivedLnFoil
+      ? buildLnChildFeedbackCopy({
+          verdict: 'TARGET_HEARD',
+          targetText: cleanTarget,
+          foilText: params.derivedLnFoil.foilText,
+          isBothSidesMeaningful: params.derivedLnFoil.isBothSidesMeaningful,
+        })
+      : `Chích nghe rõ ${cleanTarget} rồi!`;
+    return GameVoiceTurnResponse.parse({
+      outcome: 'BULLSEYE',
+      rawTranscript: rawTranscript ?? cleanTarget,
+      sanitizedTranscript:
+        sanitizedTranscript ?? sanitizeObservedTranscriptForCompanion(cleanTarget),
+      matchedSyllableCount,
+      closeSyllableCount,
+      totalSyllableCount,
+      starsDelta,
+      pointsOutOf10: 10,
+      detectedConfusionPair: null,
+      focusVerdict: 'TARGET_HEARD',
+      evidence: 'ASR_CONTRAST',
+      errorDirection: null,
+      childPrompt,
+      foilText: cleanFoil,
+      contrastMargin,
+      targetLogProb,
+      foilLogProb,
+      requiresAdultConfirm: false,
+      prefixSpokenCount: Math.max(prefixSpokenCount, matchedSyllableCount),
+      foilPrefixSpokenCount,
+      pronunciationScore: params.pronScore,
+      pronunciationModel: params.pronScore.modelId,
+      calibrated: true,
+      articulatoryTip: 'Tuyệt vời! Âm đầu, vần và dấu thanh của bé rất sáng rõ!',
+      mouthAsset4d: directional ? directional.mouthAsset4d : defaultCue.mouthAsset4d,
+      syllables: mapped.map(m => ({
+        index: m.index,
+        targetSyllable: m.targetSyllable,
+        observedSyllable: m.observedSyllable,
+        status: m.status,
+      })),
+      latencyMs: params.pronScore.latencyMs,
+      modelName: params.pronScore.modelId,
+    });
+  }
+
+  // 3. UNCLEAR overallVerdict -> focusVerdict: 'UNSURE', requiresAdultConfirm: true, starsDelta: 0
+  if (effectiveOverallVerdict === 'UNCLEAR') {
+    const tip =
+      safeUpstreamHint ?? `${defaultCue.tonguePlacement} ${defaultCue.airflowGuide}`;
+    const childPrompt = params.derivedLnFoil
+      ? buildLnChildFeedbackCopy({
+          verdict: 'UNSURE',
+          targetText: cleanTarget,
+          foilText: params.derivedLnFoil.foilText,
+          isBothSidesMeaningful: params.derivedLnFoil.isBothSidesMeaningful,
+        })
+      : tip;
+    return GameVoiceTurnResponse.parse({
+      outcome: 'EFFORT_RETRY',
+      rawTranscript,
+      sanitizedTranscript,
+      matchedSyllableCount,
+      closeSyllableCount,
+      totalSyllableCount,
+      starsDelta: 0,
+      pointsOutOf10: prefixSpokenCount > 0 ? 6 : 5,
+      detectedConfusionPair: null,
+      focusVerdict: 'UNSURE',
+      evidence: 'ASR_WEAK',
+      errorDirection: null,
+      childPrompt,
+      foilText: cleanFoil,
+      contrastMargin,
+      targetLogProb,
+      foilLogProb,
+      requiresAdultConfirm: true,
+      prefixSpokenCount,
+      foilPrefixSpokenCount,
+      pronunciationScore: params.pronScore,
+      pronunciationModel: params.pronScore.modelId,
+      calibrated: true,
+      articulatoryTip: tip,
+      mouthAsset4d: defaultCue.mouthAsset4d,
+      syllables: mapped.map(m => ({
+        index: m.index,
+        targetSyllable: m.targetSyllable,
+        observedSyllable: m.observedSyllable,
+        status: m.status,
+      })),
+      latencyMs: params.pronScore.latencyMs,
+      modelName: params.pronScore.modelId,
+    });
+  }
+
+  // 4. Non-L/N Regional Home Softening (NORTH_HOME / CENTRAL_HOME / SOUTH_HOME)
+  if (params.dialectMode !== 'STANDARD_SCHOOL' && rawTranscript) {
+    const alignment = analyzeVietnameseUtteranceAlignment(
+      cleanTarget,
+      rawTranscript,
+      params.ageBand,
+      params.acceptedAnswers,
+    );
+    const resolvedGroup = resolveContrastGroupMargins(
+      cleanTarget,
+      rawTranscript || cleanFoil,
+    ).group;
+    const regionalSoft = evaluateRegionalHomeSoftening({
+      dialectMode: params.dialectMode,
+      group: resolvedGroup,
+      targetText: cleanTarget,
+      rawTranscript,
+      alignment,
+    });
+    if (regionalSoft.soften) {
+      return GameVoiceTurnResponse.parse({
+        outcome: 'CLOSE_HIT',
+        rawTranscript,
+        sanitizedTranscript,
+        matchedSyllableCount,
+        closeSyllableCount,
+        totalSyllableCount,
+        starsDelta: 1,
+        pointsOutOf10: 8,
+        detectedConfusionPair,
+        focusVerdict: 'TARGET_HEARD',
+        evidence: 'ASR_CONTRAST',
+        errorDirection: null,
+        childPrompt: `Chích nghe rõ ${cleanTarget} rồi!`,
+        foilText: cleanFoil,
+        contrastMargin,
+        targetLogProb,
+        foilLogProb,
+        requiresAdultConfirm: false,
+        prefixSpokenCount,
+        foilPrefixSpokenCount,
+        pronunciationScore: params.pronScore,
+        pronunciationModel: params.pronScore.modelId,
+        calibrated: true,
+        articulatoryTip: regionalSoft.regionalTip,
+        mouthAsset4d: defaultCue.mouthAsset4d,
+        syllables: mapped.map(m => ({
+          index: m.index,
+          targetSyllable: m.targetSyllable,
+          observedSyllable: m.observedSyllable,
+          status: m.status,
+        })),
+        latencyMs: params.pronScore.latencyMs,
+        modelName: params.pronScore.modelId,
+      });
+    }
+  }
+
+  // 5. Remaining CONFUSED / partial outcomes (including G2 !tone.ok or non-L/N minimal-pair confusion)
+  const observedMatchesFoil = Boolean(
+    foilIsDistinctNonTarget &&
+      (foilSelectedAsPrimary ||
+        (rawTranscript && cleanComparable(rawTranscript) === foilComparable)),
+  );
+  const isPhonologicalPairConfusion =
+    observedMatchesFoil ||
+    (detectedConfusionPair !== null &&
+      ['tr/ch', 's/x', 'r/d/gi', 'ng/ngh', 'c/k/q', 'hỏi/ngã', 'n/ng', 't/c', 'm/p'].includes(
+        detectedConfusionPair,
+      ));
+
+  const outcome: 'CLOSE_HIT' | 'EFFORT_RETRY' =
+    !observedMatchesFoil &&
+    !(params.isFastPartial && prefixSpokenCount < totalSyllableCount) &&
+    !isPhonologicalPairConfusion &&
+    closeRatio >= closeThreshold
+      ? 'CLOSE_HIT'
+      : params.game === 'G2' &&
+          !allTonesOk &&
+          !observedMatchesFoil &&
+          detectedConfusionPair !== 'hỏi/ngã' &&
+          mapped.every(m => m.initialOk && m.rimeOk)
+        ? 'CLOSE_HIT'
+        : 'EFFORT_RETRY';
+
+  const focusVerdict: 'FOIL_HEARD' | 'UNSURE' =
+    observedMatchesFoil || (isPhonologicalPairConfusion && Boolean(cleanFoil))
+      ? 'FOIL_HEARD'
+      : 'UNSURE';
+  const starsDelta = outcome === 'CLOSE_HIT' ? 1 : 0;
+
+  const aiScore = computeEncouragingAiScore({
+    targetText: cleanTarget,
+    acceptedAnswers: [...params.acceptedAnswers],
+    jobStatus: 'COMPLETED',
+    feedbackCode: 'NEEDS_REVIEW',
+    transcript: rawTranscript ?? '',
+    speechDetected: true,
+    hasAttempt: true,
+  });
+  const safePoints =
+    focusVerdict === 'FOIL_HEARD' || outcome === 'EFFORT_RETRY'
+      ? Math.min(aiScore.pointsOutOf10, 6)
+      : Math.max(7, Math.min(aiScore.pointsOutOf10, 8));
+
+  const articulatoryTip =
+    safeUpstreamHint ??
+    (focusVerdict === 'FOIL_HEARD' && cleanFoil
+      ? `Gần lắm rồi! Mình nghe chậm lại để tách rõ “${cleanTarget}” với “${cleanFoil}” nhé!`
+      : `${defaultCue.tonguePlacement} ${defaultCue.airflowGuide}`);
+
+  return GameVoiceTurnResponse.parse({
+    outcome,
+    rawTranscript,
+    sanitizedTranscript,
+    matchedSyllableCount,
+    closeSyllableCount,
+    totalSyllableCount,
+    starsDelta,
+    pointsOutOf10: safePoints,
+    detectedConfusionPair,
+    focusVerdict,
+    evidence: 'ASR_CONTRAST',
+    errorDirection: null,
+    childPrompt: articulatoryTip,
+    foilText: cleanFoil,
+    contrastMargin,
+    targetLogProb,
+    foilLogProb,
+    requiresAdultConfirm: false,
+    prefixSpokenCount,
+    foilPrefixSpokenCount,
+    pronunciationScore: params.pronScore,
+    pronunciationModel: params.pronScore.modelId,
+    calibrated: true,
+    articulatoryTip,
+    mouthAsset4d: defaultCue.mouthAsset4d,
+    syllables: mapped.map(m => ({
+      index: m.index,
+      targetSyllable: m.targetSyllable,
+      observedSyllable: m.observedSyllable,
+      status: m.status,
+    })),
+    latencyMs: params.pronScore.latencyMs,
+    modelName: params.pronScore.modelId,
   });
 }

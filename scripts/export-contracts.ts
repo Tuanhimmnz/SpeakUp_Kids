@@ -373,15 +373,35 @@ for (const operation of operations) {
   const { path, method, input, output, status } = operation;
   const parameters: unknown[] = [{ in: 'header', name: 'X-Correlation-ID', required: false, schema: { type: 'string', format: 'uuid' } }];
   if (path.includes('{id}')) parameters.push({ in: 'path', name: 'id', required: true, schema: { type: 'string', format: 'uuid' } });
+  if (path.includes('{attemptId}')) parameters.push({ in: 'path', name: 'attemptId', required: true, schema: { type: 'string', format: 'uuid' } });
   if (path.includes('{batchKey}')) parameters.push({ in: 'path', name: 'batchKey', required: true, schema: { type: 'string', minLength: 1, maxLength: 80 } });
   if (path.includes('{specialistId}')) parameters.push({ in: 'path', name: 'specialistId', required: true, schema: { type: 'string', format: 'uuid' } });
   if (path.includes('{revision}')) parameters.push({ in: 'path', name: 'revision', required: true, schema: { type: 'integer', minimum: 1, maximum: 100 } });
   if (path.endsWith('/report')) for (const name of ['from', 'to', 'timeZone']) parameters.push({ in: 'query', name, required: false, schema: { type: 'string' }, description: 'Paired YYYY-MM-DD [from,to), max31 days; valid IANA timezone. Default14 local days.' });
   if (path === '/attempts' && method === 'post') parameters.push({ in: 'header', name: 'Idempotency-Key', required: true, schema: { type: 'string', format: 'uuid' } });
   if (path.endsWith('/recommendations')) parameters.push({ in: 'query', name: 'interactionMode', required: false, schema: { type: 'string', enum: ['LISTEN_REPEAT', 'PICTURE_NAMING', 'CHOICE_SPEAK'] } });
+  if (path === '/children/{id}/daily-path' && method === 'get') {
+    parameters.push({ in: 'query', name: 'unitId', required: false, schema: { type: 'string', minLength: 1, maxLength: 80 } });
+  }
   if (path === '/children/{id}/game-content' && method === 'get') {
-    parameters.push({ in: 'query', name: 'game', required: false, schema: { type: 'string', enum: ['G1', 'G2'] } });
+    parameters.push({ in: 'query', name: 'game', required: false, schema: { type: 'string', enum: ['G1', 'G2', 'G3'] } });
     parameters.push({ in: 'query', name: 'pair', required: false, schema: { type: 'string', enum: ['ALL', 'l/n', 'tr/ch', 's/x', 'r/d/gi', 'ng/ngh', 'c/k/q', 'hỏi/ngã'] } });
+    parameters.push({ in: 'query', name: 'lnTier', required: false, schema: { type: 'string', enum: ['L0_DISCRIMINATION', 'L1_WORD', 'L2_MINIMAL_PAIR', 'L3_PHRASE'] } });
+    parameters.push({ in: 'query', name: 'stage', required: false, schema: { type: 'string', enum: ['STAGE_1_ARTICULATION', 'STAGE_2_SYLLABLE_TONE', 'STAGE_3_WORD_POSITION', 'STAGE_4_PHRASE_CARRIER', 'STAGE_5_DIALOGUE_STORY'] } });
+    parameters.push({ in: 'query', name: 'exerciseIds', required: false, schema: { type: 'string', maxLength: 600 } });
+  }
+  if (path === '/children/{id}/game-voice-turn' && method === 'post') {
+    parameters.push({ in: 'query', name: 'exerciseId', required: false, schema: { type: 'string', format: 'uuid' } });
+    parameters.push({ in: 'query', name: 'targetText', required: false, schema: { type: 'string', maxLength: 160 } });
+    parameters.push({ in: 'query', name: 'foilText', required: false, schema: { type: 'string', maxLength: 160 } });
+    parameters.push({ in: 'query', name: 'game', required: false, schema: { type: 'string', enum: ['G1', 'G2', 'G3'] } });
+    parameters.push({ in: 'query', name: 'partial', required: false, schema: { type: 'string', enum: ['0', '1', 'true', 'false'] } });
+  }
+  if (path === '/admin/children' && method === 'get') {
+    parameters.push({ in: 'query', name: 'search', required: false, schema: { type: 'string', maxLength: 80 } });
+    parameters.push({ in: 'query', name: 'ageBand', required: false, schema: { type: 'string', enum: ['4-6', '7-8'] } });
+    parameters.push({ in: 'query', name: 'stage', required: false, schema: { type: 'string', maxLength: 40 } });
+    parameters.push({ in: 'query', name: 'guardianId', required: false, schema: { type: 'string', format: 'uuid' } });
   }
   if (path === '/children/{id}/game-summary' && method === 'get') parameters.push({ in: 'query', name: 'days', required: false, schema: { type: 'integer', minimum: 1, maximum: 31 } });
   if (path === '/children/{id}/pronunciation-score' && method === 'post') {
@@ -393,7 +413,7 @@ for (const operation of operations) {
     parameters.push({ in: 'query', name: 'targetText', required: false, schema: { type: 'string', maxLength: 160 } });
   }
   if (path === '/exercises' && method === 'get') {
-    for (const name of ['cursor', 'limit', 'topic', 'ageBand', 'interactionMode', 'contentUnit', 'approvalTier', 'tone', 'initial', 'search', 'paginated', 'sort']) {
+    for (const name of ['cursor', 'limit', 'topic', 'ageBand', 'interactionMode', 'contentUnit', 'approvalTier', 'tone', 'initial', 'stage', 'pair', 'search', 'paginated', 'sort']) {
       parameters.push({ in: 'query', name, required: false, schema: { type: 'string' } });
     }
   }
@@ -411,6 +431,7 @@ for (const operation of operations) {
     parameters.push({ in: 'query', name: 'view', required: false, schema: { type: 'string', enum: ['child', 'adult'] }, description: 'Redacts transcript/confidence/evaluation on child-facing surface when view=child.' });
   }
   const binaryContent = Object.fromEntries(['audio/webm', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/wav', 'audio/x-wav', 'audio/ogg'].map(type => [type, { schema: { type: 'string', format: 'binary', maxLength: 4 * 1024 * 1024 } }]));
+  const wavOnlyBinaryContent = Object.fromEntries(['audio/wav', 'audio/x-wav'].map(type => [type, { schema: { type: 'string', format: 'binary', maxLength: 4 * 1024 * 1024 } }]));
   const error = { description: 'Safe error envelope; code mapping in integration.md', headers: correlationHeader, content: content('ErrorResponse') };
   const errors = Object.fromEntries([400, 401, 403, 404, 409, 410, 413, 415, 422, 423, 429, 500, 503].map(code => [String(code), error]));
   const responseContent = path === '/exercises' && method === 'get'
@@ -426,8 +447,16 @@ for (const operation of operations) {
     : 'optionalAuth' in operation && operation.optionalAuth
       ? [{}, { bearerAuth: [] }]
       : [{ bearerAuth: [] }];
+  const requestBodyContent =
+    input === 'binary'
+      ? path === '/admin/voice-samples/{id}/audio'
+        ? wavOnlyBinaryContent
+        : binaryContent
+      : input
+        ? content(input)
+        : null;
   paths[path] ??= {};
-  paths[path][method] = { security, parameters, ...(input ? { requestBody: { required: true, content: input === 'binary' ? binaryContent : content(input) } } : {}), responses: { [String(status)]: { description: status === 201 ? 'Created or idempotently replayed resource' : 'Read or mutation result', headers: correlationHeader, content: responseContent }, ...extraResponses, ...errors, default: error } };
+  paths[path][method] = { security, parameters, ...(requestBodyContent ? { requestBody: { required: true, content: requestBodyContent } } : {}), responses: { [String(status)]: { description: status === 201 ? 'Created or idempotently replayed resource' : 'Read or mutation result', headers: correlationHeader, content: responseContent }, ...extraResponses, ...errors, default: error } };
 }
 await mkdir('docs/contracts/generated', { recursive: true });
 await writeFile('docs/contracts/generated/openapi.json', JSON.stringify({ openapi: '3.0.3', info: { title: 'SpeakUp Kids local', version: '1.0.0', description: 'Implemented local HTTP routes, including assignment, immutable review with protected audio streaming proxy, progress reports with scheduled adherence, and local ADMIN exercise approval workflow. No public role-provisioning routes.' }, servers: [{ url: 'http://localhost:4000/v1' }], paths, components: { schemas, securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } } }, null, 2));

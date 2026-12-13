@@ -390,7 +390,7 @@ export const ProgressReportResponse = z.object({
   adherence: AdherenceReport,
   targets: z.array(z.object({ exerciseId: z.string().uuid(), version: z.number().int().positive(), title: z.string(), eligibleObservations: z.number().int().nonnegative(), eligibleSessions: z.number().int().nonnegative(), targetMatch: Ratio, firstAttemptMatch: Ratio, practiceCriteria: PracticeCriteria }).strict()),
   daily: z.array(z.object({ date: z.string(), observedAttempts: z.number().int().nonnegative(), eligibleObservations: z.number().int().nonnegative(), matchedObservations: z.number().int().nonnegative() }).strict()),
-  history: z.array(z.object({ attemptId: z.string().uuid(), sessionId: z.string().uuid(), exerciseTitle: z.string(), createdAt: z.string().datetime(), jobStatus: JobStatus, automaticFeedback: FeedbackCode.nullable(), effectiveDecision: ReviewDecision.nullable(), effectiveRevision: z.number().int().nonnegative() }).strict()).max(100),
+  history: z.array(z.object({ attemptId: z.string().uuid(), sessionId: z.string().uuid(), exerciseTitle: z.string(), targetText: z.string().optional(), hasAudio: z.boolean().optional(), createdAt: z.string().datetime(), jobStatus: JobStatus, automaticFeedback: FeedbackCode.nullable(), effectiveDecision: ReviewDecision.nullable(), effectiveRevision: z.number().int().nonnegative() }).strict()).max(120),
   phonemeGroupMastery: z.array(PhonemeGroupMasteryItem).optional(),
   ethnicMinorityBreakdown: EthnicMinorityBreakdown.nullable().optional(),
   dailyStreakSummary: DailyStreakSummary.optional(),

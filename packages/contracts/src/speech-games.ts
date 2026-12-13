@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PronunciationScoreResponse } from './daily-path.ts';
 import {
   normalizeTextForForbiddenScan,
   scanTextForForbiddenUiTerms,
@@ -190,6 +191,11 @@ export const GameVoiceTurnResponse = z.object({
   targetLogProb: z.number().nullable().optional(),
   foilLogProb: z.number().nullable().optional(),
   requiresAdultConfirm: z.boolean().optional(),
+  prefixSpokenCount: z.number().int().min(0).optional(),
+  foilPrefixSpokenCount: z.number().int().min(0).optional(),
+  pronunciationScore: PronunciationScoreResponse.nullable().optional(),
+  pronunciationModel: z.string().nullable().optional(),
+  calibrated: z.boolean().optional(),
   articulatoryTip: z.string(),
   mouthAsset4d: z.string(),
   syllables: z.array(

@@ -33,6 +33,7 @@ export type ReportAttempt = {
   id: string;
   status: string;
   createdAt: Date;
+  objectKey?: string | null;
   evaluation: unknown;
   speech: unknown;
   reviews: { revision: number; decision: string }[];
@@ -564,7 +565,44 @@ export function buildProgressReport(
       return { exerciseId: snapshot.id, version: snapshot.version, title: snapshot.title, eligibleObservations: target.length, eligibleSessions: targetGroups.length, targetMatch, firstAttemptMatch, practiceCriteria };
     }),
     daily: dates.map(date => { const items = observations.filter(item => item.date === date); return { date, observedAttempts: items.length, eligibleObservations: items.filter(item => item.eligible).length, matchedObservations: items.filter(item => item.decision === 'TARGET_MATCHED').length }; }),
-    history: observations.slice(-100).reverse().map(item => ({ attemptId: item.attempt.id, sessionId: item.session.id, exerciseTitle: item.snapshot.title, createdAt: item.attempt.createdAt.toISOString(), jobStatus: item.attempt.status, automaticFeedback: item.automatic, effectiveDecision: item.decision, effectiveRevision: item.revision })),
+    history: (() => {
+      let selected = observations.slice(-100);
+      if (observations.length > 100) {
+        const olderUnresolved = observations
+          .slice(0, -100)
+          .filter(item => item.decision === 'NEEDS_REVIEW');
+        if (olderUnresolved.length > 0) {
+          const allUnresolvedNewestFirst = [...observations]
+            .reverse()
+            .filter(item => item.decision === 'NEEDS_REVIEW')
+            .slice(0, 120);
+          const includedIds = new Set(allUnresolvedNewestFirst.map(item => item.attempt.id));
+          const targetCap = Math.min(120, 100 + olderUnresolved.length);
+          const remainingSlots = Math.max(0, targetCap - includedIds.size);
+          const recentOthers: typeof observations = [];
+          for (let idx = observations.length - 1; idx >= 0 && recentOthers.length < remainingSlots; idx -= 1) {
+            const cand = observations[idx]!;
+            if (!includedIds.has(cand.attempt.id)) {
+              recentOthers.push(cand);
+              includedIds.add(cand.attempt.id);
+            }
+          }
+          selected = observations.filter(item => includedIds.has(item.attempt.id));
+        }
+      }
+      return selected.reverse().map(item => ({
+        attemptId: item.attempt.id,
+        sessionId: item.session.id,
+        exerciseTitle: item.snapshot.title,
+        targetText: item.snapshot.targetText,
+        hasAudio: Boolean(item.attempt.objectKey),
+        createdAt: item.attempt.createdAt.toISOString(),
+        jobStatus: item.attempt.status,
+        automaticFeedback: item.automatic,
+        effectiveDecision: item.decision,
+        effectiveRevision: item.revision,
+      }));
+    })(),
     phonemeGroupMastery,
     ...(extra?.ethnicMinorityBreakdown !== undefined
       ? { ethnicMinorityBreakdown: extra.ethnicMinorityBreakdown }

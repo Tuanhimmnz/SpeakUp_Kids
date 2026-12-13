@@ -2873,6 +2873,45 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "in": "query",
+            "name": "ageBand",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "4-6",
+                "7-8"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "in": "query",
+            "name": "guardianId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -4779,6 +4818,15 @@
           {
             "in": "path",
             "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attemptId",
             "required": true,
             "schema": {
               "type": "string",
@@ -8079,34 +8127,6 @@
         "requestBody": {
           "required": true,
           "content": {
-            "audio/webm": {
-              "schema": {
-                "type": "string",
-                "format": "binary",
-                "maxLength": 4194304
-              }
-            },
-            "audio/mp4": {
-              "schema": {
-                "type": "string",
-                "format": "binary",
-                "maxLength": 4194304
-              }
-            },
-            "audio/x-m4a": {
-              "schema": {
-                "type": "string",
-                "format": "binary",
-                "maxLength": 4194304
-              }
-            },
-            "audio/m4a": {
-              "schema": {
-                "type": "string",
-                "format": "binary",
-                "maxLength": 4194304
-              }
-            },
             "audio/wav": {
               "schema": {
                 "type": "string",
@@ -8115,13 +8135,6 @@
               }
             },
             "audio/x-wav": {
-              "schema": {
-                "type": "string",
-                "format": "binary",
-                "maxLength": 4194304
-              }
-            },
-            "audio/ogg": {
               "schema": {
                 "type": "string",
                 "format": "binary",
@@ -11752,6 +11765,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "in": "query",
+            "name": "unitId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
           }
         ],
         "responses": {
@@ -13495,7 +13518,8 @@
               "type": "string",
               "enum": [
                 "G1",
-                "G2"
+                "G2",
+                "G3"
               ]
             }
           },
@@ -13515,6 +13539,44 @@
                 "c/k/q",
                 "hỏi/ngã"
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "lnTier",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "L0_DISCRIMINATION",
+                "L1_WORD",
+                "L2_MINIMAL_PAIR",
+                "L3_PHRASE"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "STAGE_1_ARTICULATION",
+                "STAGE_2_SYLLABLE_TONE",
+                "STAGE_3_WORD_POSITION",
+                "STAGE_4_PHRASE_CARRIER",
+                "STAGE_5_DIALOGUE_STORY"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "exerciseIds",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 600
             }
           }
         ],
@@ -13831,6 +13893,60 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exerciseId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetText",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 160
+            }
+          },
+          {
+            "in": "query",
+            "name": "foilText",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 160
+            }
+          },
+          {
+            "in": "query",
+            "name": "game",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "G1",
+                "G2",
+                "G3"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "partial",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "true",
+                "false"
+              ]
             }
           }
         ],
@@ -27567,6 +27683,22 @@
           },
           {
             "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pair",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "search",
             "required": false,
             "schema": {
@@ -34688,6 +34820,24 @@
             "type": "string",
             "format": "uuid"
           },
+          "entryId": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "word": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "targetText": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "phonemeGroup": {
+            "type": "string",
+            "maxLength": 40
+          },
           "verdict": {
             "type": "string",
             "enum": [
@@ -34733,7 +34883,6 @@
           }
         },
         "required": [
-          "exerciseId",
           "verdict"
         ],
         "additionalProperties": false
@@ -37286,6 +37435,229 @@
             "nullable": true
           },
           "requiresAdultConfirm": {
+            "type": "boolean"
+          },
+          "prefixSpokenCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "foilPrefixSpokenCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pronunciationScore": {
+            "type": "object",
+            "properties": {
+              "syllables": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "initial": {
+                      "type": "object",
+                      "properties": {
+                        "expected": {
+                          "type": "string"
+                        },
+                        "heard": {
+                          "type": "string"
+                        },
+                        "gop": {
+                          "type": "number"
+                        },
+                        "margin": {
+                          "type": "number"
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "expected",
+                        "heard",
+                        "gop",
+                        "margin",
+                        "ok"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "rime": {
+                      "type": "object",
+                      "properties": {
+                        "expected": {
+                          "type": "string"
+                        },
+                        "heard": {
+                          "type": "string"
+                        },
+                        "gop": {
+                          "type": "number"
+                        },
+                        "margin": {
+                          "type": "number"
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "expected",
+                        "heard",
+                        "gop",
+                        "margin",
+                        "ok"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "tone": {
+                      "type": "object",
+                      "properties": {
+                        "expected": {
+                          "type": "string"
+                        },
+                        "heard": {
+                          "type": "string"
+                        },
+                        "gop": {
+                          "type": "number"
+                        },
+                        "margin": {
+                          "type": "number"
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "expected",
+                        "heard",
+                        "gop",
+                        "margin",
+                        "ok"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "CORRECT",
+                        "CONFUSED",
+                        "UNCLEAR"
+                      ]
+                    },
+                    "hint": {
+                      "type": "string"
+                    },
+                    "startMs": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "endMs": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "initial",
+                    "rime",
+                    "tone",
+                    "verdict",
+                    "hint"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "overallVerdict": {
+                "type": "string",
+                "enum": [
+                  "CORRECT",
+                  "CONFUSED",
+                  "UNCLEAR"
+                ]
+              },
+              "coachingHint": {
+                "type": "string"
+              },
+              "latencyMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "modelId": {
+                "type": "string"
+              },
+              "matchedTarget": {
+                "type": "string",
+                "nullable": true
+              },
+              "matchedIndex": {
+                "type": "integer",
+                "minimum": -1
+              },
+              "targetText": {
+                "type": "string"
+              },
+              "learnerProfile": {
+                "type": "string",
+                "enum": [
+                  "NORTH_STANDARD",
+                  "ETHNIC_MINORITY"
+                ]
+              },
+              "candidateScores": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "acousticScore": {
+                      "type": "number"
+                    },
+                    "rankScore": {
+                      "type": "number"
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "CORRECT",
+                        "CONFUSED",
+                        "UNCLEAR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "acousticScore",
+                    "verdict"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "calibrated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "syllables",
+              "overallVerdict",
+              "coachingHint",
+              "latencyMs",
+              "modelId",
+              "matchedTarget"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          },
+          "pronunciationModel": {
+            "type": "string",
+            "nullable": true
+          },
+          "calibrated": {
             "type": "boolean"
           },
           "articulatoryTip": {
@@ -40151,6 +40523,12 @@
                 "exerciseTitle": {
                   "type": "string"
                 },
+                "targetText": {
+                  "type": "string"
+                },
+                "hasAudio": {
+                  "type": "boolean"
+                },
                 "createdAt": {
                   "type": "string",
                   "format": "date-time"
@@ -40208,7 +40586,7 @@
               ],
               "additionalProperties": false
             },
-            "maxItems": 100
+            "maxItems": 120
           },
           "phonemeGroupMastery": {
             "type": "array",
@@ -43464,6 +43842,56 @@
                 "createdAt": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "qc": {
+                  "type": "object",
+                  "properties": {
+                    "peakDbFs": {
+                      "type": "number"
+                    },
+                    "snrDb": {
+                      "type": "number"
+                    },
+                    "clippingRatio": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "activeSpeechMs": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "leadingSilenceMs": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "trailingSilenceMs": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "WARN_LOW_SNR",
+                          "WARN_TOO_QUIET",
+                          "WARN_EDGE_TRUNCATED",
+                          "WARN_CLIPPING"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "peakDbFs",
+                    "snrDb",
+                    "clippingRatio",
+                    "activeSpeechMs",
+                    "leadingSilenceMs",
+                    "trailingSilenceMs",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -43543,6 +43971,56 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "qc": {
+            "type": "object",
+            "properties": {
+              "peakDbFs": {
+                "type": "number"
+              },
+              "snrDb": {
+                "type": "number"
+              },
+              "clippingRatio": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "activeSpeechMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "leadingSilenceMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "trailingSilenceMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "WARN_LOW_SNR",
+                    "WARN_TOO_QUIET",
+                    "WARN_EDGE_TRUNCATED",
+                    "WARN_CLIPPING"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "peakDbFs",
+              "snrDb",
+              "clippingRatio",
+              "activeSpeechMs",
+              "leadingSilenceMs",
+              "trailingSilenceMs",
+              "warnings"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

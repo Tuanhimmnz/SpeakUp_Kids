@@ -175,7 +175,11 @@ export type DailyPathResponseType = z.infer<typeof DailyPathResponse>;
 
 export const CompleteDailyTurnInput = z
   .object({
-    exerciseId: z.string().uuid(),
+    exerciseId: z.string().uuid().optional(),
+    entryId: z.string().max(80).optional(),
+    word: z.string().min(1).max(160).optional(),
+    targetText: z.string().min(1).max(160).optional(),
+    phonemeGroup: z.string().max(40).optional(),
     verdict: PronunciationVerdict,
     durationSeconds: z.number().nonnegative().max(600).optional(),
     xpEarned: z.number().int().min(0).max(200).optional(),
@@ -185,7 +189,24 @@ export const CompleteDailyTurnInput = z
     idempotencyKey: z.string().trim().min(1).max(128).optional(),
     unitId: z.string().trim().min(1).max(80).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((val, ctx) => {
+    if (!val.exerciseId) {
+      if (val.source !== 'WORD_RAIN') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['exerciseId'],
+          message: 'exerciseId is required unless source is WORD_RAIN',
+        });
+      } else if (!val.word && !val.targetText) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['word'],
+          message: 'word or targetText is required for WORD_RAIN daily turn without exerciseId',
+        });
+      }
+    }
+  });
 export type CompleteDailyTurnInputType = z.infer<typeof CompleteDailyTurnInput>;
 
 export const CompleteDailyTurnResponse = z
@@ -274,6 +295,27 @@ export const VoiceSampleCreateInput = z
   });
 export type VoiceSampleCreateInputType = z.infer<typeof VoiceSampleCreateInput>;
 
+export const VoiceSampleQcWarning = z.enum([
+  'WARN_LOW_SNR',
+  'WARN_TOO_QUIET',
+  'WARN_EDGE_TRUNCATED',
+  'WARN_CLIPPING',
+]);
+export type VoiceSampleQcWarningType = z.infer<typeof VoiceSampleQcWarning>;
+
+export const VoiceSampleQcSchema = z
+  .object({
+    peakDbFs: z.number(),
+    snrDb: z.number(),
+    clippingRatio: z.number().min(0).max(1),
+    activeSpeechMs: z.number().nonnegative(),
+    leadingSilenceMs: z.number().nonnegative(),
+    trailingSilenceMs: z.number().nonnegative(),
+    warnings: z.array(VoiceSampleQcWarning),
+  })
+  .strict();
+export type VoiceSampleQcType = z.infer<typeof VoiceSampleQcSchema>;
+
 export const VoiceSampleResponse = z
   .object({
     id: z.string().uuid(),
@@ -288,6 +330,7 @@ export const VoiceSampleResponse = z
     consentAt: z.string().datetime(),
     recordedById: z.string().uuid().nullable(),
     createdAt: z.string().datetime(),
+    qc: VoiceSampleQcSchema.optional(),
   })
   .strict();
 export type VoiceSampleResponseType = z.infer<typeof VoiceSampleResponse>;

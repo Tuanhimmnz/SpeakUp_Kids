@@ -28,6 +28,7 @@ import {
   CURRICULUM_STAGE_META,
   ChildAssentInput,
   ChildAssentResponse,
+  CompleteDailyTurnInput,
   CompleteDailyTurnResponse,
   ContentReviewDecisionInput,
   ContentReviewQueueQuery,
@@ -87,6 +88,7 @@ import {
   MAX_AUDIO_BYTES,
   TokenPairResponse,
   TotpVerifyInput,
+  UpdateChildProfileInput,
   UserResponse,
   analyzeVietnameseText,
   analyzeVietnameseUtteranceAlignment,
@@ -162,10 +164,13 @@ import {
   buildVoiceSampleExportManifest,
   buildVoiceSampleListResponse,
   createVoiceSampleMetadata,
+  mapCalibratedPronunciationToGameVoiceTurn,
   parseQuickCandidatesParam,
   proxyPronunciationQuick,
   proxyPronunciationScore,
   storeVoiceSampleAudio,
+  tryCallCalibratedPronunciationQuick,
+  tryCallCalibratedPronunciationScore,
   type VoiceSampleDbDelegate,
 } from './voice-samples.js';
 import {
@@ -466,6 +471,7 @@ export class Platform {
   private publicAssetExistsCache?: Map<string, { exists: boolean; expiresAt: number }>;
   private baseCatalogCache?: Map<string, { sorted: Array<z.infer<typeof Exercise>>; expiresAt: number }>;
   private catalogInFlight?: Map<string, Promise<Array<z.infer<typeof Exercise>>>>;
+  private lastAutoRetentionAtMs?: number;
   readonly jwtSecret = required('JWT_SECRET');
   readonly dummyPasswordHash = hashPassword('dummy-password-not-for-any-user');
   readonly bucket = required('S3_BUCKET');
@@ -1384,15 +1390,7 @@ export class Platform {
   }
 
   async updateOwnedChildProfile(childId: string, userId: string, rawInput: unknown) {
-    const input = AdminChildUpdateInput.pick({
-      nickname: true,
-      currentStage: true,
-      focusPhonemePairs: true,
-      dialectMode: true,
-      learnerProfile: true,
-      dailyGoalMinutes: true,
-      guardianNotes: true,
-    }).parse(rawInput);
+    const input = UpdateChildProfileInput.parse(rawInput);
     return this.db.$transaction(async transaction => {
       await this.requireGuardian(transaction, childId, userId);
       const actor = await transaction.user.findUnique({ where: { id: userId }, select: { role: true } });
@@ -1403,6 +1401,7 @@ export class Platform {
         where: { id: childId },
         data: {
           ...(input.nickname !== undefined ? { nickname: input.nickname } : {}),
+          ...(input.ageBand !== undefined ? { ageBand: input.ageBand } : {}),
           ...(input.currentStage !== undefined ? { currentStage: input.currentStage } : {}),
           ...(input.focusPhonemePairs !== undefined ? { focusPhonemePairs: input.focusPhonemePairs } : {}),
           ...(input.dialectMode !== undefined ? { dialectMode: input.dialectMode } : {}),
@@ -1728,8 +1727,8 @@ export class Platform {
           jobId: `${confirmed.attemptId}-${confirmed.dataEpoch}`,
           attempts: 3,
           backoff: { type: 'exponential', delay: 1000 },
-          removeOnComplete: { age: 86400 },
-          removeOnFail: { age: 86400 },
+          removeOnComplete: { age: 86400, count: 500 },
+          removeOnFail: { age: 86400, count: 1000 },
         })
         .catch(() => undefined);
     }
@@ -1875,7 +1874,7 @@ export class Platform {
       const window = bounds[0];
       const grant = await transaction.consentEvent.findFirst({ where: { childId, dataEpoch: child.dataEpoch, granted: true }, orderBy: { createdAt: 'desc' } });
       const effectiveSince = grant ? Math.max(window.startUtc.getTime(), grant.createdAt.getTime()) : window.startUtc.getTime();
-      const sessions = await transaction.practiceSession.findMany({ where: { childId, createdAt: { gte: new Date(effectiveSince), lt: window.endUtc } }, take: 1001, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, state: true, createdAt: true, snapshot: true, attempts: { where: { dataEpoch: child.dataEpoch, createdAt: { lt: window.endUtc } }, select: { id: true, status: true, createdAt: true, evaluation: true, speech: true, reviews: { orderBy: { revision: 'desc' }, take: 1, select: { revision: true, decision: true } } } } } });
+      const sessions = await transaction.practiceSession.findMany({ where: { childId, createdAt: { gte: new Date(effectiveSince), lt: window.endUtc } }, take: 1001, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, state: true, createdAt: true, snapshot: true, attempts: { where: { dataEpoch: child.dataEpoch, createdAt: { lt: window.endUtc } }, select: { id: true, status: true, createdAt: true, objectKey: true, evaluation: true, speech: true, reviews: { orderBy: { revision: 'desc' }, take: 1, select: { revision: true, decision: true } } } } } });
       if (sessions.length > 1000) throw new ApiError('REPORT_TOO_LARGE', 409);
       const latestPlan = await transaction.practicePlanRevision.findFirst({ where: { childId, dataEpoch: child.dataEpoch }, orderBy: { revision: 'desc' }, select: { revision: true, targetSessionsPerWeek: true, exerciseIds: true, pinnedExerciseId: true } });
       const latestSchedule = await transaction.practiceSchedule.findFirst({ where: { childId, dataEpoch: child.dataEpoch }, orderBy: { revision: 'desc' }, select: { daysOfWeek: true } });
@@ -1894,11 +1893,16 @@ export class Platform {
           ? reviewDelegate.findMany({
               where: { childId: child.id },
               include: { exercise: true },
+              orderBy: [{ dueAt: 'asc' }, { box: 'asc' }],
               take: 500,
             })
           : Promise.resolve([] as ReviewItemRowLike[]),
         typeof dpDelegate?.findMany === 'function'
-          ? dpDelegate.findMany({ where: { childId: child.id }, take: 30 })
+          ? dpDelegate.findMany({
+              where: { childId: child.id },
+              orderBy: { day: 'desc' },
+              take: 30,
+            })
           : Promise.resolve([] as DailyProgressRowLike[]),
       ]);
       const todayProgress =
@@ -2420,6 +2424,8 @@ export class Platform {
     const nowMs = Date.now();
     let sorted: Array<z.infer<typeof Exercise>>;
     if (cachedSorted && cachedSorted.expiresAt > nowMs) {
+      catalogCache.delete(cacheKey);
+      catalogCache.set(cacheKey, cachedSorted);
       sorted = cachedSorted.sorted;
     } else {
       let pending = inFlightMap.get(cacheKey);
@@ -2451,11 +2457,15 @@ export class Platform {
           }
           const builtSorted = mapSortedExercises(filterEligibleRows(rows));
           if (rows.length >= 100) {
-            if (catalogCache.size >= 64) {
-              const oldest = catalogCache.keys().next().value;
-              if (oldest !== undefined) catalogCache.delete(oldest);
+            if (catalogCache.has(cacheKey)) {
+              catalogCache.delete(cacheKey);
             }
-            catalogCache.set(cacheKey, { sorted: builtSorted, expiresAt: Date.now() + 5_000 });
+            while (catalogCache.size >= 8) {
+              const oldest = catalogCache.keys().next().value;
+              if (oldest === undefined) break;
+              catalogCache.delete(oldest);
+            }
+            catalogCache.set(cacheKey, { sorted: builtSorted, expiresAt: Date.now() + 60_000 });
           }
           return builtSorted;
         })().finally(() => {
@@ -4278,7 +4288,8 @@ export class Platform {
     );
   }
 
-  async dispatch(now = new Date()) {
+  async dispatch(nowOverride?: Date) {
+    const now = nowOverride ?? new Date();
     try {
       const expired = await this.db.practiceSession.findMany({ where: { state: 'ACTIVE', expiresAt: { lte: now } }, take: 100 });
       for (const session of expired) await this.db.$transaction(async transaction => {
@@ -4366,7 +4377,7 @@ export class Platform {
             continue;
           }
         }
-        await this.queue.add('evaluate', parsedJob.data, { jobId, attempts: 3, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: { age: 86400 }, removeOnFail: { age: 86400 } });
+        await this.queue.add('evaluate', parsedJob.data, { jobId, attempts: 3, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: { age: 86400, count: 500 }, removeOnFail: { age: 86400, count: 1000 } });
       }
     } catch {
       // Isolate Redis queue outage so S3 cleanup and retention still proceed
@@ -4399,10 +4410,18 @@ export class Platform {
     } catch {
       // Isolate S3 storage outage so DB state transitions and queue dispatch still proceed
     }
-    try {
-      await this.runRetention(now);
-    } catch {
-      // Isolate retention sweep from blocking dispatch loop
+    const shouldRunRetention =
+      nowOverride !== undefined ||
+      now.getTime() - (this.lastAutoRetentionAtMs ?? 0) >= 300_000;
+    if (shouldRunRetention) {
+      if (nowOverride === undefined) {
+        this.lastAutoRetentionAtMs = now.getTime();
+      }
+      try {
+        await this.runRetention(now);
+      } catch {
+        // Isolate retention sweep from blocking dispatch loop
+      }
     }
   }
 
@@ -4592,14 +4611,75 @@ export class Platform {
 
   async gameContent(childId: string, userId: string, rawQuery: unknown = {}) {
     const query = GameContentQuery.parse(rawQuery ?? {});
-    return this.db.$transaction(async transaction => {
+    const explicitIds = (query.exerciseIds ?? '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(s => z.string().uuid().safeParse(s).success)
+      .slice(0, 12);
+
+    const unitFilter =
+      query.game === 'G2'
+        ? 'WORD'
+        : query.game === 'G3'
+          ? { in: ['WORD', 'PHRASE', 'SENTENCE'] }
+          : { in: ['WORD', 'PHRASE'] };
+
+    const isEligibleForGame = (row: {
+      contentUnit: string;
+      targetText: string;
+      modelAudio: string | null;
+      status?: string | null;
+      mediaSource?: string | null;
+    }) => {
+      if (row.status && row.status !== 'APPROVED') return false;
+      if (row.mediaSource === 'SYNTHETIC_TTS') return false;
+      if (!row.modelAudio || !row.modelAudio.trim()) return false;
+      const audioPath = row.modelAudio.trim();
+      const normalizedAudio = LOOPBACK_SMOKE_AUDIO_RE.test(audioPath)
+        ? audioPath
+        : canonicalizePublicAssetPath(audioPath);
+      if (!normalizedAudio || normalizedAudio === '/model-cat.wav') return false;
+      if (!this.hasPublicAsset(audioPath)) return false;
+      const syllables = row.targetText
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean).length;
+      if (query.game === 'G2') {
+        return row.contentUnit === 'WORD' && syllables >= 1 && syllables <= 2;
+      }
+      if (query.game === 'G3') {
+        return syllables >= 1 && syllables <= 10;
+      }
+      return (
+        (row.contentUnit === 'WORD' || row.contentUnit === 'PHRASE') &&
+        syllables >= 1 &&
+        syllables <= 4
+      );
+    };
+
+    const preloadedWhere = buildChildEligibleExerciseWhere({
+      modelAudio: { not: null },
+      contentUnit: unitFilter,
+    });
+    const hasTopLevelExerciseFindMany =
+      typeof (this.db as unknown as { exercise?: { findMany?: unknown } })?.exercise?.findMany ===
+      'function';
+    const preloadedEligibleRows = hasTopLevelExerciseFindMany
+      ? (
+          await this.db.exercise.findMany({
+            where: preloadedWhere,
+            take: 4050,
+            orderBy: [{ approvalTier: 'asc' }, { difficulty: 'asc' }, { id: 'asc' }],
+          })
+        ).filter(isEligibleForGame)
+      : null;
+    const preloadedById = preloadedEligibleRows
+      ? new Map(preloadedEligibleRows.map(r => [r.id, r]))
+      : null;
+
+    const txState = await this.db.$transaction(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
-      const explicitIds = (query.exerciseIds ?? '')
-        .split(',')
-        .map(s => s.trim())
-        .filter(s => z.string().uuid().safeParse(s).success)
-        .slice(0, 12);
 
       const plan = await transaction.practicePlanRevision.findFirst({
         where: { childId: child.id, dataEpoch: child.dataEpoch },
@@ -4615,66 +4695,89 @@ export class Platform {
         }
       }
 
-      const unitFilter =
-        query.game === 'G2'
-          ? 'WORD'
-          : query.game === 'G3'
-            ? { in: ['WORD', 'PHRASE', 'SENTENCE'] }
-            : { in: ['WORD', 'PHRASE'] };
-
       const baseWhere = buildChildEligibleExerciseWhere({
         ageBands: { has: child.ageBand },
         modelAudio: { not: null },
         contentUnit: unitFilter,
       });
 
-      const planRows =
-        planIds.length > 0
-          ? await transaction.exercise.findMany({
-            where: { ...baseWhere, id: { in: planIds } },
-          })
-          : [];
-      const candidateRows = await transaction.exercise.findMany({
-        where: {
-          ...baseWhere,
-          ...(planIds.length > 0 ? { id: { notIn: planIds } } : {}),
-        },
-        take: 4000,
-        orderBy: [{ approvalTier: 'asc' }, { difficulty: 'asc' }, { id: 'asc' }],
-      });
+      if (!preloadedEligibleRows || !preloadedById) {
+        const fallbackPlanRows =
+          planIds.length > 0
+            ? await transaction.exercise.findMany({
+                where: { ...baseWhere, id: { in: planIds } },
+              })
+            : [];
+        const fallbackCandidateRows = await transaction.exercise.findMany({
+          where: {
+            ...baseWhere,
+            ...(planIds.length > 0 ? { id: { notIn: planIds } } : {}),
+          },
+          take: 4000,
+          orderBy: [{ approvalTier: 'asc' }, { difficulty: 'asc' }, { id: 'asc' }],
+        });
+        return {
+          child,
+          plan,
+          planIds,
+          extraPlanRows: [] as typeof fallbackPlanRows,
+          fallbackPlanRows,
+          fallbackCandidateRows,
+        };
+      }
 
-      const isEligibleForGame = (row: {
-        contentUnit: string;
-        targetText: string;
-        modelAudio: string | null;
-        status?: string | null;
-        mediaSource?: string | null;
-      }) => {
-        if (row.status && row.status !== 'APPROVED') return false;
-        if (row.mediaSource === 'SYNTHETIC_TTS') return false;
-        if (!row.modelAudio || !row.modelAudio.trim()) return false;
-        const audioPath = row.modelAudio.trim();
-        const normalizedAudio = LOOPBACK_SMOKE_AUDIO_RE.test(audioPath)
-          ? audioPath
-          : canonicalizePublicAssetPath(audioPath);
-        if (!normalizedAudio || normalizedAudio === '/model-cat.wav') return false;
-        if (!this.hasPublicAsset(audioPath)) return false;
-        const syllables = row.targetText
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean).length;
-        if (query.game === 'G2') {
-          return row.contentUnit === 'WORD' && syllables >= 1 && syllables <= 2;
-        }
-        if (query.game === 'G3') {
-          return syllables >= 1 && syllables <= 10;
-        }
-        return (
-          (row.contentUnit === 'WORD' || row.contentUnit === 'PHRASE') &&
-          syllables >= 1 &&
-          syllables <= 4
-        );
+      const missingPlanIds = planIds.filter(id => !preloadedById.has(id));
+      const extraPlanRows =
+        missingPlanIds.length > 0
+          ? await transaction.exercise.findMany({
+              where: { ...baseWhere, id: { in: missingPlanIds } },
+            })
+          : [];
+      return {
+        child,
+        plan,
+        planIds,
+        extraPlanRows,
+        fallbackPlanRows: null,
+        fallbackCandidateRows: null,
       };
+    });
+
+    const { child, plan, planIds } = txState;
+    const matchesChildAge = (row: {
+      ageBands?: unknown;
+      approved?: unknown;
+      enabled?: unknown;
+    }): boolean => {
+      if (typeof row.approved === 'boolean' && !row.approved) return false;
+      if (typeof row.enabled === 'boolean' && !row.enabled) return false;
+      if (Array.isArray(row.ageBands)) {
+        return row.ageBands.includes(child.ageBand);
+      }
+      return true;
+    };
+
+    const planIdSet = new Set(planIds);
+    let planRows: NonNullable<typeof preloadedEligibleRows>;
+    let candidateRows: NonNullable<typeof preloadedEligibleRows>;
+    if (preloadedEligibleRows && preloadedById) {
+      const ageMatchedPreloaded = preloadedEligibleRows.filter(matchesChildAge);
+      const extraEligiblePlan = txState.extraPlanRows
+        .filter(matchesChildAge)
+        .filter(isEligibleForGame);
+      planRows = [
+        ...ageMatchedPreloaded.filter(r => planIdSet.has(r.id)),
+        ...extraEligiblePlan,
+      ];
+      candidateRows = ageMatchedPreloaded
+        .filter(r => !planIdSet.has(r.id))
+        .slice(0, 4000);
+    } else {
+      planRows = (txState.fallbackPlanRows ?? []).filter(matchesChildAge);
+      candidateRows = (txState.fallbackCandidateRows ?? []).filter(matchesChildAge);
+    }
+
+    {
 
       const planRowMap = new Map(
         planRows.filter(isEligibleForGame).map(r => [r.id, r])
@@ -5016,7 +5119,7 @@ export class Platform {
         reason: null,
         items,
       });
-    });
+    }
   }
 
   async evaluateGameVoiceTurn(
@@ -5109,6 +5212,9 @@ export class Platform {
         dialectMode: this.normalizeChildDialectMode(
           (child as { dialectMode?: unknown }).dialectMode,
         ),
+        learnerProfile: normalizeLearnerProfile(
+          (child as Record<string, unknown>).learnerProfile,
+        ),
         targetText,
         explicitFoilText: explicitFoilText || null,
         acceptedAnswers,
@@ -5119,10 +5225,10 @@ export class Platform {
       throw new ApiError('INVALID_INPUT', 400);
     }
 
-    if (this.activeGameVoiceTurns >= 4) {
+    if ((this.activeGameVoiceTurns ?? 0) >= 4) {
       throw new ApiError('RATE_LIMITED', 429);
     }
-    this.activeGameVoiceTurns += 1;
+    this.activeGameVoiceTurns = (this.activeGameVoiceTurns ?? 0) + 1;
     const derivedFoil = deriveLnMinimalFoil(context.targetText, context.explicitFoilText);
     const distinctExplicitFoil =
       context.explicitFoilText &&
@@ -5142,14 +5248,80 @@ export class Platform {
     let speechCall: Awaited<ReturnType<typeof callSpeechWithOptionalContrast>>;
     try {
       const speechBase = (process.env.SPEECH_URL ?? 'http://127.0.0.1:8001').replace(/\/+$/, '');
+      const cleanMime = baseMime === 'application/octet-stream' ? 'audio/webm' : baseMime;
+      const cleanTarget = normalizeVietnameseText(context.targetText);
+      const timeoutMs = speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS);
+
+      const useQuickOnnx = isFastPartial || context.acceptedAnswers.length > 1;
+      const quickCandidates = isFastPartial
+        ? (candidateFoil
+            ? [cleanTarget, candidateFoil]
+            : Array.from(new Set([cleanTarget, ...context.acceptedAnswers])).slice(0, 6))
+        : Array.from(
+            new Set([
+              cleanTarget,
+              ...context.acceptedAnswers.map(a => normalizeVietnameseText(a)).filter(Boolean),
+              ...(candidateFoil ? [candidateFoil] : []),
+            ]),
+          ).slice(0, 6);
+
+      const onnxProbe = useQuickOnnx
+        ? await tryCallCalibratedPronunciationQuick({
+            speechBase,
+            audioBytes,
+            mimeType: cleanMime,
+            candidates: quickCandidates.length > 0 ? quickCandidates : [cleanTarget],
+            targetText: cleanTarget,
+            learnerProfile: context.learnerProfile,
+            ageBand: context.ageBand,
+            correlationId: resolvedCorrelationId,
+            timeoutMs,
+            maxDurationSeconds: isFastPartial ? 4.5 : 12.0,
+          })
+        : await tryCallCalibratedPronunciationScore({
+            speechBase,
+            audioBytes,
+            mimeType: cleanMime,
+            targetText: cleanTarget,
+            learnerProfile: context.learnerProfile,
+            ageBand: context.ageBand,
+            correlationId: resolvedCorrelationId,
+            timeoutMs,
+          });
+
+      if (onnxProbe.kind === 'MODEL_BUSY') {
+        throw new ApiError('SPEECH_UNAVAILABLE', 503, 'MODEL_BUSY', 'MODEL_BUSY');
+      }
+      if (onnxProbe.kind === 'INVALID_AUDIO') {
+        throw new ApiError(
+          'INVALID_AUDIO',
+          422,
+          onnxProbe.reasonCode,
+          onnxProbe.reasonCode,
+        );
+      }
+      if (onnxProbe.kind === 'CALIBRATED') {
+        return mapCalibratedPronunciationToGameVoiceTurn({
+          pronScore: onnxProbe.score,
+          targetText: context.targetText,
+          acceptedAnswers: context.acceptedAnswers,
+          candidateFoil,
+          derivedLnFoil: derivedFoil,
+          ageBand: context.ageBand,
+          dialectMode: context.dialectMode,
+          game: parsedQuery.game,
+          isFastPartial,
+        });
+      }
+
       try {
         speechCall = await callSpeechWithOptionalContrast({
           speechBase,
           audioBytes,
-          mimeType: baseMime === 'application/octet-stream' ? 'audio/webm' : baseMime,
+          mimeType: cleanMime,
           fileName: 'game-voice-turn',
           correlationId: resolvedCorrelationId,
-          timeoutMs: speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS),
+          timeoutMs,
           targetCandidate: useContrastEndpoint ? context.targetText : null,
           foilCandidate: useContrastEndpoint ? candidateFoil : null,
           fastPartial: isFastPartial,
@@ -5158,7 +5330,7 @@ export class Platform {
         throw new ApiError('SPEECH_UNAVAILABLE', 503);
       }
     } finally {
-      this.activeGameVoiceTurns = Math.max(0, this.activeGameVoiceTurns - 1);
+      this.activeGameVoiceTurns = Math.max(0, (this.activeGameVoiceTurns ?? 1) - 1);
     }
     if (speechCall.status === 422) {
       throw new ApiError('INVALID_AUDIO', 422);
@@ -5237,6 +5409,8 @@ export class Platform {
           })),
           latencyMs: speech.latencyMs,
           modelName: speech.provenance.model,
+          prefixSpokenCount: fastEval.prefixSpokenCount,
+          foilPrefixSpokenCount: fastEval.foilPrefixSpokenCount,
         });
       }
 
@@ -5279,6 +5453,8 @@ export class Platform {
           })),
           latencyMs: speech.latencyMs,
           modelName: speech.provenance.model,
+          prefixSpokenCount: fastEval.prefixSpokenCount,
+          foilPrefixSpokenCount: fastEval.foilPrefixSpokenCount,
         });
       }
 
@@ -6710,6 +6886,9 @@ export class Platform {
         { abortSignal: AbortSignal.timeout(10_000) },
       );
       if (!object.Body) throw new ApiError('AUDIO_UNAVAILABLE', 404);
+      if (typeof object.ContentLength === 'number' && object.ContentLength > MAX_AUDIO_BYTES) {
+        throw new ApiError('AUDIO_UNAVAILABLE', 404);
+      }
       byteArray = await object.Body.transformToByteArray();
     } catch (error) {
       if (error instanceof ApiError) throw error;
@@ -6743,38 +6922,44 @@ export class Platform {
 
   async dailyPath(childId: string, userId: string, nowOverride?: Date, unitId?: string) {
     const now = nowOverride ?? new Date();
-    return this.db.$transaction(async transaction => {
+    const hasTopLevelExerciseFindMany =
+      typeof (this.db as unknown as { exercise?: { findMany?: unknown } })?.exercise?.findMany ===
+      'function';
+    const preloadedWhere = buildChildEligibleExerciseWhere({
+      modelAudio: { not: null },
+    });
+    const preloadedRows = hasTopLevelExerciseFindMany
+      ? (
+          await this.db.exercise.findMany({
+            where: preloadedWhere,
+            take: 1500,
+            orderBy: [{ approvalTier: 'asc' }, { difficulty: 'asc' }, { id: 'asc' }],
+          })
+        ).filter(row => {
+          if (row.status && row.status !== 'APPROVED') return false;
+          if (row.mediaSource === 'SYNTHETIC_TTS') return false;
+          if (!row.modelAudio || !this.hasPublicAsset(row.modelAudio)) return false;
+          if (row.promptImage) this.hasPublicAsset(row.promptImage);
+          if (row.minimalPairAudio) this.hasPublicAsset(row.minimalPairAudio);
+          if (row.minimalPairImage) this.hasPublicAsset(row.minimalPairImage);
+          return true;
+        })
+      : null;
+
+    const txSnapshot = await this.db.$transaction(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
 
-      const baseWhere = buildChildEligibleExerciseWhere({
-        ageBands: { has: child.ageBand },
-        modelAudio: { not: null },
-      });
-      const candidateRows = await transaction.exercise.findMany({
-        where: baseWhere,
-        take: 1500,
-        orderBy: [{ approvalTier: 'asc' }, { difficulty: 'asc' }, { id: 'asc' }],
-      });
-      const eligibleCatalog: CatalogExerciseCandidate[] = candidateRows
-        .filter(row => this.isChildEligibleExercise(row, child.ageBand))
-        .map(row => ({
-          id: row.id,
-          slug: row.slug,
-          title: row.title,
-          targetText: row.targetText,
-          acceptedAnswers: row.acceptedAnswers,
-          contentUnit: row.contentUnit,
-          interactionMode: row.interactionMode,
-          modelAudio: row.modelAudio,
-          promptImage: row.promptImage,
-          phonologicalPair: row.phonologicalPair,
-          minimalPairText: row.minimalPairText,
-          minimalPairAudio: row.minimalPairAudio,
-          minimalPairImage: row.minimalPairImage,
-          tones: row.tones,
-          articulatoryCue: row.articulatoryCue,
-        }));
+      const fallbackRows = preloadedRows
+        ? null
+        : await transaction.exercise.findMany({
+            where: buildChildEligibleExerciseWhere({
+              ageBands: { has: child.ageBand },
+              modelAudio: { not: null },
+            }),
+            take: 1500,
+            orderBy: [{ approvalTier: 'asc' }, { difficulty: 'asc' }, { id: 'asc' }],
+          });
 
       const reviewDelegate = (transaction as unknown as { reviewItem?: ReviewItemDbDelegate }).reviewItem;
       const dpDelegate = (transaction as unknown as { dailyProgress?: DailyProgressDbDelegate }).dailyProgress;
@@ -6786,11 +6971,16 @@ export class Platform {
           ? reviewDelegate.findMany({
               where: { childId: child.id },
               include: { exercise: true },
+              orderBy: [{ dueAt: 'asc' }, { box: 'asc' }],
               take: 500,
             })
           : Promise.resolve([] as ReviewItemRowLike[]),
         typeof dpDelegate?.findMany === 'function'
-          ? dpDelegate.findMany({ where: { childId: child.id }, take: 30 })
+          ? dpDelegate.findMany({
+              where: { childId: child.id },
+              orderBy: { day: 'desc' },
+              take: 30,
+            })
           : Promise.resolve([] as DailyProgressRowLike[]),
         typeof (transaction.practiceAttempt as { findMany?: unknown })?.findMany === 'function'
           ? transaction.practiceAttempt.findMany({
@@ -6809,47 +6999,80 @@ export class Platform {
       const todayProgress =
         progressRows.find(p => formatUtcDayDate(p.day) === dayStr) ??
         (await findDailyProgressForDay(dpDelegate, child.id, dayDate, dayStr));
-      const recentGoalDays = progressRows
-        .filter(p => p.goalMet)
-        .map(p => formatUtcDayDate(p.day))
-        .filter((d): d is string => Boolean(d));
 
-      const recentAttemptConfusions = new Map<string, number>();
-      for (const att of recentAttempts) {
-        const evalRec = att.evaluation as { feedbackCode?: string } | null;
-        if (evalRec?.feedbackCode === 'TARGET_MATCHED') continue;
-        const snap = att.snapshot as { targetText?: string; phonologicalPair?: string } | null;
-        const grp =
-          snap?.phonologicalPair && snap.phonologicalPair !== 'other'
-            ? snap.phonologicalPair
-            : snap?.targetText
-              ? detectPhonologicalPairGroup(snap.targetText)
-              : null;
-        if (grp && grp !== 'other') {
-          recentAttemptConfusions.set(grp, (recentAttemptConfusions.get(grp) ?? 0) + 1);
-        }
-      }
-
-      const cRec = child as Record<string, unknown>;
-      return buildChildDailyPathResponse({
-        child: {
-          id: child.id,
-          ageBand: child.ageBand,
-          learnerProfile: cRec.learnerProfile,
-          dailyGoalMinutes: cRec.dailyGoalMinutes,
-          streakDays: cRec.streakDays,
-          streakFreezes: cRec.streakFreezes,
-          lastStreakDate: cRec.lastStreakDate as Date | string | null | undefined,
-        },
-        catalog: eligibleCatalog,
-        reviewItems: reviewRows,
+      return {
+        child,
+        candidateRows: preloadedRows ?? fallbackRows ?? [],
+        reviewRows,
+        progressRows,
         todayProgress,
-        recentGoalDays,
-        recentAttemptConfusions,
-        unitId: unitId ?? null,
-        now,
-        hasAsset: p => this.hasPublicAsset(p),
-      });
+        recentAttempts,
+      };
+    });
+
+    const { child, candidateRows, reviewRows, progressRows, todayProgress, recentAttempts } =
+      txSnapshot;
+    const eligibleCatalog: CatalogExerciseCandidate[] = candidateRows
+      .filter(row => this.isChildEligibleExercise(row, child.ageBand))
+      .map(row => ({
+        id: row.id,
+        slug: row.slug,
+        title: row.title,
+        targetText: row.targetText,
+        acceptedAnswers: row.acceptedAnswers,
+        contentUnit: row.contentUnit,
+        interactionMode: row.interactionMode,
+        modelAudio: row.modelAudio,
+        promptImage: row.promptImage,
+        phonologicalPair: row.phonologicalPair,
+        minimalPairText: row.minimalPairText,
+        minimalPairAudio: row.minimalPairAudio,
+        minimalPairImage: row.minimalPairImage,
+        tones: row.tones,
+        articulatoryCue: row.articulatoryCue,
+      }));
+
+    const recentGoalDays = progressRows
+      .filter(p => p.goalMet)
+      .map(p => formatUtcDayDate(p.day))
+      .filter((d): d is string => Boolean(d));
+
+    const recentAttemptConfusions = new Map<string, number>();
+    for (const att of recentAttempts) {
+      const evalRec = att.evaluation as { feedbackCode?: string } | null;
+      if (evalRec?.feedbackCode === 'TARGET_MATCHED') continue;
+      const snap = att.snapshot as { targetText?: string; phonologicalPair?: string } | null;
+      const grp =
+        snap?.phonologicalPair && snap.phonologicalPair !== 'other'
+          ? snap.phonologicalPair
+          : snap?.targetText
+            ? detectPhonologicalPairGroup(snap.targetText)
+            : null;
+      if (grp && grp !== 'other') {
+        recentAttemptConfusions.set(grp, (recentAttemptConfusions.get(grp) ?? 0) + 1);
+      }
+    }
+
+    const cRec = child as Record<string, unknown>;
+    return buildChildDailyPathResponse({
+      child: {
+        id: child.id,
+        ageBand: child.ageBand,
+        learnerProfile: cRec.learnerProfile,
+        dailyGoalMinutes: cRec.dailyGoalMinutes,
+        streakDays: cRec.streakDays,
+        streakFreezes: cRec.streakFreezes,
+        lastStreakDate: cRec.lastStreakDate as Date | string | null | undefined,
+        focusPhonemePairs: cRec.focusPhonemePairs,
+      },
+      catalog: eligibleCatalog,
+      reviewItems: reviewRows,
+      todayProgress,
+      recentGoalDays,
+      recentAttemptConfusions,
+      unitId: unitId ?? null,
+      now,
+      hasAsset: p => this.hasPublicAsset(p),
     });
   }
 
@@ -6921,32 +7144,11 @@ export class Platform {
         }
       }
 
-      let effectiveRawInput: unknown = rawInput;
+      const parsedTurnInput = CompleteDailyTurnInput.parse(rawInput);
+      let effectiveRawInput: unknown = parsedTurnInput;
       let skipReviewItem = false;
-      if (
-        rawRec &&
-        typeof rawRec.exerciseId !== 'string' &&
-        rawRec.source === 'WORD_RAIN'
-      ) {
-        const wrParsed = z
-          .object({
-            idempotencyKey: z.string().trim().min(1).max(128).optional(),
-            unitId: z.string().trim().min(1).max(80).optional(),
-            entryId: z.string().max(80).optional(),
-            word: z.string().min(1).max(160).optional(),
-            targetText: z.string().min(1).max(160).optional(),
-            phonemeGroup: z.string().max(40).optional(),
-            verdict: z.enum(['CORRECT', 'CONFUSED', 'UNCLEAR']),
-            xpEarned: z.number().int().min(0).max(200).optional(),
-            durationSeconds: z.number().nonnegative().max(600).optional(),
-            lessonCompleted: z.boolean().optional(),
-            source: z.literal('WORD_RAIN'),
-          })
-          .strict()
-          .refine(val => Boolean(val.targetText || val.word), {
-            message: 'word or targetText is required for WORD_RAIN daily turn',
-          })
-          .parse(rawInput);
+      if (!parsedTurnInput.exerciseId && parsedTurnInput.source === 'WORD_RAIN') {
+        const wrParsed = parsedTurnInput;
         const cleanWord = normalizeVietnameseText(
           wrParsed.targetText ?? wrParsed.word ?? '',
         ).trim();
@@ -7079,6 +7281,7 @@ export class Platform {
           ? await reviewDelegate.findMany({
               where: { childId: child.id },
               include: { exercise: true },
+              orderBy: [{ dueAt: 'asc' }, { box: 'asc' }],
               take: 500,
             })
           : [];
@@ -7318,6 +7521,18 @@ export class Platform {
               );
             }
           : undefined,
+      deleteS3Object:
+        typeof (this.storage as { send?: unknown })?.send === 'function' && this.bucket
+          ? async key => {
+              await this.storage.send(
+                new DeleteObjectCommand({
+                  Bucket: this.bucket,
+                  Key: key,
+                }),
+                { abortSignal: AbortSignal.timeout(5_000) },
+              );
+            }
+          : undefined,
     });
     if (
       typeof (this.db as { systemAuditEvent?: { create?: unknown } }).systemAuditEvent?.create ===
@@ -7344,6 +7559,7 @@ export class Platform {
         typeof delegate?.findMany === 'function'
           ? delegate.findMany({
               orderBy: { createdAt: 'desc' },
+              take: 500,
             })
           : Promise.resolve([]),
         typeof delegate?.count === 'function'
@@ -7375,6 +7591,11 @@ export class Platform {
       const rows =
         typeof delegate?.findMany === 'function'
           ? await delegate.findMany({
+              where: {
+                objectKey: { not: null },
+                byteSize: { gt: 0 },
+                durationSeconds: { gt: 0 },
+              },
               orderBy: { createdAt: 'asc' },
               take: 5000,
             })

@@ -497,6 +497,12 @@
           "exerciseTitle": {
             "type": "string"
           },
+          "targetText": {
+            "type": "string"
+          },
+          "hasAudio": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -566,7 +572,7 @@
         ],
         "additionalProperties": false
       },
-      "maxItems": 100
+      "maxItems": 120
     },
     "phonemeGroupMastery": {
       "type": "array",

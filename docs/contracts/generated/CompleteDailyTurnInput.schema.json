@@ -5,6 +5,24 @@
       "type": "string",
       "format": "uuid"
     },
+    "entryId": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "word": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "targetText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "phonemeGroup": {
+      "type": "string",
+      "maxLength": 40
+    },
     "verdict": {
       "type": "string",
       "enum": [
@@ -50,7 +68,6 @@
     }
   },
   "required": [
-    "exerciseId",
     "verdict"
   ],
   "additionalProperties": false,

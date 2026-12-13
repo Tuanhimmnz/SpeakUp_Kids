@@ -1450,7 +1450,7 @@ export function inspectObservedFocusFeature(params: {
   };
 }
 
-function evaluateRegionalHomeSoftening(params: {
+export function evaluateRegionalHomeSoftening(params: {
   dialectMode: DialectModeType;
   group: string;
   targetText: string;

@@ -104,6 +104,56 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "qc": {
+            "type": "object",
+            "properties": {
+              "peakDbFs": {
+                "type": "number"
+              },
+              "snrDb": {
+                "type": "number"
+              },
+              "clippingRatio": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "activeSpeechMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "leadingSilenceMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "trailingSilenceMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "WARN_LOW_SNR",
+                    "WARN_TOO_QUIET",
+                    "WARN_EDGE_TRUNCATED",
+                    "WARN_CLIPPING"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "peakDbFs",
+              "snrDb",
+              "clippingRatio",
+              "activeSpeechMs",
+              "leadingSilenceMs",
+              "trailingSilenceMs",
+              "warnings"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

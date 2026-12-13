@@ -541,16 +541,83 @@ export function buildEthnicMinorityBreakdown(params: {
   });
 }
 
+function mapFocusGroupToUnitKinds(rawGroup: string): SkillUnitKind[] {
+  const g = rawGroup.trim().toLowerCase();
+  if (!g) return [];
+  if (g === 'l/n' || g === 'l_n') return ['ln'];
+  if (g === 's/x' || g === 's_x') return ['sx'];
+  if (g === 'tr/ch' || g === 'tr_ch') return ['trch'];
+  if (
+    g === 'n/ng' ||
+    g === 't/c' ||
+    g === 'm/p' ||
+    g === 'final_coda' ||
+    g === 'n/ng,t/c,m/p' ||
+    g === 'âm cuối'
+  ) {
+    return ['final_coda'];
+  }
+  if (g === 'hỏi/ngã' || g === 'tone' || g === 'tones-6' || g === 'thanh điệu') {
+    return ['tone_hoinga', 'tone_all6'];
+  }
+  return [];
+}
+
+export function normalizeFocusPhonemePairs(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const cleaned = item.trim();
+    if (!cleaned || cleaned.length > 32) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+function isUntouchedDefaultFocusPairs(pairs: readonly string[]): boolean {
+  if (pairs.length === 0) return true;
+  if (pairs.length === 1 && pairs[0]!.toLowerCase() === 'l/n') return true;
+  if (
+    pairs.length === 2 &&
+    pairs[0]!.toLowerCase() === 'l/n' &&
+    pairs[1]!.toLowerCase() === 'tr/ch'
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function buildSkillTreeUnits(params: {
   learnerProfile: LearnerProfileType;
   catalog: readonly CatalogExerciseCandidate[];
   reviewItems: readonly ReviewItemRowLike[];
   requestedUnitId?: string | null;
+  focusPhonemePairs?: readonly string[] | null;
 }): { units: DailyPathUnitType[]; activeSpec: SkillUnitSpec; focusedOnRequestedUnit: boolean } {
   const specs =
     params.learnerProfile === 'ETHNIC_MINORITY'
       ? ETHNIC_MINORITY_UNIT_SPECS
       : NORTH_STANDARD_UNIT_SPECS;
+
+  const cleanFocusPairs = normalizeFocusPhonemePairs(params.focusPhonemePairs);
+  const applyFocusUnitPin =
+    cleanFocusPairs.length > 0 &&
+    (params.learnerProfile !== 'ETHNIC_MINORITY' || !isUntouchedDefaultFocusPairs(cleanFocusPairs));
+  const pinnedKindPriority: SkillUnitKind[] = [];
+  if (applyFocusUnitPin) {
+    for (const grp of cleanFocusPairs) {
+      for (const k of mapFocusGroupToUnitKinds(grp)) {
+        if (!pinnedKindPriority.includes(k)) pinnedKindPriority.push(k);
+      }
+    }
+  }
+  const primaryPinnedKind = pinnedKindPriority[0] ?? null;
 
   const reviewByExerciseId = new Map<string, ReviewItemRowLike>();
   for (const r of params.reviewItems) {
@@ -592,8 +659,14 @@ export function buildSkillTreeUnits(params: {
 
   const units: DailyPathUnitType[] = rawUnits.map((entry, idx) => {
     const prev = idx > 0 ? rawUnits[idx - 1] : null;
+    const isParentPinnedUnit =
+      (primaryPinnedKind !== null && entry.spec.kind === primaryPinnedKind) ||
+      (applyFocusUnitPin &&
+        !isUntouchedDefaultFocusPairs(cleanFocusPairs) &&
+        pinnedKindPriority.includes(entry.spec.kind));
     const unlocked =
       idx === 0 ||
+      isParentPinnedUnit ||
       entry.masteryLevel !== 'UNEXPLORED' ||
       Boolean(prev && (prev.lessonsCompleted >= 1 || prev.masteryLevel === 'GROWING' || prev.masteryLevel === 'STEADY'));
     return DailyPathUnit.parse({
@@ -617,6 +690,36 @@ export function buildSkillTreeUnits(params: {
         activeSpec: specs[requestedIdx]!,
         focusedOnRequestedUnit: true,
       };
+    }
+  }
+
+  if (pinnedKindPriority.length > 0) {
+    for (const pinnedKind of pinnedKindPriority) {
+      const pinnedIdx = specs.findIndex(
+        (sp, idx) =>
+          sp.kind === pinnedKind &&
+          Boolean(units[idx]?.unlocked) &&
+          units[idx]?.masteryLevel !== 'STEADY',
+      );
+      if (pinnedIdx >= 0) {
+        return {
+          units,
+          activeSpec: specs[pinnedIdx]!,
+          focusedOnRequestedUnit: false,
+        };
+      }
+    }
+    for (const pinnedKind of pinnedKindPriority) {
+      const anyPinnedIdx = specs.findIndex(
+        (sp, idx) => sp.kind === pinnedKind && Boolean(units[idx]?.unlocked),
+      );
+      if (anyPinnedIdx >= 0 && !isUntouchedDefaultFocusPairs(cleanFocusPairs)) {
+        return {
+          units,
+          activeSpec: specs[anyPinnedIdx]!,
+          focusedOnRequestedUnit: false,
+        };
+      }
     }
   }
 
@@ -839,6 +942,7 @@ export function buildDailyLessonTurns(params: {
   catalog: readonly CatalogExerciseCandidate[];
   reviewItems: readonly ReviewItemRowLike[];
   mostConfusedGroup: string | null;
+  focusPhonemePairs?: readonly string[] | null;
   focusActiveUnit?: boolean;
   now?: Date;
   hasAsset?: (assetPath: string | null | undefined) => boolean;
@@ -847,6 +951,13 @@ export function buildDailyLessonTurns(params: {
   const now = params.now ?? new Date();
   const nowMs = now.getTime();
   const seed = `${params.childId}:${params.dayStr}:${params.activeSpec.unitId}:${params.learnerProfile}`;
+  const cleanFocusPairs = normalizeFocusPhonemePairs(params.focusPhonemePairs);
+  const pinnedFocusRank = (ex: CatalogExerciseCandidate): number => {
+    for (let i = 0; i < cleanFocusPairs.length; i += 1) {
+      if (matchesConfusedGroupKey(ex, cleanFocusPairs[i]!)) return i;
+    }
+    return 999;
+  };
 
   const catalogById = new Map<string, CatalogExerciseCandidate>();
   const partnerByNormText = new Map<string, CatalogExerciseCandidate>();
@@ -860,14 +971,18 @@ export function buildDailyLessonTurns(params: {
 
   const activeUnitUnseen = params.catalog
     .filter(ex => !params.reviewItems.some(r => r.exerciseId === ex.id) && matchesUnitKind(ex, params.activeSpec.kind))
-    .sort((a, b) =>
-      deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
-    );
+    .sort((a, b) => {
+      const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      return deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id));
+    });
   const activeUnitSeen = params.catalog
     .filter(ex => params.reviewItems.some(r => r.exerciseId === ex.id) && matchesUnitKind(ex, params.activeSpec.kind))
-    .sort((a, b) =>
-      deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
-    );
+    .sort((a, b) => {
+      const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      return deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id));
+    });
   const activeUnitPool = [...activeUnitUnseen, ...activeUnitSeen];
   const strictUnitFocus = Boolean(params.focusActiveUnit && activeUnitPool.length > 0);
 
@@ -888,32 +1003,82 @@ export function buildDailyLessonTurns(params: {
 
   const otherUnseen = params.catalog
     .filter(ex => !seenExerciseIds.has(ex.id) && !matchesUnitKind(ex, params.activeSpec.kind))
-    .sort((a, b) =>
-      deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
-    );
+    .sort((a, b) => {
+      const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      return deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id));
+    });
   const fallbackSeenPool = params.catalog
     .filter(ex => seenExerciseIds.has(ex.id))
-    .sort((a, b) =>
-      deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
-    );
+    .sort((a, b) => {
+      const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      return deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id));
+    });
+
+  // When parent explicitly pinned focus pairs (including pairs without a dedicated unit like r/d/gi),
+  // ensure unseen exercises matching the pinned focus pairs lead `newCandidatesPool` (unless strictUnitFocus).
+  const hasExplicitCustomFocus =
+    cleanFocusPairs.length > 0 && !isUntouchedDefaultFocusPairs(cleanFocusPairs);
+  const prioritizedNewUnseen = hasExplicitCustomFocus
+    ? [
+        ...activeUnitUnseen.filter(ex => pinnedFocusRank(ex) < 999),
+        ...otherUnseen.filter(ex => pinnedFocusRank(ex) < 999),
+        ...activeUnitUnseen.filter(ex => pinnedFocusRank(ex) >= 999),
+        ...otherUnseen.filter(ex => pinnedFocusRank(ex) >= 999),
+      ]
+    : [...activeUnitUnseen, ...otherUnseen];
 
   const newCandidatesPool = strictUnitFocus
     ? activeUnitPool
-    : [...activeUnitUnseen, ...otherUnseen, ...fallbackSeenPool];
-  const fallbackPaddingPool = strictUnitFocus ? activeUnitPool : params.catalog;
-  const confusedPool = params.mostConfusedGroup
+    : [...prioritizedNewUnseen, ...fallbackSeenPool];
+  const fallbackPaddingPool = strictUnitFocus
+    ? activeUnitPool
+    : hasExplicitCustomFocus
+      ? [...params.catalog].sort(
+          (a, b) =>
+            pinnedFocusRank(a) - pinnedFocusRank(b) ||
+            deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
+        )
+      : params.catalog;
+
+  const secondaryPinnedGroup =
+    cleanFocusPairs.find(fp => !mapFocusGroupToUnitKinds(fp).includes(params.activeSpec.kind)) ??
+    cleanFocusPairs[0] ??
+    null;
+  const effectiveConfusedTarget =
+    params.mostConfusedGroup ??
+    (cleanFocusPairs.length > 0 &&
+    (params.learnerProfile !== 'ETHNIC_MINORITY' || hasExplicitCustomFocus)
+      ? secondaryPinnedGroup
+      : null);
+
+  let confusedPool = effectiveConfusedTarget
     ? params.catalog
         .filter(
           ex =>
-            matchesConfusedGroupKey(ex, params.mostConfusedGroup!) &&
+            matchesConfusedGroupKey(ex, effectiveConfusedTarget) &&
             (!strictUnitFocus || matchesUnitKind(ex, params.activeSpec.kind)),
         )
-        .sort((a, b) =>
+        .sort((a, b) => {
+          const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
+          if (rankDiff !== 0) return rankDiff;
+          return deterministicOrderKey(`${seed}:confused`, a.id).localeCompare(
+            deterministicOrderKey(`${seed}:confused`, b.id),
+          );
+        })
+    : [];
+  if (confusedPool.length === 0 && !strictUnitFocus && cleanFocusPairs.length > 0) {
+    confusedPool = params.catalog
+      .filter(ex => pinnedFocusRank(ex) < 999)
+      .sort(
+        (a, b) =>
+          pinnedFocusRank(a) - pinnedFocusRank(b) ||
           deterministicOrderKey(`${seed}:confused`, a.id).localeCompare(
             deterministicOrderKey(`${seed}:confused`, b.id),
           ),
-        )
-    : [];
+      );
+  }
 
   const toItem = (row: CatalogExerciseCandidate) =>
     buildLessonExerciseItem(row, params.learnerProfile, partnerByNormText, params.hasAsset);
@@ -1274,6 +1439,7 @@ export async function buildChildDailyPathResponse(params: {
   child: {
     id: string;
     ageBand: string;
+    focusPhonemePairs?: unknown;
     learnerProfile?: unknown;
     dailyGoalMinutes?: unknown;
     streakDays?: unknown;
@@ -1294,6 +1460,7 @@ export async function buildChildDailyPathResponse(params: {
   const learnerProfile = normalizeLearnerProfile(params.child.learnerProfile);
   const dailyGoalMinutes = normalizeDailyGoalMinutes(params.child.dailyGoalMinutes);
   const ageBand: AgeBandType = params.child.ageBand === '7-8' ? '7-8' : '4-6';
+  const focusPhonemePairs = normalizeFocusPhonemePairs(params.child.focusPhonemePairs);
 
   const lastStreakDayStr = formatUtcDayDate(params.child.lastStreakDate);
   const streakView = resolveDisplayedStreakState({
@@ -1314,6 +1481,7 @@ export async function buildChildDailyPathResponse(params: {
     catalog: params.catalog,
     reviewItems: params.reviewItems,
     requestedUnitId: params.unitId ?? null,
+    focusPhonemePairs,
   });
 
   const mostConfusedGroup = detectMostConfusedPhonemeGroup({
@@ -1331,6 +1499,7 @@ export async function buildChildDailyPathResponse(params: {
     catalog: params.catalog,
     reviewItems: params.reviewItems,
     mostConfusedGroup,
+    focusPhonemePairs,
     focusActiveUnit: focusedOnRequestedUnit,
     now,
     hasAsset: params.hasAsset,
@@ -1530,21 +1699,22 @@ export async function recordChildDailyTurn(params: {
     });
   }
 
-  const leitner = params.skipReviewItem
-    ? (() => {
-        const computed = computeNextLeitnerState({
-          currentBox: 1,
+  const leitner =
+    params.skipReviewItem || !input.exerciseId
+      ? (() => {
+          const computed = computeNextLeitnerState({
+            currentBox: 1,
+            verdict: input.verdict,
+            now,
+          });
+          return { box: computed.box, dueAt: computed.dueAt, reviewCount: 0 };
+        })()
+      : await upsertChildReviewItem(params.tx, {
+          childId: params.child.id,
+          exerciseId: input.exerciseId,
           verdict: input.verdict,
           now,
         });
-        return { box: computed.box, dueAt: computed.dueAt, reviewCount: 0 };
-      })()
-    : await upsertChildReviewItem(params.tx, {
-        childId: params.child.id,
-        exerciseId: input.exerciseId,
-        verdict: input.verdict,
-        now,
-      });
 
   const curStreakDays =
     typeof params.child.streakDays === 'number' ? Math.max(0, Math.trunc(params.child.streakDays)) : 0;

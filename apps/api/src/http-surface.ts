@@ -29,7 +29,12 @@ import {
 } from './ln-contrast-fusion.js';
 import { Platform } from './platform.js';
 import { authenticateClaims } from './security.js';
-import { normalizeUpstreamPronunciationPayload } from './voice-samples.js';
+import {
+  mapCalibratedPronunciationToGameVoiceTurn,
+  normalizeUpstreamPronunciationPayload,
+  tryCallCalibratedPronunciationQuick,
+  tryInspectWavDurationSeconds,
+} from './voice-samples.js';
 
 const ALLOWLISTED_MEDIA_SLUG = /^[a-z0-9-]+\.(svg|wav|png|jpg|jpeg|webp)$/;
 
@@ -243,6 +248,7 @@ export function configureHttpSurface(
       'X-Exercise-Id',
       'X-Minimal-Pair-Text',
       'X-Fast-Partial',
+      'X-Candidates',
     ],
     exposedHeaders: ['X-Correlation-ID'],
   });
@@ -634,6 +640,39 @@ export function configureHttpSurface(
         rawPartialQuery === '1' ||
         rawPartialQuery === 'true';
 
+      const parseCandidatesHeader = (val: string | string[] | undefined): string[] => {
+        const rawStr = Array.isArray(val) ? (val[0] ?? '') : (val ?? '');
+        if (!rawStr || !rawStr.trim()) return [];
+        let decoded = rawStr.trim();
+        if (!decoded.startsWith('[')) {
+          try {
+            decoded = decodeURIComponent(decoded).trim();
+          } catch {
+            // Keep raw header string
+          }
+        }
+        try {
+          const parsed = JSON.parse(decoded) as unknown;
+          if (!Array.isArray(parsed)) return [];
+          const seen = new Set<string>();
+          const out: string[] = [];
+          for (const item of parsed) {
+            if (typeof item !== 'string') continue;
+            const clean = normalizeVietnameseText(item).trim().slice(0, 160);
+            if (!clean || !analyzeVietnameseText(clean).valid) continue;
+            const key = clean.toLocaleLowerCase('vi-VN');
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push(clean);
+            if (out.length >= 6) break;
+          }
+          return out;
+        } catch {
+          return [];
+        }
+      };
+      const xCandidates = parseCandidatesHeader(req.headers['x-candidates']);
+
       const speechBase = (process.env.SPEECH_URL ?? 'http://127.0.0.1:8001').replace(/\/+$/, '');
       const derivedFoil = targetText ? deriveLnMinimalFoil(targetText, contrastText || null) : null;
       const derived10GroupFoil =
@@ -648,6 +687,238 @@ export function configureHttpSurface(
         contrastText || derivedFoil?.foilText || derived10GroupFoil || fallbackFastFoil || '';
       activeVoiceLabRequests += 1;
       try {
+        const cleanMime = baseMime === 'application/octet-stream' ? 'audio/webm' : baseMime;
+        const timeoutMs = speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS);
+
+        if (fastPartial || xCandidates.length > 0) {
+          const isMultiCardPool = xCandidates.length > 1;
+          const quickCandidates =
+            xCandidates.length > 0
+              ? xCandidates.length === 1 &&
+                effectiveContrast &&
+                analyzeVietnameseText(effectiveContrast).valid
+                ? Array.from(
+                    new Set([xCandidates[0]!, normalizeVietnameseText(effectiveContrast)]),
+                  ).slice(0, 6)
+                : xCandidates
+              : targetText && analyzeVietnameseText(targetText).valid
+                ? Array.from(
+                    new Set([
+                      normalizeVietnameseText(targetText),
+                      ...(effectiveContrast && analyzeVietnameseText(effectiveContrast).valid
+                        ? [normalizeVietnameseText(effectiveContrast)]
+                        : []),
+                    ]),
+                  ).slice(0, 6)
+                : [];
+
+          if (quickCandidates.length > 0) {
+            const quickProbe = await tryCallCalibratedPronunciationQuick({
+              speechBase,
+              audioBytes: buf,
+              mimeType: cleanMime,
+              candidates: quickCandidates,
+              targetText: isMultiCardPool
+                ? null
+                : (targetText || quickCandidates[0] || null),
+              learnerProfile: 'NORTH_STANDARD',
+              correlationId,
+              timeoutMs,
+              maxDurationSeconds: 4.5,
+            });
+            if (quickProbe.kind === 'MODEL_BUSY') {
+              res.status(503).json(
+                ErrorResponse.parse({
+                  code: 'SPEECH_UNAVAILABLE',
+                  message: 'SPEECH_UNAVAILABLE',
+                  reasonCode: 'MODEL_BUSY',
+                  correlationId,
+                }),
+              );
+              return;
+            }
+            if (quickProbe.kind === 'INVALID_AUDIO') {
+              res.status(422).json(
+                ErrorResponse.parse({
+                  code: 'INVALID_AUDIO',
+                  message: 'INVALID_AUDIO',
+                  ...(quickProbe.reasonCode ? { reasonCode: quickProbe.reasonCode } : {}),
+                  correlationId,
+                }),
+              );
+              return;
+            }
+            if (quickProbe.kind === 'CALIBRATED') {
+              const pronScore = quickProbe.score;
+              const effectiveTargetForTurn = isMultiCardPool
+                ? (pronScore.matchedTarget ?? pronScore.targetText ?? quickCandidates[0]!)
+                : (targetText || quickCandidates[0]!);
+              const effectiveFoilForTurn = isMultiCardPool ? null : (effectiveContrast || null);
+              const turnDerivedLn = isMultiCardPool
+                ? null
+                : deriveLnMinimalFoil(effectiveTargetForTurn, effectiveFoilForTurn);
+              const mappedTurn = mapCalibratedPronunciationToGameVoiceTurn({
+                pronScore,
+                targetText: effectiveTargetForTurn,
+                acceptedAnswers: isMultiCardPool ? quickCandidates : [effectiveTargetForTurn],
+                candidateFoil: effectiveFoilForTurn,
+                derivedLnFoil: turnDerivedLn,
+                ageBand: '7-8',
+                dialectMode: 'STANDARD_SCHOOL',
+                isFastPartial: fastPartial,
+              });
+
+              const speechDetected = mappedTurn.focusVerdict !== 'NO_SPEECH';
+              const transcriptStr = mappedTurn.rawTranscript ?? '';
+              const matchedSide: 'PRIMARY' | 'CONTRAST' | 'NEITHER' | 'NO_SPEECH' =
+                mappedTurn.focusVerdict === 'TARGET_HEARD'
+                  ? 'PRIMARY'
+                  : mappedTurn.focusVerdict === 'FOIL_HEARD'
+                    ? 'CONTRAST'
+                    : speechDetected
+                      ? 'NEITHER'
+                      : 'NO_SPEECH';
+              const lastSylEndSec =
+                pronScore.syllables.length > 0 &&
+                typeof pronScore.syllables[pronScore.syllables.length - 1]?.endMs === 'number'
+                  ? Math.max(
+                      0.1,
+                      (pronScore.syllables[pronScore.syllables.length - 1]!.endMs ?? 500) / 1000,
+                    )
+                  : null;
+              const durationSec = tryInspectWavDurationSeconds(buf) ?? lastSylEndSec ?? 0.5;
+              const rmsVal = speechDetected ? 0.04 : 0.0005;
+              const quality = {
+                code: speechDetected ? ('OK' as const) : ('NO_SPEECH' as const),
+                speechDetected,
+                durationSeconds: durationSec,
+                rms: rmsVal,
+                clippingRatio: 0,
+              };
+              const syntheticSpeech = SpeechResponse.parse({
+                schemaVersion: 1,
+                transcript: speechDetected && transcriptStr ? transcriptStr : null,
+                recognitionConfidence:
+                  mappedTurn.focusVerdict === 'TARGET_HEARD'
+                    ? 0.92
+                    : speechDetected
+                      ? 0.55
+                      : null,
+                confidenceKind: 'RECOGNITION_ONLY_NOT_PRONUNCIATION',
+                quality,
+                provenance: {
+                  provider: 'local-onnx-pron',
+                  model: pronScore.modelId,
+                  revision: 'v2',
+                  engine: 'onnxruntime',
+                  preprocessingVersion: '16k-mono-pcm-v1',
+                  language: 'vi',
+                  promptUsed: false,
+                },
+                rawSignals: {},
+                latencyMs: Math.max(1, Math.round(pronScore.latencyMs)),
+              });
+
+              const primaryEval =
+                effectiveTargetForTurn && speechDetected && transcriptStr
+                  ? evaluateTranscript({
+                      transcript: transcriptStr,
+                      acceptedAnswers: isMultiCardPool
+                        ? [...quickCandidates]
+                        : [effectiveTargetForTurn],
+                      recognitionConfidence: syntheticSpeech.recognitionConfidence,
+                    })
+                  : null;
+              const effectiveRef = effectiveTargetForTurn || transcriptStr;
+              const hint = effectiveRef
+                ? buildVietnamesePhonologicalCompanionHint({
+                    targetText: effectiveRef,
+                    observedTranscript: transcriptStr || undefined,
+                    audience: 'ADULT_COMPANION_ONLY',
+                  })
+                : null;
+              const displayTips = hint ? selectCompanionDisplayTips(hint, 4) : [];
+
+              res.status(200).json({
+                rawTranscript: transcriptStr,
+                normalizedTranscript:
+                  primaryEval?.normalizedTranscript ?? transcriptStr.normalize('NFC').trim(),
+                speechDetected,
+                durationSeconds: durationSec,
+                rms: rmsVal,
+                latencyMs: pronScore.latencyMs,
+                modelName: pronScore.modelId,
+                quality,
+                speech: syntheticSpeech,
+                targetText: (targetText || effectiveTargetForTurn) || null,
+                contrastText: (effectiveContrast || contrastText) || null,
+                matchedSide,
+                focusVerdict: mappedTurn.focusVerdict,
+                overallVerdict:
+                  mappedTurn.focusVerdict === 'TARGET_HEARD'
+                    ? 'CORRECT'
+                    : mappedTurn.focusVerdict === 'FOIL_HEARD'
+                      ? 'CONFUSED'
+                      : pronScore.overallVerdict,
+                matchedTarget:
+                  mappedTurn.focusVerdict === 'TARGET_HEARD'
+                    ? (isMultiCardPool
+                        ? (pronScore.matchedTarget ?? effectiveTargetForTurn)
+                        : effectiveTargetForTurn)
+                    : isMultiCardPool && mappedTurn.focusVerdict === 'FOIL_HEARD'
+                      ? (pronScore.matchedTarget ?? pronScore.targetText ?? null)
+                      : (pronScore.matchedTarget ?? null),
+                coachingHint: pronScore.coachingHint,
+                candidateScores: pronScore.candidateScores ?? [],
+                evidence: mappedTurn.evidence,
+                errorDirection: mappedTurn.errorDirection,
+                contrastMargin: mappedTurn.contrastMargin,
+                targetLogProb: mappedTurn.targetLogProb,
+                foilLogProb: mappedTurn.foilLogProb,
+                prefixSpokenCount: mappedTurn.prefixSpokenCount ?? 0,
+                foilPrefixSpokenCount: mappedTurn.foilPrefixSpokenCount ?? 0,
+                ...(fastPartial ? { fastPartial: true } : {}),
+                pairGroup: effectiveRef ? detectPhonologicalPairGroup(effectiveRef) : 'other',
+                phonetics: effectiveRef ? analyzeVietnameseText(effectiveRef) : null,
+                companionHint: hint
+                  ? {
+                      disclaimer: hint.disclaimer,
+                      displayTips,
+                      consonantFocuses: hint.consonantFocuses,
+                      toneFocuses: hint.toneFocuses,
+                      regionalDialectNotes: hint.regionalDialectNotes,
+                    }
+                  : null,
+                evaluation: {
+                  targetText: targetText || effectiveTargetForTurn || '',
+                  contrastText: (effectiveContrast || contrastText) || null,
+                  feedbackCode:
+                    matchedSide === 'PRIMARY'
+                      ? 'TARGET_MATCHED'
+                      : speechDetected
+                        ? 'NEEDS_REVIEW'
+                        : 'RECORD_AGAIN',
+                  targetMatched: matchedSide === 'PRIMARY',
+                  contrastMatched: matchedSide === 'CONTRAST',
+                  primary: primaryEval,
+                  companionHint: hint
+                    ? {
+                        headline: hint.disclaimer,
+                        displayTips,
+                      }
+                    : null,
+                },
+                pronunciationScore: pronScore,
+                pronunciationModel: pronScore.modelId,
+                calibrated: true,
+                aiBadge: 'Do AI tạo',
+                disclaimer: 'Có thể chưa chính xác',
+              });
+              return;
+            }
+          }
+        }
+
         const speechCall = await callSpeechWithOptionalContrast({
           speechBase,
           audioBytes: buf,
@@ -974,6 +1245,20 @@ export function configureHttpSurface(
     }
     next();
   });
+  const attemptAudioUploadLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 60,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler,
+  });
+  const voiceSampleAudioUploadLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 60,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler,
+  });
   const attemptAudioParser = raw({ type: 'audio/*', limit: '4mb' });
   app.use('/v1/attempts', (req: Request, res: Response, next: (e?: unknown) => void) => {
     if (
@@ -989,7 +1274,13 @@ export function configureHttpSurface(
           return;
         }
       }
-      attemptAudioParser(req, res, next);
+      attemptAudioUploadLimiter(req, res, (limitErr?: unknown) => {
+        if (limitErr) {
+          next(limitErr);
+          return;
+        }
+        attemptAudioParser(req, res, next);
+      });
       return;
     }
     next();
@@ -1009,7 +1300,13 @@ export function configureHttpSurface(
           return;
         }
       }
-      rawAudioParser(req, res, next);
+      voiceSampleAudioUploadLimiter(req, res, (limitErr?: unknown) => {
+        if (limitErr) {
+          next(limitErr);
+          return;
+        }
+        rawAudioParser(req, res, next);
+      });
       return;
     }
     next();

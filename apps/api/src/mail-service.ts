@@ -98,7 +98,17 @@ function isLoopbackSmtpHost(host: string): boolean {
 
 export class SmtpTransport implements MailTransport {
   readonly smtpHost: string;
-  private readonly transporter: ReturnType<typeof nodemailer.createTransport>;
+  private readonly transporterConfig: {
+    readonly pool: true;
+    readonly host: string;
+    readonly port: number;
+    readonly secure: boolean;
+    readonly auth?: { readonly user: string; readonly pass: string };
+    readonly connectionTimeout: number;
+    readonly greetingTimeout: number;
+    readonly socketTimeout: number;
+  };
+  private transporter: ReturnType<typeof nodemailer.createTransport> | null = null;
 
   constructor(options: SmtpTransportOptions = {}) {
     const host = options.host ?? process.env.SMTP_HOST ?? '127.0.0.1';
@@ -114,7 +124,7 @@ export class SmtpTransport implements MailTransport {
     const pass = options.pass ?? process.env.SMTP_PASS ?? '';
     const auth = user && pass ? { user, pass } : undefined;
 
-    this.transporter = nodemailer.createTransport({
+    this.transporterConfig = {
       pool: true,
       host,
       port,
@@ -123,14 +133,21 @@ export class SmtpTransport implements MailTransport {
       connectionTimeout: options.connectionTimeout ?? 10_000,
       greetingTimeout: options.greetingTimeout ?? 10_000,
       socketTimeout: options.socketTimeout ?? 10_000,
-    });
+    };
+  }
+
+  private getOrCreateTransporter(): ReturnType<typeof nodemailer.createTransport> {
+    if (!this.transporter) {
+      this.transporter = nodemailer.createTransport(this.transporterConfig);
+    }
+    return this.transporter;
   }
 
   async sendMail(msg: MailMessage): Promise<{ messageId: string }> {
     if (!isLoopbackSmtpHost(this.smtpHost) && isRfc2606ReservedRecipient(msg.to)) {
       return { messageId: `<rfc2606-suppressed-${randomUUID()}@speakup.local>` };
     }
-    const info = await this.transporter.sendMail({
+    const info = await this.getOrCreateTransporter().sendMail({
       from: msg.from,
       to: msg.to,
       subject: msg.subject,
@@ -149,7 +166,10 @@ export class SmtpTransport implements MailTransport {
   }
 
   close(): void {
-    this.transporter.close();
+    if (this.transporter) {
+      this.transporter.close();
+      this.transporter = null;
+    }
   }
 }
 
