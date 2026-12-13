@@ -3,6 +3,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  getWordRainMuted,
+  setWordRainMuted,
+  subscribeMemorySession,
+} from '../../_ui/session-store';
+import {
   WORD_RAIN_DEFAULT_ROUND_MS,
   WORD_RAIN_DIFFICULTY_SPECS,
   WORD_RAIN_PHONEME_GROUPS,
@@ -19,7 +24,10 @@ import {
   inferPhonemeGroupFromProfile,
   resumeWordRainRound,
   setWordRainConfiguration,
+  setWordRainPriorityEntries,
+  setWordRainReducedMotion,
   setWordRainSlowMode,
+  startWordRainBasketReviewRound,
   startWordRainRound,
   stepWordRainEngine,
   toggleWordRainPause,
@@ -30,6 +38,7 @@ import {
   type WordRainFallingCard,
   type WordRainHintBanner,
   type WordRainIllustrationKind,
+  type WordRainLexiconEntry,
   type WordRainPhase,
   type WordRainPhonemeGroup,
   type WordRainReviewItem,
@@ -55,6 +64,8 @@ export interface WordRainCanvasProps {
   readonly learnerProfile?: 'NORTH_STANDARD' | 'ETHNIC_MINORITY';
   readonly consentActive?: boolean;
   readonly focusPhonemeGroups?: readonly string[] | null;
+  readonly dueReviewEntries?: readonly WordRainLexiconEntry[];
+  readonly initialMissedForReview?: readonly WordRainReviewItem[];
   readonly initialPhase?: 'Ready' | 'Summary';
   readonly allowAgeBandSwitch?: boolean;
   readonly showTopBackLinks?: boolean;
@@ -333,9 +344,11 @@ export function drawWordRainFallingCard(
   ctx.lineWidth = isConfused ? 3 : 2;
   ctx.strokeStyle = isConfused
     ? '#f59e0b'
-    : card.isMinimalPairWave
-      ? '#0284c7'
-      : '#94a3b8';
+    : card.isDueReview
+      ? '#0f766e'
+      : card.isMinimalPairWave
+        ? '#0284c7'
+        : '#94a3b8';
   ctx.stroke();
   ctx.restore();
 
@@ -495,7 +508,7 @@ export function renderWordRainCanvasFrame(
     w,
     state.groundY,
     h,
-    state.basketCatchPulseMs,
+    state.reducedMotion ? 0 : state.basketCatchPulseMs,
     state.missedForReview.length,
   );
 
@@ -504,14 +517,22 @@ export function renderWordRainCanvasFrame(
     drawWordRainFallingCard(ctx, card);
   }
 
-  // 4. Golden star burst particles
+  // 4. Golden star burst particles (gentle stationary glow when prefers-reduced-motion: reduce)
   for (const p of state.starParticles) {
     const alpha = Math.max(0, Math.min(1, p.lifeRemainingMs / p.totalLifeMs));
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = p.colorHex;
-    drawStarPolygon(ctx, p.x, p.y, p.radius, p.radius * 0.45);
-    ctx.fill();
+    if (state.reducedMotion) {
+      ctx.globalAlpha = alpha * 0.48;
+      ctx.fillStyle = p.colorHex;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.colorHex;
+      drawStarPolygon(ctx, p.x, p.y, p.radius, p.radius * 0.45);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -684,10 +705,13 @@ export function WordRainCanvas({
   learnerProfile = 'NORTH_STANDARD',
   consentActive = true,
   focusPhonemeGroups = null,
+  dueReviewEntries = [],
+  initialMissedForReview = [],
   initialPhase = 'Ready',
   allowAgeBandSwitch = true,
   showTopBackLinks = true,
 }: WordRainCanvasProps) {
+  const [sfxMuted, setSfxMuted] = useState<boolean>(() => getWordRainMuted());
   const effectiveFocusGroups =
     focusPhonemeGroups && focusPhonemeGroups.length > 0
       ? focusPhonemeGroups
@@ -701,10 +725,16 @@ export function WordRainCanvas({
       ageBand,
       level: 1,
       phonemeGroup: initialPhoneme,
+      priorityEntries: dueReviewEntries,
       roundDurationMs: WORD_RAIN_DEFAULT_ROUND_MS,
     });
     return initialPhase === 'Summary'
-      ? { ...base, phase: 'Summary', remainingMs: 0 }
+      ? {
+          ...base,
+          phase: 'Summary',
+          remainingMs: 0,
+          missedForReview: initialMissedForReview,
+        }
       : base;
   })());
 
@@ -799,6 +829,11 @@ export function WordRainCanvas({
 
   const processCapturedWav = useCallback(
     async (wavBlob: Blob) => {
+      if (propsRef.current.authToken && (!propsRef.current.consentActive || !propsRef.current.childId)) {
+        vadRef.current?.setScoringInFlight(false);
+        vadRef.current?.setListeningEnabled(false);
+        return;
+      }
       const preState = engineRef.current;
       if (
         preState.phase === 'Paused' ||
@@ -851,17 +886,49 @@ export function WordRainCanvas({
     [handleEngineSideEffects, syncUiFromEngine],
   );
 
+  // Sync in-memory SFX mute preference & prefers-reduced-motion media query
+  useEffect(() => {
+    const unsub = subscribeMemorySession(() => {
+      setSfxMuted(getWordRainMuted());
+    });
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return unsub;
+    }
+    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    engineRef.current = setWordRainReducedMotion(engineRef.current, Boolean(mql.matches));
+    const onMotionChange = (ev: MediaQueryListEvent) => {
+      engineRef.current = setWordRainReducedMotion(engineRef.current, Boolean(ev.matches));
+    };
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onMotionChange);
+      return () => {
+        unsub();
+        mql.removeEventListener('change', onMotionChange);
+      };
+    }
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    engineRef.current = setWordRainPriorityEntries(engineRef.current, dueReviewEntries);
+  }, [dueReviewEntries]);
+
   useEffect(() => {
     if (!authToken) {
       micUnavailableRef.current = true;
       micNoticeRef.current =
         'Chế độ khách xem thử: Vui lòng đăng nhập để chấm giọng trực tiếp qua micro, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu';
-    } else if (consentActive) {
+    } else if (!consentActive || !childId) {
+      micUnavailableRef.current = true;
+      micNoticeRef.current =
+        'Chưa bật đồng thuận thu âm — bé vẫn có thể chạm thẻ để nghe mẫu và đọc theo tại nhà';
+      vadRef.current?.setListeningEnabled(false);
+    } else {
       micUnavailableRef.current = false;
       micNoticeRef.current = null;
     }
     syncUiFromEngine();
-  }, [authToken, consentActive, syncUiFromEngine]);
+  }, [authToken, childId, consentActive, syncUiFromEngine]);
 
   // Sync external child profile changes (ageBand / focusPhonemeGroups / learnerProfile) cleanly
   useEffect(() => {
@@ -1033,12 +1100,7 @@ export function WordRainCanvas({
     };
   }, [handleEngineSideEffects, syncUiFromEngine]);
 
-  const handleStartOrRestart = useCallback(() => {
-    micNoticeRef.current = null;
-    micUnavailableRef.current = false;
-    tappedCardRef.current = null;
-    lastTurnCreditAtMsRef.current = Date.now();
-    engineRef.current = startWordRainRound(engineRef.current);
+  const activateRoundStreaming = useCallback(() => {
     if (timerTextRef.current) {
       timerTextRef.current.textContent = formatWordRainCountdown(
         engineRef.current.remainingMs,
@@ -1060,17 +1122,46 @@ export function WordRainCanvas({
       } else {
         vadRef.current?.setListeningEnabled(false);
       }
-    } else if (propsRef.current.childId && !propsRef.current.consentActive) {
+    } else if (!propsRef.current.consentActive || !propsRef.current.childId) {
       micUnavailableRef.current = true;
       micNoticeRef.current =
         'Chưa bật đồng thuận thu âm — bé vẫn có thể chạm thẻ để nghe mẫu và đọc theo tại nhà';
-      vadRef.current?.setListeningEnabled(false);
+      if (hasTestMock) {
+        vadRef.current?.setListeningEnabled(true);
+        void vadRef.current?.ensureOpen();
+      } else {
+        vadRef.current?.setListeningEnabled(false);
+      }
     } else {
       vadRef.current?.setListeningEnabled(true);
       void vadRef.current?.ensureOpen();
     }
     syncUiFromEngine();
   }, [syncUiFromEngine]);
+
+  const handleStartOrRestart = useCallback(() => {
+    micNoticeRef.current = null;
+    micUnavailableRef.current = false;
+    tappedCardRef.current = null;
+    lastTurnCreditAtMsRef.current = Date.now();
+    engineRef.current = startWordRainRound(engineRef.current);
+    activateRoundStreaming();
+  }, [activateRoundStreaming]);
+
+  const handleReplayBasketOnly = useCallback(() => {
+    micNoticeRef.current = null;
+    micUnavailableRef.current = false;
+    tappedCardRef.current = null;
+    lastTurnCreditAtMsRef.current = Date.now();
+    engineRef.current = startWordRainBasketReviewRound(engineRef.current);
+    activateRoundStreaming();
+  }, [activateRoundStreaming]);
+
+  const handleToggleSfx = useCallback(() => {
+    const nextMuted = !getWordRainMuted();
+    setWordRainMuted(nextMuted);
+    setSfxMuted(nextMuted);
+  }, []);
 
   const handleTogglePause = useCallback(() => {
     const toggled = toggleWordRainPause(engineRef.current);
@@ -1296,6 +1387,17 @@ export function WordRainCanvas({
           >
             <span ref={xpTextRef}>+{ui.xp} XP</span>
           </div>
+
+          <button
+            type="button"
+            className={`wr-btn ${!sfxMuted ? 'wr-btn-active' : ''}`}
+            aria-pressed={!sfxMuted}
+            onClick={handleToggleSfx}
+            data-testid="word-rain.sfx-toggle"
+          >
+            <SpeakerVectorIcon />
+            <span>{sfxMuted ? 'Âm chuông: Tắt' : 'Âm chuông: Bật'}</span>
+          </button>
 
           <button
             type="button"
@@ -1565,6 +1667,16 @@ export function WordRainCanvas({
           )}
 
           <div className="wr-overlay-actions">
+            {ui.missedForReview.length > 0 && (
+              <button
+                type="button"
+                className="wr-btn wr-btn-amber-active"
+                onClick={handleReplayBasketOnly}
+                data-testid="word-rain.replay-basket-only"
+              >
+                <span>Ôn ngay từ trong Giỏ mây</span>
+              </button>
+            )}
             <button
               type="button"
               className="wr-btn wr-btn-primary"

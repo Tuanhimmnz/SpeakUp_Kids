@@ -1,6 +1,7 @@
 'use client';
 
 import { resolveMediaHref } from '../../_ui/media-url';
+import { getWordRainMuted } from '../../_ui/session-store';
 import {
   PITCH_RMS_GATE,
   PcmPreRollRingBuffer,
@@ -239,14 +240,27 @@ export async function scoreWordRainUtteranceWav(params: {
     return { verdict: 'NO_MATCH' };
   }
 
+  // Never fall back to adult /voice-lab/transcribe when an authenticated session token is present without a consented childId
+  if (token) {
+    return { verdict: 'NO_MATCH' };
+  }
+
   // Unauthenticated guest preview only: score via /voice-lab/transcribe without child session credentials
+  const cleanWords = Array.from(
+    new Set(activeCardWords.map(w => w.trim()).filter(w => w.length > 0)),
+  );
+  const candidatesHeaderJson = JSON.stringify(cleanWords).replace(
+    /[\u0100-\uffff]/g,
+    ch => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
   const voiceLabRoot = base.replace(/\/v1$/, '');
   const transcribeUrl = `${voiceLabRoot}/voice-lab/transcribe`;
   const headers: Record<string, string> = {
     'Content-Type': 'audio/wav',
     'X-Adult-Voice-Consent': 'confirmed',
     'X-Fast-Partial': '0',
-    'X-Target-Text': encodeURIComponent(activeCardWords[0] ?? ''),
+    'X-Target-Text': encodeURIComponent(cleanWords[0] ?? ''),
+    'X-Candidates': candidatesHeaderJson,
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -315,6 +329,7 @@ export async function submitWordRainDailyTurn(params: {
       body: JSON.stringify({
         idempotencyKey: cleanIdempotencyKey,
         entryId: params.turn.entryId,
+        ...(params.turn.exerciseId ? { exerciseId: params.turn.exerciseId } : {}),
         word: params.turn.word,
         targetText: params.turn.word,
         phonemeGroup: params.turn.phonemeGroup,
@@ -405,21 +420,36 @@ export async function playWordRainModelAudio(params: {
   return playbackRate;
 }
 
-/**
- * Synthesizes a soft, warm WebAudio major-pentatonic chime (C5 -> E5 -> G5) on `CORRECT`.
- * Zero harsh buzzers or punitive sound effects exist anywhere in WordRain.
- */
-export function playWordRainHarmonicChime(): void {
-  if (typeof window === 'undefined') return;
+let sharedChimeAudioContext: AudioContext | null = null;
+
+function getOrCreateSharedChimeAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (sharedChimeAudioContext && sharedChimeAudioContext.state !== 'closed') {
+    return sharedChimeAudioContext;
+  }
   const win = window as unknown as {
     AudioContext?: typeof AudioContext;
     webkitAudioContext?: typeof AudioContext;
   };
   const AudioCtx = win.AudioContext ?? win.webkitAudioContext;
-  if (typeof AudioCtx !== 'function') return;
+  if (typeof AudioCtx !== 'function') return null;
+  sharedChimeAudioContext = new AudioCtx();
+  return sharedChimeAudioContext;
+}
 
+/**
+ * Synthesizes a soft, warm WebAudio major-pentatonic chime (C5 -> E5 -> G5) on `CORRECT`.
+ * Reuses a single shared AudioContext when unmuted and honors `getWordRainMuted()`.
+ * Zero harsh buzzers or punitive sound effects exist anywhere in WordRain.
+ */
+export function playWordRainHarmonicChime(): void {
+  if (getWordRainMuted()) return;
   try {
-    const ctx = new AudioCtx();
+    const ctx = getOrCreateSharedChimeAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
     const notes = [523.25, 659.25, 783.99];
     const baseNow = ctx.currentTime;
 
@@ -438,10 +468,6 @@ export function playWordRainHarmonicChime(): void {
       osc.start(baseNow + idx * 0.055);
       osc.stop(baseNow + idx * 0.055 + 0.3);
     });
-
-    setTimeout(() => {
-      void ctx.close().catch(() => {});
-    }, 520);
   } catch {
     // Ignore WebAudio context limitations in headless environments
   }

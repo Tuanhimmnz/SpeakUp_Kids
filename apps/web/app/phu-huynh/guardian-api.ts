@@ -64,20 +64,48 @@ export async function fetchGuardianBootstrap(
   return { user, children: parsedKids.success ? parsedKids.data : [] };
 }
 
+export function togglePinnedPhonemePair(
+  currentPairs: readonly string[],
+  targetGroup: string,
+): string[] {
+  const cleanGroup = targetGroup.trim();
+  const normalized = Array.from(
+    new Set(currentPairs.map(item => item.trim()).filter(Boolean)),
+  ).slice(0, 3);
+  if (!cleanGroup) return normalized;
+  if (normalized.includes(cleanGroup)) {
+    if (normalized.length <= 1) {
+      return [cleanGroup];
+    }
+    return normalized.filter(item => item !== cleanGroup);
+  }
+  if (normalized.length >= 3) {
+    return [...normalized.slice(normalized.length - 2), cleanGroup];
+  }
+  return [...normalized, cleanGroup];
+}
+
 export async function saveGuardianChildSettings(params: {
   apiBaseUrl: string;
   authToken: string;
   childId: string;
   learnerProfile: LearnerProfileType;
   dailyGoalMinutes: number;
+  focusPhonemePairs?: readonly string[];
+  fetchImpl?: typeof fetch;
 }): Promise<GuardianChildProfile | null> {
-  const res = await fetch(`${params.apiBaseUrl}/children/${encodeURIComponent(params.childId)}/profile`, {
+  const fetcher = params.fetchImpl ?? fetch;
+  const cleanPairs = params.focusPhonemePairs
+    ? Array.from(new Set(params.focusPhonemePairs.map(p => p.trim()).filter(Boolean))).slice(0, 3)
+    : undefined;
+  const res = await fetcher(`${params.apiBaseUrl}/children/${encodeURIComponent(params.childId)}/profile`, {
     method: 'PUT',
     headers: {
       Authorization: `Bearer ${params.authToken}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
+      ...(cleanPairs && cleanPairs.length > 0 ? { focusPhonemePairs: cleanPairs } : {}),
       learnerProfile: params.learnerProfile,
       dailyGoalMinutes: params.dailyGoalMinutes,
     }),

@@ -56,8 +56,10 @@
 .tm-hint { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--text); }
 
 .tm-recorder-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.tm-qc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tm-audio-player { height: 48px; max-width: 280px; }
 .tm-wav-meta { font-size: 0.84rem; font-weight: 700; color: var(--text-muted); }
+.tm-coverage-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border); background: var(--surface-raised); }
 
 .tm-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
 .tm-stat-card { padding: 14px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border); background: var(--surface-raised); display: flex; flex-direction: column; gap: 4px; }

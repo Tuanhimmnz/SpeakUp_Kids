@@ -3,36 +3,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  ANONYMIZED_SPEAKER_ID_RE,
-  UserResponse,
-  VoiceSampleExportManifestResponse,
-  VoiceSampleListResponse,
-  VoiceSampleResponse,
-  isValidAnonymizedSpeakerId,
-  type VoiceSampleExportManifestResponseType,
-  type VoiceSampleListResponseType,
+  ANONYMIZED_SPEAKER_ID_RE, UserResponse, VoiceSampleExportManifestResponse,
+  VoiceSampleListResponse, VoiceSampleResponse, isValidAnonymizedSpeakerId,
+  type VoiceSampleExportManifestResponseType, type VoiceSampleListResponseType,
 } from '@speakup/contracts';
 import { AdultAuthPanel } from '../../components/adult-auth-panel';
 import { resolveApiBaseUrl } from '../../_ui/api-url';
 import { PopIcon } from '../../_ui/icons';
-import {
-  getAppSession,
-  setAppSession,
-  subscribeMemorySession,
-  type SessionUser,
-} from '../../_ui/session-store';
+import { getAppSession, setAppSession, subscribeMemorySession, type SessionUser } from '../../_ui/session-store';
 import { VoiceSampleDatasetPanel } from './voice-sample-dataset-panel';
 import { VoiceSampleRecorderPanel } from './voice-sample-recorder-panel';
+import { startStudioWav16kCapture, type ActiveStudioCaptureSession, type StudioRecordedWavClip } from './wav-16k-recorder';
 import {
-  startStudioWav16kCapture,
-  type ActiveStudioCaptureSession,
-  type StudioRecordedWavClip,
-} from './wav-16k-recorder';
-import {
-  NORTHERN_WORD_PAIRS_100,
-  formatStudioReadingKindVi,
-  type StudioTopGroupKey,
-} from './word-pairs-catalog';
+  analyzeStudioWav16kQuality, verifyStudioSampleWithOnnx,
+  type StudioOnnxVerifySummary, type WavQualityPrecheckResult,
+} from './wav-quality-precheck';
+import { NORTHERN_WORD_PAIRS_100, formatStudioReadingKindVi, type StudioTopGroupKey } from './word-pairs-catalog';
 
 const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
@@ -60,6 +46,8 @@ export interface VoiceSampleStudioProps {
   initialUser?: SessionUser | null;
   initialSampleList?: VoiceSampleListResponseType | null;
   initialExportManifest?: VoiceSampleExportManifestResponseType | null;
+  initialRecordedClip?: StudioRecordedWavClip | null;
+  initialQualityResult?: WavQualityPrecheckResult | null;
   autoFetch?: boolean;
 }
 
@@ -69,6 +57,8 @@ export function VoiceSampleStudio({
   initialUser,
   initialSampleList = null,
   initialExportManifest = null,
+  initialRecordedClip = null,
+  initialQualityResult = null,
   autoFetch = true,
 }: VoiceSampleStudioProps) {
   const sessionSnap = getAppSession();
@@ -81,8 +71,11 @@ export function VoiceSampleStudio({
   const [readingKind, setReadingKind] = useState<string>('dung');
 
   const [isRecording, setIsRecording] = useState(false);
-  const [recordedClip, setRecordedClip] = useState<StudioRecordedWavClip | null>(null);
+  const [recordedClip, setRecordedClip] = useState<StudioRecordedWavClip | null>(initialRecordedClip);
   const [recordedAudioUrl, setRecordedAudioUrl] = useState('');
+  const [qualityResult, setQualityResult] = useState<WavQualityPrecheckResult | null>(initialQualityResult);
+  const [onnxSummary, setOnnxSummary] = useState<StudioOnnxVerifySummary | null>(null);
+  const [onnxBusy, setOnnxBusy] = useState(false);
   const [sampleList, setSampleList] = useState<VoiceSampleListResponseType | null>(initialSampleList);
   const [exportManifest, setExportManifest] = useState<VoiceSampleExportManifestResponseType | null>(initialExportManifest);
   const [saveBusy, setSaveBusy] = useState(false);
@@ -165,7 +158,8 @@ export function VoiceSampleStudio({
 
   async function handleStartRecord() {
     if (!canRecord || isRecording) return;
-    setError(''); setNotice(''); revokePreviewUrl(); setRecordedClip(null);
+    setError(''); setNotice(''); revokePreviewUrl();
+    setRecordedClip(null); setQualityResult(null); setOnnxSummary(null);
     try {
       activeCaptureRef.current = await startStudioWav16kCapture();
       setIsRecording(true);
@@ -181,13 +175,41 @@ export function VoiceSampleStudio({
     setIsRecording(false);
     try {
       const clip = await active.stop();
+      const qc = analyzeStudioWav16kQuality(await clip.blob.arrayBuffer());
       const url = URL.createObjectURL(clip.blob);
       previewUrlRef.current = url;
       setRecordedClip(clip);
+      setQualityResult(qc);
+      setOnnxSummary(null);
       setRecordedAudioUrl(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể đóng gói WAV 16 kHz.');
     }
+  }
+
+  async function handleVerifyOnnx() {
+    if (!recordedClip || onnxBusy) return;
+    setOnnxBusy(true); setError('');
+    try {
+      const expectedSpoken = readingKind === 'dung' ? selectedPair.target : selectedPair.foil;
+      const contrastSpoken = readingKind === 'dung' ? selectedPair.foil : selectedPair.target;
+      const res = await verifyStudioSampleWithOnnx({
+        apiBaseUrl, authToken: token, wavBlob: recordedClip.blob,
+        targetText: expectedSpoken, contrastText: contrastSpoken,
+      });
+      setOnnxSummary(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Chưa kiểm tra được khớp âm ONNX.');
+    } finally {
+      setOnnxBusy(false);
+    }
+  }
+
+  function clearRecordedDraft() {
+    revokePreviewUrl();
+    setRecordedClip(null);
+    setQualityResult(null);
+    setOnnxSummary(null);
   }
 
   async function handleSaveRecordedSample() {
@@ -218,6 +240,7 @@ export function VoiceSampleStudio({
       setNotice(
         `Đã lưu mẫu "${uploaded.word}" (${formatStudioReadingKindVi(uploaded.kind)} · ${uploaded.durationSeconds ?? 0}s) cho ${uploaded.speakerId}.`,
       );
+      clearRecordedDraft();
       await fetchStudioSamples(token);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không lưu được mẫu thu.');
@@ -309,19 +332,24 @@ export function VoiceSampleStudio({
               groupFilter={groupFilter} filteredPairs={filteredPairs}
               selectedPair={selectedPair} readingKind={readingKind}
               isRecording={isRecording} recordedClip={recordedClip}
-              recordedAudioUrl={recordedAudioUrl} saveBusy={saveBusy}
+              recordedAudioUrl={recordedAudioUrl} qualityResult={qualityResult}
+              onnxSummary={onnxSummary} onnxBusy={onnxBusy} saveBusy={saveBusy}
               onChangeSpeakerId={setSpeakerId} onChangeConsent={setConsentConfirmed}
-              onSelectGroupFilter={setGroupFilter} onSelectPairId={setSelectedPairId}
-              onSelectReadingKind={setReadingKind}
+              onSelectGroupFilter={nextGroup => { clearRecordedDraft(); setGroupFilter(nextGroup); }}
+              onSelectPairId={nextPairId => { clearRecordedDraft(); setSelectedPairId(nextPairId); }}
+              onSelectReadingKind={nextKind => { clearRecordedDraft(); setReadingKind(nextKind); }}
               onStartRecord={() => void handleStartRecord()}
               onStopRecord={() => void handleStopRecord()}
+              onVerifyOnnx={() => void handleVerifyOnnx()}
               onSaveSample={() => void handleSaveRecordedSample()}
             />
             <VoiceSampleDatasetPanel
               sampleList={sampleList} exportManifest={exportManifest}
+              selectedPairId={selectedPair.id}
               exportBusy={exportBusy} refreshBusy={refreshBusy}
               onRefreshList={() => void fetchStudioSamples(token)}
               onExportManifest={() => void handleExportDatasetJson()}
+              onJumpToPair={nextId => { clearRecordedDraft(); setGroupFilter('all'); setSelectedPairId(nextId); }}
             />
           </>
         )}

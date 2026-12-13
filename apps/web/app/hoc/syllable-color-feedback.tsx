@@ -1,8 +1,18 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { LearnerProfileType, SyllableScoreType } from '@speakup/contracts';
 import { PopIcon } from '../_ui/icons';
+import {
+  getEthnicRegionalNote,
+  setEthnicRegionalNote,
+  subscribeMemorySession,
+  type EthnicRegionalNoteId,
+} from '../_ui/session-store';
+import {
+  ETHNIC_L1_REGIONAL_PRESETS,
+  resolveEthnicRegionalTip,
+} from './ethnic-l1-regional-notes';
 import {
   EthnicFinalConsonantPanel,
   EthnicToneTrajectoryPanel,
@@ -30,7 +40,14 @@ export interface SyllableColorFeedbackProps {
   readonly coachingHint?: string;
   readonly phonologicalPair?: string;
   readonly playingNorthernAudio?: boolean;
+  readonly hasSelfAudio?: boolean;
+  readonly playingSelfAudio?: boolean;
+  readonly comparingSlowAudio?: boolean;
+  readonly regionalNoteId?: EthnicRegionalNoteId;
+  readonly onChangeRegionalNote?: (note: EthnicRegionalNoteId) => void;
   readonly onReplayNorthernModel?: () => void;
+  readonly onReplaySelfVoice?: () => void;
+  readonly onCompareSlow?: () => void;
 }
 
 export function SyllableColorFeedback({
@@ -39,8 +56,32 @@ export function SyllableColorFeedback({
   coachingHint,
   phonologicalPair = '',
   playingNorthernAudio = false,
+  hasSelfAudio = false,
+  playingSelfAudio = false,
+  comparingSlowAudio = false,
+  regionalNoteId,
+  onChangeRegionalNote,
   onReplayNorthernModel,
+  onReplaySelfVoice,
+  onCompareSlow,
 }: SyllableColorFeedbackProps) {
+  const [storedRegionalNote, setStoredRegionalNote] = useState<EthnicRegionalNoteId>(() =>
+    getEthnicRegionalNote(),
+  );
+
+  useEffect(() => {
+    return subscribeMemorySession(() => {
+      setStoredRegionalNote(getEthnicRegionalNote());
+    });
+  }, []);
+
+  const effectiveRegionalNote = regionalNoteId ?? storedRegionalNote;
+  const handleSelectRegionalNote = (next: EthnicRegionalNoteId) => {
+    setEthnicRegionalNote(next);
+    setStoredRegionalNote(next);
+    onChangeRegionalNote?.(next);
+  };
+
   const pairLower = phonologicalPair.trim().toLocaleLowerCase('vi-VN');
   const hasToneMismatch = syllables.some(syl => !syl.tone.ok);
   const hasCodaMismatch = syllables.some(
@@ -58,16 +99,12 @@ export function SyllableColorFeedback({
     pairLower === 't/c' ||
     pairLower === 'm/p';
 
-  const isTonePractice =
-    learnerProfile === 'ETHNIC_MINORITY' || isTonePair || hasToneMismatch;
-
+  const isTonePractice = learnerProfile === 'ETHNIC_MINORITY' || isTonePair || hasToneMismatch;
   const detectedClosures = syllables
     .map(syl => detectFinalConsonantClosure(syl.rime.expected, syl.text))
     .filter((k): k is FinalConsonantClosureKind => k !== null);
-
   const isFinalConsonantPractice =
     learnerProfile === 'ETHNIC_MINORITY' || isCodaPair || hasCodaMismatch;
-
   const primaryGuide: 'tone' | 'coda' =
     isCodaPair || (hasCodaMismatch && !isTonePair && !hasToneMismatch) ? 'coda' : 'tone';
 
@@ -97,20 +134,85 @@ export function SyllableColorFeedback({
             {safeCoaching || 'Cùng xem màu từng phần âm đầu, vần cuối và thanh điệu nhé!'}
           </strong>
         </div>
-        {onReplayNorthernModel && (
-          <button
-            type="button"
-            className="hoc-btn hoc-btn-secondary hoc-replay-northern-btn"
-            onClick={onReplayNorthernModel}
-            data-testid="hoc.feedback.replay-northern"
-          >
-            <PopIcon name={playingNorthernAudio ? 'stop' : 'volume-wave'} size={18} />
-            <span>
-              {playingNorthernAudio ? 'Đang phát mẫu Bắc Bộ' : 'Nghe lại mẫu giọng Bắc Bộ'}
-            </span>
-          </button>
+        {(onReplayNorthernModel || hasSelfAudio) && (
+          <div className="hoc-feedback-actions">
+            {onReplayNorthernModel && (
+              <button
+                type="button"
+                className="hoc-btn hoc-btn-secondary hoc-replay-northern-btn"
+                onClick={onReplayNorthernModel}
+                data-testid="hoc.feedback.replay-northern"
+              >
+                <PopIcon name={playingNorthernAudio ? 'stop' : 'volume-wave'} size={18} />
+                <span>
+                  {playingNorthernAudio ? 'Đang phát mẫu Bắc Bộ' : 'Nghe lại mẫu giọng Bắc Bộ'}
+                </span>
+              </button>
+            )}
+            {hasSelfAudio && (
+              <>
+                <button
+                  type="button"
+                  className="hoc-btn hoc-btn-secondary"
+                  onClick={onReplaySelfVoice}
+                  data-testid="hoc.feedback.replay-self"
+                >
+                  <PopIcon
+                    name={playingSelfAudio && !comparingSlowAudio ? 'stop' : 'headphones'}
+                    size={18}
+                  />
+                  <span>
+                    {playingSelfAudio && !comparingSlowAudio
+                      ? 'Đang phát giọng con'
+                      : 'Nghe lại giọng con'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="hoc-btn hoc-btn-accent"
+                  onClick={onCompareSlow}
+                  data-testid="hoc.feedback.compare-slow"
+                >
+                  <PopIcon name={comparingSlowAudio ? 'stop' : 'turtle'} size={18} />
+                  <span>
+                    {comparingSlowAudio
+                      ? 'Đang so sánh chậm 0,8×'
+                      : 'So sánh chậm 0,8× (Mẫu → Con)'}
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
+
+      {learnerProfile === 'ETHNIC_MINORITY' && (
+        <div className="hoc-ethnic-l1-box">
+          <div className="hoc-ethnic-l1-row">
+            <label className="hoc-child-picker-label">
+              <span>Gợi ý khẩu hình vùng miền:</span>
+              <select
+                className="hoc-child-select"
+                value={effectiveRegionalNote}
+                onChange={ev =>
+                  handleSelectRegionalNote(ev.target.value as EthnicRegionalNoteId)
+                }
+                aria-label="Chọn nhóm gợi ý tiếng mẹ đẻ vùng cao"
+                data-testid="hoc.ethnic.l1-select"
+              >
+                {ETHNIC_L1_REGIONAL_PRESETS.map(preset => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.labelVi}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="hoc-ethnic-l1-tip" data-testid="hoc.ethnic.l1-tip">
+            {resolveEthnicRegionalTip(effectiveRegionalNote, phonologicalPair)}
+          </p>
+        </div>
+      )}
 
       <div className="hoc-syllable-list">
         {syllables.map((syl, idx) => {

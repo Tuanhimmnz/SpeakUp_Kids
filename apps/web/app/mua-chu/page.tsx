@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ReviewQueueResponse, type ReviewQueueItemType } from '@speakup/contracts';
 import { resolveApiBaseUrl } from '../_ui/api-url';
 import { AppFooter, AppHeader } from '../_ui/app-shell';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../_ui/session-store';
 import {
   WordRainCanvas,
+  buildWordRainReviewEntries,
   type WordRainAgeBand,
 } from '../components/word-rain';
 
@@ -27,6 +29,11 @@ export interface ActiveChildRecord {
   readonly learnerProfile: MuaChuLearnerProfile;
   readonly focusPhonemePairs?: readonly string[] | null;
 }
+
+type DueReviewSeed = Pick<
+  ReviewQueueItemType,
+  'exerciseId' | 'targetText' | 'minimalPairText' | 'phonologicalPair'
+>;
 
 function isEthnicPriorityGroup(rawPair: string): boolean {
   const clean = rawPair.trim().toLowerCase();
@@ -81,20 +88,67 @@ function parseChildRecord(raw: unknown): ActiveChildRecord | null {
   const focusPhonemePairs = Array.isArray(rec.focusPhonemePairs)
     ? rec.focusPhonemePairs.filter((p): p is string => typeof p === 'string')
     : null;
-  return {
-    id,
-    nickname,
-    ageBand,
-    consentActive,
-    learnerProfile,
-    focusPhonemePairs,
-  };
+  return { id, nickname, ageBand, consentActive, learnerProfile, focusPhonemePairs };
+}
+
+function parseDueReviewItems(payload: unknown): DueReviewSeed[] {
+  const strictParsed = ReviewQueueResponse.safeParse(payload);
+  if (strictParsed.success) {
+    return strictParsed.data.dueItems;
+  }
+  if (!payload || typeof payload !== 'object') return [];
+  const rawDue = (payload as Record<string, unknown>).dueItems;
+  if (!Array.isArray(rawDue)) return [];
+  return rawDue
+    .map(item => {
+      if (!item || typeof item !== 'object') return null;
+      const rec = item as Record<string, unknown>;
+      const exerciseId = typeof rec.exerciseId === 'string' ? rec.exerciseId.trim() : '';
+      const targetText = typeof rec.targetText === 'string' ? rec.targetText.trim() : '';
+      if (!exerciseId || !targetText) return null;
+      return {
+        exerciseId,
+        targetText,
+        minimalPairText: typeof rec.minimalPairText === 'string' ? rec.minimalPairText : null,
+        phonologicalPair:
+          typeof rec.phonologicalPair === 'string' ? rec.phonologicalPair : 'l/n',
+      };
+    })
+    .filter((entry): entry is DueReviewSeed => entry !== null);
+}
+
+export async function fetchChildDueReviewItems(params: {
+  readonly apiBaseUrl: string;
+  readonly token: string;
+  readonly childId: string;
+  readonly signal?: AbortSignal;
+  readonly fetchImpl?: typeof fetch;
+}): Promise<DueReviewSeed[]> {
+  const cleanChildId = params.childId.trim();
+  const cleanToken = params.token.trim();
+  if (!cleanChildId || !cleanToken) return [];
+  const fetcher = params.fetchImpl ?? fetch;
+  try {
+    const res = await fetcher(
+      `${params.apiBaseUrl}/children/${encodeURIComponent(cleanChildId)}/review-queue`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${cleanToken}` },
+        signal: params.signal,
+      },
+    );
+    if (!res.ok) return [];
+    return parseDueReviewItems(await res.json());
+  } catch {
+    return [];
+  }
 }
 
 export default function MuaChuPage() {
   const [session, setSession] = useState(() => getAppSession());
   const [childrenList, setChildrenList] = useState<readonly ActiveChildRecord[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<string>(() => getActiveChildId());
+  const [dueReviewItems, setDueReviewItems] = useState<readonly DueReviewSeed[]>([]);
 
   useEffect(() => {
     return subscribeMemorySession(() => {
@@ -111,6 +165,7 @@ export default function MuaChuPage() {
     const role = session.user?.role;
     if (!token || role === 'ADMIN' || role === 'CONTENT_EDITOR') {
       setChildrenList([]);
+      setDueReviewItems([]);
       return;
     }
 
@@ -119,17 +174,27 @@ export default function MuaChuPage() {
 
     (async () => {
       try {
-        const res = await fetch(`${API_BASE}/children`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          signal: ctrl.signal,
-        });
-        if (!res.ok || !alive) return;
-        const payload = (await res.json()) as unknown;
+        const preferredId = getActiveChildId();
+        const [childrenRes, preflightDue] = await Promise.all([
+          fetch(`${API_BASE}/children`, {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${token}` },
+            signal: ctrl.signal,
+          }),
+          preferredId
+            ? fetchChildDueReviewItems({
+                apiBaseUrl: API_BASE,
+                token,
+                childId: preferredId,
+                signal: ctrl.signal,
+              })
+            : Promise.resolve<DueReviewSeed[] | null>(null),
+        ]);
+        if (!childrenRes.ok || !alive) return;
+        const payload = (await childrenRes.json()) as unknown;
         if (!Array.isArray(payload) || !alive) {
           setChildrenList([]);
+          setDueReviewItems([]);
           return;
         }
         const parsed = payload
@@ -137,19 +202,33 @@ export default function MuaChuPage() {
           .filter((item): item is ActiveChildRecord => item !== null);
         if (parsed.length === 0) {
           setChildrenList([]);
+          setDueReviewItems([]);
           return;
         }
         setChildrenList(parsed);
-        const preferredId = getActiveChildId();
         const chosen =
           parsed.find(c => c.id === preferredId) ??
           parsed.find(c => c.consentActive) ??
           parsed[0]!;
         setSelectedChildId(chosen.id);
         setActiveChildId(chosen.id);
+
+        const resolvedDue =
+          preflightDue !== null && chosen.id === preferredId
+            ? preflightDue
+            : await fetchChildDueReviewItems({
+                apiBaseUrl: API_BASE,
+                token,
+                childId: chosen.id,
+                signal: ctrl.signal,
+              });
+        if (alive) {
+          setDueReviewItems(resolvedDue);
+        }
       } catch {
         if (alive) {
           setChildrenList([]);
+          setDueReviewItems([]);
         }
       }
     })();
@@ -158,14 +237,28 @@ export default function MuaChuPage() {
       alive = false;
       ctrl.abort();
     };
-  }, [session.token]);
+  }, [session.token, session.user?.role]);
 
   const activeChild =
     childrenList.find(c => c.id === selectedChildId) ?? childrenList[0] ?? null;
+  const focusGroups = useMemo(() => extractWordRainFocusGroups(activeChild), [activeChild]);
+  const dueReviewEntries = useMemo(
+    () => buildWordRainReviewEntries(dueReviewItems, focusGroups),
+    [dueReviewItems, focusGroups],
+  );
 
   const handleSelectChild = (nextId: string) => {
     setSelectedChildId(nextId);
     setActiveChildId(nextId);
+    const token = session.token.trim();
+    const role = session.user?.role;
+    if (token && role !== 'ADMIN' && role !== 'CONTENT_EDITOR') {
+      void fetchChildDueReviewItems({
+        apiBaseUrl: API_BASE,
+        token,
+        childId: nextId,
+      }).then(items => setDueReviewItems(items));
+    }
   };
 
   return (
@@ -221,12 +314,13 @@ export default function MuaChuPage() {
         <WordRainCanvas
           apiUrl={API_BASE}
           authToken={session.token || undefined}
-          childId={activeChild?.consentActive ? activeChild.id : undefined}
+          childId={activeChild?.id}
           childNickname={activeChild?.nickname}
           ageBand={activeChild?.ageBand ?? '4-6'}
           learnerProfile={activeChild?.learnerProfile ?? 'NORTH_STANDARD'}
-          consentActive={activeChild?.consentActive ?? true}
-          focusPhonemeGroups={extractWordRainFocusGroups(activeChild)}
+          consentActive={session.token ? Boolean(activeChild?.consentActive) : true}
+          focusPhonemeGroups={focusGroups}
+          dueReviewEntries={dueReviewEntries}
           allowAgeBandSwitch={!activeChild}
           showTopBackLinks
         />

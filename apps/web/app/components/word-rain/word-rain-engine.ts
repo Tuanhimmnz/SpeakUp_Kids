@@ -3,6 +3,23 @@ import {
   normalizeVietnameseText,
   stripVietnameseDiacritics,
 } from '@speakup/contracts';
+import {
+  WORD_RAIN_LEXICON,
+  buildWordRainReviewEntries,
+  mapRawPairToWordRainGroup,
+  type WordRainIllustrationKind,
+  type WordRainLexiconEntry,
+  type WordRainPhonemeGroup,
+} from './word-rain-words';
+
+export {
+  WORD_RAIN_LEXICON,
+  buildWordRainReviewEntries,
+  mapRawPairToWordRainGroup,
+  type WordRainIllustrationKind,
+  type WordRainLexiconEntry,
+  type WordRainPhonemeGroup,
+};
 
 export type WordRainPhase =
   | 'Ready'
@@ -14,55 +31,9 @@ export type WordRainPhase =
 
 export type WordRainDifficultyLevel = 1 | 2 | 3;
 
-export type WordRainPhonemeGroup =
-  | 'L_N'
-  | 'S_X'
-  | 'TR_CH'
-  | 'FINAL_CONSONANT'
-  | 'TONE';
-
 export type WordRainAgeBand = '4-6' | '7-8';
 
 export type WordRainCardRenderMode = 'picture-first' | 'word-highlight';
-
-export type WordRainIllustrationKind =
-  | 'non_la'
-  | 'chiec_la'
-  | 'con_ca'
-  | 'bai_cat'
-  | 'con_meo'
-  | 'ngoi_sao'
-  | 'xoi_gac'
-  | 'hoa_sen'
-  | 'cay_tre'
-  | 'con_chim'
-  | 'con_trau'
-  | 'bong_lua'
-  | 'mat_troi'
-  | 'cai_noi'
-  | 'cai_ban'
-  | 'hop_sua'
-  | 'cai_mu'
-  | 'quyen_vo'
-  | 'bat_com'
-  | 'bong_hoa';
-
-export interface WordRainLexiconEntry {
-  readonly id: string;
-  readonly word: string;
-  readonly phrase78: string;
-  readonly phonemeGroup: WordRainPhonemeGroup;
-  readonly tier1Eligible: boolean;
-  readonly minimalPairPartnerId?: string;
-  readonly minimalPairFoils: readonly string[];
-  readonly articulatoryHint: string;
-  readonly modelAudioUrl: string;
-  readonly promptImage: string;
-  readonly illustrationKind: WordRainIllustrationKind;
-  readonly initialHighlight: string;
-  readonly codaHighlight: string;
-  readonly toneLabel: string;
-}
 
 export interface WordRainDifficultySpec {
   readonly level: WordRainDifficultyLevel;
@@ -104,6 +75,8 @@ export interface WordRainFallingCard {
   readonly articulatoryHint: string;
   readonly isMinimalPairWave: boolean;
   readonly confusedGlowRemainingMs: number;
+  readonly exerciseId?: string;
+  readonly isDueReview?: boolean;
 }
 
 export interface WordRainStarParticle {
@@ -133,11 +106,19 @@ export interface WordRainReviewItem {
   readonly promptImage: string;
   readonly articulatoryHint: string;
   readonly count: number;
+  readonly exerciseId?: string;
+  readonly isDueReview?: boolean;
+  readonly illustrationKind?: WordRainIllustrationKind;
+  readonly initialHighlight?: string;
+  readonly codaHighlight?: string;
+  readonly toneLabel?: string;
+  readonly minimalPairFoils?: readonly string[];
 }
 
 export interface WordRainDailyTurnPayload {
   readonly idempotencyKey: string;
   readonly entryId: string;
+  readonly exerciseId?: string;
   readonly word: string;
   readonly phonemeGroup: WordRainPhonemeGroup;
   readonly verdict: 'CORRECT' | 'CONFUSED';
@@ -176,6 +157,9 @@ export interface WordRainEngineConfig {
   readonly level?: WordRainDifficultyLevel;
   readonly phonemeGroup?: WordRainPhonemeGroup;
   readonly slowMode?: boolean;
+  readonly reducedMotion?: boolean;
+  readonly priorityEntries?: readonly WordRainLexiconEntry[];
+  readonly basketOnlyPool?: readonly WordRainLexiconEntry[] | null;
   readonly roundDurationMs?: number;
   readonly stageWidth?: number;
   readonly stageHeight?: number;
@@ -190,6 +174,9 @@ export interface WordRainEngineState {
   readonly level: WordRainDifficultyLevel;
   readonly phonemeGroup: WordRainPhonemeGroup;
   readonly slowMode: boolean;
+  readonly reducedMotion: boolean;
+  readonly priorityEntries: readonly WordRainLexiconEntry[];
+  readonly basketOnlyPool: readonly WordRainLexiconEntry[] | null;
   readonly roundDurationMs: number;
   readonly remainingMs: number;
   readonly elapsedMs: number;
@@ -293,369 +280,6 @@ export const WORD_RAIN_DIFFICULTY_SPECS: Readonly<
     correctXpReward: 15,
   },
 };
-
-export const WORD_RAIN_LEXICON: readonly WordRainLexiconEntry[] = [
-  // L / N group
-  {
-    id: 'wr-ln-non',
-    word: 'nón',
-    phrase78: 'nón',
-    phonemeGroup: 'L_N',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-ln-lon',
-    minimalPairFoils: ['lón', 'lón lá', 'lá non'],
-    articulatoryHint: 'Nâng đầu lưỡi chạm nhẹ lợi trên rồi mở hơi mũi: nón',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s2-l-n-non-la.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-non.svg',
-    illustrationKind: 'non_la',
-    initialHighlight: 'n-',
-    codaHighlight: '-n',
-    toneLabel: 'Thanh sắc',
-  },
-  {
-    id: 'wr-ln-lon',
-    word: 'lón',
-    phrase78: 'lón',
-    phonemeGroup: 'L_N',
-    tier1Eligible: false,
-    minimalPairPartnerId: 'wr-ln-non',
-    minimalPairFoils: ['nón'],
-    articulatoryHint: 'Uốn nhẹ đầu lưỡi để luồng hơi thoát hai bên má: lón',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s1-l-n-la-non.wav',
-    promptImage: '/illustrations/ln-v1/ln-not-la.svg',
-    illustrationKind: 'chiec_la',
-    initialHighlight: 'l-',
-    codaHighlight: '-n',
-    toneLabel: 'Thanh sắc',
-  },
-  {
-    id: 'wr-ln-la',
-    word: 'lá',
-    phrase78: 'lá non',
-    phonemeGroup: 'L_N',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-ln-na',
-    minimalPairFoils: ['ná', 'ná non', 'nón lá'],
-    articulatoryHint: 'Đặt đầu lưỡi sau răng trên và bật nhẹ không qua mũi: lá',
-    modelAudioUrl: '/audio/curated-vi/la.wav',
-    promptImage: '/illustrations/ln-v1/ln-not-la.svg',
-    illustrationKind: 'chiec_la',
-    initialHighlight: 'l-',
-    codaHighlight: '',
-    toneLabel: 'Thanh sắc',
-  },
-  {
-    id: 'wr-ln-na',
-    word: 'ná',
-    phrase78: 'nắng ấm',
-    phonemeGroup: 'L_N',
-    tier1Eligible: false,
-    minimalPairPartnerId: 'wr-ln-la',
-    minimalPairFoils: ['lá', 'lắng ấm'],
-    articulatoryHint: 'Chạm đầu lưỡi vào lợi trên với tiếng ngân mũi êm: ná',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s2-l-n-nang-am.wav',
-    promptImage: '/illustrations/ln-v1/ln-gio-nang.svg',
-    illustrationKind: 'mat_troi',
-    initialHighlight: 'n-',
-    codaHighlight: '',
-    toneLabel: 'Thanh sắc',
-  },
-  {
-    id: 'wr-ln-lua',
-    word: 'lúa',
-    phrase78: 'lúa mới',
-    phonemeGroup: 'L_N',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-ln-noi',
-    minimalPairFoils: ['núa', 'núa mới'],
-    articulatoryHint: 'Mở đầu lưỡi linh hoạt, thả hơi trong trẻo: lúa',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s1-l-n-lua-moi.wav',
-    promptImage: '/illustrations/v37-diverse/v37-ln-rice-harvest.svg',
-    illustrationKind: 'bong_lua',
-    initialHighlight: 'l-',
-    codaHighlight: '',
-    toneLabel: 'Thanh sắc',
-  },
-  {
-    id: 'wr-ln-noi',
-    word: 'nồi',
-    phrase78: 'nồi cơm',
-    phonemeGroup: 'L_N',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-ln-lua',
-    minimalPairFoils: ['lồi', 'lồi cơm'],
-    articulatoryHint: 'Giữ đầu lưỡi áp nhẹ lợi trên trước khi mở âm đôi: nồi',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s1-l-n-noi-com.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
-    illustrationKind: 'cai_noi',
-    initialHighlight: 'n-',
-    codaHighlight: '',
-    toneLabel: 'Thanh huyền',
-  },
-
-  // S / X group
-  {
-    id: 'wr-sx-sao',
-    word: 'sao',
-    phrase78: 'ngôi sao',
-    phonemeGroup: 'S_X',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-sx-xao',
-    minimalPairFoils: ['xao', 'ngôi xao'],
-    articulatoryHint: 'Nâng nhẹ đầu lưỡi hướng lên vòm trên khi mở hơi: sao',
-    modelAudioUrl: '/audio/curated-vi/ngoi-sao.wav',
-    promptImage: '/illustrations/items/ngoi-sao.svg',
-    illustrationKind: 'ngoi_sao',
-    initialHighlight: 's-',
-    codaHighlight: '',
-    toneLabel: 'Thanh ngang',
-  },
-  {
-    id: 'wr-sx-xao',
-    word: 'xôi',
-    phrase78: 'xôi gấc',
-    phonemeGroup: 'S_X',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-sx-sao',
-    minimalPairFoils: ['sôi', 'sôi gấc'],
-    articulatoryHint: 'Đặt đầu lưỡi gần mặt sau răng cửa dưới, hơi thoát êm: xôi',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s1-s-x-xoi-gac.wav',
-    promptImage: '/illustrations/items/xoi-gac.svg',
-    illustrationKind: 'xoi_gac',
-    initialHighlight: 'x-',
-    codaHighlight: '',
-    toneLabel: 'Thanh ngang',
-  },
-  {
-    id: 'wr-sx-sen',
-    word: 'sen',
-    phrase78: 'sen hồng',
-    phonemeGroup: 'S_X',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-sx-xen',
-    minimalPairFoils: ['xen', 'xen hồng'],
-    articulatoryHint: 'Uốn nhẹ đầu lưỡi rồi khép gọn âm cuối -n: sen',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s1-s-x-sen-hong.wav',
-    promptImage: '/illustrations/items/bong-hoa.svg',
-    illustrationKind: 'hoa_sen',
-    initialHighlight: 's-',
-    codaHighlight: '-n',
-    toneLabel: 'Thanh ngang',
-  },
-  {
-    id: 'wr-sx-xen',
-    word: 'xen',
-    phrase78: 'xích đu',
-    phonemeGroup: 'S_X',
-    tier1Eligible: false,
-    minimalPairPartnerId: 'wr-sx-sen',
-    minimalPairFoils: ['sen', 'sích đu'],
-    articulatoryHint: 'Mỉm nhẹ khóe môi, hơi xát mảnh ở phía trước răng: xen',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s1-s-x-xich-du.wav',
-    promptImage: '/illustrations/items/xich-du.svg',
-    illustrationKind: 'bong_hoa',
-    initialHighlight: 'x-',
-    codaHighlight: '-n',
-    toneLabel: 'Thanh ngang',
-  },
-
-  // TR / CH group
-  {
-    id: 'wr-tc-tre',
-    word: 'tre',
-    phrase78: 'tre xanh',
-    phonemeGroup: 'TR_CH',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-tc-che',
-    minimalPairFoils: ['che', 'che xanh'],
-    articulatoryHint: 'Nâng đầu lưỡi cong nhẹ lên vòm trên rồi bật rõ: tre',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s1-tr-ch-tre-xanh.wav',
-    promptImage: '/illustrations/ln-v1/ln-lang-que.svg',
-    illustrationKind: 'cay_tre',
-    initialHighlight: 'tr-',
-    codaHighlight: '',
-    toneLabel: 'Thanh ngang',
-  },
-  {
-    id: 'wr-tc-che',
-    word: 'che',
-    phrase78: 'che nắng',
-    phonemeGroup: 'TR_CH',
-    tier1Eligible: false,
-    minimalPairPartnerId: 'wr-tc-tre',
-    minimalPairFoils: ['tre', 'tre nắng'],
-    articulatoryHint: 'Chạm mặt lưỡi nhẹ vào vòm trước, bật hơi gọn: che',
-    modelAudioUrl: '/audio/curriculum-v30/v30-s1-tr-ch-che-nang.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-non.svg',
-    illustrationKind: 'non_la',
-    initialHighlight: 'ch-',
-    codaHighlight: '',
-    toneLabel: 'Thanh ngang',
-  },
-  {
-    id: 'wr-tc-chim',
-    word: 'chim',
-    phrase78: 'chim non',
-    phonemeGroup: 'TR_CH',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-tc-trau',
-    minimalPairFoils: ['trim', 'trim non'],
-    articulatoryHint: 'Đặt mặt lưỡi chạm vòm trước rồi khép hai môi ở cuối từ: chim',
-    modelAudioUrl: '/audio/curated-vi/chim.wav',
-    promptImage: '/illustrations/items/mat-troi.svg',
-    illustrationKind: 'con_chim',
-    initialHighlight: 'ch-',
-    codaHighlight: '-m',
-    toneLabel: 'Thanh ngang',
-  },
-  {
-    id: 'wr-tc-trau',
-    word: 'trâu',
-    phrase78: 'trâu đồng',
-    phonemeGroup: 'TR_CH',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-tc-chim',
-    minimalPairFoils: ['châu', 'châu đồng'],
-    articulatoryHint: 'Cong nhẹ đầu lưỡi khi mở âm rồi tròn môi về cuối: trâu',
-    modelAudioUrl: '/audio/curated-vi/trau.wav',
-    promptImage: '/illustrations/ln-v1/ln-lang-que.svg',
-    illustrationKind: 'con_trau',
-    initialHighlight: 'tr-',
-    codaHighlight: '',
-    toneLabel: 'Thanh ngang',
-  },
-
-  // FINAL_CONSONANT group (-t / open / -c, -n / -ng, -m / -p)
-  {
-    id: 'wr-fc-ca',
-    word: 'cá',
-    phrase78: 'cá',
-    phonemeGroup: 'FINAL_CONSONANT',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-fc-cat',
-    minimalPairFoils: ['cát', 'các'],
-    articulatoryHint: 'Mở miệng thoáng và giữ nguyên âm mở đến hết tiếng: cá',
-    modelAudioUrl: '/audio/curated-vi/ca.wav',
-    promptImage: '/illustrations/v40-mega/v40-coral-reef-turtle.svg',
-    illustrationKind: 'con_ca',
-    initialHighlight: 'c-',
-    codaHighlight: '',
-    toneLabel: 'Thanh sắc',
-  },
-  {
-    id: 'wr-fc-cat',
-    word: 'cát',
-    phrase78: 'cát',
-    phonemeGroup: 'FINAL_CONSONANT',
-    tier1Eligible: false,
-    minimalPairPartnerId: 'wr-fc-ca',
-    minimalPairFoils: ['cá', 'các'],
-    articulatoryHint: 'Khép đầu lưỡi chạm lợi trên ở cuối tiếng thật gọn: cát',
-    modelAudioUrl: '/audio/curated-vi/bat.wav',
-    promptImage: '/illustrations/v39-expanded/v39-seashell-beach.svg',
-    illustrationKind: 'bai_cat',
-    initialHighlight: 'c-',
-    codaHighlight: '-t',
-    toneLabel: 'Thanh sắc',
-  },
-  {
-    id: 'wr-fc-ban',
-    word: 'bàn',
-    phrase78: 'cái bàn',
-    phonemeGroup: 'FINAL_CONSONANT',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-fc-com',
-    minimalPairFoils: ['bàng', 'cái bàng'],
-    articulatoryHint: 'Kết thúc bằng đầu lưỡi chạm nhẹ lợi trên để rõ âm -n: bàn',
-    modelAudioUrl: '/audio/curated-vi/ban.wav',
-    promptImage: '/illustrations/items/bong-hoa.svg',
-    illustrationKind: 'cai_ban',
-    initialHighlight: 'b-',
-    codaHighlight: '-n',
-    toneLabel: 'Thanh huyền',
-  },
-  {
-    id: 'wr-fc-com',
-    word: 'cơm',
-    phrase78: 'bát cơm',
-    phonemeGroup: 'FINAL_CONSONANT',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-fc-ban',
-    minimalPairFoils: ['cơp', 'cơn', 'bát cơn'],
-    articulatoryHint: 'Khép nhẹ hai môi lại ở cuối tiếng để giữ tròn âm -m: cơm',
-    modelAudioUrl: '/audio/curated-vi/com.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
-    illustrationKind: 'bat_com',
-    initialHighlight: 'c-',
-    codaHighlight: '-m',
-    toneLabel: 'Thanh ngang',
-  },
-
-  // TONE group (thanh hỏi / thanh ngã + distinct Tier 1 starters)
-  {
-    id: 'wr-tn-meo',
-    word: 'mèo',
-    phrase78: 'mèo tam thể',
-    phonemeGroup: 'TONE',
-    tier1Eligible: true,
-    minimalPairFoils: ['méo', 'mẹo'],
-    articulatoryHint: 'Hạ giọng êm và đều từ đầu đến cuối tiếng: mèo',
-    modelAudioUrl: '/audio/curated-vi/meo.wav',
-    promptImage: '/illustrations/items/bong-hoa.svg',
-    illustrationKind: 'con_meo',
-    initialHighlight: 'm-',
-    codaHighlight: '',
-    toneLabel: 'Thanh huyền',
-  },
-  {
-    id: 'wr-tn-sua',
-    word: 'sữa',
-    phrase78: 'hộp sữa',
-    phonemeGroup: 'TONE',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-tn-vo',
-    minimalPairFoils: ['sửa', 'hộp sửa'],
-    articulatoryHint: 'Nâng cao giọng ở nửa sau với nhịp nhấn rõ thanh ngã: sữa',
-    modelAudioUrl: '/audio/curated-vi/sua.wav',
-    promptImage: '/illustrations/items/bong-hoa.svg',
-    illustrationKind: 'hop_sua',
-    initialHighlight: 's-',
-    codaHighlight: '',
-    toneLabel: 'Thanh ngã',
-  },
-  {
-    id: 'wr-tn-vo',
-    word: 'vở',
-    phrase78: 'quyển vở',
-    phonemeGroup: 'TONE',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-tn-mu',
-    minimalPairFoils: ['vỡ', 'quyển vỡ'],
-    articulatoryHint: 'Hạ nhẹ giọng xuống rồi vuốt mềm lên cho thanh hỏi: vở',
-    modelAudioUrl: '/audio/curated-vi/vo.wav',
-    promptImage: '/illustrations/v40-mega/v40-library-globe-books.svg',
-    illustrationKind: 'quyen_vo',
-    initialHighlight: 'v-',
-    codaHighlight: '',
-    toneLabel: 'Thanh hỏi',
-  },
-  {
-    id: 'wr-tn-mu',
-    word: 'mũ',
-    phrase78: 'mũ vải',
-    phonemeGroup: 'TONE',
-    tier1Eligible: true,
-    minimalPairPartnerId: 'wr-tn-vo',
-    minimalPairFoils: ['mủ', 'mủ vải'],
-    articulatoryHint: 'Đưa giọng vươn cao dứt khoát ở nửa sau cho thanh ngã: mũ',
-    modelAudioUrl: '/audio/curated-vi/mu.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-non.svg',
-    illustrationKind: 'cai_mu',
-    initialHighlight: 'm-',
-    codaHighlight: '',
-    toneLabel: 'Thanh ngã',
-  },
-];
 
 function wrapIndex(index: number, length: number): number {
   if (length <= 0) return 0;
@@ -804,6 +428,8 @@ export function createWordRainFallingCard(params: {
     articulatoryHint: params.entry.articulatoryHint,
     isMinimalPairWave: Boolean(params.isMinimalPairWave),
     confusedGlowRemainingMs: 0,
+    ...(params.entry.exerciseId ? { exerciseId: params.entry.exerciseId } : {}),
+    ...(params.entry.isDueReview ? { isDueReview: true } : {}),
   };
 }
 
@@ -814,6 +440,9 @@ export function createInitialWordRainState(
   const level = config.level ?? 1;
   const phonemeGroup = config.phonemeGroup ?? 'L_N';
   const slowMode = Boolean(config.slowMode);
+  const reducedMotion = Boolean(config.reducedMotion);
+  const priorityEntries = config.priorityEntries ?? [];
+  const basketOnlyPool = config.basketOnlyPool ?? null;
   const roundDurationMs =
     typeof config.roundDurationMs === 'number' && config.roundDurationMs >= 5_000
       ? config.roundDurationMs
@@ -830,6 +459,9 @@ export function createInitialWordRainState(
     level,
     phonemeGroup,
     slowMode,
+    reducedMotion,
+    priorityEntries,
+    basketOnlyPool,
     roundDurationMs,
     remainingMs: roundDurationMs,
     elapsedMs: 0,
@@ -856,13 +488,37 @@ export function createInitialWordRainState(
   };
 }
 
+function resolveEffectiveSpawnPool(state: WordRainEngineState): readonly WordRainLexiconEntry[] {
+  if (state.basketOnlyPool && state.basketOnlyPool.length > 0) {
+    return state.basketOnlyPool;
+  }
+  const basePool = getPoolForTierAndGroup(state.level, state.phonemeGroup);
+  if (state.priorityEntries.length === 0) {
+    return basePool;
+  }
+  const matchingPriority = state.priorityEntries.filter(
+    e => e.phonemeGroup === state.phonemeGroup,
+  );
+  const otherPriority = state.priorityEntries.filter(
+    e => e.phonemeGroup !== state.phonemeGroup,
+  );
+  const orderedPriority = [...matchingPriority, ...otherPriority];
+  const priorityWords = new Set(
+    orderedPriority.map(e => e.word.toLocaleLowerCase('vi-VN')),
+  );
+  const dedupedBase = basePool.filter(
+    e => !priorityWords.has(e.word.toLocaleLowerCase('vi-VN')),
+  );
+  return [...orderedPriority, ...dedupedBase];
+}
+
 function spawnNextWaveIfEligible(state: WordRainEngineState): WordRainEngineState {
   const spec = WORD_RAIN_DIFFICULTY_SPECS[state.level];
   if (state.activeCards.length >= spec.maxSimultaneousCards) {
     return state;
   }
 
-  const pool = getPoolForTierAndGroup(state.level, state.phonemeGroup);
+  const pool = resolveEffectiveSpawnPool(state);
   if (pool.length === 0) return state;
 
   const occupiedWords = new Set(state.activeCards.map(c => c.entryId));
@@ -946,7 +602,17 @@ function spawnNextWaveIfEligible(state: WordRainEngineState): WordRainEngineStat
 export function startWordRainRound(
   state: WordRainEngineState,
   overrides?: Partial<
-    Pick<WordRainEngineConfig, 'ageBand' | 'level' | 'phonemeGroup' | 'slowMode' | 'roundDurationMs'>
+    Pick<
+      WordRainEngineConfig,
+      | 'ageBand'
+      | 'level'
+      | 'phonemeGroup'
+      | 'slowMode'
+      | 'reducedMotion'
+      | 'priorityEntries'
+      | 'basketOnlyPool'
+      | 'roundDurationMs'
+    >
   >,
 ): WordRainEngineState {
   const reset = createInitialWordRainState({
@@ -954,6 +620,9 @@ export function startWordRainRound(
     level: overrides?.level ?? state.level,
     phonemeGroup: overrides?.phonemeGroup ?? state.phonemeGroup,
     slowMode: overrides?.slowMode ?? state.slowMode,
+    reducedMotion: overrides?.reducedMotion ?? state.reducedMotion,
+    priorityEntries: overrides?.priorityEntries ?? state.priorityEntries,
+    basketOnlyPool: overrides?.basketOnlyPool !== undefined ? overrides.basketOnlyPool : null,
     roundDurationMs: overrides?.roundDurationMs ?? state.roundDurationMs,
     stageWidth: state.stageWidth,
     stageHeight: state.stageHeight,
@@ -966,6 +635,66 @@ export function startWordRainRound(
     phase: 'Falling',
   };
   return spawnNextWaveIfEligible(fallingState);
+}
+
+export function startWordRainBasketReviewRound(
+  state: WordRainEngineState,
+): WordRainEngineState {
+  if (state.missedForReview.length === 0) {
+    return startWordRainRound(state);
+  }
+  const basketEntries: WordRainLexiconEntry[] = state.missedForReview.map(item => {
+    const existing =
+      state.priorityEntries.find(e => e.id === item.entryId) ??
+      WORD_RAIN_LEXICON.find(e => e.id === item.entryId);
+    if (existing) {
+      return {
+        ...existing,
+        ...(item.exerciseId ? { exerciseId: item.exerciseId } : {}),
+        isDueReview: true,
+      };
+    }
+    return {
+      id: item.entryId,
+      word: item.word,
+      phrase78: item.word,
+      phonemeGroup: item.phonemeGroup,
+      tier1Eligible: true,
+      minimalPairFoils: item.minimalPairFoils ?? [],
+      articulatoryHint: item.articulatoryHint,
+      modelAudioUrl: item.modelAudioUrl,
+      promptImage: item.promptImage,
+      illustrationKind: item.illustrationKind ?? 'ngoi_sao',
+      initialHighlight: item.initialHighlight ?? 'âm-',
+      codaHighlight: item.codaHighlight ?? '',
+      toneLabel: item.toneLabel ?? 'Thanh ngang',
+      ...(item.exerciseId ? { exerciseId: item.exerciseId } : {}),
+      isDueReview: true,
+    };
+  });
+  return startWordRainRound(state, {
+    basketOnlyPool: basketEntries,
+  });
+}
+
+export function setWordRainPriorityEntries(
+  state: WordRainEngineState,
+  priorityEntries: readonly WordRainLexiconEntry[],
+): WordRainEngineState {
+  return {
+    ...state,
+    priorityEntries,
+  };
+}
+
+export function setWordRainReducedMotion(
+  state: WordRainEngineState,
+  reducedMotion: boolean,
+): WordRainEngineState {
+  return {
+    ...state,
+    reducedMotion: Boolean(reducedMotion),
+  };
 }
 
 export function pauseWordRainRound(state: WordRainEngineState): WordRainEngineState {
@@ -1098,9 +827,25 @@ export function finishWordRainRound(state: WordRainEngineState): WordRainEngineS
 function createBurstParticlesForCard(
   card: WordRainFallingCard,
   baseSeq: number,
+  reducedMotion = false,
 ): readonly WordRainStarParticle[] {
   const cx = card.x + card.width * 0.5;
   const cy = Math.max(56, card.y - card.height * 0.5);
+  if (reducedMotion) {
+    return [
+      {
+        id: `wr-glow-${baseSeq}`,
+        x: cx,
+        y: cy,
+        vx: 0,
+        vy: 0,
+        radius: 34,
+        lifeRemainingMs: 520,
+        totalLifeMs: 520,
+        colorHex: '#fde047',
+      },
+    ];
+  }
   const palette = ['#f59e0b', '#fbbf24', '#fde047', '#10b981', '#38bdf8'];
   const count = 14;
   const particles: WordRainStarParticle[] = [];
@@ -1138,6 +883,13 @@ function appendReviewItem(
         promptImage: card.promptImage,
         articulatoryHint: card.articulatoryHint,
         count: 1,
+        ...(card.exerciseId ? { exerciseId: card.exerciseId } : {}),
+        ...(card.isDueReview ? { isDueReview: true } : {}),
+        illustrationKind: card.illustrationKind,
+        initialHighlight: card.initialHighlight,
+        codaHighlight: card.codaHighlight,
+        toneLabel: card.toneLabel,
+        minimalPairFoils: card.minimalPairFoils,
       },
     ];
   }
@@ -1206,6 +958,7 @@ export function stepWordRainEngine(
         {
           idempotencyKey: `wr-basket-${card.instanceId}-${state.elapsedMs + safeDtMs}`,
           entryId: card.entryId,
+          ...(card.exerciseId ? { exerciseId: card.exerciseId } : {}),
           word: card.word,
           phonemeGroup: card.phonemeGroup,
           verdict: 'CONFUSED',
@@ -1227,11 +980,12 @@ export function stepWordRainEngine(
   for (const p of state.starParticles) {
     const rem = p.lifeRemainingMs - safeDtMs;
     if (rem > 0) {
+      const gravityVy = state.reducedMotion ? 0 : p.vy + 210 * dtSec;
       nextParticles.push({
         ...p,
         x: p.x + p.vx * dtSec,
         y: p.y + p.vy * dtSec,
-        vy: p.vy + 210 * dtSec,
+        vy: gravityVy,
         lifeRemainingMs: rem,
       });
     }
@@ -1489,7 +1243,11 @@ export function applyWordRainPronunciationResult(
     const spec = WORD_RAIN_DIFFICULTY_SPECS[state.level];
     const xpAwarded =
       state.level === 3 || targetCard.isMinimalPairWave ? 15 : spec.correctXpReward;
-    const burstParticles = createBurstParticlesForCard(targetCard, state.nextInstanceSeq);
+    const burstParticles = createBurstParticlesForCard(
+      targetCard,
+      state.nextInstanceSeq,
+      state.reducedMotion,
+    );
     const remainingCards = state.activeCards.filter(
       c => c.instanceId !== targetCard.instanceId,
     );
@@ -1501,6 +1259,7 @@ export function applyWordRainPronunciationResult(
     const turnPayload: WordRainDailyTurnPayload = {
       idempotencyKey: `wr-correct-${targetCard.instanceId}-${state.elapsedMs}`,
       entryId: targetCard.entryId,
+      ...(targetCard.exerciseId ? { exerciseId: targetCard.exerciseId } : {}),
       word: targetCard.word,
       phonemeGroup: targetCard.phonemeGroup,
       verdict: 'CORRECT',

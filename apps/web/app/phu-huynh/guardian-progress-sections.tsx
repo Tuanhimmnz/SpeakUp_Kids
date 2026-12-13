@@ -31,6 +31,10 @@ export interface GuardianProgressSectionsProps {
   showEthnicSplit: boolean;
   ethnicBreakdown: EthnicMinorityBreakdownType;
   phonemeRows: PhonemeMasteryRowView[];
+  pinnedPairs?: readonly string[];
+  pinBusyGroup?: string | null;
+  canPinPairs?: boolean;
+  onTogglePinPair?: (group: string) => void;
 }
 
 export function GuardianProgressSections({
@@ -44,6 +48,10 @@ export function GuardianProgressSections({
   showEthnicSplit,
   ethnicBreakdown,
   phonemeRows,
+  pinnedPairs = [],
+  pinBusyGroup = null,
+  canPinPairs = true,
+  onTogglePinPair,
 }: GuardianProgressSectionsProps) {
   const ringCircumference = 301.6;
   const ringProgress = Math.min(1, todayMinutes / Math.max(1, dailyGoalMinutes));
@@ -107,7 +115,7 @@ export function GuardianProgressSections({
           <div className="ph-card ph-stat-box" data-testid="phu-huynh.due-review-card">
             <PopIcon name="calendar" size={20} />
             <strong className="ph-stat-value">{dueReviewCount} thẻ cần ôn</strong>
-            <span className="ph-stat-label">Ôn ngắt quãng Leitner không áp lực</span>
+            <span className="ph-stat-label">Ôn ngắt quãng nhẹ nhàng mỗi ngày</span>
           </div>
         </div>
 
@@ -241,22 +249,41 @@ export function GuardianProgressSections({
         </div>
 
         <div className="ph-phoneme-grid">
-          {phonemeRows.map(row => (
-            <article
-              key={row.group}
-              className="ph-phoneme-card"
-              data-testid={`phu-huynh.phoneme-card.${row.group}`}
-            >
-              <div className="ph-phoneme-head">
-                <strong>{row.labelVi}</strong>
-                <span className={masteryBadgeClass(row.masteryKey)}>{row.masteryLabel}</span>
-              </div>
-              <span className="ph-phoneme-count">
-                {row.turnNoteVi}
-              </span>
-              <p className="ph-phoneme-tip">{row.homeTipVi}</p>
-            </article>
-          ))}
+          {phonemeRows.map(row => {
+            const isPinned = pinnedPairs.includes(row.group);
+            const isPinBusy = pinBusyGroup === row.group;
+            return (
+              <article
+                key={row.group}
+                className={
+                  isPinned ? 'ph-phoneme-card ph-phoneme-card-pinned' : 'ph-phoneme-card'
+                }
+                data-testid={`phu-huynh.phoneme-card.${row.group}`}
+              >
+                <div className="ph-phoneme-head">
+                  <strong>{row.labelVi}</strong>
+                  <span className={masteryBadgeClass(row.masteryKey)}>{row.masteryLabel}</span>
+                </div>
+                <span className="ph-phoneme-count">{row.turnNoteVi}</span>
+                <p className="ph-phoneme-tip">{row.homeTipVi}</p>
+                <div className="ph-phoneme-foot">
+                  <button
+                    type="button"
+                    className={
+                      isPinned ? 'ph-btn ph-btn-pin-active' : 'ph-btn ph-btn-secondary'
+                    }
+                    aria-pressed={isPinned}
+                    disabled={!canPinPairs || isPinBusy}
+                    onClick={() => onTogglePinPair?.(row.group)}
+                    data-testid={`phu-huynh.pin-pair.${row.group}`}
+                  >
+                    <PopIcon name="target" size={16} />
+                    <span>{isPinned ? 'Đang ghim' : 'Ghim trọng tâm'}</span>
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
     </>

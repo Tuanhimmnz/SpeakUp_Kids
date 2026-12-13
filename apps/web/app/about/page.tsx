@@ -97,13 +97,13 @@ const ARCHITECTURE_PILLARS: ReadonlyArray<{
     badge: 'Bảo vệ đồng ý dữ liệu',
     title: 'Bố mẹ làm chủ quyền thu âm & thu hồi tức thì',
     description:
-      'Người giám hộ chủ động bật hoặc rút lại quyền thu âm cho từng hồ sơ biệt danh của bé (tham chiếu Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Nghị định 356/2025/NĐ-CP, Luật Trẻ em 102/2016/QH13, Luật An ninh mạng 24/2018/QH14 & 116/2025/QH15). Ngay khi rút lại đồng ý, mọi bản thu đang chờ xử lý đều dừng lại tức thì.',
+      'Người giám hộ chủ động bật hoặc rút lại quyền thu âm cho từng hồ sơ biệt danh của bé bất cứ lúc nào. Ngay khi rút lại đồng ý, mọi bản thu đang chờ xử lý đều dừng lại tức thì.',
   },
   {
     badge: 'Phân định trách nhiệm AI',
     title: 'Lắng nghe tiếng Việt & Gợi ý mẹo tập chỉ gửi từ vựng',
     description:
-      'Bộ nhận diện lời nói tiếng Việt trên Phòng thử giọng & Lộ trình 10 nhóm đối âm và trợ lý gợi ý trò chơi cho phụ huynh luôn gắn nhãn "Do AI tạo · Có thể chưa chính xác" tham chiếu Luật 134/2025/QH15; phần gợi ý trò chơi chỉ gửi từ vựng văn bản công khai, tuyệt đối không gửi giọng nói hay thông tin của bé.',
+      'Bộ nhận diện lời nói tiếng Việt trên Phòng thử giọng & Lộ trình 10 nhóm đối âm và trợ lý gợi ý trò chơi cho phụ huynh luôn gắn nhãn "Do AI tạo · Có thể chưa chính xác"; phần gợi ý trò chơi chỉ gửi từ vựng văn bản công khai, tuyệt đối không gửi giọng nói hay thông tin của bé.',
   },
   {
     badge: 'Riêng tư trên thiết bị chung',

@@ -1314,7 +1314,7 @@ function resolveCardMouthAsset(
   return fallbackAsset;
 }
 
-interface VoiceLabReadyState {
+export interface VoiceLabReadyState {
   status: 'checking' | 'ready' | 'offline';
   model: string;
   pronReady?: boolean;
@@ -1475,10 +1475,14 @@ export function NonLaVoiceLab({
   apiUrl = DEFAULT_API_URL,
   compact = false,
   autoProbe = true,
+  initialAsrReady,
+  initialRecordedAudioUrl = null,
 }: {
   apiUrl?: string;
   compact?: boolean;
   autoProbe?: boolean;
+  initialAsrReady?: VoiceLabReadyState;
+  initialRecordedAudioUrl?: string | null;
 }) {
   const [activeGroupKey, setActiveGroupKey] = useState<VoiceLabContrastGroupKey>('l/n');
   const [selectedCardId, setSelectedCardId] = useState<string>(NON_LA_MINIMAL_PAIR_DECK[0]!.id);
@@ -1490,15 +1494,19 @@ export function NonLaVoiceLab({
   const [sampleAudioEl, setSampleAudioEl] = useState<HTMLAudioElement | null>(null);
   const [sampleNotice, setSampleNotice] = useState<string>('');
   const [adultVoiceConsent, setAdultVoiceConsent] = useState<boolean>(false);
-  const [asrReady, setAsrReady] = useState<VoiceLabReadyState>({
-    status: autoProbe ? 'checking' : 'offline',
-    model: 'phowhisper-base-vi',
-  });
+  const [asrReady, setAsrReady] = useState<VoiceLabReadyState>(
+    () =>
+      initialAsrReady ?? {
+        status: autoProbe ? 'checking' : 'offline',
+        model: 'phowhisper-base-vi',
+      },
+  );
 
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
   const [activeMicStream, setActiveMicStream] = useState<MediaStream | null>(null);
-  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(initialRecordedAudioUrl);
+  const [replaySlow, setReplaySlow] = useState<boolean>(false);
   const [labError, setLabError] = useState<string>('');
   const [bundledSampleNote, setBundledSampleNote] = useState<string>('');
   const [lastAudioSource, setLastAudioSource] = useState<VoiceLabAudioSource | null>(null);
@@ -2123,6 +2131,26 @@ export function NonLaVoiceLab({
   function handleReplayRecordedVoice() {
     resumeSharedMediaAudioContext();
     if (!replayAudioRef.current || !recordedAudioUrl) return;
+    try {
+      replayAudioRef.current.playbackRate = replaySlow ? 0.8 : 1.0;
+    } catch {
+      // Ignore live playbackRate updates on unsupported runtimes.
+    }
+    replayAudioRef.current.currentTime = 0;
+    void replayAudioRef.current.play().catch(() => undefined);
+  }
+
+  function handleToggleReplaySlow() {
+    resumeSharedMediaAudioContext();
+    const nextSlow = !replaySlow;
+    const nextRate = nextSlow ? 0.8 : 1.0;
+    setReplaySlow(nextSlow);
+    if (!replayAudioRef.current || !recordedAudioUrl) return;
+    try {
+      replayAudioRef.current.playbackRate = nextRate;
+    } catch {
+      // Ignore live playbackRate updates on unsupported runtimes.
+    }
     replayAudioRef.current.currentTime = 0;
     void replayAudioRef.current.play().catch(() => undefined);
   }
@@ -2363,16 +2391,13 @@ export function NonLaVoiceLab({
           <div className="voice-lab-badges-row">
             <span
               className={asrReady.status === 'ready' ? 'badge badge-done' : 'badge badge-info'}
-              title={asrReady.pronModel ?? undefined}
               data-testid="voice-lab.asr-badge"
             >
               {asrReady.status === 'ready'
-                ? asrReady.pronReady
-                  ? `● Bộ nhận diện giọng nói sẵn sàng (${asrReady.model.toLowerCase().includes('phowhisper') ? 'phowhisper' : asrReady.model} + wav2vec2-onnx)`
-                  : '● Bộ nhận diện giọng nói sẵn sàng'
+                ? 'Bộ nhận diện giọng nói & âm tiết sẵn sàng'
                 : asrReady.status === 'checking'
-                  ? '● Đang kiểm tra bộ nhận diện giọng nói…'
-                  : '◐ Chế độ chờ kết nối bộ nhận diện'}
+                  ? 'Đang kiểm tra bộ nhận diện giọng nói…'
+                  : 'Chế độ chờ kết nối bộ nhận diện'}
             </span>
             <span className="badge badge-info">Chỉ xử lý tạm thời · Không lưu tệp thu thử</span>
           </div>
@@ -2418,7 +2443,7 @@ export function NonLaVoiceLab({
               data-testid="voice-lab.open-nonla-jump"
             >
               <PopIcon name="rocket" size={16} />
-              <span>Game Nón Lá · Nói &amp; Nhảy</span>
+              <span>Trò chơi Nón Lá · Nói &amp; Nhảy</span>
             </Link>
           )}
         </div>
@@ -2732,7 +2757,7 @@ export function NonLaVoiceLab({
           </strong>
           <p className="muted">
             {customTarget.trim()
-              ? 'Đối sánh toàn âm tiết và độ chênh xác suất hai chiều A / B'
+              ? 'So sánh rõ từng tiếng giữa từ cần đọc A và từ dễ nhầm B'
               : activeCard.contrastSampleNote}
           </p>
           {!customTarget.trim() && (
@@ -2910,11 +2935,32 @@ export function NonLaVoiceLab({
               <PopIcon name="play" size={16} />
               <span>Nghe lại bản vừa thử</span>
             </button>
+            <button
+              type="button"
+              className={
+                replaySlow
+                  ? 'secondary voice-lab-replay-btn active'
+                  : 'secondary voice-lab-replay-btn'
+              }
+              aria-pressed={replaySlow}
+              onClick={handleToggleReplaySlow}
+              data-testid="voice-lab.replay-slow"
+            >
+              <PopIcon name={replaySlow ? 'play' : 'turtle'} size={16} />
+              <span>{replaySlow ? 'Tốc độ 1,0×' : 'Nghe chậm 0,8×'}</span>
+            </button>
             <audio
               ref={replayAudioRef}
               controls
               aria-label="Nghe lại bản thu âm vừa kiểm thử trên trình duyệt"
               src={recordedAudioUrl}
+              onPlay={event => {
+                try {
+                  event.currentTarget.playbackRate = replaySlow ? 0.8 : 1.0;
+                } catch {
+                  // Ignore live playbackRate updates on unsupported runtimes.
+                }
+              }}
               className="voice-lab-audio-player"
               data-testid="voice-lab.replay-audio"
             />

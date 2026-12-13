@@ -2621,7 +2621,7 @@ export function AdultWorkspaceView({
               </Link>
               <Link href="/voice-lab" className="adult-sidebar-route-link">
                 <PopIcon name="mic" size={16} />
-                <span>Phòng thử giọng 8 nhóm âm</span>
+                <span>Phòng thử giọng đối âm</span>
               </Link>
               <Link
                 href="/phu-huynh"
@@ -2715,6 +2715,29 @@ export function AdultWorkspaceView({
                 </button>
               </div>
             )}
+
+            {workspaceViewMode !== 'security' &&
+              guardianActiveSection === 'overview' &&
+              person &&
+              canRoleAccessChildren(person.role) && (
+                <div
+                  className="guardian-focus-banner"
+                  data-testid="workspace.guardian-overview-phu-huynh-note"
+                >
+                  <span>
+                    Mở Góc Phụ Huynh (/phu-huynh) để xem bảng tiến độ 4 mức hằng ngày và in phiếu
+                    tuần A4
+                  </span>
+                  <Link
+                    href="/phu-huynh"
+                    className="secondary button-link"
+                    data-testid="workspace.overview.open-phu-huynh"
+                  >
+                    <PopIcon name="chart" size={15} />
+                    <span>Mở Góc Phụ Huynh</span>
+                  </Link>
+                </div>
+              )}
 
             {workspaceViewMode !== 'security' && person && isAdminConsoleRole(person.role) && (
               <AdminConsole

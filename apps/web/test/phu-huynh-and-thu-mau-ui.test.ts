@@ -18,7 +18,13 @@ import {
 import { AdultWorkspaceView } from '../app/_ui/adult-workspace-view';
 import { GuardianDashboard } from '../app/_ui/guardian-dashboard';
 import { clearAppSession, setAppSession } from '../app/_ui/session-store';
+import {
+  saveGuardianChildSettings,
+  togglePinnedPhonemePair,
+} from '../app/phu-huynh/guardian-api';
 import { GuardianOverviewView } from '../app/phu-huynh/guardian-overview-view';
+import { applyUnclearAudioPlaybackRate } from '../app/phu-huynh/guardian-review-print-section';
+import { computeStudio100PairCoverage } from '../app/quan-tri/thu-mau/voice-sample-dataset-panel';
 import {
   NORTHERN_WORD_PAIRS_100,
   STUDIO_CATEGORY_6_META,
@@ -29,6 +35,10 @@ import {
   startStudioWav16kCapture,
   synthesize16kMonoWavBytes,
 } from '../app/quan-tri/thu-mau/wav-16k-recorder';
+import {
+  analyzeStudioWav16kQuality,
+  verifyStudioSampleWithOnnx,
+} from '../app/quan-tri/thu-mau/wav-quality-precheck';
 import {
   VoiceSampleStudio,
   validateStudioSpeakerSlug,
@@ -580,6 +590,218 @@ test('M6-UI-03: 16 kHz Mono 16-bit PCM RIFF WAV encoder + window.__SPEAKUP_TEST_
     }
     for (const cls of jsxClasses) {
       assert.equal(cssClasses.has(cls), true, `Missing CSS selector .${cls} in ${cssName}`);
+    }
+  }
+});
+
+test('M6-UI-04: /phu-huynh 1-click focus phoneme pinning (1-3 groups) + 0,8x unclear slow audio & /quan-tri/thu-mau instant 16kHz PCM Auto-QC + ONNX verify + 100-pair coverage', async () => {
+  // 1. Guardian 1-click focus phoneme pinning (1..3 groups) & PUT /children/:id/profile
+  let pinned = togglePinnedPhonemePair([], 'l/n');
+  assert.deepEqual(pinned, ['l/n']);
+  pinned = togglePinnedPhonemePair(pinned, 'l/n');
+  assert.deepEqual(pinned, ['l/n'], 'Cannot unpin last remaining group (must keep 1..3)');
+  pinned = togglePinnedPhonemePair(pinned, 's/x');
+  pinned = togglePinnedPhonemePair(pinned, 'tr/ch');
+  assert.deepEqual(pinned, ['l/n', 's/x', 'tr/ch']);
+  pinned = togglePinnedPhonemePair(pinned, 'n/ng');
+  assert.equal(pinned.length, 3, 'Pinning a 4th group keeps at most 3 pinned groups');
+  assert.deepEqual(pinned, ['s/x', 'tr/ch', 'n/ng']);
+  pinned = togglePinnedPhonemePair(pinned, 'tr/ch');
+  assert.deepEqual(pinned, ['s/x', 'n/ng']);
+
+  let profilePutUrl = '';
+  let profilePutBody: Record<string, unknown> | null = null;
+  await saveGuardianChildSettings({
+    apiBaseUrl: 'http://localhost:4000/v1',
+    authToken: 'guardian-jwt',
+    childId: CHILD_ID,
+    focusPhonemePairs: ['l/n', 'n/ng'],
+    learnerProfile: 'ETHNIC_MINORITY',
+    dailyGoalMinutes: 10,
+    fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      profilePutUrl = `${init?.method ?? 'GET'} ${String(input)}`;
+      profilePutBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          id: CHILD_ID,
+          nickname: 'Bé Mây',
+          ageBand: '4-6',
+          consentActive: true,
+          dataEpoch: 1,
+          learnerProfile: 'ETHNIC_MINORITY',
+          dailyGoalMinutes: 10,
+          focusPhonemePairs: ['l/n', 'n/ng'],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch,
+  });
+  assert.equal(profilePutUrl, `PUT http://localhost:4000/v1/children/${CHILD_ID}/profile`);
+  assert.deepEqual(profilePutBody, {
+    focusPhonemePairs: ['l/n', 'n/ng'],
+    learnerProfile: 'ETHNIC_MINORITY',
+    dailyGoalMinutes: 10,
+  });
+
+  const pinnedChild = ChildResponse.parse({
+    id: CHILD_ID,
+    nickname: 'Bé Mây',
+    ageBand: '4-6',
+    consentActive: true,
+    dataEpoch: 1,
+    learnerProfile: 'NORTH_STANDARD',
+    dailyGoalMinutes: 10,
+    focusPhonemePairs: ['l/n'],
+  });
+  const phHtml = renderToStaticMarkup(
+    React.createElement(GuardianOverviewView, {
+      initialToken: 'guardian-jwt',
+      initialChildren: [pinnedChild],
+      initialChildId: CHILD_ID,
+      initialDailyPath: makeFixtureDailyPath('NORTH_STANDARD'),
+      initialReport: makeFixtureReport(),
+      initialAttemptAudioUrls: {
+        [UNCLEAR_ATTEMPT_ID]: 'blob:http://localhost:3000/unclear-turn',
+      },
+      autoFetch: false,
+    }),
+  );
+  assert.equal(/leitner/i.test(phHtml), false, '/phu-huynh must contain 0 Leitner jargon');
+  assert.equal(phHtml.includes('Ôn ngắt quãng nhẹ nhàng mỗi ngày'), true);
+  assert.equal(phHtml.includes('data-testid="phu-huynh.pin-pair.l/n"'), true);
+  assert.equal(phHtml.includes('Đang ghim'), true);
+  assert.equal(phHtml.includes('data-testid="phu-huynh.pin-pair.s/x"'), true);
+  assert.equal(phHtml.includes('Ghim trọng tâm'), true);
+  assert.equal(phHtml.includes(`data-testid="phu-huynh.unclear-slow.${UNCLEAR_ATTEMPT_ID}"`), true);
+  assert.equal(phHtml.includes('Nghe chậm 0,8×'), true);
+  assert.equal(phHtml.includes('%'), false);
+
+  const mockAudioEl = { playbackRate: 1.0, defaultPlaybackRate: 1.0 };
+  assert.equal(applyUnclearAudioPlaybackRate(mockAudioEl, true), 0.8);
+  assert.equal(mockAudioEl.playbackRate, 0.8);
+  assert.equal(applyUnclearAudioPlaybackRate(mockAudioEl, false), 1.0);
+  assert.equal(mockAudioEl.playbackRate, 1.0);
+
+  // 2. Studio 16 kHz PCM Auto-QC Precheck (duration, RMS loudness, clipping, active speech)
+  const cleanWav = synthesize16kMonoWavBytes({ durationSeconds: 0.7, amplitude: 0.35 });
+  const cleanQc = analyzeStudioWav16kQuality(cleanWav);
+  assert.equal(cleanQc.ok, true);
+  assert.equal(cleanQc.code, 'PASS');
+  assert.equal(cleanQc.labelVi, 'Đạt chuẩn phòng thu 16 kHz');
+  assert.equal(cleanQc.labelVi.includes('%'), false);
+
+  const shortWav = synthesize16kMonoWavBytes({ durationSeconds: 0.25, amplitude: 0.35 });
+  const shortQc = analyzeStudioWav16kQuality(shortWav);
+  assert.equal(shortQc.ok, false);
+  assert.equal(shortQc.code, 'TOO_SHORT');
+  assert.equal(shortQc.labelVi, 'Lưu ý: Bản thu quá ngắn');
+
+  const quietPcm = new Float32Array(16000);
+  for (let i = 0; i < quietPcm.length; i += 1) {
+    quietPcm[i] = 0.003 * Math.sin((2 * Math.PI * 220 * i) / 16000);
+  }
+  const quietBlob = encodePcmChunksTo16kMonoWavBlob([quietPcm], 16000);
+  const quietQc = analyzeStudioWav16kQuality(await quietBlob.arrayBuffer());
+  assert.equal(quietQc.ok, false);
+  assert.equal(quietQc.code, 'TOO_QUIET');
+  assert.equal(quietQc.labelVi, 'Lưu ý: Âm lượng hơi nhỏ');
+
+  const clippedPcm = new Float32Array(16000);
+  for (let i = 0; i < clippedPcm.length; i += 1) {
+    clippedPcm[i] = i % 2 === 0 ? 1.0 : -1.0;
+  }
+  const clippedBlob = encodePcmChunksTo16kMonoWavBlob([clippedPcm], 16000);
+  const clippedQc = analyzeStudioWav16kQuality(await clippedBlob.arrayBuffer());
+  assert.equal(clippedQc.ok, false);
+  assert.equal(clippedQc.code, 'CLIPPING');
+  assert.equal(clippedQc.labelVi, 'Lưu ý: Có hiện tượng vỡ tiếng');
+
+  // 3. ONNX verification call (/voice-lab/transcribe with X-Target-Text & X-Adult-Voice-Consent)
+  let onnxUrl = '';
+  let onnxHeaders: Record<string, string> = {};
+  const onnxRes = await verifyStudioSampleWithOnnx({
+    apiBaseUrl: 'http://localhost:4000/v1',
+    authToken: 'admin-jwt',
+    wavBlob: new Blob([cleanWav.buffer as ArrayBuffer], { type: 'audio/wav' }),
+    targetText: 'nón',
+    contrastText: 'lón',
+    fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      onnxUrl = String(input);
+      onnxHeaders = (init?.headers ?? {}) as Record<string, string>;
+      return new Response(
+        JSON.stringify({ normalizedTranscript: 'nón', matchedSide: 'PRIMARY' }),
+        { status: 200 },
+      );
+    }) as typeof fetch,
+  });
+  assert.equal(onnxUrl, 'http://localhost:4000/voice-lab/transcribe');
+  assert.equal(onnxHeaders['X-Adult-Voice-Consent'], 'confirmed');
+  assert.equal(onnxHeaders['X-Target-Text'], encodeURIComponent('nón'));
+  assert.equal(onnxRes.matchedTarget, true);
+
+  // 4. 100-Pair Coverage Progress & Next-Unrecorded Jump + Studio QC Badge SSR render
+  const sampleItems = [
+    {
+      id: '44444444-4444-4444-8444-444444444401',
+      speakerId: 'nguoidoc_01',
+      word: 'nón',
+      pairGroup: 'l/n',
+      kind: 'dung',
+      hasAudio: true,
+      objectKey: '.local/voice-samples/nguoidoc_01/s1.wav',
+      byteSize: 19244,
+      durationSeconds: 0.7,
+      consentAt: '2026-10-29T08:00:00.000Z',
+      recordedById: '99999999-9999-4999-8999-999999999999',
+      createdAt: '2026-10-29T08:00:00.000Z',
+    },
+  ];
+  const cov = computeStudio100PairCoverage(sampleItems, 'wp-001');
+  assert.equal(cov.coveredCount, 1);
+  assert.equal(cov.totalPairs, 100);
+  assert.equal(cov.nextUnrecordedPair?.id, 'wp-002');
+
+  const studioWithClipHtml = renderToStaticMarkup(
+    React.createElement(VoiceSampleStudio, {
+      initialToken: 'admin-token',
+      initialUser: { userId: '99999999-9999-4999-8999-999999999999', role: 'ADMIN' },
+      initialSampleList: VoiceSampleListResponse.parse({
+        totalCount: 1,
+        uploadedAudioCount: 1,
+        speakerCount: 1,
+        bySpeaker: { nguoidoc_01: 1 },
+        byPairGroup: { 'l/n': 1 },
+        byKind: { dung: 1 },
+        items: sampleItems,
+      }),
+      initialRecordedClip: {
+        blob: new Blob([cleanWav.buffer as ArrayBuffer], { type: 'audio/wav' }),
+        header: inspectRiffWav16kHeader(cleanWav),
+      },
+      initialQualityResult: cleanQc,
+      autoFetch: false,
+    }),
+  );
+  assert.equal(studioWithClipHtml.includes('data-testid="thu-mau.quality-badge"'), true);
+  assert.equal(studioWithClipHtml.includes('Đạt chuẩn phòng thu 16 kHz'), true);
+  assert.equal(studioWithClipHtml.includes('data-testid="thu-mau.verify-onnx-btn"'), true);
+  assert.equal(studioWithClipHtml.includes('Kiểm tra khớp âm ONNX'), true);
+  assert.equal(studioWithClipHtml.includes('data-testid="thu-mau.coverage-100"'), true);
+  assert.equal(studioWithClipHtml.includes('1 / 100 cặp từ đã thu'), true);
+  assert.equal(studioWithClipHtml.includes('data-testid="thu-mau.next-unrecorded-btn"'), true);
+  assert.equal(studioWithClipHtml.includes('Chuyển tới cặp chưa thu tiếp theo'), true);
+
+  // 5. Strict < 375 line caps & 0 browser storage refs across phu-huynh, thu-mau, and session-store.ts
+  const storageRx = /\b(?:localStorage|sessionStorage|indexedDB)\b|document\.cookie/;
+  const sessionStoreSrc = fs.readFileSync(path.join(APP_DIR, '_ui', 'session-store.ts'), 'utf8');
+  assert.equal(storageRx.test(sessionStoreSrc), false);
+  for (const routeRel of ['phu-huynh', path.join('quan-tri', 'thu-mau')]) {
+    const dir = path.join(APP_DIR, routeRel);
+    for (const name of fs.readdirSync(dir)) {
+      const text = fs.readFileSync(path.join(dir, name), 'utf8');
+      const lineCount = text.split(/\r?\n/).length;
+      assert.ok(lineCount < 375, `Expected ${routeRel}/${name} < 375 lines, got ${lineCount}`);
+      assert.equal(storageRx.test(text), false, `Forbidden storage ref in ${routeRel}/${name}`);
     }
   }
 });

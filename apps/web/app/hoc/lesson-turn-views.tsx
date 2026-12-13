@@ -15,7 +15,7 @@ import { sanitizeChildFeedbackText } from './hoc-preview-data';
 
 const BUCKET_LABELS_VI: Readonly<Record<DailyTurnSourceBucketType, string>> = {
   NEW: 'Bài mới hôm nay',
-  REVIEW: 'Ôn tập Leitner',
+  REVIEW: 'Ôn lại từ quen',
   CONFUSED_FOCUS: 'Nhóm âm trọng tâm',
 };
 

@@ -1025,7 +1025,10 @@ async function main(): Promise<void> {
       assert.ok(startBtnBox && startBtnBox.height >= 44, 'hoc.start-today-lesson height must be >= 44px');
       tapTargetHeights['hoc.start-today-lesson'] = Math.round(startBtnBox.height);
 
-      // Verify ETHNIC_MINORITY unit priority order on map (Unit 1 = 6 Tones, Unit 2 = Final Consonants)
+      // Verify 3 Daily Micro-Quests & ETHNIC_MINORITY unit priority order on map (Unit 1 = 6 Tones, Unit 2 = Final Consonants)
+      await page.getByTestId('hoc.daily-quests').waitFor({ state: 'visible' });
+      const hocMapText = await page.getByTestId('hoc.map.root').innerText();
+      assert.equal(hocMapText.includes('Leitner'), false, 'Child /hoc surface must contain 0 "Leitner" jargon');
       await page.getByTestId('hoc.unit.unit-ethnic-1-tones').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.unit.unit-ethnic-2-coda').waitFor({ state: 'visible' });
 
@@ -1063,6 +1066,29 @@ async function main(): Promise<void> {
       assert.equal(livePronScore.overallVerdict, 'CORRECT');
       assert.equal(livePronScore.syllables.length, 1);
 
+      // Verify All-5-Games Primary-ONNX POST /v1/children/:id/game-voice-turn?game=G1&targetText=lá
+      const liveGameTurnRes = await fetch(
+        `${API_BASE}/children/${ethnicChild.id}/game-voice-turn?game=G1&targetText=${encodeURIComponent('lá')}&foilText=${encodeURIComponent('ná')}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${capturedAuthToken}`,
+            'Content-Type': 'audio/wav',
+          },
+          body: new Uint8Array(laWavBytes),
+        },
+      );
+      assert.ok(liveGameTurnRes.ok, `Expected 2xx on /game-voice-turn, got ${liveGameTurnRes.status}`);
+      const liveGameTurn = (await liveGameTurnRes.json()) as {
+        calibrated?: boolean;
+        pronunciationModel?: string;
+        outcome?: string;
+        focusVerdict?: string;
+      };
+      assert.equal(liveGameTurn.calibrated, true, 'All-5-Games /game-voice-turn must run primary calibrated ONNX');
+      assert.equal(liveGameTurn.pronunciationModel, 'wav2vec2-vi-north-pron-v2');
+      assert.equal(liveGameTurn.focusVerdict, 'TARGET_HEARD');
+
       // Start Today's Lesson on /hoc UI
       await page.getByTestId('hoc.start-today-lesson').click();
       await page.getByTestId('hoc.lesson.player').waitFor({ state: 'visible', timeout: 15_000 });
@@ -1094,6 +1120,9 @@ async function main(): Promise<void> {
       await page.getByTestId('hoc.syllable.0.initial').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.syllable.0.rime').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.syllable.0.tone').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.ethnic.l1-select').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.ethnic.l1-select').selectOption('hmong_dao');
+      await page.getByTestId('hoc.ethnic.l1-tip').waitFor({ state: 'visible' });
       const secondaryDisclosure = page.getByTestId('hoc.guide.secondary-disclosure');
       if ((await secondaryDisclosure.count()) > 0) {
         const isOpen = await secondaryDisclosure.evaluate(el => (el as HTMLDetailsElement).open);
@@ -1158,8 +1187,8 @@ async function main(): Promise<void> {
       await page.getByTestId('hoc.habit.word-rain-link').click();
       await page.getByTestId('word-rain.root').waitFor({ state: 'visible', timeout: 15_000 });
 
-      // Verify primary child button tap target heights on /mua-chu
-      for (const tid of ['word-rain.start-btn', 'word-rain.slow-toggle', 'word-rain.pause-toggle'] as const) {
+      // Verify primary child button tap target heights on /mua-chu (incl. v2.0 SFX toggle)
+      for (const tid of ['word-rain.start-btn', 'word-rain.slow-toggle', 'word-rain.pause-toggle', 'word-rain.sfx-toggle'] as const) {
         const box = await page.getByTestId(tid).boundingBox();
         assert.ok(box && box.height >= 44, `${tid} height must be >= 44px`);
         tapTargetHeights[tid] = Math.round(box.height);
@@ -1493,6 +1522,18 @@ async function main(): Promise<void> {
         `Expected >= 4.5:1 WCAG AA contrast on /phu-huynh primary button in adult-dark, got ${phDarkContrast.toFixed(2)}`,
       );
 
+      // Verify 1-click Focus Phoneme Pinning on /phu-huynh persists focusPhonemePairs to PostgreSQL
+      const pinSxBtn = page.getByTestId('phu-huynh.pin-pair.s/x');
+      await pinSxBtn.waitFor({ state: 'visible', timeout: 10_000 });
+      await pinSxBtn.click();
+      await sleep(300);
+      const ethnicAfterPin = await db.childProfile.findUnique({ where: { id: ethnicChild.id } });
+      assert.ok(
+        Array.isArray(ethnicAfterPin?.focusPhonemePairs) &&
+          (ethnicAfterPin.focusPhonemePairs as string[]).includes('s/x'),
+        `Expected focusPhonemePairs in PostgreSQL to include pinned "s/x", got ${JSON.stringify(ethnicAfterPin?.focusPhonemePairs)}`,
+      );
+
       // Create 7-8 yo child -> revoke consent -> re-grant consent -> verify GET /daily-path returns 200
       const createDrawerOpen = await page
         .locator('details.ph-create-drawer')
@@ -1560,6 +1601,9 @@ async function main(): Promise<void> {
         onnxText.includes('wav2vec2-vi-north-pron-v2') && onnxText.includes('Âm đầu'),
         `Expected wav2vec2-vi-north-pron-v2 3-part breakdown in /voice-lab, got: ${onnxText}`,
       );
+      await page.getByTestId('voice-lab.replay-slow').waitFor({ state: 'visible', timeout: 5_000 });
+      await page.getByTestId('voice-lab.replay-slow').click();
+      assert.equal(await page.getByTestId('voice-lab.replay-slow').getAttribute('aria-pressed'), 'true');
 
       await guardianCtx.close();
       console.log('[e2e:flow4] PASS — /phu-huynh Daily Goal ring, Streak, 7-day chart, 4 mastery levels (0 "%"), adult-dark contrast, 7-8yo consent re-grant, /library->/hoc bridge, and /voice-lab ONNX 3-part breakdown verified.');
@@ -1664,6 +1708,7 @@ async function main(): Promise<void> {
         await adminPage.getByTestId('thu-mau.stop-btn').click();
 
         await adminPage.getByTestId('thu-mau.wav-meta').waitFor({ state: 'visible', timeout: 5_000 });
+        await adminPage.getByTestId('thu-mau.quality-badge').waitFor({ state: 'visible', timeout: 5_000 });
         const wavMetaText = await adminPage.getByTestId('thu-mau.wav-meta').innerText();
         assert.ok(
           wavMetaText.includes('16000 Hz') && wavMetaText.includes('1 kênh') && wavMetaText.includes('16-bit'),
@@ -1691,7 +1736,13 @@ async function main(): Promise<void> {
         await adminPage
           .locator('.tm-notice', { hasText: spec.speakerId })
           .waitFor({ state: 'visible', timeout: 10_000 });
+        // Verify recorded draft clears cleanly after save so next pair cannot upload stale audio
+        assert.equal(await adminPage.getByTestId('thu-mau.wav-meta').count(), 0);
       }
+
+      await adminPage.getByTestId('thu-mau.coverage-100').waitFor({ state: 'visible', timeout: 5_000 });
+      const covText = await adminPage.getByTestId('thu-mau.coverage-100').innerText();
+      assert.match(covText, /\d+\s*\/\s*100\s*cặp từ đã thu/);
 
       // Trigger 60/20/20 speaker-disjoint export from UI button AND verify GET /v1/admin/voice-samples/export
       await adminPage.getByTestId('thu-mau.export-btn').click();

@@ -6,14 +6,17 @@ import {
   type DailyPathResponseType, type DailyPathTurnType,
   type PronunciationScoreResponseType, type PronunciationVerdictType,
 } from '@speakup/contracts';
-import { attachWebAudioLosslessWavTap, type WebAudioLosslessWavTap } from '../components/speech-games/voice-turn-recorder';
 import { PopIcon } from '../_ui/icons';
-import { configureCrossOriginSampleAudio } from '../_ui/kinetic-primitives';
-import { resolveMediaHref } from '../_ui/media-url';
 import { buildSyntheticPronunciationScore } from './hoc-preview-data';
 import { LessonSessionBanners } from './lesson-session-banners';
-import { LessonCelebrationCard, LessonPlayerHeader, ListenSelectTurnStage, SpeakingTurnStage } from './lesson-turn-views';
+import {
+  LessonCelebrationCard,
+  LessonPlayerHeader,
+  ListenSelectTurnStage,
+  SpeakingTurnStage,
+} from './lesson-turn-views';
 import { SyllableColorFeedback } from './syllable-color-feedback';
+import { useLessonAudio } from './use-lesson-audio';
 
 export interface DailyLessonTestHook {
   completeCurrentTurn: (verdict?: PronunciationVerdictType) => Promise<void>;
@@ -23,9 +26,7 @@ export interface DailyLessonTestHook {
 }
 
 declare global {
-  interface Window {
-    __SPEAKUP_TEST_DAILY_LESSON__?: DailyLessonTestHook;
-  }
+  interface Window { __SPEAKUP_TEST_DAILY_LESSON__?: DailyLessonTestHook; }
 }
 
 export interface DailyLessonPlayerProps {
@@ -36,6 +37,7 @@ export interface DailyLessonPlayerProps {
   readonly consentActive?: boolean;
   readonly initialCompleted?: boolean;
   readonly initialScorePreview?: PronunciationScoreResponseType | null;
+  readonly initialSelfAudioUrl?: string;
   readonly onExitToMap: () => void;
   readonly onLessonFinished?: (summary: { streakDays: number; todayXp: number; todayMinutes: number }) => void;
   readonly fetchImpl?: typeof fetch;
@@ -46,7 +48,8 @@ const CONSENT_REQUIRED_MSG =
 
 export function DailyLessonPlayer({
   dailyPath, apiUrl, authToken = '', childId = '', consentActive = true,
-  initialCompleted = false, initialScorePreview = null, onExitToMap, onLessonFinished, fetchImpl,
+  initialCompleted = false, initialScorePreview = null, initialSelfAudioUrl = '',
+  onExitToMap, onLessonFinished, fetchImpl,
 }: DailyLessonPlayerProps) {
   const turns = dailyPath.todayLesson.turns;
   const isEthnic = dailyPath.learnerProfile === 'ETHNIC_MINORITY';
@@ -57,8 +60,6 @@ export function DailyLessonPlayer({
   const [playbackRate, setPlaybackRate] = useState<0.8 | 1>(
     Boolean(isEthnic || currentTurn?.exercise.slowPlaybackDefault) ? 0.8 : 1,
   );
-  const [playingModel, setPlayingModel] = useState(false);
-  const [recording, setRecording] = useState(false);
   const [scoringBusy, setScoringBusy] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState<'target' | 'foil' | null>(null);
   const [scoreResult, setScoreResult] = useState<PronunciationScoreResponseType | null>(initialScorePreview);
@@ -70,10 +71,6 @@ export function DailyLessonPlayer({
   const [statusNotice, setStatusNotice] = useState('');
   const [retryAlert, setRetryAlert] = useState('');
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const pcmTapRef = useRef<WebAudioLosslessWavTap | null>(null);
   const turnStartMsRef = useRef<number>(Date.now());
   const lessonRunIdRef = useRef<string>(`hoc-${Date.now().toString(36)}`);
   const mountedRef = useRef(true);
@@ -82,10 +79,6 @@ export function DailyLessonPlayer({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      pcmTapRef.current?.dispose();
-      if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
-      streamRef.current?.getTracks().forEach(t => t.stop());
-      audioRef.current?.pause();
     };
   }, []);
 
@@ -93,21 +86,6 @@ export function DailyLessonPlayer({
     setPlaybackRate(Boolean(isEthnic || currentTurn?.exercise.slowPlaybackDefault) ? 0.8 : 1);
     turnStartMsRef.current = Date.now();
   }, [currentTurn?.exercise.id, currentTurn?.exercise.slowPlaybackDefault, isEthnic, turnIdx]);
-
-  const playNorthernModel = useCallback(() => {
-    if (!currentTurn?.exercise.modelAudio || typeof Audio === 'undefined') return;
-    const resolved = resolveMediaHref(apiUrl, currentTurn.exercise.modelAudio);
-    if (!resolved) return;
-    const el = audioRef.current ?? (audioRef.current = new Audio());
-    el.pause();
-    configureCrossOriginSampleAudio(el, resolved);
-    el.src = resolved;
-    el.playbackRate = playbackRate;
-    setPlayingModel(true);
-    el.onended = () => mountedRef.current && setPlayingModel(false);
-    el.onerror = () => mountedRef.current && setPlayingModel(false);
-    void el.play().catch(() => mountedRef.current && setPlayingModel(false));
-  }, [apiUrl, currentTurn?.exercise.modelAudio, playbackRate]);
 
   const submitDailyTurn = useCallback(
     async (turn: DailyPathTurnType, verdict: PronunciationVerdictType, isFinalTurn: boolean) => {
@@ -215,53 +193,21 @@ export function DailyLessonPlayer({
     [apiUrl, authToken, childId, consentActive, dailyPath.learnerProfile, fetchImpl, isGuestPreview, submitDailyTurn],
   );
 
-  const handleToggleRecord = useCallback(async () => {
-    if (!currentTurn || scoringBusy) return;
-    if (recording) {
-      if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
-      setRecording(false);
-      return;
-    }
-    if (needsConsent) {
-      setRetryAlert(CONSENT_REQUIRED_MSG);
-      return;
-    }
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setStatusNotice('Thiết bị chưa bật micro. Bé có thể dùng nút hoàn thành lượt bên dưới.');
-      return;
-    }
-    try {
-      setRetryAlert('');
-      audioRef.current?.pause();
-      setPlayingModel(false);
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-      streamRef.current = stream;
-      const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) ?? '';
-      const recorder = mimeType ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 96000 }) : new MediaRecorder(stream);
-      recorderRef.current = recorder;
-      pcmTapRef.current?.dispose();
-      const wavTap = attachWebAudioLosslessWavTap(stream);
-      pcmTapRef.current = wavTap;
-      const chunks: Blob[] = [];
-      recorder.ondataavailable = ev => ev.data.size > 0 && chunks.push(ev.data);
-      const activeTurn = currentTurn;
-      const isFinalTurn = turnIdx >= turns.length - 1;
-      recorder.onstop = () => {
-        stream.getTracks().forEach(t => t.stop());
-        if (mountedRef.current) setRecording(false);
-        const wavBlob = wavTap?.stopAndEncodeWav() ?? null;
-        if (pcmTapRef.current === wavTap) pcmTapRef.current = null;
-        const payload = wavBlob && wavBlob.size > 44 ? wavBlob : new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-        void scoreAudioBlob(payload, activeTurn, isFinalTurn);
-      };
-      recorder.start(150);
-      setRecording(true);
-    } catch {
-      setStatusNotice('Micro chưa mở quyền. Mình có thể bấm nút hoàn thành lượt không cần micro nhé.');
-    }
-  }, [currentTurn, needsConsent, recording, scoreAudioBlob, scoringBusy, turnIdx, turns.length]);
+  const handleRecordedBlob = useCallback(
+    (payload: Blob) => {
+      if (!currentTurn) return;
+      void scoreAudioBlob(payload, currentTurn, turnIdx >= turns.length - 1);
+    },
+    [currentTurn, scoreAudioBlob, turnIdx, turns.length],
+  );
+
+  const audio = useLessonAudio({
+    apiUrl, modelAudio: currentTurn?.exercise.modelAudio, playbackRate, needsConsent,
+    consentRequiredMsg: CONSENT_REQUIRED_MSG, scoringBusy,
+    turnResetKey: `${turnIdx}:${currentTurn?.exercise.id ?? ''}`,
+    initialSelfAudioUrl, onRecordedBlob: handleRecordedBlob,
+    onRetryAlert: setRetryAlert, onStatusNotice: setStatusNotice,
+  });
 
   const completeTurnDeterministic = useCallback(
     async (verdict: PronunciationVerdictType = 'CORRECT') => {
@@ -317,8 +263,8 @@ export function DailyLessonPlayer({
 
       {currentTurn.turnKind === 'LISTEN_SELECT' ? (
         <ListenSelectTurnStage
-          turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic} playingModel={playingModel}
-          selectedChoice={selectedChoice} turnDone={turnDone} onPlayModel={playNorthernModel}
+          turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic} playingModel={audio.playingModel}
+          selectedChoice={selectedChoice} turnDone={turnDone} onPlayModel={audio.playNorthernModel}
           onPickChoice={kind => {
             setSelectedChoice(kind);
             if (kind === 'target' && !turnDone) {
@@ -331,8 +277,8 @@ export function DailyLessonPlayer({
         <SpeakingTurnStage
           turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic}
           hideTargetText={currentTurn.turnKind === 'PICTURE_NAMING' && !turnDone}
-          playingModel={playingModel} recording={recording} scoringBusy={scoringBusy}
-          onPlayModel={playNorthernModel} onToggleRecord={() => void handleToggleRecord()}
+          playingModel={audio.playingModel} recording={audio.recording} scoringBusy={scoringBusy}
+          onPlayModel={audio.playNorthernModel} onToggleRecord={() => void audio.toggleRecording()}
         />
       )}
 
@@ -341,7 +287,13 @@ export function DailyLessonPlayer({
         <SyllableColorFeedback
           syllables={scoreResult.syllables} learnerProfile={dailyPath.learnerProfile}
           coachingHint={scoreResult.coachingHint} phonologicalPair={currentTurn.exercise.phonologicalPair}
-          playingNorthernAudio={playingModel} onReplayNorthernModel={currentTurn.exercise.modelAudio ? playNorthernModel : undefined}
+          playingNorthernAudio={audio.playingModel}
+          hasSelfAudio={audio.hasSelfAudio}
+          playingSelfAudio={audio.playingSelf}
+          comparingSlowAudio={audio.comparingSlow}
+          onReplayNorthernModel={currentTurn.exercise.modelAudio ? audio.playNorthernModel : undefined}
+          onReplaySelfVoice={() => audio.playSelfVoice(1)}
+          onCompareSlow={audio.playCompareSlow}
         />
       )}
 
@@ -355,8 +307,8 @@ export function DailyLessonPlayer({
           <button
             type="button" className="hoc-btn hoc-btn-primary" data-testid="hoc.lesson.next-turn-btn"
             onClick={() => {
-              audioRef.current?.pause();
-              setPlayingModel(false);
+              audio.stopPlayback();
+              audio.clearSelfAudio();
               if (turnIdx >= turns.length - 1) setLessonCompleted(true);
               else {
                 setTurnIdx(prev => prev + 1);

@@ -6,7 +6,8 @@
 }
 .hoc-top-heading h1 { margin: 6px 0 0; font-size: 1.75rem; line-height: 1.25; }
 .hoc-top-controls, .hoc-profile-tags, .hoc-ethnic-summary-row, .hoc-unit-meta-row,
-.hoc-speak-controls, .hoc-celebration-stats, .hoc-celebration-actions {
+.hoc-speak-controls, .hoc-celebration-stats, .hoc-celebration-actions, .hoc-feedback-actions,
+.hoc-quests-head, .hoc-ethnic-l1-row {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
 }
 .hoc-kicker-tag, .hoc-feedback-kicker {
@@ -53,9 +54,22 @@
 .hoc-habit-icon-teal { background: rgba(15, 118, 110, 0.14); color: var(--brand-teal); }
 .hoc-habit-copy { display: flex; flex-direction: column; gap: 2px; }
 .hoc-habit-label { font-size: 0.82rem; font-weight: 700; color: var(--text-muted); }
-.hoc-mascot-guide, .hoc-unit-section, .hoc-player-card, .hoc-celebration-card, .hoc-feedback-card {
+.hoc-mascot-guide, .hoc-unit-section, .hoc-player-card, .hoc-celebration-card, .hoc-feedback-card, .hoc-daily-quests {
   padding: 20px 22px; border-radius: 24px; background: var(--surface); border: 2px solid var(--border);
 }
+.hoc-daily-quests { display: flex; flex-direction: column; gap: 14px; }
+.hoc-quests-title { font-size: 1.08rem; }
+.hoc-quests-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.hoc-quest-item {
+  padding: 14px 16px; border-radius: 18px; background: var(--surface-raised); border: 1.5px solid var(--border);
+  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+}
+.hoc-quest-top { display: flex; align-items: center; gap: 12px; }
+.hoc-ethnic-l1-box {
+  padding: 12px 14px; border-radius: 16px; background: rgba(245, 158, 11, 0.12);
+  border: 1.5px solid rgba(245, 158, 11, 0.42); display: flex; flex-direction: column; gap: 8px;
+}
+.hoc-ethnic-l1-tip { margin: 0; font-size: 0.94rem; font-weight: 700; color: #78350f; }
 .hoc-mascot-intro, .hoc-prompt-showcase { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .hoc-mascot-text h2, .hoc-unit-title-group h3 { margin: 6px 0 4px; }
 .hoc-mascot-text p, .hoc-unit-title-group p { margin: 0; color: var(--text-muted); }
@@ -155,7 +169,7 @@
   min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 800; color: var(--brand-teal); padding: 8px 4px;
 }
 @media (max-width: 640px) {
-  .hoc-mascot-guide, .hoc-unit-section, .hoc-player-card, .hoc-celebration-card, .hoc-feedback-card { padding: 14px 16px; border-radius: 20px; }
+  .hoc-mascot-guide, .hoc-unit-section, .hoc-player-card, .hoc-celebration-card, .hoc-feedback-card, .hoc-daily-quests { padding: 14px 16px; border-radius: 20px; }
   .hoc-node-left { transform: translateX(-18px); }
   .hoc-node-right { transform: translateX(18px); }
 }

@@ -11,6 +11,19 @@ import type { UserResponse } from '@speakup/contracts';
 
 export type SessionUser = z.infer<typeof UserResponse>;
 
+export type EthnicRegionalNoteId =
+  | 'general_north'
+  | 'tay_nung'
+  | 'thai_muong'
+  | 'hmong_dao';
+
+const VALID_ETHNIC_REGIONAL_NOTES: ReadonlySet<EthnicRegionalNoteId> = new Set([
+  'general_north',
+  'tay_nung',
+  'thai_muong',
+  'hmong_dao',
+]);
+
 export interface StoredAppSession {
   token: string;
   user: SessionUser | null;
@@ -21,6 +34,8 @@ export interface StoredAppSession {
 export type MemorySessionState = StoredAppSession;
 
 let memoryActiveChildId = '';
+let l1RegionalNote: EthnicRegionalNoteId = 'general_north';
+let wordRainSfxMuted = false;
 
 let memorySession: StoredAppSession = {
   token: '',
@@ -39,6 +54,36 @@ function emitSessionChange(): void {
 
 export function getActiveChildId(): string {
   return memoryActiveChildId;
+}
+
+export function getEthnicRegionalNote(): EthnicRegionalNoteId {
+  return l1RegionalNote;
+}
+
+export function setEthnicRegionalNote(note: EthnicRegionalNoteId): EthnicRegionalNoteId {
+  const normalized: EthnicRegionalNoteId = VALID_ETHNIC_REGIONAL_NOTES.has(note)
+    ? note
+    : 'general_north';
+  const prev = l1RegionalNote;
+  l1RegionalNote = normalized;
+  if (prev !== normalized) {
+    emitSessionChange();
+  }
+  return l1RegionalNote;
+}
+
+export function getWordRainMuted(): boolean {
+  return wordRainSfxMuted;
+}
+
+export function setWordRainMuted(muted: boolean): boolean {
+  const normalized = Boolean(muted);
+  const prev = wordRainSfxMuted;
+  wordRainSfxMuted = normalized;
+  if (prev !== normalized) {
+    emitSessionChange();
+  }
+  return wordRainSfxMuted;
 }
 
 export function setActiveChildId(childId: string): void {
@@ -108,6 +153,8 @@ export function setAdultGateVerified(verified: boolean): StoredAppSession {
 
 export function clearMemorySession(): void {
   memoryActiveChildId = '';
+  l1RegionalNote = 'general_north';
+  wordRainSfxMuted = false;
   memorySession = {
     token: '',
     user: null,

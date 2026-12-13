@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import type { EthnicMinorityBreakdownType, LearnerProfileType } from '@speakup/contracts';
 import { PopIcon } from '../_ui/icons';
 import {
@@ -20,6 +20,18 @@ function renderBadgeClass(key: CanonicalGuardianMasteryKey): string {
   if (key === 'GROWING') return 'ph-badge ph-badge-growing';
   if (key === 'NEEDS_REVIEW') return 'ph-badge ph-badge-review';
   return 'ph-badge ph-badge-unexplored';
+}
+
+export function applyUnclearAudioPlaybackRate(
+  audioEl: { playbackRate: number; defaultPlaybackRate?: number } | null | undefined,
+  slow: boolean,
+): number {
+  const rate = slow ? 0.8 : 1.0;
+  if (audioEl) {
+    audioEl.defaultPlaybackRate = rate;
+    audioEl.playbackRate = rate;
+  }
+  return rate;
 }
 
 function formatViDateTime(iso: string): string {
@@ -73,6 +85,8 @@ export function GuardianReviewPrintSection({
   onConfirmAttempt,
   onPrintSheet,
 }: GuardianReviewPrintSectionProps) {
+  const [slowByAttempt, setSlowByAttempt] = useState<Record<string, boolean>>({});
+  const audioElsRef = useRef<Record<string, HTMLAudioElement | null>>({});
   const profileMeta =
     LEARNER_PROFILE_OPTIONS.find(opt => opt.value === learnerProfile) ?? LEARNER_PROFILE_OPTIONS[0]!;
   const totalWeekMinutes = sevenDayBars.reduce((acc, item) => acc + item.minutes, 0);
@@ -114,6 +128,7 @@ export function GuardianReviewPrintSection({
               const audioUrl = attemptAudioUrls[item.attemptId];
               const isAudioBusy = loadingAudioId === item.attemptId;
               const isConfirmBusy = confirmingAttemptId === item.attemptId;
+              const isSlow = Boolean(slowByAttempt[item.attemptId]);
               return (
                 <article
                   key={item.attemptId}
@@ -126,13 +141,36 @@ export function GuardianReviewPrintSection({
                   </div>
 
                   {audioUrl ? (
-                    <audio
-                      controls
-                      src={audioUrl}
-                      preload="metadata"
-                      className="ph-queue-audio"
-                      data-testid={`phu-huynh.unclear-audio.${item.attemptId}`}
-                    />
+                    <div className="ph-queue-audio-row">
+                      <audio
+                        ref={el => {
+                          audioElsRef.current[item.attemptId] = el;
+                          applyUnclearAudioPlaybackRate(el, isSlow);
+                        }}
+                        controls
+                        src={audioUrl}
+                        preload="metadata"
+                        className="ph-queue-audio"
+                        onPlay={ev => applyUnclearAudioPlaybackRate(ev.currentTarget, isSlow)}
+                        data-testid={`phu-huynh.unclear-audio.${item.attemptId}`}
+                      />
+                      <button
+                        type="button"
+                        className={
+                          isSlow ? 'ph-btn ph-btn-pin-active' : 'ph-btn ph-btn-secondary'
+                        }
+                        aria-pressed={isSlow}
+                        onClick={() => {
+                          const nextSlow = !isSlow;
+                          setSlowByAttempt(prev => ({ ...prev, [item.attemptId]: nextSlow }));
+                          applyUnclearAudioPlaybackRate(audioElsRef.current[item.attemptId], nextSlow);
+                        }}
+                        data-testid={`phu-huynh.unclear-slow.${item.attemptId}`}
+                      >
+                        <PopIcon name="turtle" size={16} />
+                        <span>{isSlow ? 'Tốc độ 1,0×' : 'Nghe chậm 0,8×'}</span>
+                      </button>
+                    </div>
                   ) : (
                     <button
                       type="button"

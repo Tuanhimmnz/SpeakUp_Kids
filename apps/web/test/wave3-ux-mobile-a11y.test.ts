@@ -8,13 +8,17 @@ import {
   ChildResponse,
   DailyPathResponse,
   Exercise,
+  auditTextForOutdatedVnLegalCitations,
   scanChildSurfaceTextForForbiddenTerms,
   scanTextForForbiddenUiTerms,
 } from '@speakup/contracts';
 import { ChildToolbarAndRoutine } from '../app/_home/child-toolbar-and-routine';
+import { GuestLandingSections } from '../app/_home/guest-landing-sections';
+import { GUEST_QUICK_TRY_GROUPS } from '../app/_home/guest-quick-try-data';
 import { resolveApiBaseUrl } from '../app/_ui/api-url';
 import { AdultWorkspaceView } from '../app/_ui/adult-workspace-view';
 import { resolveMediaHref } from '../app/_ui/media-url';
+import { NonLaVoiceLab } from '../app/_ui/non-la-voice-lab';
 import { OnboardingWizard } from '../app/_ui/onboarding-wizard';
 import { PUBLIC_CONTENT_STATS } from '../app/_ui/public-stats';
 import {
@@ -668,4 +672,147 @@ test('W3-06 (Wave B): PUBLIC_CONTENT_STATS parity, focusOrPrependExerciseInPath 
   assert.match(phCss, /\.ph-btn-primary\s*\{\s*background:\s*#0f766e;\s*color:\s*#ffffff;/);
   assert.match(tmCss, /\[data-theme="adult-dark"\]\s*\.tm-route-root/);
   assert.match(tmCss, /\.tm-btn-primary\s*\{\s*background:\s*#0f766e;\s*color:\s*#ffffff;/);
+});
+
+test('W3-07 (Wave D): /voice-lab clean status pill & 0,8x replay toggle, /library compact smart examples, Guest quick-try declutter, /workspace parity & /phu-huynh helper, and /about warm Chapter 05 prose', () => {
+  // 1. /voice-lab clean Vietnamese status pill + 0,8x self-voice replay button + pure Vietnamese game label
+  const voiceLabHtml = renderToStaticMarkup(
+    React.createElement(NonLaVoiceLab, {
+      apiUrl: 'http://localhost:4000/v1',
+      autoProbe: false,
+      compact: false,
+      initialAsrReady: {
+        status: 'ready',
+        model: 'phowhisper-base-vi',
+        pronReady: true,
+        pronModel: 'wav2vec2-vi-north-pron-v2',
+      },
+      initialRecordedAudioUrl: 'blob:http://localhost:3000/test-recorded-clip',
+    }),
+  );
+  assert.equal(voiceLabHtml.includes('Bộ nhận diện giọng nói &amp; âm tiết sẵn sàng'), true);
+  assert.equal(voiceLabHtml.includes('phowhisper'), false);
+  assert.equal(voiceLabHtml.includes('wav2vec2-onnx'), false);
+  assert.equal(voiceLabHtml.includes('Trò chơi Nón Lá · Nói &amp; Nhảy'), true);
+  assert.equal(voiceLabHtml.includes('Game Nón Lá'), false);
+  assert.equal(voiceLabHtml.includes('data-testid="voice-lab.replay-strip"'), true);
+  assert.equal(voiceLabHtml.includes('data-testid="voice-lab.replay-slow"'), true);
+  assert.equal(voiceLabHtml.includes('Nghe chậm 0,8×'), true);
+  assert.deepEqual(scanTextForForbiddenUiTerms(stripHtmlTags(voiceLabHtml)), []);
+
+  const voiceLabSrc = fs.readFileSync(path.join(APP_DIR, '_ui', 'non-la-voice-lab.tsx'), 'utf8');
+  assert.equal(
+    voiceLabSrc.includes('So sánh rõ từng tiếng giữa từ cần đọc A và từ dễ nhầm B'),
+    true,
+  );
+  assert.equal(
+    voiceLabSrc.includes('Đối sánh toàn âm tiết và độ chênh xác suất hai chiều A / B'),
+    false,
+  );
+  assert.equal(
+    voiceLabSrc.includes('result.pronunciationModel || result.pronunciationScore.modelId'),
+    true,
+  );
+
+  // 2. /library pure Vietnamese game label & compact smart-search example disclosure
+  const libHtml = renderToStaticMarkup(
+    React.createElement(VoiceLibraryShowcase, { initialExercises: [], autoFetch: false }),
+  );
+  assert.equal(libHtml.includes('Trò chơi Nón Lá · Nói &amp; Nhảy'), true);
+  assert.equal(libHtml.includes('Game Nón Lá'), false);
+  assert.equal(libHtml.includes('data-testid="library.smart-examples"'), true);
+  assert.equal(libHtml.includes('Ví dụ gõ nhanh'), true);
+  assert.equal(libHtml.includes('data-testid="library.smart-coda.n_ng"'), true);
+  assert.equal(libHtml.includes('data-testid="library.smart-coda.t_c"'), true);
+  assert.equal(libHtml.includes('data-testid="library.smart-coda.m_p"'), true);
+
+  // 3. Guest landing quick-try header declutter & < 380 lines budget
+  const guestLandingSrc = fs.readFileSync(
+    path.join(APP_DIR, '_home', 'guest-landing-sections.tsx'),
+    'utf8',
+  );
+  assert.equal(
+    guestLandingSrc.split(/\r?\n/).length < 350,
+    true,
+    'guest-landing-sections.tsx must stay < 350 lines',
+  );
+  const guestHtml = renderToStaticMarkup(
+    React.createElement(GuestLandingSections, {
+      apiUrl: 'http://localhost:4000/v1',
+      exercises: [],
+      exerciseId: '',
+      exercise: undefined,
+      playingModelAudio: false,
+      playingPreviewId: null,
+      playbackRate: 1,
+      homeQuickTryGroup: GUEST_QUICK_TRY_GROUPS[0]!.slug,
+      playableHeroDeck: [],
+      activeQuickTryGroupMeta: GUEST_QUICK_TRY_GROUPS[0]!,
+      onGuestHeroStart: () => {},
+      onRevealLogin: () => {},
+      onAuthenticated: () => {},
+      onChangeQuickTryGroup: () => {},
+      onShuffleDeck: () => {},
+      onSelectExercise: () => {},
+      onPlayExercise: () => {},
+    }),
+  );
+  assert.equal(guestHtml.includes('data-testid="home.voice-deck.open-daily-path"'), false);
+  assert.equal(guestHtml.includes('data-testid="home.voice-deck.play-word-rain"'), false);
+  assert.equal(guestHtml.includes('data-testid="home.voice-deck.play-nonla-jump"'), false);
+  assert.equal(guestHtml.includes('data-testid="home.voice-deck.try-ln-mic"'), true);
+  assert.equal(guestHtml.includes('data-testid="home.voice-deck.shuffle"'), true);
+
+  // 4. /workspace zero stale "Phòng thử giọng 8 nhóm" & Guardian overview /phu-huynh helper
+  const workspaceSrc = fs.readFileSync(
+    path.join(APP_DIR, '_ui', 'adult-workspace-view.tsx'),
+    'utf8',
+  );
+  assert.equal(workspaceSrc.includes('Phòng thử giọng 8 nhóm'), false);
+  try {
+    setAppSession(
+      'parent-wave-d-token',
+      { userId: '00000000-0000-4000-8000-000000000091', role: 'PARENT' },
+      true,
+    );
+    const parentWsHtml = renderToStaticMarkup(
+      React.createElement(AdultWorkspaceView, { routeScope: 'guardian' }),
+    );
+    const parentWsPlain = stripHtmlTags(parentWsHtml);
+    assert.equal(parentWsPlain.includes('Phòng thử giọng 8 nhóm'), false);
+    assert.equal(parentWsPlain.includes('Phòng thử giọng đối âm'), true);
+    assert.equal(
+      parentWsPlain.includes(
+        'Mở Góc Phụ Huynh (/phu-huynh) để xem bảng tiến độ 4 mức hằng ngày và in phiếu tuần A4',
+      ),
+      true,
+    );
+    assert.equal(
+      parentWsHtml.includes('data-testid="workspace.guardian-overview-phu-huynh-note"'),
+      true,
+    );
+  } finally {
+    clearAppSession();
+  }
+
+  // 5. /about Chapter 05 warm family prose while Chapter 06 retains all 6 authoritative statutes
+  const aboutHtml = renderToStaticMarkup(React.createElement(AboutProductShowcase, {}));
+  const [beforeCh06 = '', ch06AndAfter = ''] = aboutHtml.split('data-testid="about.vn-law-section"');
+  const [, ch05Only = ''] = beforeCh06.split('data-testid="about.section.architecture"');
+  assert.equal(ch05Only.includes('91/2025/QH15'), false);
+  assert.equal(ch05Only.includes('356/2025/NĐ-CP'), false);
+  assert.equal(ch05Only.includes('134/2025/QH15'), false);
+  for (const code of [
+    '91/2025/QH15',
+    '356/2025/NĐ-CP',
+    '102/2016/QH13',
+    '24/2018/QH14',
+    '116/2025/QH15',
+    '134/2025/QH15',
+  ]) {
+    assert.equal(ch06AndAfter.includes(code), true, `Expected ${code} in Chapter 06 legal table`);
+  }
+  const aboutPlain = stripHtmlTags(aboutHtml);
+  assert.deepEqual(scanTextForForbiddenUiTerms(aboutPlain), []);
+  assert.deepEqual(auditTextForOutdatedVnLegalCitations(aboutPlain), []);
 });

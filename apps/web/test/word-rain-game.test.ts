@@ -10,6 +10,11 @@ import {
   scanTextForForbiddenUiTerms,
 } from '@speakup/contracts';
 import {
+  clearAppSession,
+  getWordRainMuted,
+  setWordRainMuted,
+} from '../app/_ui/session-store';
+import {
   WORD_RAIN_DEFAULT_ROUND_MS,
   WORD_RAIN_LEXICON,
   WORD_RAIN_PRE_ROLL_MS,
@@ -18,6 +23,7 @@ import {
   applyWordRainPronunciationResult,
   beginWordRainListening,
   beginWordRainScoring,
+  buildWordRainReviewEntries,
   cancelWordRainListening,
   createInitialWordRainState,
   createSyntheticMono16kWavBlob,
@@ -28,16 +34,18 @@ import {
   getEffectiveFallSpeedMultiplier,
   getEffectiveModelPlaybackRate,
   pauseWordRainRound,
+  playWordRainHarmonicChime,
   renderWordRainCanvasFrame,
   resolveWordRainCardRenderMode,
   resumeWordRainRound,
   scoreWordRainUtteranceWav,
   setWordRainSlowMode,
+  startWordRainBasketReviewRound,
   startWordRainRound,
   stepWordRainEngine,
   submitWordRainDailyTurn,
 } from '../app/components/word-rain';
-import MuaChuPage from '../app/mua-chu/page';
+import MuaChuPage, { fetchChildDueReviewItems } from '../app/mua-chu/page';
 
 (globalThis as { React?: typeof React }).React = React;
 
@@ -516,20 +524,230 @@ test('WR-09: ageBand 4-6 picture-first vs 7-8 word-highlight card rendering mode
     assert.deepEqual(scanTextForForbiddenUiTerms(entry.articulatoryHint), []);
   }
 
-  // Source file audit: 0 raw Unicode emojis and 0 '%' symbols across all WordRain & /mua-chu source files
+  // Source file audit: 0 raw Unicode emojis, 0 '%' symbols, and 0 web-storage refs across all WordRain & /mua-chu files
+  const wrDir = path.join(APP_DIR, 'components', 'word-rain');
+  const muaChuDir = path.join(APP_DIR, 'mua-chu');
   const createdFiles = [
-    path.join(APP_DIR, 'components', 'word-rain', 'word-rain-engine.ts'),
-    path.join(APP_DIR, 'components', 'word-rain', 'word-rain-audio.ts'),
-    path.join(APP_DIR, 'components', 'word-rain', 'word-rain-canvas.tsx'),
-    path.join(APP_DIR, 'components', 'word-rain', 'word-rain.css'),
-    path.join(APP_DIR, 'components', 'word-rain', 'index.ts'),
-    path.join(APP_DIR, 'mua-chu', 'layout.tsx'),
-    path.join(APP_DIR, 'mua-chu', 'page.tsx'),
+    ...fs.readdirSync(wrDir).map(name => path.join(wrDir, name)),
+    ...fs.readdirSync(muaChuDir).map(name => path.join(muaChuDir, name)),
   ];
+  assert.equal(
+    createdFiles.some(f => f.endsWith('word-rain-words.ts')),
+    true,
+    'Expected extracted word-rain-words.ts module',
+  );
+  const storageRx = /\b(?:localStorage|sessionStorage|indexedDB)\b|document\.cookie/;
   for (const filePath of createdFiles) {
     const content = fs.readFileSync(filePath, 'utf8');
     const rel = path.relative(APP_DIR, filePath);
     assert.equal(EMOJI_RX.test(content), false, `Found raw Unicode emoji in ${rel}`);
     assert.equal(content.includes('%'), false, `Found percent symbol in ${rel}`);
+    assert.equal(storageRx.test(content), false, `Found browser storage reference in ${rel}`);
   }
+});
+
+test('WR-10: Adaptive WordRain 2.0 live review-queue exerciseId propagation, X-Candidates header, SFX mute shared AudioContext, reduced motion glow, and 1-tap replay-basket-only', async () => {
+  // 1. Live /review-queue fetch + dueItems -> WordRainLexiconEntry carrying PostgreSQL exerciseId
+  const dueExId1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  const dueExId2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2';
+  let seenReviewUrl = '';
+  const dueItems = await fetchChildDueReviewItems({
+    apiBaseUrl: 'http://localhost:4000/v1',
+    token: 'child-token',
+    childId: '11111111-1111-4111-8111-111111111111',
+    fetchImpl: (async (input: RequestInfo | URL) => {
+      seenReviewUrl = String(input);
+      return new Response(
+        JSON.stringify({
+          dueItems: [
+            {
+              exerciseId: dueExId1,
+              targetText: 'sữa',
+              minimalPairText: 'sửa',
+              phonologicalPair: 'hỏi/ngã',
+            },
+            {
+              exerciseId: dueExId2,
+              targetText: 'làng bản',
+              minimalPairText: 'nàng bản',
+              phonologicalPair: 'l/n',
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch,
+  });
+  assert.equal(
+    seenReviewUrl,
+    'http://localhost:4000/v1/children/11111111-1111-4111-8111-111111111111/review-queue',
+  );
+  assert.equal(dueItems.length, 2);
+
+  const reviewEntries = buildWordRainReviewEntries(dueItems, ['l/n']);
+  assert.equal(reviewEntries.length, 2);
+  assert.equal(reviewEntries[0]?.exerciseId, dueExId2, 'Pinned l/n focus group prioritized first');
+  assert.equal(reviewEntries[0]?.isDueReview, true);
+  assert.equal(reviewEntries[1]?.exerciseId, dueExId1);
+
+  // 2. Prioritized due-review cards carry exerciseId into daily-turn & reducedMotion spawns 1 stationary glow
+  const started = startWordRainRound(
+    createInitialWordRainState({
+      level: 1,
+      phonemeGroup: 'L_N',
+      priorityEntries: reviewEntries,
+      reducedMotion: true,
+    }),
+  );
+  assert.equal(started.activeCards[0]?.exerciseId, dueExId2);
+  assert.equal(started.activeCards[0]?.isDueReview, true);
+
+  const afterCorrect = applyWordRainPronunciationResult(
+    { ...started, phase: 'Scoring' },
+    { verdict: 'CORRECT', matchedWord: started.activeCards[0]!.word },
+  );
+  assert.equal(afterCorrect.starParticles.length, 1, 'prefers-reduced-motion spawns 1 calm glow');
+  assert.equal(afterCorrect.starParticles[0]?.vx, 0);
+  assert.equal(afterCorrect.starParticles[0]?.vy, 0);
+  const drained = drainPendingWordRainDailyTurns(afterCorrect);
+  assert.equal(drained.turns[0]?.exerciseId, dueExId2);
+
+  let postedTurnBody: Record<string, unknown> | null = null;
+  await submitWordRainDailyTurn({
+    apiUrl: 'http://localhost:4000/v1',
+    token: 'child-jwt',
+    childId: '11111111-1111-4111-8111-111111111111',
+    turn: drained.turns[0]!,
+    fetchImpl: (async (_u: RequestInfo | URL, init?: RequestInit) => {
+      postedTurnBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch,
+  });
+  assert.equal(postedTurnBody?.['exerciseId'], dueExId2);
+
+  // 3. Guest /voice-lab/transcribe sends X-Candidates JSON header matching all active cards
+  const cardA = createWordRainFallingCard({
+    entry: reviewEntries[0]!,
+    ageBand: '4-6',
+    level: 1,
+    lane: 0,
+    stageWidth: 760,
+    instanceSeq: 1,
+  });
+  const cardB = createWordRainFallingCard({
+    entry: reviewEntries[1]!,
+    ageBand: '4-6',
+    level: 1,
+    lane: 1,
+    stageWidth: 760,
+    instanceSeq: 2,
+  });
+  let capturedHeaders: Record<string, string> = {};
+  const wavBlob = createSyntheticMono16kWavBlob(260, 220);
+  await scoreWordRainUtteranceWav({
+    apiUrl: 'http://localhost:4000/v1',
+    wavBlob,
+    activeCards: [cardA, cardB],
+    fetchImpl: (async (_u: RequestInfo | URL, init?: RequestInit) => {
+      capturedHeaders = (init?.headers ?? {}) as Record<string, string>;
+      // Verify standard Fetch Headers constructor accepts X-Candidates without ByteString error
+      const hdrCheck = new Headers(capturedHeaders);
+      assert.ok(hdrCheck.get('X-Candidates'));
+      return new Response(JSON.stringify({ rawTranscript: 'sữa' }), { status: 200 });
+    }) as typeof fetch,
+  });
+  assert.deepEqual(JSON.parse(capturedHeaders['X-Candidates']!), ['làng bản', 'sữa']);
+
+  // 4. SFX toggle in HUD, in-memory mute state, shared AudioContext reuse, and 1-tap replay-basket-only
+  let createdCtxCount = 0;
+  let oscStartCount = 0;
+  const g = globalThis as unknown as { window?: Record<string, unknown> };
+  const prevWin = g.window;
+  class FakeAudioCtx {
+    state = 'running';
+    currentTime = 0;
+    destination = {};
+    constructor() {
+      createdCtxCount += 1;
+    }
+    createOscillator() {
+      return {
+        type: 'triangle',
+        frequency: { setValueAtTime: () => {} },
+        connect: () => {},
+        start: () => {
+          oscStartCount += 1;
+        },
+        stop: () => {},
+      };
+    }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime: () => {},
+          exponentialRampToValueAtTime: () => {},
+        },
+        connect: () => {},
+      };
+    }
+    resume() {
+      return Promise.resolve();
+    }
+  }
+  g.window = { ...(prevWin ?? {}), AudioContext: FakeAudioCtx };
+  try {
+    clearAppSession();
+    assert.equal(getWordRainMuted(), false);
+    playWordRainHarmonicChime();
+    playWordRainHarmonicChime();
+    assert.equal(createdCtxCount, 1, 'Must reuse single shared AudioContext across chimes');
+    assert.equal(oscStartCount, 6);
+
+    setWordRainMuted(true);
+    assert.equal(getWordRainMuted(), true);
+    playWordRainHarmonicChime();
+    assert.equal(oscStartCount, 6, 'Muted SFX must produce 0 new oscillator notes');
+  } finally {
+    clearAppSession();
+    if (prevWin === undefined) delete g.window;
+    else g.window = prevWin;
+  }
+
+  const summaryWithBasketHtml = renderToStaticMarkup(
+    React.createElement(WordRainCanvas, {
+      ageBand: '4-6',
+      initialPhase: 'Summary',
+      initialMissedForReview: [
+        {
+          entryId: reviewEntries[1]!.id,
+          exerciseId: dueExId1,
+          word: 'sữa',
+          phonemeGroup: 'TONE',
+          modelAudioUrl: reviewEntries[1]!.modelAudioUrl,
+          promptImage: reviewEntries[1]!.promptImage,
+          articulatoryHint: reviewEntries[1]!.articulatoryHint,
+          count: 1,
+        },
+      ],
+    }),
+  );
+  assert.equal(summaryWithBasketHtml.includes('data-testid="word-rain.sfx-toggle"'), true);
+  assert.equal(summaryWithBasketHtml.includes('Âm chuông: Bật'), true);
+  assert.equal(summaryWithBasketHtml.includes('data-testid="word-rain.replay-basket-only"'), true);
+  assert.equal(summaryWithBasketHtml.includes('Ôn ngay từ trong Giỏ mây'), true);
+  assert.equal(summaryWithBasketHtml.includes('%'), false);
+  assert.deepEqual(scanChildSurfaceTextForForbiddenTerms(stripHtmlTags(summaryWithBasketHtml)), []);
+
+  // Verify startWordRainBasketReviewRound prioritizes missed basket items and keeps exerciseId
+  const nearGround = {
+    ...started,
+    activeCards: [{ ...cardB, y: started.groundY - 1 }],
+  };
+  const landedInBasket = stepWordRainEngine(nearGround, 200);
+  assert.equal(landedInBasket.missedForReview[0]?.exerciseId, dueExId1);
+  const finished = finishWordRainRound(landedInBasket);
+  const basketRound = startWordRainBasketReviewRound(finished);
+  assert.equal(basketRound.phase, 'Falling');
+  assert.equal(basketRound.activeCards[0]?.word, 'sữa');
+  assert.equal(basketRound.activeCards[0]?.exerciseId, dueExId1);
 });

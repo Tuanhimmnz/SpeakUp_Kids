@@ -3,6 +3,10 @@
 import React from 'react';
 import { PopIcon } from '../../_ui/icons';
 import type { StudioRecordedWavClip } from './wav-16k-recorder';
+import type {
+  StudioOnnxVerifySummary,
+  WavQualityPrecheckResult,
+} from './wav-quality-precheck';
 import {
   NORTHERN_WORD_PAIRS_100,
   STUDIO_GROUP_FILTERS,
@@ -25,6 +29,9 @@ export interface VoiceSampleRecorderPanelProps {
   isRecording: boolean;
   recordedClip: StudioRecordedWavClip | null;
   recordedAudioUrl: string;
+  qualityResult?: WavQualityPrecheckResult | null;
+  onnxSummary?: StudioOnnxVerifySummary | null;
+  onnxBusy?: boolean;
   saveBusy: boolean;
   onChangeSpeakerId: (val: string) => void;
   onChangeConsent: (checked: boolean) => void;
@@ -33,6 +40,7 @@ export interface VoiceSampleRecorderPanelProps {
   onSelectReadingKind: (kind: string) => void;
   onStartRecord: () => void;
   onStopRecord: () => void;
+  onVerifyOnnx?: () => void;
   onSaveSample: () => void;
 }
 
@@ -48,6 +56,9 @@ export function VoiceSampleRecorderPanel({
   isRecording,
   recordedClip,
   recordedAudioUrl,
+  qualityResult = null,
+  onnxSummary = null,
+  onnxBusy = false,
   saveBusy,
   onChangeSpeakerId,
   onChangeConsent,
@@ -56,6 +67,7 @@ export function VoiceSampleRecorderPanel({
   onSelectReadingKind,
   onStartRecord,
   onStopRecord,
+  onVerifyOnnx,
   onSaveSample,
 }: VoiceSampleRecorderPanelProps) {
   return (
@@ -247,6 +259,39 @@ export function VoiceSampleRecorderPanel({
             <span>{saveBusy ? 'Đang tải lên…' : 'Lưu mẫu vào kho dữ liệu'}</span>
           </button>
         </div>
+
+        {(qualityResult || recordedClip) && (
+          <div className="tm-qc-row">
+            {qualityResult && (
+              <span
+                className={qualityResult.ok ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'}
+                data-testid="thu-mau.quality-badge"
+              >
+                {qualityResult.labelVi}
+              </span>
+            )}
+            <button
+              type="button"
+              className="tm-btn tm-btn-secondary"
+              disabled={!recordedClip || onnxBusy}
+              onClick={onVerifyOnnx}
+              data-testid="thu-mau.verify-onnx-btn"
+            >
+              <PopIcon name="sparkles" size={16} />
+              <span>{onnxBusy ? 'Đang kiểm tra ONNX…' : 'Kiểm tra khớp âm ONNX'}</span>
+            </button>
+            {onnxSummary && (
+              <span
+                className={
+                  onnxSummary.matchedTarget ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'
+                }
+                data-testid="thu-mau.onnx-result"
+              >
+                {onnxSummary.summaryVi}
+              </span>
+            )}
+          </div>
+        )}
       </section>
     </>
   );

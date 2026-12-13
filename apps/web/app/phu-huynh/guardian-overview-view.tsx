@@ -12,7 +12,8 @@ import {
 } from '../_ui/session-store';
 import {
   confirmUnclearAttempt, createGuardianChildWithConsent, fetchGuardianBootstrap,
-  fetchGuardianChildProgress, saveGuardianChildSettings, updateGuardianChildConsent,
+  fetchGuardianChildProgress, saveGuardianChildSettings, togglePinnedPhonemePair,
+  updateGuardianChildConsent,
 } from './guardian-api';
 import {
   buildPhonemeRows, buildSevenDayPracticeBars, deriveEthnicMinoritySplit,
@@ -25,15 +26,10 @@ import { GuardianReviewPrintSection } from './guardian-review-print-section';
 const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export interface GuardianOverviewViewProps {
-  apiBaseUrl?: string;
-  initialToken?: string;
-  initialUser?: SessionUser | null;
-  initialChildren?: GuardianChildProfile[];
-  initialChildId?: string;
-  initialDailyPath?: DailyPathResponseType | null;
-  initialReport?: GuardianProgressReport | null;
-  initialAttemptAudioUrls?: Record<string, string>;
-  autoFetch?: boolean;
+  apiBaseUrl?: string; initialToken?: string; initialUser?: SessionUser | null;
+  initialChildren?: GuardianChildProfile[]; initialChildId?: string;
+  initialDailyPath?: DailyPathResponseType | null; initialReport?: GuardianProgressReport | null;
+  initialAttemptAudioUrls?: Record<string, string>; autoFetch?: boolean;
 }
 
 export function GuardianOverviewView({
@@ -61,6 +57,10 @@ export function GuardianOverviewView({
   const [draftGoalMinutes, setDraftGoalMinutes] = useState<number>(
     () => activeChild?.dailyGoalMinutes ?? initialDailyPath?.dailyGoalMinutes ?? initialReport?.dailyStreakSummary?.dailyGoalMinutes ?? 5,
   );
+  const [pinnedPairs, setPinnedPairs] = useState<string[]>(
+    () => Array.from(new Set((activeChild?.focusPhonemePairs ?? []).map(p => p.trim()).filter(Boolean))).slice(0, 3),
+  );
+  const [pinBusyGroup, setPinBusyGroup] = useState<string | null>(null);
   const [showEthnicCardManual, setShowEthnicCardManual] = useState(false);
   const [newNickname, setNewNickname] = useState('');
   const [newAgeBand, setNewAgeBand] = useState<'4-6' | '7-8'>('4-6');
@@ -93,11 +93,13 @@ export function GuardianOverviewView({
     };
   }, []);
 
+  const activeFocusKey = (activeChild?.focusPhonemePairs ?? []).join('|');
   useEffect(() => {
     if (!activeChild) return;
     setDraftLearnerProfile(activeChild.learnerProfile ?? dailyPath?.learnerProfile ?? 'NORTH_STANDARD');
     setDraftGoalMinutes(activeChild.dailyGoalMinutes ?? dailyPath?.dailyGoalMinutes ?? 5);
-  }, [activeChild?.id, activeChild?.learnerProfile, activeChild?.dailyGoalMinutes, dailyPath?.dailyGoalMinutes, dailyPath?.learnerProfile]);
+    setPinnedPairs(Array.from(new Set((activeChild.focusPhonemePairs ?? []).map(p => p.trim()).filter(Boolean))).slice(0, 3));
+  }, [activeChild?.id, activeChild?.learnerProfile, activeChild?.dailyGoalMinutes, activeFocusKey]);
 
   const loadChildProgress = useCallback(
     async (targetChildId: string, authToken: string) => {
@@ -140,15 +142,19 @@ export function GuardianOverviewView({
 
   useEffect(() => {
     if (!autoFetch || !token || hasSeededData) return;
-    void loadChildrenAndData(token, childId || undefined);
-  }, [autoFetch, childId, hasSeededData, loadChildrenAndData, token]);
+    void loadChildrenAndData(token);
+  }, [autoFetch, hasSeededData, loadChildrenAndData, token]);
 
   async function handleSaveProfileSettings(event: React.FormEvent) {
     event.preventDefault();
     if (!activeChild || !token || busy) return;
     setBusy(true); setNotice(''); setError('');
     try {
-      const updated = await saveGuardianChildSettings({ apiBaseUrl, authToken: token, childId: activeChild.id, learnerProfile: draftLearnerProfile, dailyGoalMinutes: draftGoalMinutes });
+      const updated = await saveGuardianChildSettings({
+        apiBaseUrl, authToken: token, childId: activeChild.id,
+        learnerProfile: draftLearnerProfile, dailyGoalMinutes: draftGoalMinutes,
+        ...(pinnedPairs.length > 0 ? { focusPhonemePairs: pinnedPairs } : {}),
+      });
       if (updated) setChildrenList(prev => prev.map(c => (c.id === updated.id ? updated : c)));
       await loadChildProgress(activeChild.id, token);
       setNotice('Đã lưu chế độ học và mục tiêu mỗi ngày cho con.');
@@ -156,6 +162,30 @@ export function GuardianOverviewView({
       setError(err instanceof Error ? err.message : 'Chưa lưu được cài đặt.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleTogglePinPair(group: string) {
+    if (!activeChild || !token || pinBusyGroup) return;
+    const nextPairs = togglePinnedPhonemePair(pinnedPairs, group);
+    if (nextPairs.length === pinnedPairs.length && nextPairs.every((p, idx) => p === pinnedPairs[idx])) {
+      setNotice('Cần giữ ít nhất 1 nhóm âm trọng tâm cho lộ trình của con.');
+      return;
+    }
+    setPinnedPairs(nextPairs);
+    setPinBusyGroup(group); setNotice(''); setError('');
+    try {
+      const updated = await saveGuardianChildSettings({
+        apiBaseUrl, authToken: token, childId: activeChild.id,
+        focusPhonemePairs: nextPairs, learnerProfile: draftLearnerProfile, dailyGoalMinutes: draftGoalMinutes,
+      });
+      if (updated) setChildrenList(prev => prev.map(c => (c.id === updated.id ? updated : c)));
+      await loadChildProgress(activeChild.id, token);
+      setNotice(`Đã ghim nhóm âm trọng tâm (${nextPairs.join(', ')}) cho lộ trình của con.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Chưa cập nhật được nhóm âm trọng tâm.');
+    } finally {
+      setPinBusyGroup(null);
     }
   }
 
@@ -313,6 +343,9 @@ export function GuardianOverviewView({
               streakDays={streakDays} streakFreezes={streakFreezes} dueReviewCount={dueReviewCount}
               sevenDayBars={sevenDayBars} showEthnicSplit={showEthnicSplit}
               ethnicBreakdown={ethnicBreakdown} phonemeRows={phonemeRows}
+              pinnedPairs={pinnedPairs} pinBusyGroup={pinBusyGroup}
+              canPinPairs={Boolean(activeChild && token)}
+              onTogglePinPair={grp => void handleTogglePinPair(grp)}
             />
             <GuardianReviewPrintSection
               activeChild={activeChild} learnerProfile={draftLearnerProfile}

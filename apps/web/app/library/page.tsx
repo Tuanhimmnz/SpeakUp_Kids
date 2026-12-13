@@ -1217,7 +1217,7 @@ export function VoiceLibraryShowcase({
                 data-testid="library.open-nonla-jump"
               >
                 <PopIcon name="rocket" size={16} />
-                <span>Game Nón Lá · Nói &amp; Nhảy</span>
+                <span>Trò chơi Nón Lá · Nói &amp; Nhảy</span>
               </Link>
               <Link
                 href="/voice-lab"
@@ -1399,34 +1399,40 @@ export function VoiceLibraryShowcase({
               <PopIcon name="sparkles" size={14} />
               <span>{smartFilterBusy ? 'Đang phân tích…' : 'Phân tích bộ lọc thông minh'}</span>
             </button>
-            <div className="library-pill-row" role="group" aria-label="Gợi ý nhanh cặp âm cuối">
-              {(
-                [
-                  ['n/ng', '-n / -ng', 'n_ng'],
-                  ['t/c', '-t / -c', 't_c'],
-                  ['m/p', '-m / -p', 'm_p'],
-                ] as const
-              ).map(([codaKey, codaLabel, slug]) => (
-                <button
-                  key={`smart-coda-${codaKey}`}
-                  type="button"
-                  className={
-                    pairFilter === codaKey ? 'chip-btn filter-pill active' : 'chip-btn filter-pill'
-                  }
-                  aria-pressed={pairFilter === codaKey}
-                  onClick={() => {
-                    runWithViewTransition(() => {
-                      setPairFilter(prev => (prev === codaKey ? 'ALL' : codaKey));
-                      setCurrentPage(1);
-                    });
-                    setSmartFilterNotice(`Gợi ý nhanh: Đã áp dụng cặp âm cuối ${codaLabel}.`);
-                  }}
-                  data-testid={`library.smart-coda.${slug}`}
-                >
-                  <span>{codaLabel}</span>
-                </button>
-              ))}
-            </div>
+            <details className="library-speed-box" data-testid="library.smart-examples">
+              <summary className="library-filter-caption">
+                <PopIcon name="sparkles" size={13} />
+                <span>Ví dụ gõ nhanh (-n/-ng · -t/-c · -m/-p)</span>
+              </summary>
+              <div className="library-pill-row" role="group" aria-label="Ví dụ gõ nhanh cặp âm cuối">
+                {(
+                  [
+                    ['n/ng', '-n / -ng', 'n_ng'],
+                    ['t/c', '-t / -c', 't_c'],
+                    ['m/p', '-m / -p', 'm_p'],
+                  ] as const
+                ).map(([codaKey, codaLabel, slug]) => (
+                  <button
+                    key={`smart-coda-${codaKey}`}
+                    type="button"
+                    className={
+                      pairFilter === codaKey ? 'chip-btn filter-pill active' : 'chip-btn filter-pill'
+                    }
+                    aria-pressed={pairFilter === codaKey}
+                    onClick={() => {
+                      runWithViewTransition(() => {
+                        setPairFilter(prev => (prev === codaKey ? 'ALL' : codaKey));
+                        setCurrentPage(1);
+                      });
+                      setSmartFilterNotice(`Ví dụ gõ nhanh: Đã áp dụng cặp âm cuối ${codaLabel}.`);
+                    }}
+                    data-testid={`library.smart-coda.${slug}`}
+                  >
+                    <span>{codaLabel}</span>
+                  </button>
+                ))}
+              </div>
+            </details>
             {smartFilterNotice && (
               <div
                 className="library-smart-filter-note"

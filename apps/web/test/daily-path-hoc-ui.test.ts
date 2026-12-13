@@ -11,11 +11,20 @@ import {
   scanTextForForbiddenUiTerms,
 } from '@speakup/contracts';
 import { AppFooter, AppHeader } from '../app/_ui/app-shell';
+import {
+  clearAppSession,
+  getEthnicRegionalNote,
+  setEthnicRegionalNote,
+} from '../app/_ui/session-store';
 import { DailyLessonPlayer } from '../app/hoc/daily-lesson-player';
 import {
   DailyPathMap,
   orderUnitsForLearnerProfile,
 } from '../app/hoc/daily-path-map';
+import {
+  ETHNIC_L1_REGIONAL_PRESETS,
+  resolveEthnicRegionalTip,
+} from '../app/hoc/ethnic-l1-regional-notes';
 import {
   buildFallbackDailyPath,
   buildSyntheticPronunciationScore,
@@ -27,6 +36,10 @@ import {
   TONE_TRAJECTORY_GUIDES,
   detectFinalConsonantClosure,
 } from '../app/hoc/syllable-color-feedback';
+import {
+  SELF_COMPARE_GAP_MS,
+  replaceSelfVoiceObjectUrl,
+} from '../app/hoc/use-lesson-audio';
 
 (globalThis as Record<string, unknown>).React = React;
 
@@ -279,20 +292,26 @@ test('HOC-04: AppShell links to /hoc, /mua-chu, /library, /voice-lab, /phu-huynh
     assert.equal(EMOJI_RX.test(src), false, `Found raw Unicode emoji in ${rel}`);
   }
 
-  // Verify all files in apps/web/app/hoc/* are < 380 lines, contain 0 raw emojis & 0 '%', and wire lossless WAV + E2E hook
+  // Verify all files in apps/web/app/hoc/* are < 375 lines, contain 0 raw emojis, 0 '%', & 0 web-storage refs
   const hocDir = path.join(APP_DIR, 'hoc');
   const hocFiles = fs.readdirSync(hocDir).map(name => path.join(hocDir, name));
+  const storageRx = /\b(?:localStorage|sessionStorage|indexedDB)\b|document\.cookie/;
   for (const filePath of hocFiles) {
     const src = fs.readFileSync(filePath, 'utf8');
     const lineCount = src.split(/\r?\n/).length;
     const rel = path.relative(APP_DIR, filePath);
-    assert.ok(lineCount < 380, `Expected ${rel} < 380 lines, got ${lineCount}`);
+    assert.ok(lineCount < 375, `Expected ${rel} < 375 lines, got ${lineCount}`);
     assert.equal(EMOJI_RX.test(src), false, `Found raw Unicode emoji in ${rel}`);
     assert.equal(src.includes('%'), false, `Found '%' symbol in ${rel}`);
+    assert.equal(storageRx.test(src), false, `Found forbidden browser storage reference in ${rel}`);
   }
 
   const playerSrc = fs.readFileSync(path.join(hocDir, 'daily-lesson-player.tsx'), 'utf8');
-  assert.equal(playerSrc.includes('attachWebAudioLosslessWavTap'), true);
+  const audioHookSrc = fs.readFileSync(path.join(hocDir, 'use-lesson-audio.ts'), 'utf8');
+  assert.ok(audioHookSrc.split(/\r?\n/).length < 200, 'Expected use-lesson-audio.ts < 200 lines');
+  assert.equal(audioHookSrc.includes('attachWebAudioLosslessWavTap'), true);
+  assert.equal(audioHookSrc.includes('createObjectURL'), true);
+  assert.equal(audioHookSrc.includes('revokeObjectURL'), true);
   assert.equal(playerSrc.includes('/pronunciation-score?targetText='), true);
   assert.equal(playerSrc.includes('/daily-turn'), true);
   assert.equal(playerSrc.includes('__SPEAKUP_TEST_DAILY_LESSON__'), true);
@@ -317,5 +336,116 @@ test('HOC-04: AppShell links to /hoc, /mua-chu, /library, /voice-lab, /phu-huynh
   }
   for (const cls of definedHocClasses) {
     assert.equal(usedHocClasses.has(cls), true, `Orphaned .${cls} in hoc.css`);
+  }
+});
+
+test('HOC-05: 3 Daily Micro-Quests, 0 Leitner jargon, locked-unit trail collapse, Self-Voice Replay 0,8x side-by-side comparison, and 4 Regional L1 Notes', () => {
+  const northPath = DailyPathResponse.parse(buildFallbackDailyPath('NORTH_STANDARD'));
+  const mapHtml = renderToStaticMarkup(
+    React.createElement(DailyPathMap, {
+      dailyPath: northPath,
+      childNickname: 'Bé Minh',
+      onStartLesson: () => {},
+    }),
+  );
+
+  // 1. 3 Daily Micro-Quests & zero "Leitner" jargon
+  assert.equal(mapHtml.includes('data-testid="hoc.daily-quests"'), true);
+  assert.equal(mapHtml.includes('3 Nhiệm vụ nhỏ hôm nay'), true);
+  assert.equal(mapHtml.includes('data-testid="hoc.quest.daily-lesson"'), true);
+  assert.equal(mapHtml.includes('data-testid="hoc.quest.review-basket"'), true);
+  assert.equal(mapHtml.includes('data-testid="hoc.quest.word-rain"'), true);
+  assert.equal(mapHtml.includes('Giỏ thẻ nhớ lâu'), true);
+  assert.equal(mapHtml.includes('Ôn lại từ quen'), true);
+  assert.equal(/leitner/i.test(mapHtml), false, 'DailyPathMap must contain 0 Leitner jargon');
+
+  // 2. Locked units collapse .hoc-nodes-trail while keeping unit card & badge visible
+  const unlockedUnits = northPath.units.filter(u => u.unlocked);
+  const lockedUnits = northPath.units.filter(u => !u.unlocked);
+  assert.ok(unlockedUnits.length >= 1 && lockedUnits.length >= 1);
+  for (const u of unlockedUnits) {
+    assert.equal(mapHtml.includes(`data-testid="hoc.unit.${u.unitId}"`), true);
+    assert.equal(mapHtml.includes(`data-testid="hoc.node.${u.unitId}.1"`), true);
+  }
+  for (const u of lockedUnits) {
+    assert.equal(mapHtml.includes(`data-testid="hoc.unit.${u.unitId}"`), true);
+    assert.equal(mapHtml.includes(`data-testid="hoc.unit.badge.${u.unitId}"`), true);
+    assert.equal(
+      mapHtml.includes(`data-testid="hoc.node.${u.unitId}.1"`),
+      false,
+      `Locked unit ${u.unitId} must collapse .hoc-nodes-trail`,
+    );
+  }
+  assertCleanChildHtml(mapHtml, 'DailyPathMap Quests & Collapsed Locked Units');
+
+  // 3. Self-Voice Replay & 0,8x Side-by-Side Comparison + URL revocation
+  assert.equal(SELF_COMPARE_GAP_MS, 320);
+  const revokedUrls: string[] = [];
+  let createdSeq = 0;
+  const fakeUrlApi = {
+    createObjectURL: () => `blob:speakup-self-${++createdSeq}`,
+    revokeObjectURL: (u: string) => {
+      revokedUrls.push(u);
+    },
+  };
+  const firstUrl = replaceSelfVoiceObjectUrl('', new Blob(['a']), fakeUrlApi);
+  assert.equal(firstUrl, 'blob:speakup-self-1');
+  assert.deepEqual(revokedUrls, []);
+  const secondUrl = replaceSelfVoiceObjectUrl(firstUrl, new Blob(['b']), fakeUrlApi);
+  assert.equal(secondUrl, 'blob:speakup-self-2');
+  assert.deepEqual(revokedUrls, ['blob:speakup-self-1']);
+
+  const ethnicPath = DailyPathResponse.parse(buildFallbackDailyPath('ETHNIC_MINORITY'));
+  const reviewTurnPlayer = {
+    ...ethnicPath,
+    todayLesson: {
+      ...ethnicPath.todayLesson,
+      turns: [
+        {
+          ...ethnicPath.todayLesson.turns[1]!,
+          turnIndex: 0,
+          sourceBucket: 'REVIEW' as const,
+        },
+      ],
+    },
+  };
+  const previewScore = buildSyntheticPronunciationScore('bản làng', 'CONFUSED', 'ETHNIC_MINORITY');
+  const playerWithSelfHtml = renderToStaticMarkup(
+    React.createElement(DailyLessonPlayer, {
+      dailyPath: reviewTurnPlayer,
+      apiUrl: 'http://localhost:4000/v1',
+      initialScorePreview: previewScore,
+      initialSelfAudioUrl: 'blob:http://localhost:3000/self-child-turn',
+      onExitToMap: () => {},
+    }),
+  );
+  assert.equal(/leitner/i.test(playerWithSelfHtml), false);
+  assert.equal(playerWithSelfHtml.includes('Ôn lại từ quen'), true);
+  assert.equal(playerWithSelfHtml.includes('data-testid="hoc.feedback.replay-self"'), true);
+  assert.equal(playerWithSelfHtml.includes('Nghe lại giọng con'), true);
+  assert.equal(playerWithSelfHtml.includes('data-testid="hoc.feedback.compare-slow"'), true);
+  assert.equal(playerWithSelfHtml.includes('So sánh chậm 0,8× (Mẫu → Con)'), true);
+  assert.equal(playerWithSelfHtml.includes('data-testid="hoc.ethnic.l1-select"'), true);
+  assert.equal(playerWithSelfHtml.includes('data-testid="hoc.ethnic.l1-tip"'), true);
+  assertCleanChildHtml(playerWithSelfHtml, 'DailyLessonPlayer Self-Voice & Ethnic L1');
+
+  // 4. All 4 EthnicRegionalNoteId presets stay in memory and pass child guardrails
+  assert.equal(ETHNIC_L1_REGIONAL_PRESETS.length, 4);
+  try {
+    clearAppSession();
+    assert.equal(getEthnicRegionalNote(), 'general_north');
+    for (const preset of ETHNIC_L1_REGIONAL_PRESETS) {
+      setEthnicRegionalNote(preset.id);
+      assert.equal(getEthnicRegionalNote(), preset.id);
+      for (const pair of ['l/n', 'tr/ch', 'n/ng', 'hỏi/ngã', '']) {
+        const tip = resolveEthnicRegionalTip(preset.id, pair);
+        assert.equal(tip.includes('%'), false);
+        assert.equal(EMOJI_RX.test(tip), false);
+        assert.deepEqual(scanChildSurfaceTextForForbiddenTerms(tip), []);
+        assert.deepEqual(scanTextForForbiddenUiTerms(tip), []);
+      }
+    }
+  } finally {
+    clearAppSession();
   }
 });

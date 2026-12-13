@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type {
   DailyMasteryLevelType,
@@ -9,6 +9,14 @@ import type {
 } from '@speakup/contracts';
 import { PopIcon } from '../_ui/icons';
 import { MascotChichSvg } from '../_ui/mascot-chich-svg';
+import {
+  getEthnicRegionalNote,
+  setEthnicRegionalNote,
+  subscribeMemorySession,
+  type EthnicRegionalNoteId,
+} from '../_ui/session-store';
+import { ETHNIC_L1_REGIONAL_PRESETS } from './ethnic-l1-regional-notes';
+import { HocDailyQuests } from './hoc-daily-quests';
 import { MASTERY_LABELS_VI } from './hoc-preview-data';
 
 const MASTERY_BADGE_CLASSES: Readonly<Record<DailyMasteryLevelType, string>> = {
@@ -27,19 +35,9 @@ const NODE_OFFSETS = [
 ] as const;
 
 const PAIR_GROUP_LABELS_VI: Readonly<Record<string, string>> = {
-  tone: 'Thanh điệu',
-  'tones-6': '6 Thanh điệu',
-  'hỏi/ngã': 'Thanh hỏi / ngã',
-  'sắc/huyền': 'Thanh sắc / huyền',
-  final_coda: 'Âm cuối',
-  coda: 'Âm cuối',
-  'l/n': 'Cặp L / N',
-  's/x': 'Cặp S / X',
-  'tr/ch': 'Cặp TR / CH',
-  'r/d/gi': 'Cặp R / D / GI',
-  'n/ng': 'Âm cuối -N / -NG',
-  't/c': 'Âm cuối -T / -C',
-  'm/p': 'Âm cuối -M / -P',
+  tone: 'Thanh điệu', 'tones-6': '6 Thanh điệu', 'hỏi/ngã': 'Thanh hỏi / ngã', 'sắc/huyền': 'Thanh sắc / huyền',
+  final_coda: 'Âm cuối', coda: 'Âm cuối', 'l/n': 'Cặp L / N', 's/x': 'Cặp S / X', 'tr/ch': 'Cặp TR / CH',
+  'r/d/gi': 'Cặp R / D / GI', 'n/ng': 'Âm cuối -N / -NG', 't/c': 'Âm cuối -T / -C', 'm/p': 'Âm cuối -M / -P',
 };
 
 function formatPairGroupVi(pairGroup: string): string {
@@ -50,18 +48,8 @@ function formatPairGroupVi(pairGroup: string): string {
 function getEthnicPriorityRank(unit: DailyPathUnitType): number {
   const pg = unit.pairGroup.trim().toLocaleLowerCase('vi-VN');
   const titleLower = unit.title.toLocaleLowerCase('vi-VN');
-  if (pg === 'tone' || pg === 'tones-6' || pg === 'hỏi/ngã' || titleLower.includes('thanh điệu')) {
-    return 0;
-  }
-  if (
-    pg.includes('final_coda') ||
-    pg.includes('n/ng') ||
-    pg.includes('t/c') ||
-    pg.includes('m/p') ||
-    titleLower.includes('âm cuối')
-  ) {
-    return 1;
-  }
+  if (pg === 'tone' || pg === 'tones-6' || pg === 'hỏi/ngã' || titleLower.includes('thanh điệu')) return 0;
+  if (pg.includes('final_coda') || pg.includes('n/ng') || pg.includes('t/c') || pg.includes('m/p') || titleLower.includes('âm cuối')) return 1;
   return 2;
 }
 
@@ -89,6 +77,16 @@ export function DailyPathMap({
   childNickname,
   onStartLesson,
 }: DailyPathMapProps) {
+  const [regionalNote, setRegionalNote] = useState<EthnicRegionalNoteId>(() =>
+    getEthnicRegionalNote(),
+  );
+
+  useEffect(() => {
+    return subscribeMemorySession(() => {
+      setRegionalNote(getEthnicRegionalNote());
+    });
+  }, []);
+
   const orderedUnits = useMemo(
     () => orderUnitsForLearnerProfile(dailyPath.units, dailyPath.learnerProfile),
     [dailyPath.learnerProfile, dailyPath.units],
@@ -117,14 +115,7 @@ export function DailyPathMap({
             role="img"
             aria-label={`Vòng mục tiêu ngày: ${dailyPath.todayMinutes} trên ${dailyPath.dailyGoalMinutes} phút`}
           >
-            <circle
-              cx="30"
-              cy="30"
-              r={ringRadius}
-              fill="none"
-              stroke="var(--border)"
-              strokeWidth="6"
-            />
+            <circle cx="30" cy="30" r={ringRadius} fill="none" stroke="var(--border)" strokeWidth="6" />
             <circle
               cx="30"
               cy="30"
@@ -168,9 +159,9 @@ export function DailyPathMap({
             <PopIcon name="layers" size={22} />
           </span>
           <div className="hoc-habit-copy">
-            <span className="hoc-habit-label">Ôn tập Leitner</span>
+            <span className="hoc-habit-label">Giỏ thẻ nhớ lâu</span>
             <strong>{dailyPath.dueReviewCount} thẻ đến hạn ôn</strong>
-            <small>Ôn ngắt quãng nhẹ nhàng mỗi ngày</small>
+            <small>Ôn lại từ quen nhẹ nhàng mỗi ngày</small>
           </div>
         </div>
 
@@ -183,6 +174,8 @@ export function DailyPathMap({
           <span>Chơi Mưa chữ</span>
         </Link>
       </section>
+
+      <HocDailyQuests dailyPath={dailyPath} onStartLesson={onStartLesson} />
 
       <section
         className="hoc-mascot-guide"
@@ -197,30 +190,48 @@ export function DailyPathMap({
                 {childNickname ? `Lộ trình của ${childNickname}` : 'Lộ trình luyện nói mỗi ngày'}
               </span>
               {isEthnic && (
-                <span
-                  className="hoc-ethnic-priority-pill"
-                  data-testid="hoc.profile.ethnic-badge"
-                >
+                <span className="hoc-ethnic-priority-pill" data-testid="hoc.profile.ethnic-badge">
                   Tăng cường Tiếng Việt · Ưu tiên 6 Thanh điệu &amp; Âm cuối · Nghe chọn trước 0,8×
                 </span>
               )}
             </div>
             <h2>{dailyPath.todayLesson.lessonTitle}</h2>
             <p>
-              Bài hôm nay gồm {dailyPath.todayLesson.turns.length} lượt kết hợp bài mới, thẻ đến hạn
-              ôn Leitner và nhóm âm trọng tâm.
+              Bài hôm nay gồm {dailyPath.todayLesson.turns.length} lượt kết hợp bài mới, từ trong
+              Giỏ thẻ nhớ lâu và nhóm âm trọng tâm.
             </p>
-            {isEthnic && dailyPath.ethnicMinorityBreakdown && (
-              <div
-                className="hoc-ethnic-summary-row"
-                data-testid="hoc.ethnic.domain-summary"
-              >
-                <span className="hoc-domain-pill">
-                  6 Thanh điệu: {MASTERY_LABELS_VI[dailyPath.ethnicMinorityBreakdown.toneMastery]}
-                </span>
-                <span className="hoc-domain-pill">
-                  Âm cuối: {MASTERY_LABELS_VI[dailyPath.ethnicMinorityBreakdown.finalConsonantMastery]}
-                </span>
+            {isEthnic && (
+              <div className="hoc-ethnic-summary-row">
+                {dailyPath.ethnicMinorityBreakdown && (
+                  <div className="hoc-ethnic-summary-row" data-testid="hoc.ethnic.domain-summary">
+                    <span className="hoc-domain-pill">
+                      6 Thanh điệu: {MASTERY_LABELS_VI[dailyPath.ethnicMinorityBreakdown.toneMastery]}
+                    </span>
+                    <span className="hoc-domain-pill">
+                      Âm cuối: {MASTERY_LABELS_VI[dailyPath.ethnicMinorityBreakdown.finalConsonantMastery]}
+                    </span>
+                  </div>
+                )}
+                <label className="hoc-child-picker-label">
+                  <span>Gợi ý vùng miền:</span>
+                  <select
+                    className="hoc-child-select"
+                    value={regionalNote}
+                    onChange={ev => {
+                      const next = ev.target.value as EthnicRegionalNoteId;
+                      setEthnicRegionalNote(next);
+                      setRegionalNote(next);
+                    }}
+                    aria-label="Chọn nhóm gợi ý tiếng mẹ đẻ vùng cao"
+                    data-testid="hoc.ethnic.l1-select"
+                  >
+                    {ETHNIC_L1_REGIONAL_PRESETS.map(preset => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.labelVi}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
             )}
           </div>
@@ -280,11 +291,7 @@ export function DailyPathMap({
                   </span>
                   <button
                     type="button"
-                    className={
-                      unit.unlocked
-                        ? 'hoc-btn hoc-btn-primary'
-                        : 'hoc-btn hoc-btn-secondary'
-                    }
+                    className={unit.unlocked ? 'hoc-btn hoc-btn-primary' : 'hoc-btn hoc-btn-secondary'}
                     disabled={!unit.unlocked}
                     onClick={() => onStartLesson(unit.unitId)}
                     data-testid={`hoc.unit.start.${unit.unitId}`}
@@ -295,45 +302,47 @@ export function DailyPathMap({
                 </div>
               </header>
 
-              <div className="hoc-nodes-trail" role="list" aria-label={`Các bước của ${unit.title}`}>
-                {Array.from({ length: totalNodes }, (_, nodeIdx) => {
-                  const isDone = nodeIdx < unit.lessonsCompleted;
-                  const isCurrent = unit.unlocked && nodeIdx === unit.lessonsCompleted;
-                  const offsetIdx = nodeIdx - Math.floor(nodeIdx / NODE_OFFSETS.length) * NODE_OFFSETS.length;
-                  const rowClass = NODE_OFFSETS[offsetIdx]!;
-                  const nodeStateClass = isDone
-                    ? 'hoc-path-node hoc-node-done'
-                    : isCurrent
-                      ? 'hoc-path-node hoc-node-current'
-                      : 'hoc-path-node hoc-node-pending';
+              {unit.unlocked && (
+                <div className="hoc-nodes-trail" role="list" aria-label={`Các bước của ${unit.title}`}>
+                  {Array.from({ length: totalNodes }, (_, nodeIdx) => {
+                    const isDone = nodeIdx < unit.lessonsCompleted;
+                    const isCurrent = unit.unlocked && nodeIdx === unit.lessonsCompleted;
+                    const offsetIdx = nodeIdx - Math.floor(nodeIdx / NODE_OFFSETS.length) * NODE_OFFSETS.length;
+                    const rowClass = NODE_OFFSETS[offsetIdx]!;
+                    const nodeStateClass = isDone
+                      ? 'hoc-path-node hoc-node-done'
+                      : isCurrent
+                        ? 'hoc-path-node hoc-node-current'
+                        : 'hoc-path-node hoc-node-pending';
 
-                  return (
-                    <div key={`${unit.unitId}-node-${nodeIdx}`} className={rowClass} role="listitem">
-                      <button
-                        type="button"
-                        className={nodeStateClass}
-                        disabled={!unit.unlocked}
-                        aria-label={`${unit.title} — Bài ${nodeIdx + 1}: ${
-                          isDone ? 'Đã hoàn thành' : isCurrent ? 'Đang mở hôm nay' : 'Sắp tới'
-                        }`}
-                        onClick={() => onStartLesson(unit.unitId)}
-                        data-testid={`hoc.node.${unit.unitId}.${nodeIdx + 1}`}
-                      >
-                        <PopIcon
-                          name={isDone ? 'check' : isCurrent ? 'star' : unit.unlocked ? 'play' : 'lock'}
-                          size={22}
-                        />
-                        <span className="hoc-node-num">Bài {nodeIdx + 1}</span>
-                      </button>
-                      {isCurrent && isTodayUnit && (
-                        <span className="hoc-node-mascot-spot" aria-hidden="true">
-                          <MascotChichSvg state="listening" size={44} />
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                    return (
+                      <div key={`${unit.unitId}-node-${nodeIdx}`} className={rowClass} role="listitem">
+                        <button
+                          type="button"
+                          className={nodeStateClass}
+                          disabled={!unit.unlocked}
+                          aria-label={`${unit.title} — Bài ${nodeIdx + 1}: ${
+                            isDone ? 'Đã hoàn thành' : isCurrent ? 'Đang mở hôm nay' : 'Sắp tới'
+                          }`}
+                          onClick={() => onStartLesson(unit.unitId)}
+                          data-testid={`hoc.node.${unit.unitId}.${nodeIdx + 1}`}
+                        >
+                          <PopIcon
+                            name={isDone ? 'check' : isCurrent ? 'star' : 'play'}
+                            size={22}
+                          />
+                          <span className="hoc-node-num">Bài {nodeIdx + 1}</span>
+                        </button>
+                        {isCurrent && isTodayUnit && (
+                          <span className="hoc-node-mascot-spot" aria-hidden="true">
+                            <MascotChichSvg state="listening" size={44} />
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </article>
           );
         })}

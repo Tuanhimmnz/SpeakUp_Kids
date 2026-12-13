@@ -1,29 +1,124 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import type {
   VoiceSampleExportManifestResponseType,
   VoiceSampleListResponseType,
 } from '@speakup/contracts';
 import { PopIcon } from '../../_ui/icons';
-import { formatStudioPairGroupVi, formatStudioReadingKindVi } from './word-pairs-catalog';
+import {
+  NORTHERN_WORD_PAIRS_100,
+  STUDIO_CATEGORY_6_META,
+  formatStudioPairGroupVi,
+  formatStudioReadingKindVi,
+  type StudioCategory6Key,
+  type StudioWordPairItem,
+} from './word-pairs-catalog';
+
+export interface StudioPairCoverageSummary {
+  readonly coveredCount: number;
+  readonly totalPairs: number;
+  readonly coveredPairIds: ReadonlySet<string>;
+  readonly byCategory6: ReadonlyArray<{
+    readonly key: StudioCategory6Key;
+    readonly label: string;
+    readonly coveredCount: number;
+    readonly expectedCount: number;
+  }>;
+  readonly nextUnrecordedPair: StudioWordPairItem | null;
+}
+
+export function computeStudio100PairCoverage(
+  items: VoiceSampleListResponseType['items'] | undefined,
+  currentPairId?: string,
+): StudioPairCoverageSummary {
+  const recordedExactKeys = new Set<string>();
+  const recordedLabelKeys = new Set<string>();
+  for (const item of items ?? []) {
+    if (!item.hasAudio) continue;
+    const cleanWord = item.word.normalize('NFC').trim().toLocaleLowerCase('vi-VN');
+    if (!cleanWord) continue;
+    const rawGroup = item.pairGroup.trim().toLowerCase();
+    recordedExactKeys.add(`${rawGroup}::${cleanWord}`);
+    recordedLabelKeys.add(`${formatStudioPairGroupVi(item.pairGroup)}::${cleanWord}`);
+  }
+
+  const rawTargetFreq = new Map<string, number>();
+  for (const pair of NORTHERN_WORD_PAIRS_100) {
+    const cleanTarget = pair.target.normalize('NFC').trim().toLocaleLowerCase('vi-VN');
+    const labelKey = `${formatStudioPairGroupVi(pair.pairGroup)}::${cleanTarget}`;
+    rawTargetFreq.set(labelKey, (rawTargetFreq.get(labelKey) ?? 0) + 1);
+  }
+
+  const coveredPairIds = new Set<string>();
+  for (const pair of NORTHERN_WORD_PAIRS_100) {
+    const cleanTarget = pair.target.normalize('NFC').trim().toLocaleLowerCase('vi-VN');
+    const exactKey = `${pair.pairGroup.trim().toLowerCase()}::${cleanTarget}`;
+    const labelKey = `${formatStudioPairGroupVi(pair.pairGroup)}::${cleanTarget}`;
+    if (
+      recordedExactKeys.has(exactKey) ||
+      ((rawTargetFreq.get(labelKey) ?? 0) === 1 && recordedLabelKeys.has(labelKey))
+    ) {
+      coveredPairIds.add(pair.id);
+    }
+  }
+
+  const byCategory6 = STUDIO_CATEGORY_6_META.map(cat => {
+    const catCovered = NORTHERN_WORD_PAIRS_100.filter(
+      p => p.category6 === cat.key && coveredPairIds.has(p.id),
+    ).length;
+    return {
+      key: cat.key,
+      label: cat.label,
+      coveredCount: catCovered,
+      expectedCount: cat.expectedCount,
+    };
+  });
+
+  const total = NORTHERN_WORD_PAIRS_100.length;
+  const currentIdx = currentPairId
+    ? NORTHERN_WORD_PAIRS_100.findIndex(p => p.id === currentPairId)
+    : -1;
+  const startOffset = currentIdx >= 0 ? currentIdx + 1 : 0;
+  let nextUnrecordedPair: StudioWordPairItem | null = null;
+  for (let step = 0; step < total; step += 1) {
+    const idx = (startOffset + step) % total;
+    const candidate = NORTHERN_WORD_PAIRS_100[idx]!;
+    if (!coveredPairIds.has(candidate.id)) {
+      nextUnrecordedPair = candidate;
+      break;
+    }
+  }
+
+  return {
+    coveredCount: coveredPairIds.size,
+    totalPairs: total,
+    coveredPairIds,
+    byCategory6,
+    nextUnrecordedPair,
+  };
+}
 
 export interface VoiceSampleDatasetPanelProps {
   sampleList: VoiceSampleListResponseType | null;
   exportManifest: VoiceSampleExportManifestResponseType | null;
+  selectedPairId?: string;
   exportBusy: boolean;
   refreshBusy: boolean;
   onRefreshList: () => void;
   onExportManifest: () => void;
+  onJumpToPair?: (pairId: string) => void;
 }
 
 export function VoiceSampleDatasetPanel({
   sampleList,
   exportManifest,
+  selectedPairId,
   exportBusy,
   refreshBusy,
   onRefreshList,
   onExportManifest,
+  onJumpToPair,
 }: VoiceSampleDatasetPanelProps) {
   const totalCount = sampleList?.totalCount ?? 0;
   const uploadedCount = sampleList?.uploadedAudioCount ?? 0;
@@ -32,6 +127,10 @@ export function VoiceSampleDatasetPanel({
   const groupEntries = Object.entries(sampleList?.byPairGroup ?? {});
   const kindEntries = Object.entries(sampleList?.byKind ?? {});
   const recentItems = (sampleList?.items ?? []).slice(0, 15);
+  const coverage = useMemo(
+    () => computeStudio100PairCoverage(sampleList?.items, selectedPairId),
+    [sampleList?.items, selectedPairId],
+  );
 
   return (
     <section
@@ -72,6 +171,37 @@ export function VoiceSampleDatasetPanel({
             <span>{exportBusy ? 'Đang kết xuất…' : 'Xuất bộ dữ liệu (JSON 60/20/20)'}</span>
           </button>
         </div>
+      </div>
+
+      <div className="tm-coverage-bar">
+        <div>
+          <strong data-testid="thu-mau.coverage-100">
+            {coverage.coveredCount} / {coverage.totalPairs} cặp từ đã thu
+          </strong>
+          <p className="tm-subtitle">
+            Độ phủ 100 cặp tối thiểu miền Bắc có ít nhất 1 mẫu âm thanh WAV 16 kHz.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="tm-btn tm-btn-secondary"
+          disabled={!coverage.nextUnrecordedPair}
+          onClick={() =>
+            coverage.nextUnrecordedPair && onJumpToPair?.(coverage.nextUnrecordedPair.id)
+          }
+          data-testid="thu-mau.next-unrecorded-btn"
+        >
+          <PopIcon name="arrow-right" size={16} />
+          <span>Chuyển tới cặp chưa thu tiếp theo</span>
+        </button>
+      </div>
+
+      <div className="tm-breakdown-row" data-testid="thu-mau.coverage-categories">
+        {coverage.byCategory6.map(cat => (
+          <span key={cat.key} className="tm-chip">
+            {cat.label}: {cat.coveredCount}/{cat.expectedCount}
+          </span>
+        ))}
       </div>
 
       <div className="tm-stats-grid">
@@ -127,9 +257,7 @@ export function VoiceSampleDatasetPanel({
           </div>
           <span
             className={
-              exportManifest.speakerDisjointVerified
-                ? 'tm-badge tm-badge-ok'
-                : 'tm-badge tm-badge-warn'
+              exportManifest.speakerDisjointVerified ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'
             }
           >
             {exportManifest.speakerDisjointVerified

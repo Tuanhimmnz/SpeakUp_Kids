@@ -23,6 +23,7 @@
 .ph-btn-primary { background: #0f766e; color: #ffffff; border-color: #0f766e; }
 .ph-btn-secondary { background: var(--surface); color: var(--text); }
 .ph-btn-confirm { background: #166534; color: #ffffff; border-color: #166534; }
+.ph-btn-pin-active { background: #0f766e; color: #ffffff; border-color: #0f766e; }
 
 .ph-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 20px 22px; }
 .ph-auth-gate { max-width: 580px; margin: 16px auto; display: flex; flex-direction: column; gap: 12px; }
@@ -77,14 +78,17 @@
 
 .ph-phoneme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .ph-phoneme-card { padding: 14px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border); background: var(--surface-raised); display: flex; flex-direction: column; gap: 6px; }
+.ph-phoneme-card-pinned { border-color: var(--brand-teal); background: var(--surface-mint); }
 .ph-phoneme-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ph-phoneme-count { font-size: 0.82rem; font-weight: 700; color: var(--text-muted); }
 .ph-phoneme-tip { margin: 0; font-size: 0.86rem; line-height: 1.45; color: var(--text); }
+.ph-phoneme-foot { margin-top: auto; padding-top: 6px; display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
 
 .ph-queue-list { display: flex; flex-direction: column; gap: 12px; }
 .ph-queue-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border); background: var(--surface-raised); }
 .ph-queue-meta { display: flex; flex-direction: column; gap: 2px; }
 .ph-queue-meta span { font-size: 0.82rem; color: var(--text-muted); }
+.ph-queue-audio-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ph-queue-audio { height: 48px; max-width: 280px; }
 .ph-queue-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 

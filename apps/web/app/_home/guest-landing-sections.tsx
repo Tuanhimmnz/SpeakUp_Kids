@@ -215,30 +215,6 @@ export function GuestLandingSections({
               ))}
             </div>
             <Link
-              href="/hoc"
-              className="secondary guest-voice-shuffle-btn"
-              data-testid="home.voice-deck.open-daily-path"
-            >
-              <PopIcon name="map" size={15} />
-              <span>Lộ trình ngày</span>
-            </Link>
-            <Link
-              href="/mua-chu"
-              className="secondary guest-voice-shuffle-btn"
-              data-testid="home.voice-deck.play-word-rain"
-            >
-              <PopIcon name="gamepad" size={15} />
-              <span>Mưa chữ</span>
-            </Link>
-            <Link
-              href="/non-la-jump"
-              className="secondary guest-voice-shuffle-btn"
-              data-testid="home.voice-deck.play-nonla-jump"
-            >
-              <PopIcon name="rocket" size={15} />
-              <span>Nón Lá · Nói &amp; Nhảy</span>
-            </Link>
-            <Link
               href={`/voice-lab?group=${encodeURIComponent(activeQuickTryGroupMeta.pairGroup)}`}
               className="secondary guest-voice-shuffle-btn"
               data-testid="home.voice-deck.try-ln-mic"
