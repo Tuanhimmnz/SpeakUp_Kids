@@ -36,7 +36,7 @@ SCREENSHOT_FIGURES = [
     ("v30_02_guest_mobile_390.png", "Giao diện đáp ứng trên điện thoại di động (390×844) đạt 10/10 cổng bố cục tự động, vùng chạm chuẩn và không tràn ngang (0px)."),
     ("v30_03_practice_mouth_4d.png", "Màn hình Luyện nói tập trung của trẻ (từ mục tiêu cỡ lớn, nút thu âm trung tâm, ẩn điểm số phán xét) kèm hướng dẫn khẩu hình & gương soi cục bộ."),
     ("v30_04_5stage_map_4d.png", "Bản đồ Phiêu lưu 5 Chặng học với linh vật Chim Chích đồng hành và thanh điều hướng tinh gọn cho trẻ mầm non."),
-    ("v30_05_games_hub_4d.png", "Góc Trò chơi Luyện nói mặc định chế độ máy nghe bé nói trực tiếp qua mô hình PhoWhisper nội bộ."),
+    ("v30_05_games_hub_4d.png", "Góc Trò chơi Luyện nói mặc định chế độ máy nghe bé nói trực tiếp qua bộ chấm âm vị ONNX và mô hình PhoWhisper nội bộ."),
     ("v30_06_game_g1_nonla_4d.png", "Trò chơi G1: Phi Đội Nón Lá L/N với hai đám mây hệ quả tự nhiên, chấm đối chiếu cặp tối thiểu mù và hướng dẫn đặt đầu lưỡi."),
     ("v35_14_g1_l0_listening.png", "Bậc L0 Đôi tai Nón Lá: trẻ nghe và chạm chọn 1 trong 2 đám mây tranh lớn (micro tắt hoàn toàn) để rèn phân biệt thính giác trước khi nói."),
     ("v30_07_game_g2_crystal_4d.png", "Trò chơi G2: Vườn Pha Lê 6 Thanh Điệu vẽ đường nét cao độ F0 theo chuẩn bán âm thích nghi người nói (MPM/NSDF)."),
@@ -48,7 +48,7 @@ SCREENSHOT_FIGURES = [
     ("v40_19_syllable_train_drill.png", "Mô-đun Đoàn Tàu Tách Tiếng (SyllableTrainMicroDrill) bóc tách từng toa âm tiết kèm đường cong 6 thanh điệu và ghép nhịp karaoke 0.82x."),
     ("v35_13_guardian_ln_card.png", "Trang Phụ huynh: tùy chọn Giọng gia đình, thẻ tiến bộ L/N tuần này và nút In / Lưu PDF Tóm tắt tuần chuẩn A4."),
     ("v40_20_guardian_phoneme_matrix_10.png", "Ma trận 10 nhóm âm vị tiếng Việt & Ghim trọng tâm luyện hôm nay 1 chạm trên trang Phụ huynh (1.20 màn hình)."),
-    ("v30_09_admin_overview.png", "Bảng Quản trị Hệ thống & Học liệu (2.622 bài luyện đã duyệt) hiển thị trạng thái trực tuyến của dịch vụ nhận dạng và trợ lý cục bộ."),
+    ("v30_09_admin_overview.png", "Bảng Quản trị Hệ thống & Học liệu (2.606 bài luyện đã duyệt) hiển thị trạng thái trực tuyến của dịch vụ chấm phát âm và trợ lý cục bộ."),
     ("v30_10_admin_child_360.png", "Hồ sơ chi tiết của trẻ trên trang quản trị với thống kê cặp âm, lịch sử phiên luyện và trình nghe đối chiếu bản thu."),
     ("v31_11_about_and_public_sync.png", "Trang Giới thiệu Sản phẩm 7 chương (/about) đồng bộ số liệu học liệu 5 Bậc, ranh giới phi lâm sàng và tham chiếu 6 đạo luật Việt Nam."),
     ("v31_12_admin_dark_mode.png", "Giao diện Quản trị Hệ thống & Học liệu ở chế độ tối (adult-dark) đạt chuẩn tương phản WCAG 2.2 AA."),
@@ -584,7 +584,7 @@ def add_cover_and_frontmatter(doc: Document) -> None:
     p_student_top = cell.add_paragraph()
     p_student_top.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_student_top.paragraph_format.space_after = Pt(28)
-    r_st_top = p_student_top.add_run("[HỌ VÀ TÊN SINH VIÊN THỰC HIỆN]")
+    r_st_top = p_student_top.add_run("DƯƠNG TRỌNG TUẤN")
     r_st_top.font.name = "Times New Roman"
     r_st_top.bold = True
     r_st_top.font.size = Pt(14)
@@ -604,14 +604,13 @@ def add_cover_and_frontmatter(doc: Document) -> None:
     p_title.paragraph_format.space_before = Pt(14)
     p_title.paragraph_format.space_after = Pt(42)
     r_title = p_title.add_run(
-        "NGHIÊN CỨU VÀ XÂY DỰNG HỆ THỐNG ĐA NỀN TẢNG SPEAKUP KIDS\n"
-        "ỨNG DỤNG MÔ HÌNH NHẬN DẠNG TIẾNG NÓI PHOWHISPER ĐỐI CHIẾU CẶP TỐI THIỂU\n"
-        "VÀ TRÒ CHƠI TƯƠNG TÁC GIỌNG NÓI HỖ TRỢ TRẺ EM 4–8 TUỔI\n"
-        "LUYỆN PHÁT ÂM TIẾNG VIỆT TẠI GIA ĐÌNH"
+        "XÂY DỰNG NỀN TẢNG LUYỆN NÓI TƯƠNG TÁC\n"
+        "VÀ THEO DÕI TIẾN BỘ CHO TRẺ GẶP KHÓ KHĂN\n"
+        "TRONG PHÁT TRIỂN NGÔN NGỮ"
     )
     r_title.font.name = "Times New Roman"
     r_title.bold = True
-    r_title.font.size = Pt(14.5)
+    r_title.font.size = Pt(15)
     r_title.font.color.rgb = RGBColor(0x0F, 0x29, 0x4A)
 
     p_info = cell.add_paragraph()
@@ -622,9 +621,9 @@ def add_cover_and_frontmatter(doc: Document) -> None:
     append_formatted_runs(
         p_info,
         "**Giảng viên hướng dẫn:**   ThS. Lê Tuấn Anh\n"
-        "**Sinh viên thực hiện:**     [Họ và tên Sinh viên]\n"
-        "**Mã số sinh viên:**           [Mã số sinh viên]\n"
-        "**Lớp / Khóa đào tạo:**     CNTT 17 — Khóa 17 (2026–2027)",
+        "**Sinh viên thực hiện:**     Dương Trọng Tuấn\n"
+        "**Mã số sinh viên:**           1771020715\n"
+        "**Lớp / Khóa đào tạo:**     CNTT 17-08 — Khóa 17 (2023–2027)",
     )
 
     p_city = cell.add_paragraph()
@@ -662,8 +661,8 @@ def add_cover_and_frontmatter(doc: Document) -> None:
     # 3. Pledge & Acknowledgements
     doc.add_heading("LỜI CAM ĐOAN", level=1)
     pledge_items = [
-        "Tôi xin cam đoan cuốn thuyết minh Đồ án Tốt nghiệp với đề tài \"Nghiên cứu và xây dựng hệ thống đa nền tảng SpeakUp Kids ứng dụng mô hình nhận dạng tiếng nói PhoWhisper đối chiếu cặp tối thiểu và trò chơi tương tác giọng nói hỗ trợ trẻ em 4–8 tuổi luyện phát âm tiếng Việt tại gia đình\" là kết quả nghiên cứu, phân tích thiết kế và lập trình trung thực dưới sự hướng dẫn khoa học của giảng viên hướng dẫn.",
-        "Hệ thống tuân thủ nghiêm ngặt Luật Trẻ em số 102/2016/QH13, Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và Nghị định số 356/2025/NĐ-CP: tuyệt đối không thu thập trái phép hay sử dụng giọng nói trẻ em thật chưa qua phê duyệt đạo đức để huấn luyện mô hình (childDataUsed = false). Mọi chỉ số thực nghiệm đều phân tách minh bạch giữa kiểm chứng kỹ thuật trên dữ liệu mở (VERIFIED_LOCAL) và kiểm định lâm sàng thực địa trên trẻ em (NOT_VERIFIED, calibrated = false).",
+        "Tôi xin cam đoan cuốn thuyết minh Đồ án Tốt nghiệp với đề tài \"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ\" (hệ thống sản phẩm SpeakUp Kids v1.2.0) là kết quả nghiên cứu, phân tích thiết kế và lập trình trung thực của cá nhân tôi (Dương Trọng Tuấn — MSV 1771020715, Lớp CNTT 17-08) dưới sự hướng dẫn khoa học của ThS. Lê Tuấn Anh.",
+        "Hệ thống tuân thủ nghiêm ngặt Luật Trẻ em số 102/2016/QH13, Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và Nghị định số 356/2025/NĐ-CP: tuyệt đối không thu thập trái phép hay sử dụng giọng nói trẻ em thật chưa qua phê duyệt đạo đức để huấn luyện mô hình (childConsentFieldDataUsed = false, childDataUsed = false). Mọi chỉ số thực nghiệm đều phân tách minh bạch giữa kiểm chứng kỹ thuật trên tập dữ liệu bất giao người nói (VERIFIED_LOCAL) và kiểm định lâm sàng thực địa trên trẻ em (G5-01, G5-03 = NOT_VERIFIED; nhánh PhoWhisper giữ calibrated = false).",
     ]
     for item in pledge_items:
         p = doc.add_paragraph()
@@ -689,7 +688,7 @@ def add_cover_and_frontmatter(doc: Document) -> None:
     vi_abs.paragraph_format.first_line_indent = Cm(0.75)
     append_formatted_runs(
         vi_abs,
-        "Đồ án nghiên cứu và xây dựng **SpeakUp Kids (V42)** — hệ thống đa nền tảng (Web Next.js và ứng dụng di động React Native) hỗ trợ trẻ em Việt Nam từ 4 đến 8 tuổi rèn luyện phát âm tiếng Việt tại gia đình dưới sự đồng hành của phụ huynh. Hệ thống tích hợp giáo trình ngữ âm 5 bậc gồm **2.622 bài luyện đã duyệt (2.606 bài công khai phủ 30 chủ đề × 5 Bậc)** và **3.223 tệp âm thanh 16 kHz PCM WAV** (trong đó có **320 bài song giọng Bắc – Nam**, **350 cặp đối âm hai chiều trên 10 nhóm âm vị** và **56 truyện kể phân nhánh**), kiến trúc giao diện Zero-Lag (**0 ms mở thu micro, 0 Hz nhiễu cập nhật React khi nghỉ**) cùng đường ống thu âm **Lossless 16 kHz PCM WAV (17-tap Hann-Windowed Sinc FIR, phục hồi +5,671 dB dải 4,0–7,6 kHz)** đi thẳng vào bộ giải mã **Zero-PyAV RIFF PCM16k (0,341 ms, nhanh gấp 34,01 lần)**, mô hình nhận dạng tiếng nói nội bộ **PhoWhisper** lượng tử hóa CTranslate2 int8 (14 cấu hình WiSE-FT ghim SHA-256) với cửa sổ Mel động **400 khung hình phản hồi thăm dò trò chơi dưới 110 ms (Engine P50 = 104,88 ms)** hoàn toàn trên CPU không chuyển dữ liệu giọng nói trẻ em lên đám mây bên thứ ba, thuật toán ước lượng cao độ **McLeod Pitch Method (MPM/NSDF)** ở 60 khung hình/giây, cùng tầng **chuẩn hóa thanh đạo thích nghi cao độ F0 (245–540 Hz → 232 Hz) và hợp nhất đối âm trọng tâm âm tiết wordLogProbs kết hợp vùng hoãn UNSURE** giúp phát hiện 31/32 ca phát âm lẫn L/N (0/32 thưởng nhầm trên 56 mẫu), nâng độ chính xác miền **Child-VTLN thêm +10,00 điểm phần trăm (45,24% → 55,24%, McNemar $p = 0,00549$)** và đạt **58,57% trên toàn tập N = 420 mẫu (+5,71 điểm phần trăm so với V39 2AFC, $p = 0,01064$, giảm khen nhầm -5,24 điểm phần trăm)**.",
+        "Đồ án nghiên cứu và xây dựng **SpeakUp Kids (v1.2.0)** — nền tảng đa bề mặt chuẩn sản xuất (Web Next.js 16.5.1 không chế độ demo và ứng dụng di động React Native / Expo, bao phủ **98 thao tác OpenAPI** trên **27 mô hình dữ liệu Prisma PostgreSQL**, vận hành trực tuyến qua HTTPS tại https://speakup.160-250-133-168.sslip.io) hỗ trợ trẻ em Việt Nam từ 4 đến 8 tuổi rèn luyện phát âm và giao tiếp tiếng Việt tại gia đình. Hệ thống tích hợp giáo trình ngữ âm 5 bậc gồm **2.606 / 2.606 bài luyện đã duyệt hợp lệ 16 kHz** phủ **10 nhóm đối lập âm vị** (trong đó có **320 bài song giọng Bắc – Nam**, **350 cặp đối âm hai chiều** và **56 truyện kể phân nhánh**), lộ trình học hằng ngày **/hoc** kết hợp ôn tập ngắt quãng **Leitner 5 hộp (1/2/4/7/14 ngày)**, **Chuỗi ngày Nhân văn**, hai hồ sơ người học (**NORTH_STANDARD** & **ETHNIC_MINORITY**) và huấn luyện viên tô màu 3 phần âm tiết (**Âm đầu · Vần & Âm cuối · Thanh điệu**). Trọng tâm AI của hệ thống là bộ chấm âm vị và 6 thanh điệu Bắc Bộ **wav2vec2-vi-north-pron-v2 (int8 ONNX CTC Forced Alignment + GOP + Competitor LLR + 1D Viterbi F0 + Child-VTLN)** chạy thuần trên CPU không cần PyTorch, đạt trên tập kiểm thử đóng băng mù **PER = 9,95%**, **độ chính xác 6 thanh = 91,21%**, **overallMispronunciationF1 = 0,8759 (+16,78 điểm phần trăm so với PhoWhisper 0,7081, McNemar thắng 33 : 3, l/n F1 = 1,0000, tr/ch F1 = 1,0000, s/x F1 = 0,8571, âm cuối F1 = 0,8421, thanh điệu F1 = 0,8163, Child-VTLN F1 = 0,8889)** với tỷ lệ khen nhầm chỉ **4,76% (≤ 15%)** và độ trễ suy luận CPU **P50 = 29,11 ms** (/pronunciation/score) cùng **44,23 ms** (/pronunciation/quick cho trò chơi 60fps **/mua-chu** WordRain), song hành cùng 14 mô hình **PhoWhisper** dự phòng, góc phụ huynh định tính **/phu-huynh** (0 ký hiệu %, phiếu tuần A4) và phòng thu mẫu nghiên cứu **/quan-tri/thu-mau** (xuất phân tập 60/20/20 bất giao người nói).",
     )
 
     doc.add_heading("ABSTRACT", level=1)
@@ -698,20 +697,22 @@ def add_cover_and_frontmatter(doc: Document) -> None:
     en_abs.paragraph_format.first_line_indent = Cm(0.75)
     append_formatted_runs(
         en_abs,
-        "**SpeakUp Kids (V42)** is a privacy-preserving, cross-platform Vietnamese pronunciation practice system for children aged 4–8 at home. Combining a 5-stage phonological curriculum (**2,622 approved exercises — 2,606 public exercises spanning 30 topics × 5 stages** — and **3,223 16 kHz PCM WAV reference audio clips**, including **320 North–South dual-accent items**, **350 bidirectional minimal-pair contrasts across 10 phoneme groups**, and **56 branching stories**), a zero-lag frontend (**0 ms instant mic onset capture, 0 Hz idle React telemetry churn**) with browser-side **Lossless 16 kHz PCM WAV capture (17-tap Hann-Windowed Sinc FIR recovering +5.671 dB across 4.0–7.6 kHz)**, **Zero-PyAV RIFF PCM16k decoding (0.341 ms P50, 34.01× faster)**, self-hosted CTranslate2 int8 **PhoWhisper** speech recognition (14 SHA-256-pinned WiSE-FT models) featuring a **dynamic 400-frame Mel window for sub-110 ms real-time game probes (104.88 ms Engine P50 on CPU)**, **McLeod Pitch Method (MPM/NSDF)** 60 fps pitch tracking, and **target-blind octave-guarded pitch-adaptive Child-VTLN normalization (245–540 Hz → 232 Hz) paired with focused-syllable wordLogProbs 2AFC fusion and an UNSURE abstention band**, the system detects 31/32 controlled L/N substitutions with 0/32 false rewards (N = 56), boosts **Child-VTLN accuracy by +10.00 pp (45.24% → 55.24%, exact McNemar $p = 0.00549$)** and **overall N = 420 accuracy to 58.57% (+5.71 pp over V39 2AFC, $p = 0.01064$, reducing false praise by -5.24 pp)** while enforcing strict non-clinical and Vietnamese child-data-protection guardrails.",
+        "**SpeakUp Kids (v1.2.0)** is a privacy-preserving, production-grade cross-platform Vietnamese speech practice and progress tracking platform for children aged 4–8 experiencing language development challenges (deployed live over HTTPS at https://speakup.160-250-133-168.sslip.io with zero demo/sandbox routes, **98 OpenAPI operations**, and **27 Prisma PostgreSQL models**). The platform combines a 5-stage phonological curriculum (**2,606 verified 16 kHz approved exercises** across 10 phoneme contrast groups, including **320 North–South dual-dialect items**, **350 minimal-pair contrasts**, and **56 branching stories**), a daily learning path (**/hoc**) featuring **5-box Leitner spaced repetition**, Humane Streak, **NORTH_STANDARD** and **ETHNIC_MINORITY** learner profiles, and a 3-part syllable coach (**Initial · Rhyme & Coda · Tone**). Its core speech engine, **wav2vec2-vi-north-pron-v2 (int8 ONNX CTC Forced Alignment + GOP + DSP-Fused Competitor LLR + 1D Viterbi F0 + Child-VTLN)**, runs purely on local CPU ONNX Runtime without PyTorch or third-party cloud transfer, achieving held-out **PER = 9.95%**, **Northern 6-tone accuracy = 91.21%**, and **overallMispronunciationF1 = 0.8759 (+16.78 pp over PhoWhisper 0.7081, McNemar 33 : 3; l/n F1 = 1.0000, tr/ch F1 = 1.0000, s/x F1 = 0.8571, final_coda F1 = 0.8421, tone F1 = 0.8163, child_vtln F1 = 0.8889)** with **falsePraiseRate = 4.76% (≤ 15%)** at **P50 = 29.11 ms** (/pronunciation/score) and **44.23 ms** (/pronunciation/quick powering the 60 fps **/mua-chu** WordRain voice game), complemented by a qualitative guardian portal (**/phu-huynh**, 0% scores, A4 weekly printouts) and a compliant research voice studio (**/quan-tri/thu-mau**).",
     )
 
     doc.add_heading("DANH MỤC TỪ VIẾT TẮT VÀ THUẬT NGỮ", level=2)
     abbr_rows = [
         ["Từ viết tắt", "Thuật ngữ đầy đủ", "Giải nghĩa tiếng Việt trong đồ án"],
-        ["ASR", "Automatic Speech Recognition", "Nhận dạng tiếng nói tự động"],
-        ["CER / WER", "Character / Word Error Rate", "Tỷ lệ lỗi ký tự / Tỷ lệ lỗi từ có giữ dấu tiếng Việt"],
+        ["CTC / GOP", "Connectionist Temporal Classification / Goodness of Pronunciation", "Phân loại thời gian liên kết & Đo độ chuẩn phát âm mức âm vị"],
+        ["ONNX", "Open Neural Network Exchange", "Đồ thị suy luận mạng nơ-ron lượng tử hóa int8 chạy trực tiếp trên CPU"],
+        ["LLR", "Log-Likelihood Ratio", "Tỷ số hợp lý logarit đối sánh âm vị mục tiêu và âm vị đối thủ"],
+        ["ASR", "Automatic Speech Recognition", "Nhận dạng tiếng nói tự động (nhánh dự phòng PhoWhisper)"],
+        ["PER / CER / WER", "Phoneme / Character / Word Error Rate", "Tỷ lệ lỗi âm vị / ký tự / từ có giữ dấu tiếng Việt"],
         ["MPM / NSDF", "McLeod Pitch Method / Normalized Square Difference", "Phương pháp ước lượng tần số cơ bản F0 chống nhảy quãng tám"],
         ["VAD", "Voice Activity Detection", "Phát hiện khoảng có tiếng nói (Silero VAD)"],
         ["WiSE-FT", "Weight-Space Ensembling for Fine-Tuning", "Nội suy không gian trọng số giữa mô hình gốc và mô hình tinh chỉnh"],
-        ["2AFC", "Two-Alternative Forced Choice", "Đối chiếu cưỡng bức hai ứng viên"],
-        ["VTLN", "Vocal-Tract Length Normalization", "Chuẩn hóa chiều dài đường thanh đạo"],
-        ["FIR", "Finite Impulse Response", "Bộ lọc đáp ứng xung hữu hạn"],
+        ["VTLN", "Vocal-Tract Length Normalization", "Chuẩn hóa chiều dài đường thanh đạo thích nghi giọng cao"],
+        ["FIR", "Finite Impulse Response", "Bộ lọc đáp ứng xung hữu hạn chống răng cưa 16 kHz PCM"],
         ["RBAC", "Role-Based Access Control", "Kiểm soát truy cập dựa trên vai trò (Phụ huynh, Biên tập Học liệu, Quản trị)"],
         ["BVDLCN", "Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15", "Khung pháp lý bảo vệ dữ liệu nhạy cảm của trẻ em tại Việt Nam"],
     ]
@@ -723,13 +724,13 @@ def add_cover_and_frontmatter(doc: Document) -> None:
     doc.add_heading("MỤC LỤC TỔNG QUÁT CUỐN THUYẾT MINH", level=1)
     toc_rows = [
         ["Chương / Phần", "Nội dung trình bày trọng tâm"],
-        ["Chương 1", "Tổng quan đề tài nghiên cứu, khảo sát mô phỏng nghiệp vụ (BA) và định vị sản phẩm phi lâm sàng"],
-        ["Chương 2", "Cơ sở lý thuyết về ngữ âm học tiếng Việt (10 nhóm đối lập âm vị), giải mã Zero-PyAV 0,341 ms, chuẩn hóa thanh đạo Child-VTLN (245–540 Hz → 232 Hz), PhoWhisper cửa sổ Mel động 400 frames và hợp nhất trọng tâm âm tiết wordLogProbs"],
-        ["Chương 3", "Phân tích, thiết kế kiến trúc hệ thống, giao diện Zero-Lag 5 tầng, chấm đối chiếu mù 2AFC 10 nhóm âm vị và bảo vệ dữ liệu trẻ em"],
-        ["Chương 4", "Hiện thực hóa sản phẩm đa nền tảng: 2.622 bài luyện 5 bậc, Phòng thử giọng 8 nhóm đối âm, Kho Bé 5 Thế Giới, Sổ nhãn dán 12 huy hiệu tương tác, Đoàn tàu tách tiếng, 4 trò chơi 60fps, Ma trận 10 nhóm âm vị in A4 và trang quản trị"],
-        ["Chương 5", "Thực nghiệm 14 cấu hình WiSE-FT, 56 mẫu L/N, độ trễ V42 (0,341 ms decode · 104,88 ms fast-partial), tách biến 2 bước N = 420 mẫu Child-VTLN (+10,00 pp lên 55,24%, toàn tập 58,57%) & 630 lượt thu âm Lossless 16 kHz PCM"],
-        ["Chương 6", "Kết luận, hướng phát triển, kịch bản trình diễn bảo vệ 7 phút (cục bộ & VPS) và 15 câu hỏi phản biện"],
-        ["Phụ lục A", "Báo cáo tổng hợp tiến độ thực hiện đồ án và bảng đối chiếu hoàn thành yêu cầu đề cương"],
+        ["Chương 1", "Tổng quan đề tài nghiên cứu, khảo sát nghiệp vụ, tháp ngữ âm 5 bậc và định vị nền tảng phi lâm sàng"],
+        ["Chương 2", "Cơ sở lý thuyết ngữ âm học tiếng Việt (48 âm vị Bắc Bộ, 10 nhóm đối âm), mô hình wav2vec2-vi-north-pron-v2 ONNX int8 (CTC Forced Alignment + GOP + 1D Viterbi F0 + Child-VTLN) và nhánh PhoWhisper"],
+        ["Chương 3", "Phân tích, thiết kế kiến trúc sản xuất 4 tầng (98 OpenAPI operations, 27 mô hình Prisma PostgreSQL), lộ trình Leitner 5 hộp, DSP Zero-Lag và hàng rào bảo vệ dữ liệu trẻ em"],
+        ["Chương 4", "Hiện thực hóa các bề mặt sản phẩm thực tế: /hoc (NORTH_STANDARD & ETHNIC_MINORITY, tô màu 3 phần âm tiết), /mua-chu (WordRain 60fps) & 3 Game 4D, /phu-huynh (0%, phiếu tuần A4), /quan-tri/thu-mau & CMS 360°"],
+        ["Chương 5", "Thực nghiệm kiểm thử 6 tầng, đối sánh wav2vec2-vi-north-pron-v2 (F1 = 0,8759, McNemar 33 : 3, P50 = 29,11 ms) với PhoWhisper, tách biến V42 N = 420 & 630 lượt thu Lossless 16 kHz PCM"],
+        ["Chương 6", "Kết luận, giới hạn trung thực (NOT_VERIFIED), lộ trình IRB, kịch bản bảo vệ trực tiếp 7 phút (cục bộ & HTTPS VPS) và bộ câu hỏi phản biện"],
+        ["Phụ lục A", "Báo cáo tổng hợp tiến độ thực hiện đồ án theo 6 giai đoạn và bảng đối chiếu hoàn thành 15 yêu cầu cốt lõi"],
     ]
     render_table(doc, toc_rows)
 
@@ -775,7 +776,7 @@ def render_screenshots_gallery(doc: Document, start_fig_index: int) -> int:
     intro.paragraph_format.first_line_indent = Cm(0.75)
     append_formatted_runs(
         intro,
-        "Các hình chụp giao diện dưới đây được ghi nhận trực tiếp từ trình duyệt Google Chrome khi hệ thống vận hành đồng bộ đầy đủ các dịch vụ nhận dạng tiếng nói PhoWhisper nội bộ, dịch vụ chỉ mục ngôn ngữ cục bộ, Backend API và ứng dụng Web.",
+        "Các hình chụp giao diện dưới đây được ghi nhận trực tiếp từ trình duyệt Google Chrome khi hệ thống vận hành đồng bộ đầy đủ bộ chấm âm vị wav2vec2-vi-north-pron-v2 ONNX int8, mô hình PhoWhisper nội bộ, dịch vụ chỉ mục ngôn ngữ cục bộ, Backend API (98 OpenAPI operations, 27 Prisma models) và ứng dụng Web.",
     )
 
     embedded = 0
@@ -929,7 +930,7 @@ def export_v31_thesis_docx() -> dict:
 
     manifest = {
         "schemaVersion": 1,
-        "version": "V42",
+        "version": "v1.2.0",
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "outputDocx": "docs/thesis-report/Do_An_Tot_Nghiep_SpeakUp_Kids_V31_Full_6_Chuong.docx",
         "docxSha256": docx_sha256,

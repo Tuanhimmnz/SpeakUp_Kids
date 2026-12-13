@@ -233,6 +233,8 @@ class DocxExportTests(unittest.TestCase):
 
     def test_export_dainam_de_cuong_docx_preserves_locked_title_and_dialect_scope(self):
         dainam_script = ROOT / "scripts" / "export_dainam_de_cuong_docx.py"
+        if not dainam_script.is_file():
+            self.skipTest("Optional local proposal exporter not present in public repo clone")
         spec = importlib.util.spec_from_file_location("export_dainam_de_cuong", dainam_script)
         self.assertIsNotNone(spec)
         mod = importlib.util.module_from_spec(spec)
@@ -283,6 +285,8 @@ class DocxExportTests(unittest.TestCase):
 
     def test_export_de_cuong_mau_khoa_v2_follows_new_template_and_font_rules(self):
         v2_script = ROOT / "scripts" / "export_de_cuong_mau_khoa_v2.py"
+        if not v2_script.is_file():
+            self.skipTest("Optional local proposal exporter not present in public repo clone")
         spec = importlib.util.spec_from_file_location("export_de_cuong_v2", v2_script)
         self.assertIsNotNone(spec)
         mod = importlib.util.module_from_spec(spec)

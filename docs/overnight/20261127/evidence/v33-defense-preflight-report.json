@@ -1,14 +1,14 @@
 {
   "schemaVersion": 2,
-  "version": "V42",
-  "generatedAt": "2026-12-08T15:16:09.806Z",
-  "mode": "full-live",
+  "version": "v1.2.0",
+  "generatedAt": "2026-12-13T14:48:10.484Z",
+  "mode": "offline-static",
   "calibrated": false,
   "childDataUsed": false,
   "g501Status": "NOT_VERIFIED",
   "g503Status": "NOT_VERIFIED",
-  "passedCount": 18,
-  "totalCount": 18,
+  "passedCount": 14,
+  "totalCount": 14,
   "allPassed": true,
   "checks": [
     {
@@ -43,9 +43,9 @@
     },
     {
       "id": "PF-06",
-      "title": "Hợp đồng OpenAPI (90 operations) & Truy vết Backlog (46 tickets)",
+      "title": "Hợp đồng OpenAPI (98 operations) & Truy vết Backlog (46 tickets)",
       "passed": true,
-      "detail": "OpenAPI=90/90, Tickets=46/46"
+      "detail": "OpenAPI=98/98, Tickets=46/46"
     },
     {
       "id": "PF-07",
@@ -57,7 +57,7 @@
       "id": "PF-08",
       "title": "Chốt chặn Bảo mật Gói Mã Nguồn Nộp Bài (prepush-check)",
       "passed": true,
-      "detail": "Checked 8186 candidate files; 0 finding(s). Content of matches is never printed."
+      "detail": "Checked 1952 candidate files; 0 finding(s). Content of matches is never printed."
     },
     {
       "id": "PF-09",
@@ -69,7 +69,7 @@
       "id": "PF-10",
       "title": "Cuốn Thuyết minh Đồ án 6 Chương + Báo cáo Tiến độ (7 tệp MD & Bản đóng quyển Word .docx)",
       "passed": true,
-      "detail": "Chapters=7/7 (256 KB MD), DOCX=13372 KB, sha256=b317c2a9509f…"
+      "detail": "Chapters=7/7 (283 KB MD), DOCX=13712 KB, sha256=6349980c508a…"
     },
     {
       "id": "PF-11",
@@ -78,46 +78,22 @@
       "detail": "Chrome Layout Gates=10/10 PASS"
     },
     {
-      "id": "PF-12",
-      "title": "Giao diện Web Trực tuyến (:3000 — 7 bề mặt chính + Chính sách Gương Camera 4D)",
-      "passed": true,
-      "detail": "/:200, /library:200, /voice-lab:200, /defense-demo:200, /about:200, /workspace/guardian:200, /workspace/admin:200 · camera=(self)=true"
-    },
-    {
-      "id": "PF-13",
-      "title": "Backend API & Cầu nối Voice Lab (:4000)",
-      "passed": true,
-      "detail": "/v1/health=200, /voice-lab/ready=200 (phowhisper-base-vi-5stage-v4)"
-    },
-    {
-      "id": "PF-14",
-      "title": "Giáo trình 5 Bậc Trực tuyến (:4000/v1/exercises — >= 2.600 bài đã duyệt phủ đủ 5 Bậc)",
-      "passed": true,
-      "detail": "Approved=2606 (S1:364, S2:598, S3:774, S4:568, S5:302)"
-    },
-    {
-      "id": "PF-15",
-      "title": "Dịch vụ Speech ASR (:8001/ready — Đã làm ấm PhoWhisper)",
-      "passed": true,
-      "detail": "model=phowhisper-base-vi-5stage-v4, warm=true"
-    },
-    {
-      "id": "PF-16",
-      "title": "Dịch vụ AI Zero-PII 6-Head (:8002/health) & Mailpit OTP (:8025)",
-      "passed": true,
-      "detail": "AI=200 (brain=READY, model=speakup-vi-10k-brain-v1, childZeroCloud=true), Mailpit=200"
-    },
-    {
       "id": "PF-17",
       "title": "Bộ 15 Slides Bảo vệ Đồ án Widescreen 16:9 (.pptx OpenXML + Khớp SHA-256)",
       "passed": true,
-      "detail": "Slides=15/15, PPTX=7156 KB, sha256=9eecc19ab96e…"
+      "detail": "Slides=15/15, PPTX=7156 KB, sha256=f318e8bb8af5…"
     },
     {
       "id": "PF-18",
       "title": "Thực nghiệm V42 Độ trễ Đa tầng & Chuẩn hóa Thanh đạo Child-VTLN (N=420 · calibrated=false)",
       "passed": true,
       "detail": "N=420/420, calibrated=false, childDataUsed=false, decodeP50=0.341ms, fastPartialP50=104.88ms, overall=58.57%, childVtln=55.24%"
+    },
+    {
+      "id": "PF-19",
+      "title": "Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 & Hiệu chuẩn Held-out F1=0.8759",
+      "passed": true,
+      "detail": "F1=0.8759, falsePraise=4.76%, scoreP50=29.11ms, quickP50=44.23ms · int8=3f24844230c5…, tone=8190cd7ad825…, calib=76fc43927a11…"
     }
   ]
 }

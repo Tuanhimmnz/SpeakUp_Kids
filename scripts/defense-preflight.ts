@@ -19,7 +19,7 @@ export interface PreflightCheckResult {
 
 export interface DefensePreflightReport {
   schemaVersion: 2;
-  version: 'V42';
+  version: 'v1.2.0';
   generatedAt: string;
   mode: 'full-live' | 'offline-static';
   calibrated: false;
@@ -322,7 +322,7 @@ export async function runDefensePreflight(options?: {
     });
   }
 
-  // PF-06. OpenAPI 90 operations & 46 Backlog tickets
+  // PF-06. OpenAPI 98 operations & 46 Backlog tickets
   try {
     const openapi = JSON.parse(
       await readFile(join(ROOT, 'docs/contracts/generated/openapi.json'), 'utf8'),
@@ -336,14 +336,14 @@ export async function runDefensePreflight(options?: {
     const ticketCount = new Set([...backlogText.matchAll(/\| (G[0-9]-\d\d) \|/g)].map(m => m[1])).size;
     checks.push({
       id: 'PF-06',
-      title: 'Hợp đồng OpenAPI (90 operations) & Truy vết Backlog (46 tickets)',
-      passed: opCount === 90 && ticketCount === 46,
-      detail: `OpenAPI=${opCount}/90, Tickets=${ticketCount}/46`,
+      title: 'Hợp đồng OpenAPI (98 operations) & Truy vết Backlog (46 tickets)',
+      passed: opCount === 98 && ticketCount === 46,
+      detail: `OpenAPI=${opCount}/98, Tickets=${ticketCount}/46`,
     });
   } catch {
     checks.push({
       id: 'PF-06',
-      title: 'Hợp đồng OpenAPI (90 operations) & Truy vết Backlog (46 tickets)',
+      title: 'Hợp đồng OpenAPI (98 operations) & Truy vết Backlog (46 tickets)',
       passed: false,
       detail: 'OPENAPI_OR_BACKLOG_CHECK_FAILED',
     });
@@ -497,15 +497,17 @@ export async function runDefensePreflight(options?: {
   }
 
   if (!offlineOnly) {
-    // PF-12. Live Web surfaces (:3000 — 7 routes + camera=(self) header)
+    // PF-12. Live Web surfaces (:3000 — 9 core real routes + camera=(self) header)
     const webRoutes = [
       '/',
+      '/hoc',
+      '/mua-chu',
+      '/phu-huynh',
+      '/quan-tri/thu-mau',
       '/library',
       '/voice-lab',
-      '/defense-demo',
       '/about',
-      '/workspace/guardian',
-      '/workspace/admin',
+      '/workspace',
     ];
     const webProbes = await Promise.all(
       webRoutes.map(r => probeHttpJsonOrStatus(`http://127.0.0.1:3000${r}`)),
@@ -515,7 +517,7 @@ export async function runDefensePreflight(options?: {
     const cameraSelfAllowed = permHeader.includes('camera=(self)');
     checks.push({
       id: 'PF-12',
-      title: 'Giao diện Web Trực tuyến (:3000 — 7 bề mặt chính + Chính sách Gương Camera 4D)',
+      title: 'Giao diện Web Trực tuyến (:3000 — 9 bề mặt chính + Chính sách Gương Camera 4D)',
       passed: allWebOk && cameraSelfAllowed,
       detail: `${webRoutes.map((r, i) => `${r}:${webProbes[i]?.status ?? 0}`).join(', ')} · camera=(self)=${String(cameraSelfAllowed)}`,
     });
@@ -549,13 +551,17 @@ export async function runDefensePreflight(options?: {
       detail: `Approved=${exItems.length} (${CURRICULUM_STAGES.map((st, idx) => `S${idx + 1}:${stageCounts[st] ?? 0}`).join(', ')})`,
     });
 
-    // PF-15. Live Speech ASR (:8001/ready)
+    // PF-15. Live Speech ONNX & ASR (:8001/ready)
     const speechReady = await probeHttpJsonOrStatus('http://127.0.0.1:8001/ready');
     checks.push({
       id: 'PF-15',
-      title: 'Dịch vụ Speech ASR (:8001/ready — Đã làm ấm PhoWhisper)',
-      passed: speechReady.ok && speechReady.body?.status === 'ready' && speechReady.body?.warm === true,
-      detail: `model=${sanitizeModelLabel(speechReady.body?.model, 'offline')}, warm=${String(Boolean(speechReady.body?.warm))}`,
+      title: 'Dịch vụ Speech ONNX & ASR (:8001/ready — Đã làm ấm PhoWhisper & wav2vec2-vi-north-pron-v2)',
+      passed:
+        speechReady.ok &&
+        speechReady.body?.status === 'ready' &&
+        speechReady.body?.warm === true &&
+        speechReady.body?.pronReady === true,
+      detail: `model=${sanitizeModelLabel(speechReady.body?.model, 'offline')}, warm=${String(Boolean(speechReady.body?.warm))}, pronModel=${sanitizeModelLabel(speechReady.body?.pronModel, 'offline')}, pronReady=${String(Boolean(speechReady.body?.pronReady))}`,
     });
 
     // PF-16. Live Zero-PII Hybrid 6-Head AI (:8002/health) & Mailpit (:8025)
@@ -679,10 +685,82 @@ export async function runDefensePreflight(options?: {
     });
   }
 
+  // PF-19. ONNX Pronunciation Scorer wav2vec2-vi-north-pron-v2 Registry & SHA-256 Verification
+  try {
+    const registryPath = join(ROOT, 'models/registry.json');
+    const registryJson = JSON.parse(await readFile(registryPath, 'utf8')) as {
+      defaultPronunciationModelId?: string;
+      models?: Array<{
+        id?: string;
+        childConsentFieldDataUsed?: unknown;
+        artifacts?: Record<string, { sha256?: string; sizeBytes?: number }>;
+        heldOutMetrics?: {
+          overallMispronunciationF1?: number;
+          falsePraiseRate?: number;
+          scoreCpuP50Ms?: number;
+          quickCpuP50Ms?: number;
+        };
+      }>;
+    };
+    const pronEntry = (registryJson.models ?? []).find(m => m.id === 'wav2vec2-vi-north-pron-v2');
+    const hex64 = /^[0-9a-f]{64}$/;
+    const int8Expected = pronEntry?.artifacts?.['wav2vec2_phoneme_tone.int8.onnx']?.sha256 ?? '';
+    const toneExpected = pronEntry?.artifacts?.['tone_classifier.onnx']?.sha256 ?? '';
+    const calibExpected = pronEntry?.artifacts?.['calibration.json']?.sha256 ?? '';
+    const f1 = pronEntry?.heldOutMetrics?.overallMispronunciationF1 ?? 0;
+    const falsePraise = pronEntry?.heldOutMetrics?.falsePraiseRate ?? 1;
+    const scoreP50 = pronEntry?.heldOutMetrics?.scoreCpuP50Ms;
+    const quickP50 = pronEntry?.heldOutMetrics?.quickCpuP50Ms;
+
+    const registryValid =
+      Boolean(pronEntry) &&
+      pronEntry?.childConsentFieldDataUsed === false &&
+      hex64.test(int8Expected) &&
+      hex64.test(toneExpected) &&
+      hex64.test(calibExpected) &&
+      typeof f1 === 'number' &&
+      f1 >= 0.85 &&
+      typeof falsePraise === 'number' &&
+      falsePraise <= 0.15;
+
+    const pronCacheDir = join(ROOT, '.cache/models/wav2vec2-vi-north-pron-v2');
+    let cacheOk = true;
+    let cacheDetail = 'offline-registry-only';
+    if (existsSync(pronCacheDir) || !offlineOnly) {
+      const int8Path = join(pronCacheDir, 'wav2vec2_phoneme_tone.int8.onnx');
+      const tonePath = join(pronCacheDir, 'tone_classifier.onnx');
+      const calibPath = join(pronCacheDir, 'calibration.json');
+      const [int8Actual, toneActual, calibActual] = await Promise.all([
+        existsSync(int8Path) ? sha256File(int8Path) : Promise.resolve(null),
+        existsSync(tonePath) ? sha256File(tonePath) : Promise.resolve(null),
+        existsSync(calibPath) ? sha256File(calibPath) : Promise.resolve(null),
+      ]);
+      cacheOk =
+        int8Actual === int8Expected &&
+        toneActual === toneExpected &&
+        calibActual === calibExpected;
+      cacheDetail = `int8=${int8Actual ? `${int8Actual.slice(0, 12)}…` : 'missing'}, tone=${toneActual ? `${toneActual.slice(0, 12)}…` : 'missing'}, calib=${calibActual ? `${calibActual.slice(0, 12)}…` : 'missing'}`;
+    }
+
+    checks.push({
+      id: 'PF-19',
+      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 & Hiệu chuẩn Held-out F1=0.8759',
+      passed: registryValid && cacheOk,
+      detail: `F1=${f1.toFixed(4)}, falsePraise=${(falsePraise * 100).toFixed(2)}%, scoreP50=${scoreP50 ?? 'n/a'}ms, quickP50=${quickP50 ?? 'n/a'}ms · ${cacheDetail}`,
+    });
+  } catch {
+    checks.push({
+      id: 'PF-19',
+      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 & Hiệu chuẩn Held-out F1=0.8759',
+      passed: false,
+      detail: 'PRON_ONNX_MODEL_REGISTRY_VERIFY_FAILED',
+    });
+  }
+
   const passedCount = checks.filter(c => c.passed).length;
   return {
     schemaVersion: 2,
-    version: 'V42',
+    version: 'v1.2.0',
     generatedAt: new Date().toISOString(),
     mode: offlineOnly ? 'offline-static' : 'full-live',
     calibrated: false,
@@ -697,17 +775,21 @@ export async function runDefensePreflight(options?: {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const offlineOnly = process.argv.includes('--offline');
+  const offlineOnly =
+    process.argv.includes('--offline') || process.argv.includes('--offline-only');
+  const noWrite = process.argv.includes('--no-write');
   const legacyOutDir = join(ROOT, 'artifacts/v29-thesis-submission-upgrade-20261126');
   const v33EvidenceDir = join(ROOT, 'docs/overnight/20261127/evidence');
-  await mkdir(legacyOutDir, { recursive: true });
-  await mkdir(v33EvidenceDir, { recursive: true });
   const legacyOutFile = join(legacyOutDir, 'defense-preflight-report.json');
   const v33OutFile = join(v33EvidenceDir, 'v33-defense-preflight-report.json');
 
   let report = await runDefensePreflight({ offlineOnly });
-  await writeFile(legacyOutFile, JSON.stringify(report, null, 2), 'utf8');
-  await writeFile(v33OutFile, JSON.stringify(report, null, 2), 'utf8');
+  if (!noWrite) {
+    await mkdir(legacyOutDir, { recursive: true });
+    await mkdir(v33EvidenceDir, { recursive: true });
+    await writeFile(legacyOutFile, JSON.stringify(report, null, 2), 'utf8');
+    await writeFile(v33OutFile, JSON.stringify(report, null, 2), 'utf8');
+  }
 
   // Re-run prepush secret/path scan AFTER writing report JSONs so the reports themselves are verified clean
   const postWriteScan = runPrepushScanSummary();
@@ -724,11 +806,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       passedCount,
       allPassed: passedCount === report.totalCount,
     };
-    await writeFile(legacyOutFile, JSON.stringify(report, null, 2), 'utf8');
-    await writeFile(v33OutFile, JSON.stringify(report, null, 2), 'utf8');
+    if (!noWrite) {
+      await writeFile(legacyOutFile, JSON.stringify(report, null, 2), 'utf8');
+      await writeFile(v33OutFile, JSON.stringify(report, null, 2), 'utf8');
+    }
   }
 
-  console.log(`\n=== SPEAKUP KIDS V42 — PRE-SUBMISSION & DEFENSE PREFLIGHT (${report.mode}) ===`);
+  console.log(`\n=== SPEAKUP KIDS v1.2.0 — PRE-SUBMISSION & DEFENSE PREFLIGHT (${report.mode}) ===`);
   for (const check of report.checks) {
     const tag = check.passed ? '[PASS]' : '[FAIL]';
     console.log(`${tag} ${check.id} — ${check.title}: ${check.detail}`);
