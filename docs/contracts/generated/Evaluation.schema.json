@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "properties": {
+    "ruleVersion": {
+      "type": "string",
+      "const": "transcript-exact-v1"
+    },
+    "calibrated": {
+      "type": "boolean",
+      "const": false
+    },
+    "transcript": {
+      "type": "string"
+    },
+    "normalizedTranscript": {
+      "type": "string"
+    },
+    "recognitionConfidence": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "feedbackCode": {
+      "type": "string",
+      "enum": [
+        "TARGET_MATCHED",
+        "NEEDS_REVIEW",
+        "RECORD_AGAIN",
+        "TECHNICAL_ERROR",
+        "CANCELLED",
+        "NOT_MATCHED"
+      ]
+    },
+    "eligible": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ruleVersion",
+    "calibrated",
+    "transcript",
+    "normalizedTranscript",
+    "recognitionConfidence",
+    "feedbackCode",
+    "eligible"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

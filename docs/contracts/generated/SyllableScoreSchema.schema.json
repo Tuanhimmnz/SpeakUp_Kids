@@ -1,0 +1,121 @@
+{
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "initial": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "type": "string"
+        },
+        "heard": {
+          "type": "string"
+        },
+        "gop": {
+          "type": "number"
+        },
+        "margin": {
+          "type": "number"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected",
+        "heard",
+        "gop",
+        "margin",
+        "ok"
+      ],
+      "additionalProperties": false
+    },
+    "rime": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "type": "string"
+        },
+        "heard": {
+          "type": "string"
+        },
+        "gop": {
+          "type": "number"
+        },
+        "margin": {
+          "type": "number"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected",
+        "heard",
+        "gop",
+        "margin",
+        "ok"
+      ],
+      "additionalProperties": false
+    },
+    "tone": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "type": "string"
+        },
+        "heard": {
+          "type": "string"
+        },
+        "gop": {
+          "type": "number"
+        },
+        "margin": {
+          "type": "number"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected",
+        "heard",
+        "gop",
+        "margin",
+        "ok"
+      ],
+      "additionalProperties": false
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "CORRECT",
+        "CONFUSED",
+        "UNCLEAR"
+      ]
+    },
+    "hint": {
+      "type": "string"
+    },
+    "startMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "endMs": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "text",
+    "initial",
+    "rime",
+    "tone",
+    "verdict",
+    "hint"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

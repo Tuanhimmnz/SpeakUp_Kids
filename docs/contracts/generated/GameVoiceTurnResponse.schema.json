@@ -1,0 +1,191 @@
+{
+  "type": "object",
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "BULLSEYE",
+        "CLOSE_HIT",
+        "EFFORT_RETRY",
+        "NO_SPEECH"
+      ]
+    },
+    "rawTranscript": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sanitizedTranscript": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "matchedSyllableCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "closeSyllableCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalSyllableCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "starsDelta": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "pointsOutOf10": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "detectedConfusionPair": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "focusVerdict": {
+      "type": "string",
+      "enum": [
+        "TARGET_HEARD",
+        "FOIL_HEARD",
+        "UNSURE",
+        "NO_SPEECH"
+      ]
+    },
+    "evidence": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ASR_CONTRAST",
+            "ASR_WEAK",
+            "PARENT"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "errorDirection": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "L_TO_N",
+            "N_TO_L"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "childPrompt": {
+      "type": "string"
+    },
+    "foilText": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contrastMargin": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "targetLogProb": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "foilLogProb": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "requiresAdultConfirm": {
+      "type": "boolean"
+    },
+    "articulatoryTip": {
+      "type": "string"
+    },
+    "mouthAsset4d": {
+      "type": "string"
+    },
+    "syllables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "targetSyllable": {
+            "type": "string"
+          },
+          "observedSyllable": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "EXACT",
+              "TONE_SHIFT",
+              "INITIAL_SHIFT",
+              "RHYME_NEAR",
+              "MISSED"
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "targetSyllable",
+          "observedSyllable",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "latencyMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "modelName": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "outcome",
+    "rawTranscript",
+    "sanitizedTranscript",
+    "matchedSyllableCount",
+    "closeSyllableCount",
+    "totalSyllableCount",
+    "starsDelta",
+    "pointsOutOf10",
+    "detectedConfusionPair",
+    "articulatoryTip",
+    "mouthAsset4d",
+    "syllables",
+    "latencyMs",
+    "modelName"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,182 @@
+{
+  "type": "object",
+  "properties": {
+    "topic": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "syllableCount": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "initial": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tone": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contentUnit": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "WORD",
+            "PHRASE",
+            "SENTENCE"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "filters": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "syllableCount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "initial": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tone": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contentUnit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "WORD",
+                "PHRASE",
+                "SENTENCE"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "topic",
+        "syllableCount",
+        "initial",
+        "tone",
+        "contentUnit"
+      ],
+      "additionalProperties": false
+    },
+    "aiEnabled": {
+      "type": "boolean"
+    },
+    "aiBadge": {
+      "type": "string",
+      "const": "Do AI tạo"
+    },
+    "disclaimer": {
+      "type": "string",
+      "const": "Có thể chưa chính xác"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "modelRevision": {
+          "type": "string"
+        },
+        "templateVersion": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inputHash": {
+          "type": "string"
+        },
+        "outputHash": {
+          "type": "string"
+        },
+        "validatorResult": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "PASS_NEURAL_LOCAL",
+            "FLAGGED_FOR_REVIEW",
+            "FALLBACK_TEMPLATE",
+            "REFUSAL_GUARD",
+            "AI_DISABLED_FALLBACK"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "modelId",
+        "modelRevision",
+        "templateVersion",
+        "seed",
+        "inputHash",
+        "outputHash",
+        "validatorResult"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "topic",
+    "syllableCount",
+    "initial",
+    "tone",
+    "contentUnit",
+    "explanation",
+    "filters",
+    "aiEnabled",
+    "aiBadge",
+    "disclaimer",
+    "provenance"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

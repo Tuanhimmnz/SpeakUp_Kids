@@ -1,0 +1,274 @@
+{
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "targetText": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "acceptedAnswers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "contentUnit": {
+            "type": "string",
+            "enum": [
+              "WORD",
+              "PHRASE",
+              "SENTENCE"
+            ]
+          },
+          "interactionMode": {
+            "type": "string",
+            "enum": [
+              "LISTEN_REPEAT",
+              "PICTURE_NAMING",
+              "CHOICE_SPEAK"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "modelAudio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "promptImage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "curriculumStage": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "phonologicalPair": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "minimalPairText": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimalPairAudio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 260,
+                "pattern": "^\\/(?:(?!\\.+(?:\\/|$))[A-Za-z0-9._-]+\\/)*(?!\\.+$)[A-Za-z0-9._-]+\\.(?:svg|png|jpg|jpeg|webp|wav|webm|m4a|mp4|ogg)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimalPairImage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 260,
+                "pattern": "^\\/(?:(?!\\.+(?:\\/|$))[A-Za-z0-9._-]+\\/)*(?!\\.+$)[A-Za-z0-9._-]+\\.(?:svg|png|jpg|jpeg|webp|wav|webm|m4a|mp4|ogg)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "southernModelAudio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 260,
+                "pattern": "^\\/(?:(?!\\.+(?:\\/|$))[A-Za-z0-9._-]+\\/)*(?!\\.+$)[A-Za-z0-9._-]+\\.(?:svg|png|jpg|jpeg|webp|wav|webm|m4a|mp4|ogg)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storyBranches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "targetText": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "promptImage": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 260,
+                      "pattern": "^\\/(?:(?!\\.+(?:\\/|$))[A-Za-z0-9._-]+\\/)*(?!\\.+$)[A-Za-z0-9._-]+\\.(?:svg|png|jpg|jpeg|webp|wav|webm|m4a|mp4|ogg)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "outcomeText": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "targetText",
+                "outcomeText"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 2,
+            "maxItems": 3
+          },
+          "articulatoryCue": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dialoguePrompt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 240
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dialoguePromptAudio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 260
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "syllableCount": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "tones": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "initials": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 10
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "targetText",
+          "acceptedAnswers",
+          "contentUnit",
+          "interactionMode",
+          "version",
+          "maxAttempts",
+          "modelAudio",
+          "promptImage"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "nextCursor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "totalCount": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "items",
+    "nextCursor",
+    "totalCount"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

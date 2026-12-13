@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "interactionMode": {
+      "type": "string",
+      "enum": [
+        "LISTEN_REPEAT",
+        "PICTURE_NAMING",
+        "CHOICE_SPEAK"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

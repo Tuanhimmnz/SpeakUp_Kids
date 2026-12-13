@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "properties": {
+    "exerciseId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "CORRECT",
+        "CONFUSED",
+        "UNCLEAR"
+      ]
+    },
+    "durationSeconds": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 600
+    },
+    "xpEarned": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 200
+    },
+    "confusedGroup": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "DAILY_LESSON",
+        "WORD_RAIN"
+      ],
+      "default": "DAILY_LESSON"
+    },
+    "lessonCompleted": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "exerciseId",
+    "verdict"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

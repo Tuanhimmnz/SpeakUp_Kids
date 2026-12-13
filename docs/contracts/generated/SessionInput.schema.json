@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "childId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "exerciseId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "childId",
+    "exerciseId"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

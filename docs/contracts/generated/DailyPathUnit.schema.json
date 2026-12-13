@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "properties": {
+    "unitId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "pairGroup": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "subtitle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "lessonsTotal": {
+      "type": "integer",
+      "exclusiveMinimum": 0
+    },
+    "lessonsCompleted": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "masteryLevel": {
+      "type": "string",
+      "enum": [
+        "UNEXPLORED",
+        "GROWING",
+        "NEEDS_REVIEW",
+        "STEADY"
+      ]
+    },
+    "unlocked": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "unitId",
+    "pairGroup",
+    "title",
+    "subtitle",
+    "lessonsTotal",
+    "lessonsCompleted",
+    "masteryLevel",
+    "unlocked"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

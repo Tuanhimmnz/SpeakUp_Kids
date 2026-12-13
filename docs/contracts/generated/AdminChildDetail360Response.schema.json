@@ -1,0 +1,462 @@
+{
+  "type": "object",
+  "properties": {
+    "child": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "nickname": {
+          "type": "string"
+        },
+        "ageBand": {
+          "type": "string",
+          "enum": [
+            "4-6",
+            "7-8"
+          ]
+        },
+        "currentStage": {
+          "type": "string"
+        },
+        "focusPhonemePairs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dialectMode": {
+          "type": "string",
+          "enum": [
+            "STANDARD_SCHOOL",
+            "NORTH_HOME",
+            "CENTRAL_HOME",
+            "SOUTH_HOME"
+          ]
+        },
+        "learnerProfile": {
+          "type": "string",
+          "enum": [
+            "NORTH_STANDARD",
+            "ETHNIC_MINORITY"
+          ]
+        },
+        "dailyGoalMinutes": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 30
+        },
+        "streakDays": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "streakFreezes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "guardianNotes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "consentActive": {
+          "type": "boolean"
+        },
+        "assentGrantedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dataEpoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "guardianId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "guardianMaskedEmail": {
+          "type": "string"
+        },
+        "guardianDisplayName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sessionsCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attemptsCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matchedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gameSessionsCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalStars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastActiveAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "nickname",
+        "ageBand",
+        "currentStage",
+        "focusPhonemePairs",
+        "guardianNotes",
+        "consentActive",
+        "assentGrantedAt",
+        "dataEpoch",
+        "guardianId",
+        "guardianMaskedEmail",
+        "guardianDisplayName",
+        "sessionsCount",
+        "attemptsCount",
+        "matchedCount",
+        "gameSessionsCount",
+        "totalStars",
+        "lastActiveAt",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "stageProgress": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "approvedTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "practicedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "matchedCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "stage",
+          "label",
+          "approvedTotal",
+          "practicedCount",
+          "matchedCount"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pairProgress": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pair": {
+            "type": "string"
+          },
+          "observedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "matchedCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "pair",
+          "observedCount",
+          "matchedCount"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "recentAttempts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exerciseId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exerciseTitle": {
+            "type": "string"
+          },
+          "targetText": {
+            "type": "string"
+          },
+          "curriculumStage": {
+            "type": "string"
+          },
+          "jobStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING_UPLOAD",
+              "UPLOAD_FAILED",
+              "QUEUED",
+              "PROCESSING",
+              "COMPLETED",
+              "REJECTED",
+              "FAILED",
+              "TIMED_OUT",
+              "CANCELLED",
+              "EXPIRED"
+            ]
+          },
+          "feedbackCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcript": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pointsOutOf10": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "starsOutOf5": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "scoreLabel": {
+            "type": "string"
+          },
+          "hasAudio": {
+            "type": "boolean"
+          },
+          "durationSeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "attemptId",
+          "sessionId",
+          "exerciseId",
+          "exerciseTitle",
+          "targetText",
+          "curriculumStage",
+          "jobStatus",
+          "feedbackCode",
+          "transcript",
+          "pointsOutOf10",
+          "starsOutOf5",
+          "scoreLabel",
+          "hasAudio",
+          "durationSeconds",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 60
+    },
+    "recentGames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gameType": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "targetsSeen": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "targetsCompleted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "starsEarned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "aiExactCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "aiCloseCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "durationSec": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "gameType",
+          "mode",
+          "targetsSeen",
+          "targetsCompleted",
+          "starsEarned",
+          "aiExactCount",
+          "aiCloseCount",
+          "durationSec",
+          "completed",
+          "startedAt"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 40
+    },
+    "activePlan": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pinnedExerciseId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "exerciseIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "targetSessionsPerWeek": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "revision",
+            "pinnedExerciseId",
+            "exerciseIds",
+            "targetSessionsPerWeek",
+            "reason",
+            "createdAt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "child",
+    "stageProgress",
+    "pairProgress",
+    "recentAttempts",
+    "recentGames",
+    "activePlan"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,328 @@
+{
+  "type": "object",
+  "properties": {
+    "childId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "dataEpoch": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "windowDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 31
+    },
+    "totalSessions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "completedSessions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalDurationSec": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalTargetsSeen": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalTargetsCompleted": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalStarsEarned": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "byGame": {
+      "type": "object",
+      "properties": {
+        "G1": {
+          "type": "object",
+          "properties": {
+            "sessions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "targetsCompleted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "starsEarned": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "sessions",
+            "targetsCompleted",
+            "starsEarned"
+          ],
+          "additionalProperties": false
+        },
+        "G2": {
+          "type": "object",
+          "properties": {
+            "sessions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "targetsCompleted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "starsEarned": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "sessions",
+            "targetsCompleted",
+            "starsEarned"
+          ],
+          "additionalProperties": false
+        },
+        "G3": {
+          "type": "object",
+          "properties": {
+            "sessions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "targetsCompleted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "starsEarned": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "sessions",
+            "targetsCompleted",
+            "starsEarned"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "G1",
+        "G2"
+      ],
+      "additionalProperties": false
+    },
+    "byMode": {
+      "type": "object",
+      "properties": {
+        "VOICE_AI_LIVE": {
+          "type": "object",
+          "properties": {
+            "sessions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "aiExactCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "aiCloseCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "aiRetryCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "sessions",
+            "aiExactCount",
+            "aiCloseCount",
+            "aiRetryCount"
+          ],
+          "additionalProperties": false
+        },
+        "ADULT_CONFIRM": {
+          "type": "object",
+          "properties": {
+            "sessions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "adultExactCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "adultCloseCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "adultRetryCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "sessions",
+            "adultExactCount",
+            "adultCloseCount",
+            "adultRetryCount"
+          ],
+          "additionalProperties": false
+        },
+        "SOLO_EFFORT": {
+          "type": "object",
+          "properties": {
+            "sessions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "soloVoiceTriggers": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "sessions",
+            "soloVoiceTriggers"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ADULT_CONFIRM",
+        "SOLO_EFFORT"
+      ],
+      "additionalProperties": false
+    },
+    "lnSummary": {
+      "type": "object",
+      "properties": {
+        "sessionsWithLn": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targetHeardCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "foilHeardCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unsureCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parentConfirmedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "directionLtoN": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "directionNtoL": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "listeningCorrect": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "listeningTotal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targetNCorrect": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targetNTotal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targetLCorrect": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targetLTotal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prevWindowTargetHeardCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prevWindowSessionsWithLn": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prevWindowTargetNCorrect": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prevWindowTargetNTotal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prevWindowTargetLCorrect": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prevWindowTargetLTotal": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sessionsWithLn",
+        "targetHeardCount",
+        "foilHeardCount",
+        "unsureCount",
+        "parentConfirmedCount",
+        "directionLtoN",
+        "directionNtoL",
+        "listeningCorrect",
+        "listeningTotal",
+        "targetNCorrect",
+        "targetNTotal",
+        "targetLCorrect",
+        "targetLTotal",
+        "prevWindowTargetHeardCount",
+        "prevWindowSessionsWithLn",
+        "prevWindowTargetNCorrect",
+        "prevWindowTargetNTotal",
+        "prevWindowTargetLCorrect",
+        "prevWindowTargetLTotal"
+      ],
+      "additionalProperties": false
+    },
+    "disclaimer": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "childId",
+    "dataEpoch",
+    "windowDays",
+    "totalSessions",
+    "completedSessions",
+    "totalDurationSec",
+    "totalTargetsSeen",
+    "totalTargetsCompleted",
+    "totalStarsEarned",
+    "byGame",
+    "byMode",
+    "disclaimer"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

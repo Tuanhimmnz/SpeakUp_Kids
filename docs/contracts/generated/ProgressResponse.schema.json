@@ -1,0 +1,217 @@
+{
+  "type": "object",
+  "properties": {
+    "window": {
+      "type": "string",
+      "const": "latest-100-current-epoch"
+    },
+    "observedAttempts": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "eligibleObservations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "matchedObservations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "excludedObservations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "targetMatchRate": {
+      "type": "null"
+    },
+    "metricStatus": {
+      "type": "string",
+      "const": "PENDING_REVIEWED_DENOMINATORS_G4"
+    },
+    "calibrated": {
+      "type": "boolean",
+      "const": false
+    },
+    "ruleVersion": {
+      "type": "string",
+      "const": "transcript-exact-v1"
+    },
+    "mastery": {
+      "type": "string",
+      "const": "NOT_IMPLEMENTED"
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING_UPLOAD",
+              "UPLOAD_FAILED",
+              "QUEUED",
+              "PROCESSING",
+              "COMPLETED",
+              "REJECTED",
+              "FAILED",
+              "TIMED_OUT",
+              "CANCELLED",
+              "EXPIRED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "ruleVersion": {
+                    "type": "string",
+                    "const": "transcript-exact-v1"
+                  },
+                  "calibrated": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "transcript": {
+                    "type": "string"
+                  },
+                  "normalizedTranscript": {
+                    "type": "string"
+                  },
+                  "recognitionConfidence": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "feedbackCode": {
+                    "type": "string",
+                    "enum": [
+                      "TARGET_MATCHED",
+                      "NEEDS_REVIEW",
+                      "RECORD_AGAIN",
+                      "TECHNICAL_ERROR",
+                      "CANCELLED",
+                      "NOT_MATCHED"
+                    ]
+                  },
+                  "eligible": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "ruleVersion",
+                  "calibrated",
+                  "transcript",
+                  "normalizedTranscript",
+                  "recognitionConfidence",
+                  "feedbackCode",
+                  "eligible"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "attemptId",
+          "jobStatus",
+          "createdAt",
+          "evaluation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "phonemeGroupMastery": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "l/n",
+              "tr/ch",
+              "s/x",
+              "r/d/gi",
+              "ng/ngh",
+              "c/k/q",
+              "hỏi/ngã",
+              "n/ng",
+              "t/c",
+              "m/p"
+            ]
+          },
+          "labelVi": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "evaluatedTurns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "matchedTurns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "gentleRetryTurns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "masteryTier": {
+            "type": "string",
+            "enum": [
+              "STEADY",
+              "GROWING",
+              "NEEDS_PRACTICE",
+              "UNEXPLORED"
+            ]
+          },
+          "homeTipVi": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "group",
+          "labelVi",
+          "evaluatedTurns",
+          "matchedTurns",
+          "gentleRetryTurns",
+          "masteryTier",
+          "homeTipVi"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "window",
+    "observedAttempts",
+    "eligibleObservations",
+    "matchedObservations",
+    "excludedObservations",
+    "targetMatchRate",
+    "metricStatus",
+    "calibrated",
+    "ruleVersion",
+    "mastery",
+    "history"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

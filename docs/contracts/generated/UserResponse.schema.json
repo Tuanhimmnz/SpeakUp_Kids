@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "properties": {
+    "userId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "PARENT",
+        "CO_GUARDIAN",
+        "SPECIALIST",
+        "SUPERVISOR",
+        "CONTENT_EDITOR",
+        "AUDITOR",
+        "ADMIN"
+      ]
+    },
+    "maskedEmail": {
+      "type": "string"
+    },
+    "emailVerifiedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "emailOtpEnabled": {
+      "type": "boolean"
+    },
+    "pendingEmailMasked": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "accessToken": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "userId",
+    "role"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

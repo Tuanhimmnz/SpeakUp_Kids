@@ -1,0 +1,67 @@
+{
+  "type": "object",
+  "properties": {
+    "scheduledSessions": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": 0
+    },
+    "completedSessions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "eligibleObservations": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000
+    },
+    "matchedObservations": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000
+    },
+    "windowDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 31,
+      "default": 7
+    },
+    "timezone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "default": "Asia/Ho_Chi_Minh"
+    },
+    "ruleVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "default": "progress-effective-v1"
+    },
+    "candidateText": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 42
+    }
+  },
+  "required": [
+    "completedSessions",
+    "eligibleObservations",
+    "matchedObservations"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

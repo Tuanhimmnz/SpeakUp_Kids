@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "approvalTier": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "topic": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "interactionMode": {
+      "type": "string",
+      "enum": [
+        "LISTEN_REPEAT",
+        "PICTURE_NAMING",
+        "CHOICE_SPEAK"
+      ]
+    },
+    "pack": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "sampleBatchKey": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "search": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "cursor": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    }
+  },
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

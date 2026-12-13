@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "deleted": {
+      "type": "boolean"
+    },
+    "childrenTombstoned": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "deleted",
+    "childrenTombstoned"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

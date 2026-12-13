@@ -1,0 +1,174 @@
+{
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "targetText": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "contentUnit": {
+            "type": "string",
+            "enum": [
+              "WORD",
+              "PHRASE",
+              "SENTENCE"
+            ]
+          },
+          "interactionMode": {
+            "type": "string",
+            "enum": [
+              "LISTEN_REPEAT",
+              "PICTURE_NAMING",
+              "CHOICE_SPEAK"
+            ]
+          },
+          "ageBands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "4-6",
+                "7-8"
+              ]
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "approvalTier": {
+            "type": "string"
+          },
+          "approved": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "modelAudio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "promptImage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mediaSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mediaLicense": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approvable": {
+            "type": "boolean"
+          },
+          "approvalBlockReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sampleBatchKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewedById": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "targetText",
+          "topic",
+          "contentUnit",
+          "interactionMode",
+          "ageBands",
+          "status",
+          "approvalTier",
+          "approved",
+          "enabled",
+          "modelAudio",
+          "promptImage",
+          "sampleBatchKey",
+          "reviewedById",
+          "reviewedAt"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 100
+    },
+    "nextCursor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "totalCount": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "items",
+    "nextCursor",
+    "totalCount"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

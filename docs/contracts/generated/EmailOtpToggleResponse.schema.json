@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "properties": {
+    "userId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "emailOtpEnabled": {
+      "type": "boolean"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "PARENT",
+        "CO_GUARDIAN",
+        "SPECIALIST",
+        "SUPERVISOR",
+        "CONTENT_EDITOR",
+        "AUDITOR",
+        "ADMIN"
+      ]
+    }
+  },
+  "required": [
+    "userId",
+    "emailOtpEnabled"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

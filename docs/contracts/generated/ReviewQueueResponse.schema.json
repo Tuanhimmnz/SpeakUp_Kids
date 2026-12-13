@@ -1,0 +1,193 @@
+{
+  "type": "object",
+  "properties": {
+    "childId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dueCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "upcomingCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "boxCounts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "dueItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetText": {
+            "type": "string"
+          },
+          "minimalPairText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phonologicalPair": {
+            "type": "string"
+          },
+          "box": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isDue": {
+            "type": "boolean"
+          },
+          "lastVerdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CORRECT",
+                  "CONFUSED",
+                  "UNCLEAR"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "exerciseId",
+          "targetText",
+          "minimalPairText",
+          "phonologicalPair",
+          "box",
+          "dueAt",
+          "isDue",
+          "lastVerdict",
+          "reviewCount",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "upcomingItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetText": {
+            "type": "string"
+          },
+          "minimalPairText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phonologicalPair": {
+            "type": "string"
+          },
+          "box": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isDue": {
+            "type": "boolean"
+          },
+          "lastVerdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CORRECT",
+                  "CONFUSED",
+                  "UNCLEAR"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "exerciseId",
+          "targetText",
+          "minimalPairText",
+          "phonologicalPair",
+          "box",
+          "dueAt",
+          "isDue",
+          "lastVerdict",
+          "reviewCount",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "childId",
+    "generatedAt",
+    "dueCount",
+    "upcomingCount",
+    "boxCounts",
+    "dueItems",
+    "upcomingItems"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

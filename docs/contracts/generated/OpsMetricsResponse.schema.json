@@ -1,0 +1,138 @@
+{
+  "type": "object",
+  "properties": {
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "queue": {
+      "type": "object",
+      "properties": {
+        "queuedAttempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "processingAttempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completedLast24h": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failedLast24h": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "queuedAttempts",
+        "processingAttempts",
+        "completedLast24h",
+        "failedLast24h"
+      ],
+      "additionalProperties": false
+    },
+    "library": {
+      "type": "object",
+      "properties": {
+        "totalApproved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reviewedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sampledCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "totalApproved",
+        "reviewedCount",
+        "sampledCount"
+      ],
+      "additionalProperties": false
+    },
+    "cleanup": {
+      "type": "object",
+      "properties": {
+        "pendingTasks": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "pendingTasks"
+      ],
+      "additionalProperties": false
+    },
+    "speechFunnel": {
+      "type": "object",
+      "properties": {
+        "noSpeechLast24h": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "qualityRejectedLast24h": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "asrEmptyLast24h": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "needsReviewLast24h": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targetMatchedLast24h": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "e2eLatencyMsP50": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "e2eLatencyMsP95": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "noSpeechLast24h",
+        "qualityRejectedLast24h",
+        "asrEmptyLast24h",
+        "needsReviewLast24h",
+        "targetMatchedLast24h",
+        "e2eLatencyMsP50",
+        "e2eLatencyMsP95"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "generatedAt",
+    "queue",
+    "library",
+    "cleanup"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

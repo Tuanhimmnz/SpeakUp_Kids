@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "properties": {
+    "invitationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "code": {
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 32
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "CHILD_SPECIALIST",
+        "SPECIALIST_ROLE"
+      ]
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "invitationId",
+    "code",
+    "kind",
+    "expiresAt"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

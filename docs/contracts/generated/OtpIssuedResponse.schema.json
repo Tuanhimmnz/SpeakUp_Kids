@@ -1,0 +1,76 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "OTP_SENT",
+        "OTP_CANCELLED",
+        "PASSWORD_RESET_COMPLETED",
+        "PASSWORD_CHANGED",
+        "EMAIL_CHANGED"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "recipientMasked": {
+      "type": "string"
+    },
+    "pendingEmailMasked": {
+      "type": "string"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresInSeconds": {
+      "type": "integer",
+      "exclusiveMinimum": 0
+    },
+    "cancelledCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "userId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "PARENT",
+        "CO_GUARDIAN",
+        "SPECIALIST",
+        "SUPERVISOR",
+        "CONTENT_EDITOR",
+        "AUDITOR",
+        "ADMIN"
+      ]
+    },
+    "accessToken": {
+      "type": "string",
+      "minLength": 1
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "emailMasked": {
+      "type": "string"
+    },
+    "tokenVersion": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "revokedSessionsCount": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

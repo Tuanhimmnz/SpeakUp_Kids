@@ -1,0 +1,95 @@
+{
+  "type": "object",
+  "properties": {
+    "cursor": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    },
+    "topic": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "ageBand": {
+      "type": "string",
+      "enum": [
+        "4-6",
+        "7-8"
+      ]
+    },
+    "interactionMode": {
+      "type": "string",
+      "enum": [
+        "LISTEN_REPEAT",
+        "PICTURE_NAMING",
+        "CHOICE_SPEAK"
+      ]
+    },
+    "contentUnit": {
+      "type": "string",
+      "enum": [
+        "WORD",
+        "PHRASE",
+        "SENTENCE"
+      ]
+    },
+    "approvalTier": {
+      "type": "string",
+      "enum": [
+        "REVIEWED",
+        "SAMPLED",
+        "DRAFT",
+        "VALIDATED",
+        "PENDING_HUMAN_SAMPLE"
+      ]
+    },
+    "tone": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "initial": {
+      "type": "string",
+      "maxLength": 10
+    },
+    "stage": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "pair": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "search": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "sort": {
+      "type": "string",
+      "enum": [
+        "featured",
+        "pedagogical",
+        "syllables",
+        "tones_asc",
+        "syllables_asc",
+        "phonological",
+        "topic",
+        "alphabetical"
+      ]
+    },
+    "paginated": {
+      "type": "string",
+      "enum": [
+        "0",
+        "1",
+        "true",
+        "false"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

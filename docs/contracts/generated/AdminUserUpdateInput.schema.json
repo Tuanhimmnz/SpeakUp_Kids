@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ACTIVE",
+        "LOCKED"
+      ]
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "PARENT",
+        "CO_GUARDIAN",
+        "SPECIALIST",
+        "SUPERVISOR",
+        "CONTENT_EDITOR",
+        "AUDITOR",
+        "ADMIN"
+      ]
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "newPassword": {
+      "type": "string",
+      "minLength": 12,
+      "maxLength": 128
+    }
+  },
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

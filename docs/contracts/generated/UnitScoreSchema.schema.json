@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "properties": {
+    "expected": {
+      "type": "string"
+    },
+    "heard": {
+      "type": "string"
+    },
+    "gop": {
+      "type": "number"
+    },
+    "margin": {
+      "type": "number"
+    },
+    "ok": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "expected",
+    "heard",
+    "gop",
+    "margin",
+    "ok"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

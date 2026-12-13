@@ -1,0 +1,138 @@
+{
+  "type": "object",
+  "properties": {
+    "totalCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "uploadedAudioCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "speakerCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bySpeaker": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "byPairGroup": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "byKind": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "speakerId": {
+            "type": "string"
+          },
+          "word": {
+            "type": "string"
+          },
+          "pairGroup": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "hasAudio": {
+            "type": "boolean"
+          },
+          "objectKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "byteSize": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationSeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedById": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "speakerId",
+          "word",
+          "pairGroup",
+          "kind",
+          "hasAudio",
+          "objectKey",
+          "byteSize",
+          "durationSeconds",
+          "consentAt",
+          "recordedById",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "totalCount",
+    "uploadedAudioCount",
+    "speakerCount",
+    "bySpeaker",
+    "byPairGroup",
+    "byKind",
+    "items"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

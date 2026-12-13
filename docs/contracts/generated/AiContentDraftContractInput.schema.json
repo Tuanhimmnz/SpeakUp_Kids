@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "properties": {
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "ageBand": {
+      "type": "string",
+      "enum": [
+        "4-6",
+        "7-8"
+      ],
+      "default": "4-6"
+    },
+    "contentUnit": {
+      "type": "string",
+      "enum": [
+        "WORD",
+        "PHRASE",
+        "SENTENCE"
+      ],
+      "default": "WORD"
+    },
+    "interactionMode": {
+      "type": "string",
+      "enum": [
+        "LISTEN_REPEAT",
+        "PICTURE_NAMING",
+        "CHOICE_SPEAK"
+      ],
+      "default": "LISTEN_REPEAT"
+    },
+    "seedWords": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "minItems": 1,
+      "maxItems": 100
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 42
+    }
+  },
+  "required": [
+    "topic",
+    "seedWords"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

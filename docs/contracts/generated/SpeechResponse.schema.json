@@ -1,0 +1,169 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "transcript": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 2000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recognitionConfidence": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "confidenceKind": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "quality": {
+      "type": "object",
+      "properties": {
+        "durationSeconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "clippingRatio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "speechDetected": {
+          "type": "boolean"
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "OK",
+            "NO_SPEECH",
+            "TOO_QUIET",
+            "CLIPPED",
+            "TOO_SHORT",
+            "TOO_LONG",
+            "INVALID_AUDIO"
+          ]
+        },
+        "speech": {
+          "type": "object",
+          "properties": {
+            "detector": {
+              "type": "string",
+              "minLength": 1
+            },
+            "regions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "paddedSpeechSeconds": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "detector",
+            "regions",
+            "paddedSpeechSeconds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "durationSeconds",
+        "rms",
+        "clippingRatio",
+        "speechDetected",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "preprocessingVersion": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "promptUsed": {
+          "type": "boolean",
+          "const": false
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "revision",
+        "engine",
+        "preprocessingVersion",
+        "language",
+        "promptUsed"
+      ],
+      "additionalProperties": false
+    },
+    "asrOutcome": {
+      "type": "string",
+      "enum": [
+        "TRANSCRIBED",
+        "EMPTY",
+        "FILTERED",
+        "SKIPPED_QUALITY",
+        "SKIPPED_NO_SPEECH"
+      ]
+    },
+    "latencyMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "rawSignals": {
+      "type": "object",
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "transcript",
+    "recognitionConfidence",
+    "confidenceKind",
+    "quality",
+    "provenance",
+    "latencyMs",
+    "rawSignals"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,520 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum JobStatus {
+  PENDING_UPLOAD
+  UPLOAD_FAILED
+  QUEUED
+  PROCESSING
+  COMPLETED
+  REJECTED
+  FAILED
+  TIMED_OUT
+  CANCELLED
+  EXPIRED
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique
+  passwordHash String
+  role String @default("PARENT")
+  status String @default("ACTIVE")
+  displayName String?
+  tokenVersion Int @default(0)
+  lastLoginAt DateTime?
+  totpSecretEnc String?
+  totpEnabled Boolean @default(false)
+  emailVerifiedAt DateTime?
+  emailOtpEnabled Boolean @default(false)
+  pendingEmail String?
+  failedLoginCount Int @default(0)
+  lockedUntil DateTime?
+  preferences Json?
+  createdAt DateTime @default(now())
+  children ChildProfile[]
+  assignments SpecialistAssignment[]
+  auditEvents AuditEvent[]
+  refreshSessions RefreshSession[]
+  notifications Notification[]
+}
+
+model ChildProfile {
+  id String @id @default(uuid()) @db.Uuid
+  guardianId String @db.Uuid
+  guardian User @relation(fields: [guardianId], references: [id])
+  nickname String
+  ageBand String
+  avatarId String @default("chich-default")
+  currentStage String @default("STAGE_1_ARTICULATION")
+  focusPhonemePairs String[] @default(["l/n", "tr/ch"])
+  dialectMode String @default("STANDARD_SCHOOL")
+  dailyGoalMinutes Int @default(5)
+  streakDays Int @default(0)
+  streakFreezes Int @default(1)
+  lastStreakDate DateTime? @db.Date
+  learnerProfile String @default("NORTH_STANDARD")
+  guardianNotes String?
+  assentGrantedAt DateTime?
+  consentActive Boolean @default(false)
+  dataEpoch Int @default(0)
+  deletedAt DateTime?
+  createdAt DateTime @default(now())
+  sessions PracticeSession[]
+  attempts PracticeAttempt[]
+  consentEvents ConsentEvent[]
+  assignments SpecialistAssignment[]
+  auditEvents AuditEvent[]
+  practicePlans PracticePlanRevision[]
+  schedules PracticeSchedule[]
+  stickers StickerUnlock[]
+  gameSessions GameSession[]
+  dailyProgresses DailyProgress[]
+  reviewItems ReviewItem[]
+  @@index([guardianId, deletedAt])
+  @@index([currentStage, deletedAt])
+}
+
+model ConsentEvent {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id])
+  granted Boolean
+  version String
+  dataEpoch Int
+  actorId String @db.Uuid
+  createdAt DateTime @default(now())
+}
+
+model SpecialistAssignment {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id])
+  specialistId String @db.Uuid
+  specialist User @relation(fields: [specialistId], references: [id])
+  active Boolean @default(true)
+  @@unique([childId, specialistId])
+}
+
+model Exercise {
+  id String @id @default(uuid()) @db.Uuid
+  slug String? @unique
+  title String
+  targetText String
+  acceptedAnswers Json
+  contentUnit String
+  interactionMode String
+  version Int @default(1)
+  maxAttempts Int @default(3)
+  modelAudio String?
+  promptImage String?
+  status String @default("DRAFT")
+  approvalTier String @default("DRAFT")
+  approved Boolean @default(false)
+  enabled Boolean @default(true)
+  ageBands String[] @default(["4-6", "7-8"])
+  topic String @default("general")
+  tags String[] @default([])
+  syllableCount Int @default(1)
+  tones String[] @default([])
+  initials String[] @default([])
+  rhymes String[] @default([])
+  difficulty Int @default(1)
+  curriculumStage String @default("STAGE_3_WORD_POSITION")
+  phonologicalPair String @default("other")
+  minimalPairText String?
+  minimalPairAudio String?
+  minimalPairImage String?
+  southernModelAudio String?
+  storyBranches Json?
+  articulatoryCue Json?
+  dialoguePrompt String?
+  dialoguePromptAudio String?
+  illustrationRef String?
+  contentPackId String @default("core-v1")
+  mediaLicense String?
+  mediaSource String?
+  mediaMimeType String?
+  approvedById String? @db.Uuid
+  approvedAt DateTime?
+  sampleBatchId String?
+  reviewedById String? @db.Uuid
+  reviewedAt DateTime?
+  reviewDecision String?
+  reviewNotes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+  sessions PracticeSession[]
+  reviewItems ReviewItem[]
+  @@index([approved, enabled, approvalTier, topic])
+  @@index([status, approvalTier, sampleBatchId])
+  @@index([curriculumStage, phonologicalPair])
+  @@index([curriculumStage, status])
+}
+
+model PracticePlanRevision {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id])
+  dataEpoch Int
+  revision Int
+  actorId String @db.Uuid
+  exerciseIds String[] @db.Uuid
+  pinnedExerciseId String? @db.Uuid
+  targetSessionsPerWeek Int?
+  reason String
+  createdAt DateTime @default(now())
+  @@unique([childId, dataEpoch, revision])
+}
+
+model PracticeSession {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id])
+  exerciseId String @db.Uuid
+  exercise Exercise @relation(fields: [exerciseId], references: [id])
+  snapshot Json
+  state String @default("ACTIVE")
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  completedAt DateTime?
+  attempts PracticeAttempt[]
+  @@index([childId, state])
+  @@index([createdAt])
+}
+
+model PracticeAttempt {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id])
+  sessionId String @db.Uuid
+  session PracticeSession @relation(fields: [sessionId], references: [id])
+  dataEpoch Int
+  idempotencyKey String @db.Uuid
+  correlationId String @db.Uuid
+  snapshot Json
+  status JobStatus @default(PENDING_UPLOAD)
+  errorCode String?
+  objectKey String?
+  checksum String?
+  mimeType String?
+  byteSize Int?
+  uploadToken String?
+  uploadLeaseUntil DateTime?
+  leaseToken String?
+  leaseUntil DateTime?
+  uploadDeadline DateTime
+  evaluation Json?
+  speech Json?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  reviews ReviewRevision[]
+  auditEvents AuditEvent[]
+  @@unique([childId, idempotencyKey])
+  @@index([status, createdAt])
+  @@index([sessionId])
+  @@index([childId, dataEpoch, createdAt])
+}
+
+model AuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String @db.Uuid
+  actor User @relation(fields: [actorId], references: [id])
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id])
+  attemptId String @db.Uuid
+  attempt PracticeAttempt @relation(fields: [attemptId], references: [id])
+  dataEpoch Int
+  action String @default("ATTEMPT_AUDIO_PLAYBACK")
+  createdAt DateTime @default(now())
+  @@index([attemptId, createdAt])
+  @@index([childId, dataEpoch])
+}
+
+model ReviewRevision {
+  id String @id @default(uuid()) @db.Uuid
+  attemptId String @db.Uuid
+  attempt PracticeAttempt @relation(fields: [attemptId], references: [id])
+  revision Int
+  actorId String @db.Uuid
+  decision String
+  reason String
+  createdAt DateTime @default(now())
+  @@unique([attemptId, revision])
+}
+
+model CleanupTask {
+  id String @id @default(uuid()) @db.Uuid
+  objectKey String @unique
+  generation Int @default(0)
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  @@index([completedAt])
+}
+
+model RefreshSession {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  tokenHash String @unique
+  familyId String @db.Uuid
+  deviceLabel String @default("Browser/Device")
+  lastUsedAt DateTime @default(now())
+  revokedAt DateTime?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([userId, revokedAt])
+  @@index([familyId])
+}
+
+model Invitation {
+  id String @id @default(uuid()) @db.Uuid
+  kind String @default("CHILD_SPECIALIST")
+  codeHash String @unique
+  email String?
+  createdBy String @db.Uuid
+  childId String? @db.Uuid
+  expiresAt DateTime
+  usedAt DateTime?
+  usedBy String? @db.Uuid
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([childId])
+}
+
+model PasswordResetCode {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  codeHash String @unique
+  createdBy String @db.Uuid
+  expiresAt DateTime
+  usedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId])
+}
+
+model SystemAuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String @db.Uuid
+  action String
+  targetType String
+  targetId String
+  reason String?
+  createdAt DateTime @default(now())
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
+
+model PracticeSchedule {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id])
+  dataEpoch Int
+  revision Int @default(1)
+  daysOfWeek Int[] @default([1, 3, 5])
+  startHour Int @default(19)
+  durationMinutes Int @default(10)
+  timezone String @default("Asia/Ho_Chi_Minh")
+  reminderEnabled Boolean @default(false)
+  actorId String @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+  @@unique([childId, dataEpoch, revision])
+}
+
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  kind String
+  refId String?
+  title String
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, readAt, createdAt])
+}
+
+model StickerUnlock {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id])
+  dataEpoch Int
+  sessionId String @db.Uuid
+  stickerId String
+  createdAt DateTime @default(now())
+  @@unique([childId, sessionId])
+  @@index([childId, dataEpoch])
+}
+
+model AiGeneration {
+  id String @id @default(uuid()) @db.Uuid
+  kind String
+  modelId String
+  modelRevision String
+  templateVersion String
+  seed Int @default(42)
+  inputHash String
+  outputHash String
+  validatorResult String @default("PASS")
+  reviewerId String? @db.Uuid
+  createdAt DateTime @default(now())
+  @@index([kind, createdAt])
+}
+
+model AiJob {
+  id String @id @default(uuid()) @db.Uuid
+  kind String
+  status String @default("COMPLETED")
+  params Json
+  totalItems Int @default(0)
+  passedItems Int @default(0)
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model OtpChallenge {
+  id String @id @default(uuid()) @db.Uuid
+  userId String? @db.Uuid
+  emailHash String
+  recipientMasked String
+  purpose String
+  codeHmac String
+  salt String
+  attempts Int @default(0)
+  maxAttempts Int @default(5)
+  expiresAt DateTime
+  consumedAt DateTime?
+  supersededAt DateTime?
+  ipHash String?
+  targetEmail String?
+  createdAt DateTime @default(now())
+  @@index([emailHash, purpose, createdAt])
+  @@index([userId, purpose, createdAt])
+}
+
+model EmailDeliveryLog {
+  id String @id @default(uuid()) @db.Uuid
+  purpose String
+  recipientMasked String
+  recipientHash String
+  status String @default("QUEUED")
+  providerMessageId String?
+  errorCode String?
+  attempt Int @default(1)
+  createdAt DateTime @default(now())
+  sentAt DateTime?
+  @@index([status, purpose, createdAt])
+  @@index([recipientHash, createdAt])
+}
+
+model ContentSampleBatch {
+  id String @id @default(uuid()) @db.Uuid
+  batchKey String @unique
+  batchIndex Int
+  totalInBatch Int @default(500)
+  sampleSize Int @default(50)
+  sampledSlugs String[] @default([])
+  status String @default("PENDING_HUMAN_SAMPLE")
+  sampleResults Json @default("{}")
+  errorCount Int @default(0)
+  reviewerId String? @db.Uuid
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+}
+
+model GameSession {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id], onDelete: Cascade)
+  dataEpoch Int
+  clientSessionKey String @db.Uuid
+  gameType String
+  mode String
+  targetsSeen Int @default(0)
+  targetsCompleted Int @default(0)
+  starsEarned Int @default(0)
+  soloVoiceTriggers Int @default(0)
+  aiExactCount Int @default(0)
+  aiCloseCount Int @default(0)
+  aiRetryCount Int @default(0)
+  curriculumStage String?
+  adultExactCount Int @default(0)
+  adultCloseCount Int @default(0)
+  adultRetryCount Int @default(0)
+  techIssueCount Int @default(0)
+  lnLevel String?
+  lnTargetHeardCount Int @default(0)
+  lnFoilHeardCount Int @default(0)
+  lnUnsureCount Int @default(0)
+  lnParentConfirmedCount Int @default(0)
+  lnDirectionLtoN Int @default(0)
+  lnDirectionNtoL Int @default(0)
+  lnListeningCorrect Int @default(0)
+  lnListeningTotal Int @default(0)
+  lnTargetNCorrect Int @default(0)
+  lnTargetNTotal Int @default(0)
+  lnTargetLCorrect Int @default(0)
+  lnTargetLTotal Int @default(0)
+  durationSec Int @default(0)
+  completed Boolean @default(false)
+  startedAt DateTime @default(now())
+  completedAt DateTime?
+
+  @@unique([childId, clientSessionKey])
+  @@index([childId, dataEpoch, startedAt])
+  @@index([startedAt])
+}
+
+model DailyProgress {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id], onDelete: Cascade)
+  day DateTime @db.Date
+  xp Int @default(0)
+  minutes Int @default(0)
+  lessonsCompleted Int @default(0)
+  goalMet Boolean @default(false)
+  updatedAt DateTime @default(now())
+  @@unique([childId, day])
+  @@index([childId, day])
+}
+
+model ReviewItem {
+  id String @id @default(uuid()) @db.Uuid
+  childId String @db.Uuid
+  child ChildProfile @relation(fields: [childId], references: [id], onDelete: Cascade)
+  exerciseId String @db.Uuid
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  box Int @default(1)
+  dueAt DateTime
+  lastVerdict String?
+  reviewCount Int @default(0)
+  updatedAt DateTime @default(now())
+  @@unique([childId, exerciseId])
+  @@index([childId, dueAt])
+}
+
+model VoiceSample {
+  id String @id @default(uuid()) @db.Uuid
+  speakerId String
+  word String
+  pairGroup String @default("l/n")
+  kind String
+  objectKey String?
+  byteSize Int?
+  durationSeconds Float?
+  consentAt DateTime
+  recordedById String? @db.Uuid
+  createdAt DateTime @default(now())
+  @@index([speakerId, createdAt])
+  @@index([pairGroup, kind])
+}
+

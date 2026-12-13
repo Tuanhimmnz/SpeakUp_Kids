@@ -1,0 +1,210 @@
+{
+  "type": "object",
+  "properties": {
+    "syllables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "initial": {
+            "type": "object",
+            "properties": {
+              "expected": {
+                "type": "string"
+              },
+              "heard": {
+                "type": "string"
+              },
+              "gop": {
+                "type": "number"
+              },
+              "margin": {
+                "type": "number"
+              },
+              "ok": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "expected",
+              "heard",
+              "gop",
+              "margin",
+              "ok"
+            ],
+            "additionalProperties": false
+          },
+          "rime": {
+            "type": "object",
+            "properties": {
+              "expected": {
+                "type": "string"
+              },
+              "heard": {
+                "type": "string"
+              },
+              "gop": {
+                "type": "number"
+              },
+              "margin": {
+                "type": "number"
+              },
+              "ok": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "expected",
+              "heard",
+              "gop",
+              "margin",
+              "ok"
+            ],
+            "additionalProperties": false
+          },
+          "tone": {
+            "type": "object",
+            "properties": {
+              "expected": {
+                "type": "string"
+              },
+              "heard": {
+                "type": "string"
+              },
+              "gop": {
+                "type": "number"
+              },
+              "margin": {
+                "type": "number"
+              },
+              "ok": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "expected",
+              "heard",
+              "gop",
+              "margin",
+              "ok"
+            ],
+            "additionalProperties": false
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "CORRECT",
+              "CONFUSED",
+              "UNCLEAR"
+            ]
+          },
+          "hint": {
+            "type": "string"
+          },
+          "startMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "endMs": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "text",
+          "initial",
+          "rime",
+          "tone",
+          "verdict",
+          "hint"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "overallVerdict": {
+      "type": "string",
+      "enum": [
+        "CORRECT",
+        "CONFUSED",
+        "UNCLEAR"
+      ]
+    },
+    "coachingHint": {
+      "type": "string"
+    },
+    "latencyMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "modelId": {
+      "type": "string"
+    },
+    "matchedTarget": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "matchedIndex": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "targetText": {
+      "type": "string"
+    },
+    "learnerProfile": {
+      "type": "string",
+      "enum": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    "candidateScores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "acousticScore": {
+            "type": "number"
+          },
+          "rankScore": {
+            "type": "number"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "CORRECT",
+              "CONFUSED",
+              "UNCLEAR"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "acousticScore",
+          "verdict"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "calibrated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "syllables",
+    "overallVerdict",
+    "coachingHint",
+    "latencyMs",
+    "modelId",
+    "matchedTarget"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

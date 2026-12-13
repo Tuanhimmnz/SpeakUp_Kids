@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "properties": {
+    "dataEpoch": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exerciseIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "minItems": 1,
+      "maxItems": 12
+    },
+    "pinnedExerciseId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "targetSessionsPerWeek": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 21
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 500
+    }
+  },
+  "required": [
+    "dataEpoch",
+    "exerciseIds",
+    "pinnedExerciseId",
+    "reason"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

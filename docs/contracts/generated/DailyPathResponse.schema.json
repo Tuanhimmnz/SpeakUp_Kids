@@ -1,0 +1,350 @@
+{
+  "type": "object",
+  "properties": {
+    "childId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "learnerProfile": {
+      "type": "string",
+      "enum": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$"
+    },
+    "dailyGoalMinutes": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 30
+    },
+    "todayMinutes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "todayXp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "goalMet": {
+      "type": "boolean"
+    },
+    "streakDays": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "streakFreezes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "freezeUsedRecently": {
+      "type": "boolean"
+    },
+    "dueReviewCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "unitId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "pairGroup": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "subtitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "lessonsTotal": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "lessonsCompleted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "masteryLevel": {
+            "type": "string",
+            "enum": [
+              "UNEXPLORED",
+              "GROWING",
+              "NEEDS_REVIEW",
+              "STEADY"
+            ]
+          },
+          "unlocked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "unitId",
+          "pairGroup",
+          "title",
+          "subtitle",
+          "lessonsTotal",
+          "lessonsCompleted",
+          "masteryLevel",
+          "unlocked"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "todayLesson": {
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "lessonTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "turns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "turnIndex": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "turnKind": {
+                "type": "string",
+                "enum": [
+                  "LISTEN_SELECT",
+                  "LISTEN_REPEAT",
+                  "PICTURE_NAMING",
+                  "READ_WORD"
+                ]
+              },
+              "sourceBucket": {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "REVIEW",
+                  "CONFUSED_FOCUS"
+                ]
+              },
+              "exercise": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "targetText": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "acceptedAnswers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "contentUnit": {
+                    "type": "string",
+                    "enum": [
+                      "WORD",
+                      "PHRASE",
+                      "SENTENCE"
+                    ]
+                  },
+                  "interactionMode": {
+                    "type": "string",
+                    "enum": [
+                      "LISTEN_REPEAT",
+                      "PICTURE_NAMING",
+                      "CHOICE_SPEAK"
+                    ]
+                  },
+                  "minimalPairText": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minimalPairImage": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "minimalPairAudio": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "modelAudio": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "promptImage": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "phonologicalPair": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "tones": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 20
+                    }
+                  },
+                  "articulatoryHint": {
+                    "type": "string"
+                  },
+                  "mouthAsset4d": {
+                    "type": "string"
+                  },
+                  "slowPlaybackDefault": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "targetText",
+                  "minimalPairText",
+                  "minimalPairImage",
+                  "minimalPairAudio",
+                  "modelAudio",
+                  "promptImage",
+                  "phonologicalPair",
+                  "tones",
+                  "articulatoryHint",
+                  "slowPlaybackDefault"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "turnIndex",
+              "turnKind",
+              "sourceBucket",
+              "exercise"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "unitId",
+        "lessonTitle",
+        "turns"
+      ],
+      "additionalProperties": false
+    },
+    "ethnicMinorityBreakdown": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "toneMastery": {
+              "type": "string",
+              "enum": [
+                "UNEXPLORED",
+                "GROWING",
+                "NEEDS_REVIEW",
+                "STEADY"
+              ]
+            },
+            "finalConsonantMastery": {
+              "type": "string",
+              "enum": [
+                "UNEXPLORED",
+                "GROWING",
+                "NEEDS_REVIEW",
+                "STEADY"
+              ]
+            },
+            "toneSteadyCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "finalConsonantSteadyCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "toneEvaluatedCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "finalConsonantEvaluatedCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "toneMastery",
+            "finalConsonantMastery",
+            "toneSteadyCount",
+            "finalConsonantSteadyCount"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "childId",
+    "learnerProfile",
+    "day",
+    "dailyGoalMinutes",
+    "todayMinutes",
+    "todayXp",
+    "goalMet",
+    "streakDays",
+    "streakFreezes",
+    "freezeUsedRecently",
+    "dueReviewCount",
+    "units",
+    "todayLesson",
+    "ethnicMinorityBreakdown"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

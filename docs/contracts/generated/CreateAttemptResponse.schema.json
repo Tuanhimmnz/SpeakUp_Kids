@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "properties": {
+    "attemptId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "jobStatus": {
+      "type": "string",
+      "enum": [
+        "PENDING_UPLOAD",
+        "UPLOAD_FAILED",
+        "QUEUED",
+        "PROCESSING",
+        "COMPLETED",
+        "REJECTED",
+        "FAILED",
+        "TIMED_OUT",
+        "CANCELLED",
+        "EXPIRED"
+      ]
+    }
+  },
+  "required": [
+    "attemptId",
+    "jobStatus"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "screen": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "default": "practice"
+    },
+    "context": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 42
+    }
+  },
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

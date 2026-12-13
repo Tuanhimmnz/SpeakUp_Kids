@@ -1,0 +1,476 @@
+{
+  "type": "object",
+  "properties": {
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "splitRatios": {
+      "type": "object",
+      "properties": {
+        "train": {
+          "type": "number",
+          "const": 0.6
+        },
+        "val": {
+          "type": "number",
+          "const": 0.2
+        },
+        "test": {
+          "type": "number",
+          "const": 0.2
+        }
+      },
+      "required": [
+        "train",
+        "val",
+        "test"
+      ],
+      "additionalProperties": false
+    },
+    "speakerDisjointVerified": {
+      "type": "boolean"
+    },
+    "totalUploadedSamples": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalSpeakers": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "speakersBySplit": {
+      "type": "object",
+      "properties": {
+        "train": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "val": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "test": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "train",
+        "val",
+        "test"
+      ],
+      "additionalProperties": false
+    },
+    "countsBySplit": {
+      "type": "object",
+      "properties": {
+        "train": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "val": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "test": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "train",
+        "val",
+        "test"
+      ],
+      "additionalProperties": false
+    },
+    "splits": {
+      "type": "object",
+      "properties": {
+        "train": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "speakerId": {
+                "type": "string"
+              },
+              "split": {
+                "type": "string",
+                "enum": [
+                  "train",
+                  "val",
+                  "test"
+                ]
+              },
+              "word": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "targetText": {
+                "type": "string"
+              },
+              "pairGroup": {
+                "type": "string"
+              },
+              "group": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "subgroup": {
+                "type": "string"
+              },
+              "expectedVerdict": {
+                "type": "string",
+                "enum": [
+                  "CORRECT",
+                  "CONFUSED"
+                ]
+              },
+              "acousticDomain": {
+                "type": "string"
+              },
+              "audioPath": {
+                "type": "string"
+              },
+              "byteSize": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "durationSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "consentAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "speakerId",
+              "split",
+              "word",
+              "text",
+              "targetText",
+              "pairGroup",
+              "group",
+              "kind",
+              "subgroup",
+              "expectedVerdict",
+              "acousticDomain",
+              "audioPath",
+              "byteSize",
+              "durationSeconds",
+              "consentAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "val": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "speakerId": {
+                "type": "string"
+              },
+              "split": {
+                "type": "string",
+                "enum": [
+                  "train",
+                  "val",
+                  "test"
+                ]
+              },
+              "word": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "targetText": {
+                "type": "string"
+              },
+              "pairGroup": {
+                "type": "string"
+              },
+              "group": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "subgroup": {
+                "type": "string"
+              },
+              "expectedVerdict": {
+                "type": "string",
+                "enum": [
+                  "CORRECT",
+                  "CONFUSED"
+                ]
+              },
+              "acousticDomain": {
+                "type": "string"
+              },
+              "audioPath": {
+                "type": "string"
+              },
+              "byteSize": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "durationSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "consentAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "speakerId",
+              "split",
+              "word",
+              "text",
+              "targetText",
+              "pairGroup",
+              "group",
+              "kind",
+              "subgroup",
+              "expectedVerdict",
+              "acousticDomain",
+              "audioPath",
+              "byteSize",
+              "durationSeconds",
+              "consentAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "test": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "speakerId": {
+                "type": "string"
+              },
+              "split": {
+                "type": "string",
+                "enum": [
+                  "train",
+                  "val",
+                  "test"
+                ]
+              },
+              "word": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "targetText": {
+                "type": "string"
+              },
+              "pairGroup": {
+                "type": "string"
+              },
+              "group": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "subgroup": {
+                "type": "string"
+              },
+              "expectedVerdict": {
+                "type": "string",
+                "enum": [
+                  "CORRECT",
+                  "CONFUSED"
+                ]
+              },
+              "acousticDomain": {
+                "type": "string"
+              },
+              "audioPath": {
+                "type": "string"
+              },
+              "byteSize": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "durationSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "consentAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "speakerId",
+              "split",
+              "word",
+              "text",
+              "targetText",
+              "pairGroup",
+              "group",
+              "kind",
+              "subgroup",
+              "expectedVerdict",
+              "acousticDomain",
+              "audioPath",
+              "byteSize",
+              "durationSeconds",
+              "consentAt"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "train",
+        "val",
+        "test"
+      ],
+      "additionalProperties": false
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "speakerId": {
+            "type": "string"
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "train",
+              "val",
+              "test"
+            ]
+          },
+          "word": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "targetText": {
+            "type": "string"
+          },
+          "pairGroup": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "subgroup": {
+            "type": "string"
+          },
+          "expectedVerdict": {
+            "type": "string",
+            "enum": [
+              "CORRECT",
+              "CONFUSED"
+            ]
+          },
+          "acousticDomain": {
+            "type": "string"
+          },
+          "audioPath": {
+            "type": "string"
+          },
+          "byteSize": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "durationSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "consentAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "speakerId",
+          "split",
+          "word",
+          "text",
+          "targetText",
+          "pairGroup",
+          "group",
+          "kind",
+          "subgroup",
+          "expectedVerdict",
+          "acousticDomain",
+          "audioPath",
+          "byteSize",
+          "durationSeconds",
+          "consentAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "exportedAt",
+    "schemaVersion",
+    "splitRatios",
+    "speakerDisjointVerified",
+    "totalUploadedSamples",
+    "totalSpeakers",
+    "speakersBySplit",
+    "countsBySplit",
+    "splits",
+    "samples"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

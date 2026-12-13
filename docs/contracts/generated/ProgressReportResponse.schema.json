@@ -1,0 +1,764 @@
+{
+  "type": "object",
+  "properties": {
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "window": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "startUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31
+        },
+        "cohort": {
+          "type": "string",
+          "const": "sessions-started-in-window"
+        },
+        "dataEpoch": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "startUtc",
+        "endUtc",
+        "timeZone",
+        "days",
+        "cohort",
+        "dataEpoch"
+      ],
+      "additionalProperties": false
+    },
+    "ruleVersion": {
+      "type": "string",
+      "const": "progress-effective-v1"
+    },
+    "evaluationRuleVersion": {
+      "type": "string",
+      "const": "transcript-exact-v1"
+    },
+    "calibrated": {
+      "type": "boolean",
+      "const": false
+    },
+    "totals": {
+      "type": "object",
+      "properties": {
+        "sessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observedAttempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "eligibleObservations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matchedObservations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolvedReviews": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "technicalExcluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "otherExcluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outageExcludedSessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "validRecordingSeconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sessions",
+        "observedAttempts",
+        "eligibleObservations",
+        "matchedObservations",
+        "unresolvedReviews",
+        "technicalExcluded",
+        "otherExcluded",
+        "validRecordingSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "targetMatch": {
+          "type": "object",
+          "properties": {
+            "numerator": {
+              "type": "number",
+              "minimum": 0
+            },
+            "denominator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "numerator",
+            "denominator",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "firstAttemptMatch": {
+          "type": "object",
+          "properties": {
+            "numerator": {
+              "type": "number",
+              "minimum": 0
+            },
+            "denominator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "numerator",
+            "denominator",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "retryRate": {
+          "type": "object",
+          "properties": {
+            "numerator": {
+              "type": "number",
+              "minimum": 0
+            },
+            "denominator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "numerator",
+            "denominator",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "retryIncidence": {
+          "type": "object",
+          "properties": {
+            "numerator": {
+              "type": "number",
+              "minimum": 0
+            },
+            "denominator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "numerator",
+            "denominator",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "completedPracticedSessions": {
+          "type": "object",
+          "properties": {
+            "numerator": {
+              "type": "number",
+              "minimum": 0
+            },
+            "denominator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "numerator",
+            "denominator",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "sessionCompletion": {
+          "type": "object",
+          "properties": {
+            "numerator": {
+              "type": "number",
+              "minimum": 0
+            },
+            "denominator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "numerator",
+            "denominator",
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "targetMatch",
+        "firstAttemptMatch",
+        "retryRate",
+        "retryIncidence",
+        "completedPracticedSessions"
+      ],
+      "additionalProperties": false
+    },
+    "adherence": {
+      "type": "object",
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "NO_SCHEDULE_IMPLEMENTED",
+            "SCHEDULED_PLAN_SESSIONS"
+          ]
+        }
+      },
+      "required": [
+        "value",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "eligibleObservations": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "eligibleSessions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "targetMatch": {
+            "type": "object",
+            "properties": {
+              "numerator": {
+                "type": "number",
+                "minimum": 0
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "numerator",
+              "denominator",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "firstAttemptMatch": {
+            "type": "object",
+            "properties": {
+              "numerator": {
+                "type": "number",
+                "minimum": 0
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "numerator",
+              "denominator",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "practiceCriteria": {
+            "type": "string",
+            "enum": [
+              "INSUFFICIENT_DATA",
+              "CRITERIA_NOT_MET",
+              "PRACTICE_CRITERIA_MET",
+              "NOT_EVALUATED_WINDOW"
+            ]
+          }
+        },
+        "required": [
+          "exerciseId",
+          "version",
+          "title",
+          "eligibleObservations",
+          "eligibleSessions",
+          "targetMatch",
+          "firstAttemptMatch",
+          "practiceCriteria"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "daily": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "observedAttempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "eligibleObservations": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "matchedObservations": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "date",
+          "observedAttempts",
+          "eligibleObservations",
+          "matchedObservations"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exerciseTitle": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "jobStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING_UPLOAD",
+              "UPLOAD_FAILED",
+              "QUEUED",
+              "PROCESSING",
+              "COMPLETED",
+              "REJECTED",
+              "FAILED",
+              "TIMED_OUT",
+              "CANCELLED",
+              "EXPIRED"
+            ]
+          },
+          "automaticFeedback": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "TARGET_MATCHED",
+                  "NEEDS_REVIEW",
+                  "RECORD_AGAIN",
+                  "TECHNICAL_ERROR",
+                  "CANCELLED",
+                  "NOT_MATCHED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effectiveDecision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "TARGET_MATCHED",
+                  "NOT_MATCHED",
+                  "NEEDS_REVIEW"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effectiveRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "attemptId",
+          "sessionId",
+          "exerciseTitle",
+          "createdAt",
+          "jobStatus",
+          "automaticFeedback",
+          "effectiveDecision",
+          "effectiveRevision"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 100
+    },
+    "phonemeGroupMastery": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "l/n",
+              "tr/ch",
+              "s/x",
+              "r/d/gi",
+              "ng/ngh",
+              "c/k/q",
+              "hỏi/ngã",
+              "n/ng",
+              "t/c",
+              "m/p"
+            ]
+          },
+          "labelVi": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "evaluatedTurns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "matchedTurns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "gentleRetryTurns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "masteryTier": {
+            "type": "string",
+            "enum": [
+              "STEADY",
+              "GROWING",
+              "NEEDS_PRACTICE",
+              "UNEXPLORED"
+            ]
+          },
+          "homeTipVi": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "group",
+          "labelVi",
+          "evaluatedTurns",
+          "matchedTurns",
+          "gentleRetryTurns",
+          "masteryTier",
+          "homeTipVi"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ethnicMinorityBreakdown": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "toneMastery": {
+              "type": "string",
+              "enum": [
+                "UNEXPLORED",
+                "GROWING",
+                "NEEDS_REVIEW",
+                "STEADY"
+              ]
+            },
+            "finalConsonantMastery": {
+              "type": "string",
+              "enum": [
+                "UNEXPLORED",
+                "GROWING",
+                "NEEDS_REVIEW",
+                "STEADY"
+              ]
+            },
+            "toneSteadyCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "finalConsonantSteadyCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "toneEvaluatedCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "finalConsonantEvaluatedCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "toneMastery",
+            "finalConsonantMastery",
+            "toneSteadyCount",
+            "finalConsonantSteadyCount"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dailyStreakSummary": {
+      "type": "object",
+      "properties": {
+        "learnerProfile": {
+          "type": "string",
+          "enum": [
+            "NORTH_STANDARD",
+            "ETHNIC_MINORITY"
+          ]
+        },
+        "dailyGoalMinutes": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 30
+        },
+        "todayMinutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "todayXp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goalMetToday": {
+          "type": "boolean"
+        },
+        "streakDays": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "streakFreezes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "freezeUsedRecently": {
+          "type": "boolean"
+        },
+        "dueReviewCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "masteredBox5Count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "learnerProfile",
+        "dailyGoalMinutes",
+        "todayMinutes",
+        "todayXp",
+        "goalMetToday",
+        "streakDays",
+        "streakFreezes",
+        "freezeUsedRecently",
+        "dueReviewCount",
+        "masteredBox5Count"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "generatedAt",
+    "window",
+    "ruleVersion",
+    "evaluationRuleVersion",
+    "calibrated",
+    "totals",
+    "metrics",
+    "adherence",
+    "targets",
+    "daily",
+    "history"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

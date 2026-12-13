@@ -1,0 +1,124 @@
+{
+  "type": "object",
+  "properties": {
+    "answer": {
+      "type": "string"
+    },
+    "isMedicalRefusal": {
+      "type": "boolean"
+    },
+    "isPromptInjection": {
+      "type": "boolean"
+    },
+    "refusalReason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "PROMPT_INJECTION",
+            "MEDICAL_OR_CLINICAL"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "docPath": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "docPath",
+          "section",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "aiEnabled": {
+      "type": "boolean"
+    },
+    "aiBadge": {
+      "type": "string",
+      "const": "Do AI tạo"
+    },
+    "disclaimer": {
+      "type": "string",
+      "const": "Có thể chưa chính xác"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "modelRevision": {
+          "type": "string"
+        },
+        "templateVersion": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inputHash": {
+          "type": "string"
+        },
+        "outputHash": {
+          "type": "string"
+        },
+        "validatorResult": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "PASS_NEURAL_LOCAL",
+            "FLAGGED_FOR_REVIEW",
+            "FALLBACK_TEMPLATE",
+            "REFUSAL_GUARD",
+            "AI_DISABLED_FALLBACK"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "modelId",
+        "modelRevision",
+        "templateVersion",
+        "seed",
+        "inputHash",
+        "outputHash",
+        "validatorResult"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "answer",
+    "isMedicalRefusal",
+    "isPromptInjection",
+    "refusalReason",
+    "citations",
+    "aiEnabled",
+    "aiBadge",
+    "disclaimer",
+    "provenance"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

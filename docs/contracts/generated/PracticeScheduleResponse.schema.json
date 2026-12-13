@@ -1,0 +1,67 @@
+{
+  "type": "object",
+  "properties": {
+    "daysOfWeek": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 6
+      },
+      "minItems": 1,
+      "maxItems": 7
+    },
+    "startHour": {
+      "type": "integer",
+      "minimum": 6,
+      "maximum": 21
+    },
+    "durationMinutes": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 30
+    },
+    "timezone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "default": "Asia/Ho_Chi_Minh"
+    },
+    "reminderEnabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "childId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "dataEpoch": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "revision": {
+      "type": "integer",
+      "exclusiveMinimum": 0
+    },
+    "actorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "daysOfWeek",
+    "startHour",
+    "durationMinutes",
+    "childId",
+    "dataEpoch",
+    "revision",
+    "actorId",
+    "updatedAt"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,180 @@
+{
+  "type": "object",
+  "properties": {
+    "title": {
+      "allOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "targetText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "acceptedAnswers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "minItems": 1,
+      "maxItems": 20
+    },
+    "contentUnit": {
+      "type": "string",
+      "enum": [
+        "WORD",
+        "PHRASE",
+        "SENTENCE"
+      ]
+    },
+    "interactionMode": {
+      "type": "string",
+      "enum": [
+        "LISTEN_REPEAT",
+        "PICTURE_NAMING",
+        "CHOICE_SPEAK"
+      ]
+    },
+    "maxAttempts": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 3
+    },
+    "ageBands": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "4-6",
+          "7-8"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 2
+    },
+    "modelAudio": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "promptImage": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "mediaLicense": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200
+    },
+    "mediaSource": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "curriculumStage": {
+      "type": "string",
+      "enum": [
+        "STAGE_1_ARTICULATION",
+        "STAGE_2_SYLLABLE_TONE",
+        "STAGE_3_WORD_POSITION",
+        "STAGE_4_PHRASE_CARRIER",
+        "STAGE_5_DIALOGUE_STORY"
+      ]
+    },
+    "phonologicalPair": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "minimalPairText": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 120
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "articulatoryCue": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dialoguePrompt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 240
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dialoguePromptAudio": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 260
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "title",
+    "targetText",
+    "acceptedAnswers",
+    "contentUnit",
+    "interactionMode",
+    "ageBands",
+    "modelAudio",
+    "promptImage",
+    "mediaLicense",
+    "mediaSource"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

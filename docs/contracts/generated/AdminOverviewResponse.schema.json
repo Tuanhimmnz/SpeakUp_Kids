@@ -1,0 +1,182 @@
+{
+  "type": "object",
+  "properties": {
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "accounts": {
+      "type": "object",
+      "properties": {
+        "totalUsers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parentCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "editorCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "adminCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lockedCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "totalUsers",
+        "parentCount",
+        "editorCount",
+        "adminCount",
+        "lockedCount"
+      ],
+      "additionalProperties": false
+    },
+    "children": {
+      "type": "object",
+      "properties": {
+        "totalChildren": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "consentActiveCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "age4to6Count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "age7to8Count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byStage": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "totalChildren",
+        "consentActiveCount",
+        "age4to6Count",
+        "age7to8Count",
+        "byStage"
+      ],
+      "additionalProperties": false
+    },
+    "curriculum": {
+      "type": "object",
+      "properties": {
+        "totalExercises": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "approvedExercises": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "draftOrPendingExercises": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byStage": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "totalExercises",
+        "approvedExercises",
+        "draftOrPendingExercises",
+        "byStage"
+      ],
+      "additionalProperties": false
+    },
+    "activity7d": {
+      "type": "object",
+      "properties": {
+        "practiceSessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "practiceAttempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matchedAttempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gameSessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalStarsEarned": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "practiceSessions",
+        "practiceAttempts",
+        "matchedAttempts",
+        "gameSessions",
+        "totalStarsEarned"
+      ],
+      "additionalProperties": false
+    },
+    "services": {
+      "type": "object",
+      "properties": {
+        "speechReady": {
+          "type": "boolean"
+        },
+        "speechModel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "aiReady": {
+          "type": "boolean"
+        },
+        "aiModel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "speechReady",
+        "speechModel",
+        "aiReady",
+        "aiModel"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "generatedAt",
+    "accounts",
+    "children",
+    "curriculum",
+    "activity7d",
+    "services"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "properties": {
+    "childId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "assentGrantedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "childId",
+    "assentGrantedAt"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "properties": {
+    "daysOfWeek": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 6
+      },
+      "minItems": 1,
+      "maxItems": 7
+    },
+    "startHour": {
+      "type": "integer",
+      "minimum": 6,
+      "maximum": 21
+    },
+    "durationMinutes": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 30
+    },
+    "timezone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "default": "Asia/Ho_Chi_Minh"
+    },
+    "reminderEnabled": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "daysOfWeek",
+    "startHour",
+    "durationMinutes"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

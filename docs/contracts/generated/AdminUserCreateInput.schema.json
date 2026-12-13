@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254
+    },
+    "password": {
+      "type": "string",
+      "minLength": 12,
+      "maxLength": 128
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "PARENT",
+        "CONTENT_EDITOR",
+        "ADMIN"
+      ],
+      "default": "PARENT"
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    }
+  },
+  "required": [
+    "email",
+    "password"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

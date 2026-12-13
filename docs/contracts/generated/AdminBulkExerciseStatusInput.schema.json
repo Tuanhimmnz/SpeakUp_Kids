@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "properties": {
+    "exerciseIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "minItems": 1,
+      "maxItems": 200
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "DRAFT",
+        "VALIDATED",
+        "PENDING_HUMAN_SAMPLE",
+        "APPROVED",
+        "DISABLED",
+        "REJECTED"
+      ]
+    }
+  },
+  "required": [
+    "exerciseIds",
+    "status"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

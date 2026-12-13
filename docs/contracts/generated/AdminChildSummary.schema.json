@@ -1,0 +1,152 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "nickname": {
+      "type": "string"
+    },
+    "ageBand": {
+      "type": "string",
+      "enum": [
+        "4-6",
+        "7-8"
+      ]
+    },
+    "currentStage": {
+      "type": "string"
+    },
+    "focusPhonemePairs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dialectMode": {
+      "type": "string",
+      "enum": [
+        "STANDARD_SCHOOL",
+        "NORTH_HOME",
+        "CENTRAL_HOME",
+        "SOUTH_HOME"
+      ]
+    },
+    "learnerProfile": {
+      "type": "string",
+      "enum": [
+        "NORTH_STANDARD",
+        "ETHNIC_MINORITY"
+      ]
+    },
+    "dailyGoalMinutes": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 30
+    },
+    "streakDays": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "streakFreezes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "guardianNotes": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "consentActive": {
+      "type": "boolean"
+    },
+    "assentGrantedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dataEpoch": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "guardianId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "guardianMaskedEmail": {
+      "type": "string"
+    },
+    "guardianDisplayName": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sessionsCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "attemptsCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "matchedCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "gameSessionsCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalStars": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "lastActiveAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "nickname",
+    "ageBand",
+    "currentStage",
+    "focusPhonemePairs",
+    "guardianNotes",
+    "consentActive",
+    "assentGrantedAt",
+    "dataEpoch",
+    "guardianId",
+    "guardianMaskedEmail",
+    "guardianDisplayName",
+    "sessionsCount",
+    "attemptsCount",
+    "matchedCount",
+    "gameSessionsCount",
+    "totalStars",
+    "lastActiveAt",
+    "createdAt"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

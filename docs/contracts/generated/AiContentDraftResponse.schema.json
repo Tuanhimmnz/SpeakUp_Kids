@@ -1,0 +1,259 @@
+{
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "targetText": {
+            "type": "string"
+          },
+          "acceptedAnswers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "regionalVariants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variant": {
+                  "type": "string"
+                },
+                "region": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "variant",
+                "region",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "contentUnit": {
+            "type": "string",
+            "enum": [
+              "WORD",
+              "PHRASE",
+              "SENTENCE"
+            ]
+          },
+          "interactionMode": {
+            "type": "string",
+            "enum": [
+              "LISTEN_REPEAT",
+              "PICTURE_NAMING",
+              "CHOICE_SPEAK"
+            ]
+          },
+          "ageBands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "4-6",
+                "7-8"
+              ]
+            }
+          },
+          "topic": {
+            "type": "string"
+          },
+          "syllableCount": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "illustrationRef": {
+            "type": "string"
+          },
+          "illustrationMatch": {
+            "type": "object",
+            "properties": {
+              "illustrationRef": {
+                "type": "string"
+              },
+              "licenseId": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "illustrationRef",
+              "licenseId",
+              "source",
+              "confidence"
+            ],
+            "additionalProperties": false
+          },
+          "safetyFlags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "keyword",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "flagged": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "const": "DRAFT"
+          },
+          "approvalTier": {
+            "type": "string",
+            "const": "DRAFT"
+          },
+          "autoApproved": {
+            "type": "boolean",
+            "const": false
+          },
+          "requiresHumanReview": {
+            "type": "boolean",
+            "const": true
+          },
+          "coachingNote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "targetText",
+          "acceptedAnswers",
+          "regionalVariants",
+          "contentUnit",
+          "interactionMode",
+          "ageBands",
+          "topic",
+          "syllableCount",
+          "illustrationRef",
+          "illustrationMatch",
+          "safetyFlags",
+          "flagged",
+          "status",
+          "approvalTier",
+          "autoApproved",
+          "requiresHumanReview"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "totalItems": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "flaggedCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "coachingNote": {
+      "type": "string"
+    },
+    "aiEnabled": {
+      "type": "boolean"
+    },
+    "aiBadge": {
+      "type": "string",
+      "const": "Do AI tạo"
+    },
+    "disclaimer": {
+      "type": "string",
+      "const": "Có thể chưa chính xác"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "modelRevision": {
+          "type": "string"
+        },
+        "templateVersion": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inputHash": {
+          "type": "string"
+        },
+        "outputHash": {
+          "type": "string"
+        },
+        "validatorResult": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "PASS_NEURAL_LOCAL",
+            "FLAGGED_FOR_REVIEW",
+            "FALLBACK_TEMPLATE",
+            "REFUSAL_GUARD",
+            "AI_DISABLED_FALLBACK"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "modelId",
+        "modelRevision",
+        "templateVersion",
+        "seed",
+        "inputHash",
+        "outputHash",
+        "validatorResult"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "items",
+    "totalItems",
+    "flaggedCount",
+    "aiEnabled",
+    "aiBadge",
+    "disclaimer",
+    "provenance"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

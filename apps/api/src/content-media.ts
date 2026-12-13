@@ -1,0 +1,313 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { dirname, posix, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Prisma } from '@prisma/client';
+import {
+  assessContentMediaMetadata,
+  canonicalizePublicAssetPath,
+  type ContentApprovalReasonCode,
+} from '@speakup/contracts';
+import { ApiError } from './errors.js';
+
+export type ExtendedContentApprovalReasonCode =
+  | ContentApprovalReasonCode
+  | 'SVG_CONTAINS_TEXT_LABEL';
+
+function resolvePublicRoot(): string {
+  const candidates = [
+    fileURLToPath(new URL('../../../web/public', import.meta.url)),
+    fileURLToPath(new URL('../../web/public', import.meta.url)),
+    resolve('apps/web/public'),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return resolve(candidate);
+  }
+  return resolve('apps/web/public');
+}
+
+export const PUBLIC_ROOT = resolvePublicRoot();
+
+export function buildChildEligibleExerciseWhere(
+  extra: Prisma.ExerciseWhereInput = {},
+): Prisma.ExerciseWhereInput {
+  const baseGuard: Prisma.ExerciseWhereInput[] = [
+    { OR: [{ modelAudio: null }, { modelAudio: { not: '/model-cat.wav' } }] },
+    { OR: [{ mediaSource: null }, { mediaSource: { not: 'SYNTHETIC_TTS' } }] },
+  ];
+  const extraAnd = Array.isArray(extra.AND)
+    ? extra.AND
+    : extra.AND
+      ? [extra.AND]
+      : [];
+  const { AND: _ignoredAnd, ...rest } = extra;
+  return {
+    approved: true,
+    enabled: true,
+    status: 'APPROVED',
+    approvalTier: { in: ['REVIEWED', 'SAMPLED'] },
+    AND: [...baseGuard, ...extraAnd],
+    ...rest,
+  };
+}
+
+export function buildDeterministicWav16kMono(durationMs = 1000, freqHz = 440): Buffer {
+  const sampleRate = 16000;
+  const numSamples = Math.floor((sampleRate * durationMs) / 1000);
+  const dataBytes = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataBytes);
+  buf.write('RIFF', 0, 'ascii');
+  buf.writeUInt32LE(36 + dataBytes, 4);
+  buf.write('WAVE', 8, 'ascii');
+  buf.write('fmt ', 12, 'ascii');
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36, 'ascii');
+  buf.writeUInt32LE(dataBytes, 40);
+  for (let i = 0; i < numSamples; i++) {
+    const sample = Math.round(Math.sin((2 * Math.PI * freqHz * i) / sampleRate) * 8000);
+    buf.writeInt16LE(sample, 44 + i * 2);
+  }
+  return buf;
+}
+
+export function ensureModelCatWavSync(): string {
+  const target = resolve(PUBLIC_ROOT, 'model-cat.wav');
+  if (!existsSync(target)) {
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, buildDeterministicWav16kMono(1000, 440));
+  }
+  return target;
+}
+
+export function sniffMediaMime(bytes: Buffer): string | null {
+  if (!bytes || bytes.length < 12) return null;
+  if (bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WAVE') {
+    return 'audio/wav';
+  }
+  if (bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return 'image/webp';
+  }
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+    return 'audio/webm';
+  }
+  if (bytes.subarray(0, 4).toString('ascii') === 'OggS') {
+    return 'audio/ogg';
+  }
+  if (bytes.subarray(4, 8).toString('ascii') === 'ftyp') {
+    return 'audio/mp4';
+  }
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'image/png';
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (bytes.length <= 2 * 1024 * 1024) {
+    const head = bytes.subarray(0, Math.min(bytes.length, 4096)).toString('utf8').replace(/^\uFEFF/, '').trimStart();
+    if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) {
+      const fullSvg = bytes.toString('utf8').replace(/^\uFEFF/, '').trim();
+      if (fullSvg.includes('</svg>')) {
+        if (
+          /<script\b/i.test(fullSvg) ||
+          /<foreignObject\b/i.test(fullSvg) ||
+          /\bon[a-z]+\s*=/i.test(fullSvg) ||
+          /javascript:/i.test(fullSvg)
+        ) {
+          return null;
+        }
+        return 'image/svg+xml';
+      }
+    }
+  }
+  return null;
+}
+
+export function resolveSafePublicAssetPath(assetPath: string, publicRoot = PUBLIC_ROOT): string {
+  const canonical = canonicalizePublicAssetPath(assetPath);
+  if (
+    !canonical ||
+    canonical !== assetPath ||
+    canonical.includes('\0') ||
+    canonical.includes('\\') ||
+    canonical.includes('..') ||
+    posix.normalize(canonical) !== canonical
+  ) {
+    throw new ApiError('INVALID_MEDIA_ASSET', 400);
+  }
+  const rootResolved = resolve(publicRoot);
+  const fullPath = resolve(rootResolved, '.' + canonical);
+  if (!fullPath.startsWith(rootResolved + sep)) throw new ApiError('INVALID_MEDIA_ASSET', 400);
+  return fullPath;
+}
+
+async function svgContainsTextLabel(assetPath: string, publicRoot = PUBLIC_ROOT): Promise<boolean> {
+  const fullPath = resolveSafePublicAssetPath(assetPath, publicRoot);
+  const rawSvg = await readFile(fullPath, 'utf8');
+  const withoutComments = rawSvg.replace(/<!--[\s\S]*?-->/g, '');
+  return /<text\b|<tspan\b/i.test(withoutComments);
+}
+
+async function sniffPublicAsset(assetPath: string, publicRoot = PUBLIC_ROOT): Promise<string> {
+  const fullPath = resolveSafePublicAssetPath(assetPath, publicRoot);
+  let bytes: Buffer;
+  try {
+    bytes = await readFile(fullPath);
+  } catch {
+    throw new ApiError('INVALID_MEDIA_ASSET', 400);
+  }
+  const mime = sniffMediaMime(bytes);
+  if (!mime) throw new ApiError('UNSUPPORTED_MEDIA', 415);
+  return mime;
+}
+
+export async function validateExerciseMedia(
+  interactionMode: 'PICTURE_NAMING' | 'LISTEN_REPEAT' | 'CHOICE_SPEAK',
+  modelAudio: string | null,
+  promptImage: string | null,
+  publicRoot = PUBLIC_ROOT,
+): Promise<{ mediaMimeType: string }> {
+  if (interactionMode === 'PICTURE_NAMING' || interactionMode === 'CHOICE_SPEAK') {
+    if (!promptImage) throw new ApiError('INVALID_MEDIA_ASSET', 400);
+    const imageMime = await sniffPublicAsset(promptImage, publicRoot);
+    if (!imageMime.startsWith('image/')) throw new ApiError('UNSUPPORTED_MEDIA', 415);
+    if (modelAudio) {
+      const audioMime = await sniffPublicAsset(modelAudio, publicRoot);
+      if (!audioMime.startsWith('audio/')) throw new ApiError('UNSUPPORTED_MEDIA', 415);
+    }
+    return { mediaMimeType: imageMime };
+  }
+  if (!modelAudio) throw new ApiError('INVALID_MEDIA_ASSET', 400);
+  const audioMime = await sniffPublicAsset(modelAudio, publicRoot);
+  if (!audioMime.startsWith('audio/')) throw new ApiError('UNSUPPORTED_MEDIA', 415);
+  if (promptImage) {
+    const imageMime = await sniffPublicAsset(promptImage, publicRoot);
+    if (!imageMime.startsWith('image/')) throw new ApiError('UNSUPPORTED_MEDIA', 415);
+  }
+  return { mediaMimeType: audioMime };
+}
+
+export interface ContentApprovalReadiness {
+  approvable: boolean;
+  mediaMimeType: string | null;
+  reasonCode: ExtendedContentApprovalReasonCode | null;
+  reasonMessage: string | null;
+}
+
+export async function checkContentApprovalReadiness(
+  exercise: {
+    interactionMode: string;
+    targetText: string;
+    modelAudio: string | null;
+    promptImage: string | null;
+    mediaSource: string | null;
+    mediaLicense: string | null;
+  },
+  publicRoot = PUBLIC_ROOT,
+): Promise<ContentApprovalReadiness> {
+  const meta = assessContentMediaMetadata({
+    interactionMode: exercise.interactionMode,
+    targetText: exercise.targetText,
+    modelAudio: exercise.modelAudio,
+    promptImage: exercise.promptImage,
+    mediaSource: exercise.mediaSource,
+    mediaLicense: exercise.mediaLicense,
+    requireProvenance: true,
+  });
+  if (!meta.canApprove) {
+    return {
+      approvable: false,
+      mediaMimeType: null,
+      reasonCode: meta.reasonCode,
+      reasonMessage: meta.reasonMessage,
+    };
+  }
+  try {
+    const mediaCheck = await validateContentReviewApproval(exercise, publicRoot);
+    return {
+      approvable: true,
+      mediaMimeType: mediaCheck.mediaMimeType,
+      reasonCode: null,
+      reasonMessage: null,
+    };
+  } catch (err) {
+    if (err instanceof ApiError && err.reasonCode === 'SVG_CONTAINS_TEXT_LABEL') {
+      return {
+        approvable: false,
+        mediaMimeType: null,
+        reasonCode: 'SVG_CONTAINS_TEXT_LABEL',
+        reasonMessage: err.message,
+      };
+    }
+    const isUnsupported = err instanceof ApiError && err.code === 'UNSUPPORTED_MEDIA';
+    return {
+      approvable: false,
+      mediaMimeType: null,
+      reasonCode: isUnsupported ? 'UNSUPPORTED_MEDIA' : 'MISSING_ASSET_ON_DISK',
+      reasonMessage: isUnsupported
+        ? 'Định dạng tệp media không hợp lệ hoặc không đúng magic bytes.'
+        : 'Tệp media khai báo không tồn tại trong thư mục tài nguyên công khai.',
+    };
+  }
+}
+
+export async function validateContentReviewApproval(
+  exercise: {
+    interactionMode: string;
+    targetText: string;
+    modelAudio: string | null;
+    promptImage: string | null;
+    mediaSource: string | null;
+    mediaLicense: string | null;
+  },
+  publicRoot = PUBLIC_ROOT,
+): Promise<{ mediaMimeType: string }> {
+  const meta = assessContentMediaMetadata({
+    interactionMode: exercise.interactionMode,
+    targetText: exercise.targetText,
+    modelAudio: exercise.modelAudio,
+    promptImage: exercise.promptImage,
+    mediaSource: exercise.mediaSource,
+    mediaLicense: exercise.mediaLicense,
+    requireProvenance: true,
+  });
+  if (!meta.canApprove) {
+    throw new ApiError(
+      'INVALID_MEDIA_ASSET',
+      400,
+      meta.reasonMessage ?? 'INVALID_MEDIA_ASSET',
+      meta.reasonCode ?? 'INVALID_MEDIA_ASSET',
+    );
+  }
+
+  const media = await validateExerciseMedia(
+    exercise.interactionMode as 'PICTURE_NAMING' | 'LISTEN_REPEAT' | 'CHOICE_SPEAK',
+    exercise.modelAudio,
+    exercise.promptImage,
+    publicRoot,
+  );
+
+  if (
+    (exercise.interactionMode === 'PICTURE_NAMING' ||
+      exercise.interactionMode === 'CHOICE_SPEAK') &&
+    exercise.promptImage &&
+    (media.mediaMimeType === 'image/svg+xml' ||
+      exercise.promptImage.toLowerCase().endsWith('.svg'))
+  ) {
+    if (await svgContainsTextLabel(exercise.promptImage, publicRoot)) {
+      throw new ApiError(
+        'INVALID_MEDIA_ASSET',
+        400,
+        'Hình minh họa SVG chứa nhãn chữ (<text>/<tspan>) làm lộ đáp án cho trẻ.',
+        'SVG_CONTAINS_TEXT_LABEL',
+      );
+    }
+  }
+
+  return media;
+}

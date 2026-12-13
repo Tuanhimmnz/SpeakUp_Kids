@@ -1,0 +1,115 @@
+{
+  "type": "object",
+  "properties": {
+    "screen": {
+      "type": "string"
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "wordCount": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "approved": {
+            "type": "boolean",
+            "const": true
+          },
+          "staticAudioKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "text",
+          "wordCount",
+          "approved",
+          "staticAudioKey"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "aiEnabled": {
+      "type": "boolean"
+    },
+    "aiBadge": {
+      "type": "string",
+      "const": "Do AI tạo"
+    },
+    "disclaimer": {
+      "type": "string",
+      "const": "Có thể chưa chính xác"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "modelRevision": {
+          "type": "string"
+        },
+        "templateVersion": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inputHash": {
+          "type": "string"
+        },
+        "outputHash": {
+          "type": "string"
+        },
+        "validatorResult": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "PASS_NEURAL_LOCAL",
+            "FLAGGED_FOR_REVIEW",
+            "FALLBACK_TEMPLATE",
+            "REFUSAL_GUARD",
+            "AI_DISABLED_FALLBACK"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "modelId",
+        "modelRevision",
+        "templateVersion",
+        "seed",
+        "inputHash",
+        "outputHash",
+        "validatorResult"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "screen",
+    "lines",
+    "aiEnabled",
+    "aiBadge",
+    "disclaimer",
+    "provenance"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,202 @@
+{
+  "type": "object",
+  "properties": {
+    "clientSessionKey": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "gameType": {
+      "type": "string",
+      "enum": [
+        "G1",
+        "G2",
+        "G3"
+      ]
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "VOICE_AI_LIVE",
+        "ADULT_CONFIRM",
+        "SOLO_EFFORT"
+      ]
+    },
+    "targetsSeen": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    },
+    "targetsCompleted": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    },
+    "starsEarned": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60
+    },
+    "soloVoiceTriggers": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "aiExactCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "aiCloseCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "aiRetryCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "curriculumStage": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 40
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "adultExactCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "adultCloseCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "adultRetryCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "techIssueCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnLevel": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 32
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lnTargetHeardCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnFoilHeardCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnUnsureCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnParentConfirmedCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnDirectionLtoN": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnDirectionNtoL": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnListeningCorrect": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnListeningTotal": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnTargetNCorrect": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnTargetNTotal": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnTargetLCorrect": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "lnTargetLTotal": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "default": 0
+    },
+    "durationSec": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 900
+    },
+    "completed": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "clientSessionKey",
+    "gameType",
+    "mode",
+    "targetsSeen",
+    "targetsCompleted",
+    "starsEarned",
+    "durationSec",
+    "completed"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

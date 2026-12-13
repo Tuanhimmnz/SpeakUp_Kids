@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "properties": {
+    "speakerId": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{3,32}$"
+    },
+    "word": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "pairGroup": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "default": "l/n"
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9_:>-]+$"
+    },
+    "consentConfirmed": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "required": [
+    "speakerId",
+    "word",
+    "kind",
+    "consentConfirmed"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}
