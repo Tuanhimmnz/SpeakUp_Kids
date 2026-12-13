@@ -108,7 +108,8 @@ export default function MuaChuPage() {
 
   useEffect(() => {
     const token = session.token.trim();
-    if (!token) {
+    const role = session.user?.role;
+    if (!token || role === 'ADMIN' || role === 'CONTENT_EDITOR') {
       setChildrenList([]);
       return;
     }

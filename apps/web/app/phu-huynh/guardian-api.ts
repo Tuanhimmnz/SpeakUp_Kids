@@ -47,15 +47,16 @@ export async function fetchGuardianBootstrap(
   authToken: string,
 ): Promise<{ user: SessionUser | null; children: GuardianChildProfile[] }> {
   const headers = { Authorization: `Bearer ${authToken}` };
-  const [meRes, kidsRes] = await Promise.all([
-    fetch(`${apiBaseUrl}/me`, { headers, cache: 'no-store' }).catch(() => null),
-    fetch(`${apiBaseUrl}/children`, { headers, cache: 'no-store' }),
-  ]);
+  const meRes = await fetch(`${apiBaseUrl}/me`, { headers, cache: 'no-store' }).catch(() => null);
   let user: SessionUser | null = null;
   if (meRes?.ok) {
     const parsedMe = UserResponse.safeParse(await meRes.json().catch(() => null));
     if (parsedMe.success) user = parsedMe.data;
   }
+  if (user?.role === 'ADMIN' || user?.role === 'CONTENT_EDITOR') {
+    return { user, children: [] };
+  }
+  const kidsRes = await fetch(`${apiBaseUrl}/children`, { headers, cache: 'no-store' });
   if (!kidsRes.ok) {
     throw new Error('Không tải được danh sách hồ sơ của bé.');
   }

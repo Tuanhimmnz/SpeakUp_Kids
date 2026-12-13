@@ -121,7 +121,8 @@ export function HocDailyPathScreen({
 
   useEffect(() => {
     const token = session.token.trim();
-    if (!token) {
+    const role = session.user?.role;
+    if (!token || role === 'ADMIN' || role === 'CONTENT_EDITOR') {
       setChildrenList([]);
       setSelectedChildId('');
       if (!initialDailyPath) setLiveDailyPath(null);
