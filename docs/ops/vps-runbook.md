@@ -1,245 +1,214 @@
-# Sổ tay vận hành VPS bản Demo Học thuật và SMTP (VPS Runbook)
+# Sổ tay vận hành VPS SpeakUp Kids v1.1.0 — Kiến trúc HTTPS-Only Cô lập Tài nguyên & SMTP (VPS Runbook)
 
-Tài liệu này hướng dẫn chi tiết quy trình chuẩn bị, triển khai, giám sát, xoay vòng khóa, sao lưu/khôi phục, quay lui (rollback) và gỡ cài đặt an toàn cho bản demo học thuật **SpeakUp Kids** trên máy chủ VPS riêng của người dùng theo [ADR 0014](../adr/0014-vps-demo-deployment-and-smtp.md) và `AGENTS.md`.
+Tài liệu này hướng dẫn chi tiết quy trình chuẩn bị, triển khai, nạp mô hình âm vị `wav2vec2-vi-north-pron-v2` (ONNX `int8`), khởi tạo tài khoản quản trị qua `npm run admin:create`, giám sát sức khỏe, xoay vòng khóa, sao lưu/khôi phục (`PostgreSQL` + `speakup_voicesamples`), quay lui (rollback) và gỡ cài đặt an toàn cho hệ thống **SpeakUp Kids `v1.1.0`** trên máy chủ VPS theo [ADR 0014](../adr/0014-vps-demo-deployment-and-smtp.md), [vps-deploy-20261204.md](vps-deploy-20261204.md) và `AGENTS.md`.
 
 > [!IMPORTANT]
-> - Môi trường VPS chỉ phục vụ **demo học thuật với dữ liệu tổng hợp hoặc người lớn kiểm thử**. Tuyệt đối **không nhập dữ liệu trẻ em thật**.
+> - Hệ thống `v1.1.0` vận hành ở chế độ **`APP_ENV=production` chuẩn thực tế (`0` chế độ demo/sandbox, `0` tài khoản `demo.*@example.test`)**. Trên môi trường kiểm thử học thuật trước khi có phê duyệt Hội đồng Đạo đức (IRB), chỉ sử dụng tài khoản người lớn thật hoặc dữ liệu kiểm thử được phép; tuyệt đối **không thu thập trái phép dữ liệu trẻ em thực địa**.
 > - Không bao giờ dán mật khẩu `ADMIN`, Gmail App Password hay nội dung `/opt/speakup/.env` vào khung chat, log, issue hoặc Git commit.
-> - Tuyệt đối không chạy `docker compose down -v` hoặc `docker system prune` trên VPS để bảo toàn dữ liệu và các dịch vụ khác đang chạy chung máy chủ.
+> - Tuyệt đối không chạy `docker compose down -v` hoặc `docker system prune` trên VPS dùng chung để bảo toàn dữ liệu và các dịch vụ đồng cư trú (`nginx`, `reading-practice-web`, `tg-relay`).
 
 ---
 
-## 1. Chuẩn bị VPS, khóa SSH và GitHub Deploy Key
+## 1. Kiến trúc VPS Dùng Chung `160.250.133.168`, Khóa SSH và Kho GitHub `SpeakUp_Kids`
 
 ### 1.1. Khóa SSH truy cập VPS (`.local/ssh/speakup_vps_ed25519.pub`)
-Khóa SSH dành riêng cho triển khai được tạo cục bộ tại `.local/ssh/` (đã được `.gitignore` loại trừ):
+Khóa SSH dành riêng cho triển khai được tạo cục bộ tại `.local/ssh/` (đã được `.gitignore` và `scripts/prepush-check.mjs` loại trừ):
 
 ```bash
 mkdir -p .local/ssh
 ssh-keygen -t ed25519 -C "speakup-vps-deploy" -f .local/ssh/speakup_vps_ed25519 -N ""
 ```
 
-- Sao chép nội dung tệp public key `.local/ssh/speakup_vps_ed25519.pub` và thêm vào `~/.ssh/authorized_keys` của tài khoản quản trị trên VPS.
+- Sao chép nội dung tệp public key `.local/ssh/speakup_vps_ed25519.pub` vào `~/.ssh/authorized_keys` trên VPS.
 - Kiểm tra kết nối SSH từ máy cục bộ:
   ```bash
-  ssh -i .local/ssh/speakup_vps_ed25519 <user>@<vps-ip>
+  ssh -i .local/ssh/speakup_vps_ed25519 <user>@160.250.133.168
   ```
 
-### 1.2. GitHub Deploy Key (Read-Only) trên VPS
-Để VPS kéo mã nguồn từ kho lưu trữ riêng tư `Tuanhimmnz/DoAn` mà không cần tài khoản cá nhân:
+### 1.2. Kho mã nguồn `SpeakUp_Kids` và GitHub Deploy Key (Read-Only)
+Kho mã nguồn chính thức của dự án đặt tại **`https://github.com/Tuanhimmnz/SpeakUp_Kids.git`**. Để VPS kéo mã nguồn an toàn (quyền chỉ đọc `read-only`):
 
-1. Trên VPS, tạo cặp khóa dành riêng cho GitHub:
+1. Nếu dùng kho riêng tư, tạo cặp khóa deploy trên VPS:
    ```bash
    ssh-keygen -t ed25519 -C "speakup-vps-github-ro" -f ~/.ssh/id_ed25519_speakup_repo -N ""
    cat ~/.ssh/id_ed25519_speakup_repo.pub
    ```
-2. Mở kho lưu trữ trên GitHub → **Settings** → **Deploy keys** → **Add deploy key**:
-   - Đặt tên: `SpeakUp VPS Read-Only`
-   - Dán nội dung `~/.ssh/id_ed25519_speakup_repo.pub`
-   - **Không** tích vào *Allow write access* (chỉ giữ quyền đọc `read-only`).
-3. Cấu hình `~/.ssh/config` trên VPS để Git tự chọn khóa này:
+   Thêm khóa này vào **GitHub (`Tuanhimmnz/SpeakUp_Kids`) → Settings → Deploy keys → Add deploy key** (không tích *Allow write access*) và khai báo `~/.ssh/config`:
    ```text
    Host github.com
      IdentityFile ~/.ssh/id_ed25519_speakup_repo
      IdentitiesOnly yes
    ```
-4. Tải mã nguồn về `/opt/speakup`:
+2. Tải mã nguồn về `/opt/speakup` (kịch bản [deploy.sh](../../scripts/vps/deploy.sh) hỗ trợ tự động kéo từ remote `speakup` hoặc `origin`):
    ```bash
    sudo mkdir -p /opt/speakup
    sudo chown -R "$USER":"$USER" /opt/speakup
-   git clone git@github.com:Tuanhimmnz/DoAn.git /opt/speakup
+   git clone https://github.com/Tuanhimmnz/SpeakUp_Kids.git /opt/speakup
    ```
 
-### 1.3. Tên miền HTTPS (`DEMO_DOMAIN`)
-- Nếu đã có tên miền riêng: trỏ bản ghi DNS `A` về địa chỉ IPv4 của VPS.
-- Nếu chưa có tên miền: dùng dịch vụ phản hồi DNS miễn phí `sslip.io` theo định dạng `<ip-gạch-ngang>.sslip.io` (ví dụ IP `203.0.113.10` → `203-0-113-10.sslip.io`). `Caddy` sẽ tự động xin chứng chỉ HTTPS Let's Encrypt cho tên miền này.
+### 1.3. Kiến trúc Cô lập `HTTPS-Only (:443)` + Trần Tài nguyên trên VPS Dùng Chung (`160.250.133.168`)
 
-### 1.4. VPS dùng chung đã có reverse proxy giữ cổng 80/443
+Trên máy chủ dùng chung **`160.250.133.168` (`2 vCPU` / `3.8 GiB RAM`)**, cổng `80/tcp` và `127.0.0.1:8000` đang do các dịch vụ khác (`nginx`, `reading-practice-web`, `tg-relay`) nắm giữ. Để **không chạm vào bất kỳ dịch vụ hiện hữu nào**, SpeakUp Kids triển khai theo kiến trúc ghép 3 tệp Compose chuẩn thông qua [\_lib.sh](../../scripts/vps/_lib.sh):
 
-VPS `160.30.136.28` đã có Caddy của dự án `groupguard-vn` giữ cổng 80/443, và `127.0.0.1:3000` cũng đã bị chiếm. Vì vậy SpeakUp chạy ở **chế độ proxy chung**:
+1. **[docker-compose.prod.yml](../../infra/vps/docker-compose.prod.yml)**: Khai báo cụm dịch vụ trong mạng riêng `speakup_internal` và các volume tiền tố `speakup_` (`speakup_pgdata`, `speakup_redisdata`, `speakup_s3data`, `speakup_models`, `speakup_voicesamples`, `speakup_caddy_data`, `speakup_caddy_config`).
+2. **[docker-compose.https-only.yml](../../infra/vps/docker-compose.https-only.yml)** (`HTTPS_ONLY_MODE=true`, hoặc tự động kích hoạt khi cổng `80` trên host đã bị `nginx` ngoài SpeakUp chiếm giữ và `SHARED_PROXY_NETWORK` để trống):
+   - `Caddy` chỉ mở duy nhất cổng **`443:443`** dùng cấu hình [Caddyfile.https-only](../../infra/vps/Caddyfile.https-only) (xin và tự gia hạn chứng chỉ Let's Encrypt cho **`speakup.160-250-133-168.sslip.io`** qua giao thức **TLS-ALPN-01** trên cổng `443`, tắt HTTP redirect `:80`).
+   - Toàn bộ cổng loopback host (`55432`, `56379`, `4569`, `4000`, `3000`, `8001`, `8002`) được xóa sạch (`ports: !reset []`), triệt tiêu hoàn toàn nguy cơ xung đột cổng với ứng dụng khác trên cùng máy chủ.
+3. **[docker-compose.resources.yml](../../infra/vps/docker-compose.resources.yml)** (`RESOURCE_LIMITS_MODE=true`, bật mặc định trừ khi đặt tường minh `false`):
+   - Áp trần cứng `mem_limit` và `cpus` cho từng container (`speech: 896m / 1.5 vCPU`, `api: 512m`, `worker: 384m`, `web: 384m`, `postgres: 320m`, `ai: 320m / 0.5 vCPU`, `s3proxy: 256m`, `redis: 128m`, `caddy: 128m`; tổng tiêu thụ thực đo lúc chạy `~1.0–1.5 GiB`), kết hợp tệp `/swapfile-speakup` `2 GiB` (`vm.swappiness=10`) làm lưới an toàn chống OOM-killer cho toàn máy.
 
-1. Trong `/opt/speakup/.env` đặt:
-   ```dotenv
-   DEMO_DOMAIN=speakup.160-30-136-28.sslip.io
-   SHARED_PROXY_NETWORK=groupguard-vn_default
-   WEB_LOOPBACK_PORT=3100
-   ```
-2. `deploy.sh` tự nạp [docker-compose.shared-proxy.yml](../../infra/vps/docker-compose.shared-proxy.yml), nên không chạy Caddy riêng. Script cũng gắn `speakup-api-1` và `speakup-web-1` vào mạng proxy chung, không đặt alias để không trùng tên dịch vụ `api` của dự án khác.
-3. Chỉ một lần đầu: nối khối site [Caddyfile.shared-snippet](../../infra/vps/Caddyfile.shared-snippet) vào cuối `/opt/groupguard/deploy/Caddyfile.example`:
-   - sao lưu file trước khi nối;
-   - nối bằng `>>` để giữ inode của file bind-mount;
-   - kiểm tra rồi nạp lại cấu hình:
-     ```bash
-     docker exec groupguard-vn-caddy-1 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-     docker exec groupguard-vn-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-     ```
-4. Phải gắn lại mạng khi:
-   - dự án `groupguard` chạy `compose down` làm mạng `groupguard-vn_default` bị xóa rồi tạo lại; hoặc
-   - `speakup-api-1`/`speakup-web-1` bị tạo lại ngoài `deploy.sh`.
-
-   Khi đó chạy lại `bash scripts/vps/deploy.sh`, hoặc `docker network connect groupguard-vn_default <container>`.
-5. Khi chưa có GitHub deploy key, có thể chép mã nguồn bằng `git archive HEAD` rồi `scp` lên `/opt/speakup`. `deploy.sh` bỏ qua bước `git fetch` khi không có thư mục `.git`.
-
+*(Ghi chú: Trong trường hợp triển khai trên một VPS khác đã có sẵn container Caddy chung giữ cả hai cổng `80/443`, có thể đặt `HTTPS_ONLY_MODE=false`, khai báo `SHARED_PROXY_NETWORK=<ten-mang-proxy>` để nạp [docker-compose.shared-proxy.yml](../../infra/vps/docker-compose.shared-proxy.yml) và nối đoạn [Caddyfile.shared-snippet](../../infra/vps/Caddyfile.shared-snippet) vào Caddy chung).*
 
 ---
 
-## 2. Tạo Gmail App Password 16 ký tự
+## 2. Cấu hình Gmail App Password 16 ký tự (Xác thực Email OTP & 2FA)
 
-Hệ thống dùng hộp thư **gửi** `tuannee24@gmail.com` (`SMTP_USER`, `MAIL_FROM`) qua SMTP để gửi mã OTP 6 chữ số (hạn 5 phút) tới **mọi** tài khoản. `hihituannee@gmail.com` chỉ là email của tài khoản ADMIN (người nhận), không dùng để gửi.
+Hệ thống ở chế độ `APP_ENV=production` bật bắt buộc `EMAIL_VERIFICATION_REQUIRED=true`, `ADMIN_FORCE_EMAIL_OTP=true` và `LEGACY_PASSWORD_AUTH=false`, sử dụng hộp thư gửi `tuannee24@gmail.com` (`SMTP_USER`, `MAIL_FROM`) để gửi mã OTP 6 chữ số (hạn 5 phút).
 
-1. Đăng nhập tài khoản Google `tuannee24@gmail.com` → truy cập `https://myaccount.google.com/security`. App Password phải tạo từ đúng hộp thư gửi này; tạo ở tài khoản khác sẽ bị `EAUTH 535`.
-2. Đảm bảo mục **Xác minh 2 bước (2-Step Verification)** đang ở trạng thái **Bật**.
-3. Truy cập `https://myaccount.google.com/apppasswords`:
-   - Nhập tên ứng dụng: `SpeakUp Kids SMTP`
-   - Nhấn **Tạo (Create)**.
-4. Google hiển thị mã **16 ký tự** (chia thành 4 cụm). Hãy sao chép mã này và **bỏ toàn bộ khoảng trắng** khi điền vào biến `SMTP_PASS`.
-5. Nếu VPS chặn cổng `465` (SMTPS), có thể chuyển sang cổng `587` (`SMTP_PORT=587`, `SMTP_SECURE=false`). Kiểm tra nhanh trên VPS bằng lệnh:
+1. Đăng nhập tài khoản Google của hộp thư gửi → `https://myaccount.google.com/security` → bật **Xác minh 2 bước (2-Step Verification)**.
+2. Mở `https://myaccount.google.com/apppasswords` → tạo mật khẩu ứng dụng tên `SpeakUp Kids SMTP`.
+3. Sao chép mã **16 ký tự chữ/số liền nhau** (bỏ khoảng trắng) để nhập vào `SMTP_PASS` (có thể nhập ẩn an toàn bằng `bash scripts/vps/set-secrets.sh`).
+4. Nếu nhà mạng VPS chặn cổng `465` (`SMTPS`), đổi sang `SMTP_PORT=587` và `SMTP_SECURE=false`.
+
+---
+
+## 3. Khởi tạo `/opt/speakup/.env` và Nạp Mô hình Âm vị `wav2vec2-vi-north-pron-v2`
+
+### 3.1. Chạy `bootstrap.sh` khởi tạo môi trường
+```bash
+cd /opt/speakup
+bash scripts/vps/bootstrap.sh
+```
+Kịch bản [bootstrap.sh](../../scripts/vps/bootstrap.sh) sẽ kiểm tra RAM/đĩa, kiểm tra cổng `:80` đang mở (`ss -ltnp`), thử kết nối SMTP, sao chép mẫu [.env.production.example](../../infra/vps/.env.production.example) sang `/opt/speakup/.env` (`chmod 600`) với `APP_ENV=production`, `HTTPS_ONLY_MODE=true`, `RESOURCE_LIMITS_MODE=true`, và tự sinh ngẫu nhiên 5 khóa nội bộ (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `S3_SECRET_KEY`, `JWT_SECRET`, `OTP_HMAC_SECRET`) bằng `openssl rand -hex 32` không in ra màn hình.
+
+Mở `/opt/speakup/.env` trực tiếp trên VPS (`nano /opt/speakup/.env`) để kiểm tra các thông số chính:
+```dotenv
+APP_ENV=production
+NEXT_PUBLIC_APP_ENV=production
+EXPO_PUBLIC_APP_ENV=production
+DEMO_DOMAIN=speakup.160-250-133-168.sslip.io
+HTTPS_ONLY_MODE=true
+RESOURCE_LIMITS_MODE=true
+EMAIL_VERIFICATION_REQUIRED=true
+ADMIN_FORCE_EMAIL_OTP=true
+LEGACY_PASSWORD_AUTH=false
+SPEECH_PRON_THREADS=2
+SPEECH_PRON_INT8=1
+SPEECH_MODEL=phowhisper-base-vi-5stage-v4
+```
+Sau đó chạy `bash scripts/vps/set-secrets.sh` (hoặc điền trong `nano`) để lưu `SMTP_PASS` 16 ký tự.
+
+### 3.2. Nạp bộ chấm phát âm chính `wav2vec2-vi-north-pron-v2` (ONNX `int8`) vào `speakup_models`
+
+Dịch vụ `speech` (`speakup-speech-1`) sử dụng bộ chấm âm vị & 6 thanh điệu miền Bắc **`wav2vec2-vi-north-pron-v2`** chạy trên `onnxruntime` CPU `int8` (`SPEECH_PRON_INT8=1`, `SPEECH_PRON_THREADS=2`, không phụ thuộc PyTorch lúc vận hành), kết hợp mô hình `PhoWhisper` (`phowhisper-base-vi-5stage-v4` hoặc `phowhisper-tiny`) làm nhánh chép lời tự do dự phòng:
+
+1. Sao chép thư mục tạo tác đã huấn luyện và hiệu chuẩn `wav2vec2-vi-north-pron-v2` (gồm `wav2vec2_phoneme_tone.int8.onnx`, `tone_classifier.onnx`, `vocab.json`, `calibration.json` — khớp mã băm SHA-256 trong `models/registry.json`) lên VPS và nạp vào Docker volume `speakup_models` tại đường dẫn `/models/wav2vec2-vi-north-pron-v2/`:
    ```bash
-   nc -vz smtp.gmail.com 465
+   docker volume create speakup_models
+   docker run --rm -v speakup_models:/models -v /opt/speakup-upload/wav2vec2-vi-north-pron-v2:/src:ro \
+     alpine:3.20 sh -c "mkdir -p /models/wav2vec2-vi-north-pron-v2 && cp -f /src/* /models/wav2vec2-vi-north-pron-v2/ && chown -R 10001:10001 /models"
    ```
+2. Nếu đặt `SPEECH_MODEL=phowhisper-base-vi-5stage-v4`, nạp thêm thư mục snapshot CTranslate2 đã ghim mã băm (`revision 275f9ae8d22ce5ddf152de1f3ca2141d54ac6d99`) vào `/models` (hoặc giữ `SPEECH_MODEL=phowhisper-tiny` khi khởi tạo máy mới để `deploy.sh` tự nạp bản công khai ghim SHA-256 một lần).
 
 ---
 
-## 3. Khởi tạo và điền `/opt/speakup/.env`
+## 4. Triển khai (`deploy.sh`) & Khởi tạo Tài khoản `ADMIN` (`npm run admin:create`)
 
-1. Chạy kịch bản [bootstrap.sh](../../scripts/vps/bootstrap.sh) trên VPS:
-   ```bash
-   cd /opt/speakup
-   bash scripts/vps/bootstrap.sh
-   ```
-   Kịch bản này sẽ:
-   - Kiểm tra hệ điều hành, RAM, dung lượng đĩa trống và danh sách cổng đang mở (`ss -ltnp`).
-   - Kiểm tra kết nối mạng tới `smtp.gmail.com:465` (hoặc `587`).
-   - Tạo `/opt/speakup/.env` (từ mẫu [.env.production.example](../../infra/vps/.env.production.example)) với quyền `chmod 600`.
-   - Tự sinh ngẫu nhiên 5 khóa bí mật nội bộ (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `S3_SECRET_KEY`, `JWT_SECRET`, `OTP_HMAC_SECRET`) bằng `openssl rand -hex 32` mà không in giá trị ra màn hình.
-
-2. Người dùng tự mở tệp `/opt/speakup/.env` trực tiếp trên VPS (`nano /opt/speakup/.env`) và điền 3 giá trị sau:
-   ```dotenv
-   DEMO_DOMAIN=203-0-113-10.sslip.io       # Thay bằng tên miền hoặc <ip-gach-ngang>.sslip.io của VPS
-   SMTP_PASS=xxxxxxxxxxxxxxxx              # App Password Gmail 16 ký tự liền nhau
-   ADMIN_BOOTSTRAP_PASSWORD=YourStrongPass # Mật khẩu khởi tạo cho hihituannee@gmail.com (xóa sau khi deploy lần đầu)
-   ```
-
----
-
-## 4. Triển khai (`deploy.sh`)
-
-Chạy kịch bản [deploy.sh](../../scripts/vps/deploy.sh) từ thư mục `/opt/speakup`:
-
+### 4.1. Thực thi triển khai
 ```bash
 cd /opt/speakup
 bash scripts/vps/deploy.sh
 ```
 
-Dịch vụ nhận dạng giọng nói tiếng Việt nội bộ (`speech`, hỗ trợ `SPEECH_MODEL=phowhisper-small`, `phowhisper-tiny-vi-short`, `phowhisper-base`, `phowhisper-tiny`, `base` hoặc `tiny`) đã được bật mặc định trong `docker-compose.prod.yml`; cả `deploy.sh` lẫn bước build Docker tự động đồng bộ và kiểm chứng SHA-256 cho **159 tệp âm thanh mẫu `CC0-1.0`** bên trong container `node:22-bookworm-slim` (không cần cài Node.js trên máy chủ host).
-- **Khởi tạo mới (`fresh-clone`)**: `.env.production.example` đặt mặc định `SPEECH_MODEL=phowhisper-tiny` để bất kỳ bản clone mới nào cũng có thể tự nạp trọng số công khai đã ghim mã băm.
-- **Triển khai cấu hình tinh chỉnh hiệu năng cao nhất (`phowhisper-tiny-vi-short`)**: Sao chép thư mục snapshot đã ghim SHA-256 (`models--speakup--PhoWhisper-tiny-vi-short-ct2/snapshots/c239db364cc96bba0edcc2875506c41baa067827`) vào Docker volume `speakup_models` (`chown -R 10001:10001 /models`), đặt `SPEECH_MODEL=phowhisper-tiny-vi-short` trong `/opt/speakup/.env`, rồi chạy:
+Quy trình 7 bước tự động bên trong [deploy.sh](../../scripts/vps/deploy.sh):
+1. Kéo mã nguồn mới nhất từ nhánh `main` của remote `speakup` hoặc `origin` (`https://github.com/Tuanhimmnz/SpeakUp_Kids.git`, `--ff-only`).
+2. Tự động ghép bộ tệp Compose (`docker-compose.prod.yml` + `docker-compose.https-only.yml` + `docker-compose.resources.yml`), đồng bộ 159 tệp WAV `CC0-1.0` và build Docker image tại chỗ.
+3. Khởi động `postgres`, `redis`, `s3proxy`, chạy `migrate` (`prisma migrate deploy` + `seed.ts`) và chạy `scripts/seed-v30-5stage-curriculum.ts` để nạp đủ **`2.606` bài tập Giáo trình 5 Bậc đã duyệt** (nếu đã đồng bộ gói WAV 5 Bậc trên máy chủ).
+4. Kiểm chứng trực tiếp các tệp ONNX trong `/models/wav2vec2-vi-north-pron-v2/` (`PronunciationScorer` nạp sạch không lỗi) cùng mô hình dự phòng `SPEECH_MODEL` trong `speakup_models` với `SPEECH_ALLOW_MODEL_DOWNLOAD=0`.
+5. Khởi động toàn bộ dịch vụ thường trực (`api` gắn volume `speakup_voicesamples` tại `/app/.local/voice-samples`, `worker`, `web`, `speech`, `caddy` trên `:443`).
+6. Kiểm tra khởi tạo quản trị viên (`ADMIN_BOOTSTRAP_PASSWORD` nếu đặt tạm một lần, hoặc hướng dẫn dùng CLI tương tác `npm run admin:create`).
+7. Gọi [healthcheck.sh](../../scripts/vps/healthcheck.sh) xác nhận toàn bộ hệ thống xanh `100%`.
+
+### 4.2. Tạo tài khoản Quản trị viên & Dọn tài khoản mẫu di sản (`npm run admin:create`)
+
+Hệ thống `v1.1.0` đã gỡ bỏ hoàn toàn `ALLOW_DEMO_SANDBOX_LOGIN` và endpoint `/v1/auth/demo-login`. Để khởi tạo hoặc nâng quyền tài khoản `ADMIN` thực tế (nhập mật khẩu ẩn trực tiếp qua TTY, kiểm tra độ mạnh `>= 12` ký tự, tự động bật `emailOtpEnabled = true`, ghi `SystemAuditEvent` và **không lưu mật khẩu xuống đĩa**):
 
 ```bash
-cd /opt/speakup
-bash scripts/vps/deploy.sh
+docker exec -it speakup-api-1 npm run admin:create
 ```
 
-> **Lưu ý về tài khoản Demo Sandbox (`ALLOW_DEMO_SANDBOX_LOGIN`) và dọn dữ liệu di sản**:
-> - Trên VPS demo (`APP_ENV=demo`), đặt `ALLOW_DEMO_SANDBOX_LOGIN=true` trong `/opt/speakup/.env` để bật nút đăng nhập nhanh vai trò mẫu qua `POST /v1/auth/demo-login` mà **không** cần biến `NEXT_PUBLIC_DEMO_SANDBOX_PASSWORD` ở phía trình duyệt.
-> - Để kiểm tra và hạ cấp các bài tập catalog cũ thiếu media người thật cùng khóa tài khoản `demo.admin@example.test` (luôn chạy `DRY_RUN` trước khi `--apply`):
->   ```bash
->   docker exec speakup-api-1 npx tsx --tsconfig apps/api/tsconfig.json scripts/remediate-legacy-demo-and-catalog.ts
->   docker exec speakup-api-1 npx tsx --tsconfig apps/api/tsconfig.json scripts/remediate-legacy-demo-and-catalog.ts --apply
->   ```
-
-Quy trình bên trong `deploy.sh`:
-1. Kéo mã nguồn mới nhất từ nhánh `main` (`git fetch` + `git merge --ff-only`).
-2. Build Docker image tại chỗ theo [docker-compose.prod.yml](../../infra/vps/docker-compose.prod.yml) và [Caddyfile](../../infra/vps/Caddyfile).
-3. Khởi động `postgres`, `redis`, `s3proxy` và chạy container `migrate` (`prisma migrate deploy` + `seed.ts`) trước khi `api` nhận request.
-4. Khởi động `api`, `worker`, `web`, `caddy`.
-5. Nếu phát hiện `ADMIN_BOOTSTRAP_PASSWORD` khác rỗng, tự động chạy `scripts/bootstrap-admin.ts` để khởi tạo/nâng quyền `ADMIN` cho `hihituannee@gmail.com`, sau đó **nhắc người dùng xóa biến `ADMIN_BOOTSTRAP_PASSWORD` khỏi `/opt/speakup/.env`**.
-6. Gọi [healthcheck.sh](../../scripts/vps/healthcheck.sh) để xác nhận toàn bộ dịch vụ hoạt động.
+- Nếu nâng cấp từ cơ sở dữ liệu phiên bản cũ từng chứa các tài khoản mẫu `demo.*@example.test`, truyền thêm cờ `--purge-demo` để xóa sạch toàn bộ tài khoản mẫu và hồ sơ trẻ tổng hợp cũ trong cùng một giao dịch an toàn:
+  ```bash
+  docker exec -it speakup-api-1 npm run admin:create -- --purge-demo
+  ```
+- Để kiểm toán độc lập toàn bộ kho học liệu 5 Bậc và tệp WAV `16 kHz` (`2.606 / 2.606` bài hợp lệ):
+  ```bash
+  docker exec -T speakup-api-1 npx tsx scripts/audit-content.ts --strict
+  ```
 
 ---
 
 ## 5. Kiểm tra sức khỏe hệ thống (`healthcheck.sh`)
 
-Có thể chạy bất kỳ lúc nào trên VPS:
+Chạy bất kỳ lúc nào trên VPS:
 
 ```bash
 cd /opt/speakup
 bash scripts/vps/healthcheck.sh
 ```
 
-Kịch bản kiểm tra 5 bước:
-1. Trạng thái các container trong project `speakup` (`docker compose -p speakup ... ps`).
-2. Phản hồi từ cổng loopback nội bộ API: `http://127.0.0.1:4000/v1/health` trả về `{"status":"ok","schemaVersion":1}`.
-3. Trạng thái sẵn sàng của dịch vụ Speech ASR nội bộ (`http://127.0.0.1:8001/ready` bên trong container `speech`, `status: "ready"`).
-4. Phản hồi cầu nối Phòng Thử Giọng nội bộ: `http://127.0.0.1:4000/voice-lab/ready` trả về `{"ready":true}`.
-5. Phản hồi HTTPS công khai qua `Caddy`: `https://${DEMO_DOMAIN}/v1/health` và `https://${DEMO_DOMAIN}/voice-lab/ready`.
+Khi vận hành ở chế độ `HTTPS-Only` (các cổng `8001`, `4000`, `3000` không mở ra host loopback), [healthcheck.sh](../../scripts/vps/healthcheck.sh) tự động chuyển sang thăm dò nội bộ qua `docker exec`:
+1. Kiểm tra toàn bộ container thuộc project `speakup` đều `running` / `healthy` (và `migrate` thoát với `exitCode = 0`).
+2. Thăm dò `speakup-speech-1` (`http://127.0.0.1:8001/ready` qua `docker exec speakup-speech-1 ...`), xác nhận cả mô hình dự phòng lẫn cờ **`pronReady: true`** của bộ chấm âm vị ONNX `wav2vec2-vi-north-pron-v2`.
+3. Thăm dò `speakup-api-1` (`/v1/health` và `/voice-lab/ready` qua `docker exec speakup-api-1 ...`).
+4. Thăm dò `speakup-web-1` (`http://127.0.0.1:3000/` qua `docker exec speakup-web-1 ...`).
+5. Kiểm tra HTTPS công khai đầu-cuối qua Caddy TLS-ALPN: `https://speakup.160-250-133-168.sslip.io/v1/health`.
 
 ---
 
-## 6. Xem log dịch vụ (`docker compose logs`)
+## 6. Xem log dịch vụ & Nhật ký Email (`EmailDeliveryLog`)
 
-- Xem log toàn bộ project `speakup` theo thời gian thực:
+- Xem log thời gian thực của cụm dịch vụ:
   ```bash
-  docker compose -p speakup -f /opt/speakup/infra/vps/docker-compose.prod.yml --env-file /opt/speakup/.env logs -f --tail=100
+  cd /opt/speakup
+  docker compose -p speakup --env-file /opt/speakup/.env \
+    -f infra/vps/docker-compose.prod.yml \
+    -f infra/vps/docker-compose.https-only.yml \
+    -f infra/vps/docker-compose.resources.yml logs -f --tail=100 api worker speech caddy
   ```
-- Xem riêng log của `api`, `worker` hoặc `caddy`:
-  ```bash
-  docker compose -p speakup -f /opt/speakup/infra/vps/docker-compose.prod.yml --env-file /opt/speakup/.env logs -f api worker caddy
-  ```
+- **Tra cứu Nhật ký email OTP (`EmailDeliveryLog`)**: Hệ thống chỉ lưu địa chỉ đã che (`h***e@gmail.com`) và mã trạng thái (`QUEUED`, `SENT`, `FAILED`, `BOUNCED`), tuyệt đối không lưu mã OTP trong cơ sở dữ liệu hay log. Đăng nhập `/workspace/admin` bằng tài khoản `ADMIN` (xác thực OTP 2FA) → mở mục **Nhật ký email** để đối soát.
 
 ---
 
-## 7. Xem Nhật ký email (`EmailDeliveryLog`)
+## 7. Xoay vòng Gmail App Password hoặc Khóa bí mật (`set-secrets.sh`)
 
-Theo quyết định `D-26`, hệ thống ghi nhận trạng thái gửi email vào bảng `EmailDeliveryLog` với địa chỉ người nhận đã che (`h***e@gmail.com`) và **không bao giờ lưu mã OTP hay nội dung email**.
+Khi cần thay mới Gmail App Password hoặc đặt lại mật khẩu quản trị viên mà không dừng cơ sở dữ liệu:
 
-1. **Qua giao diện Web quản trị**:
-   - Đăng nhập bằng tài khoản `ADMIN` (`hihituannee@gmail.com` + xác thực OTP 2FA).
-   - Mở mục **Admin → Nhật ký email**.
-   - Lọc theo **Trạng thái** (`QUEUED`, `SENT`, `FAILED`, `BOUNCED`), **Mục đích** (`REGISTER_VERIFY`, `LOGIN_2FA`, `PASSWORD_RESET`, `EMAIL_CHANGE`) hoặc khoảng ngày.
-2. **Qua dòng lệnh trên VPS**:
-   ```bash
-   docker compose -p speakup -f /opt/speakup/infra/vps/docker-compose.prod.yml --env-file /opt/speakup/.env logs api | grep -i "mail"
-   ```
-3. **Chẩn đoán mã lỗi SMTP thường gặp**:
-   - `EAUTH` / `535`: Sai `SMTP_PASS` (kiểm tra lại App Password 16 ký tự không có dấu cách).
-   - `ETIMEDOUT` / `ECONNREFUSED`: VPS chặn cổng `465`; thử chuyển sang `SMTP_PORT=587` và `SMTP_SECURE=false` hoặc mở cổng outbound trên tường lửa nhà cung cấp.
-   - `550`: Địa chỉ email người nhận không tồn tại.
+```bash
+cd /opt/speakup
+bash scripts/vps/set-secrets.sh
+```
+
+Kịch bản [set-secrets.sh](../../scripts/vps/set-secrets.sh) đọc ẩn `SMTP_PASS` (kiểm tra đúng 16 ký tự chữ/số), tự động chạy lại `api` + `worker` với đúng bộ tệp Compose (`https-only` + `resources`), chờ `/v1/health` sẵn sàng qua `docker exec speakup-api-1`, và thực hiện `nodemailer.verify()` xác nhận đăng nhập Gmail thành công mà không in bất kỳ bí mật nào ra màn hình.
 
 ---
 
-## 8. Xoay vòng / Đổi Gmail App Password hoặc Khóa bí mật
+## 8. Sao lưu (`PostgreSQL` + `speakup_voicesamples`) & Khôi phục Cô lập (`backup.sh` / `restore.sh`)
 
-Khi cần thay đổi Gmail App Password (hoặc xoay vòng `JWT_SECRET` / `OTP_HMAC_SECRET`):
-
-1. Truy cập `https://myaccount.google.com/apppasswords`, thu hồi App Password cũ và tạo mã 16 ký tự mới.
-2. Trên VPS, cập nhật giá trị `SMTP_PASS` trong `/opt/speakup/.env` (`chmod 600 /opt/speakup/.env`).
-3. Khởi động lại `api` và `worker` để nhận biến môi trường mới mà không làm gián đoạn cơ sở dữ liệu:
-   ```bash
-   docker compose -p speakup -f /opt/speakup/infra/vps/docker-compose.prod.yml --env-file /opt/speakup/.env up -d --force-recreate api worker
-   ```
-
----
-
-## 9. Sao lưu & Khôi phục dữ liệu (`backup.sh`)
-
-### 9.1. Sao lưu thủ công hoặc tự động hằng ngày
-Chạy kịch bản [backup.sh](../../scripts/vps/backup.sh):
-
+### 8.1. Sao lưu hằng ngày (`backup.sh`)
 ```bash
 cd /opt/speakup
 bash scripts/vps/backup.sh
 ```
-
-- File nén `.sql.gz` được lưu tại `/opt/speakup/backups/speakup-db-<timestamp>.sql.gz` với quyền `chmod 600`.
-- Kịch bản tự động kiểm tra kích thước file `> 0` và chỉ giữ lại **7 bản sao lưu gần nhất**.
-- Để đặt lịch tự động lúc `03:00` sáng hằng ngày (tùy chọn cho chủ VPS):
+- **Cơ sở dữ liệu PostgreSQL**: Xuất `pg_dump` nén sang `/opt/speakup/backups/speakup-db-<timestamp>.sql.gz` (`chmod 600`), kiểm tra kích thước hợp lệ và xoay vòng giữ **7 bản gần nhất**.
+- **Kho mẫu thu âm nghiên cứu (`/quan-tri/thu-mau`, volume `speakup_voicesamples`)**: Nếu thư mục `/app/.local/voice-samples` khác rỗng, [backup.sh](../../scripts/vps/backup.sh) tự động đóng gói thêm `/opt/speakup/backups/speakup-voicesamples-<timestamp>.tar.gz` với quyền `chmod 600` và xoay vòng giữ **7 bản gần nhất**.
+- Lịch `cron` tự động lúc `03:00` sáng hằng ngày (tùy chọn):
   ```cron
   0 3 * * * /usr/bin/env bash /opt/speakup/scripts/vps/backup.sh >> /opt/speakup/backups/backup.log 2>&1
   ```
 
-### 9.2. Khôi phục cô lập chống hồi sinh dữ liệu đã xóa (`restore.sh`)
-Tuyệt đối **không** giải nén thẳng bản sao lưu vào cơ sở dữ liệu đang mở cổng HTTP/Worker. Luôn dùng kịch bản [restore.sh](../../scripts/vps/restore.sh) để tự động dừng `api`/`worker`, nạp bản sao lưu, đối chiếu sổ cái xóa ngoài cơ sở dữ liệu (`TOMBSTONE_LEDGER_PATH`, chống hồi sinh hồ sơ trẻ đã thu hồi/xóa theo [backup-retention.md](../architecture/backup-retention.md)), rồi mới mở lại dịch vụ:
+### 8.2. Khôi phục cô lập chống hồi sinh dữ liệu đã xóa (`restore.sh`)
+Tuyệt đối không nạp thẳng bản sao lưu vào DB đang mở lưu lượng. Luôn dùng [restore.sh](../../scripts/vps/restore.sh) để tự động tạm dừng `api` và `worker`, khôi phục vào DB cô lập `speakup_restore_staging`, đối chiếu Sổ cái xóa (`tombstone-ledger.jsonl`) theo [backup-retention.md](../architecture/backup-retention.md), hoán đổi nguyên tử rồi mới mở lại dịch vụ:
 
 ```bash
 cd /opt/speakup
@@ -250,38 +219,36 @@ bash scripts/vps/restore.sh /opt/speakup/backups/speakup-db-<timestamp>.sql.gz \
 
 ---
 
-## 10. Quay lui phiên bản trước (Rollback)
+## 9. Quay lui phiên bản trước (Rollback) & Gỡ cài đặt an toàn (Safe Uninstall)
 
-Nếu bản triển khai mới phát sinh lỗi:
+### 9.1. Quay lui khi phát sinh sự cố
+```bash
+bash /opt/speakup/scripts/vps/backup.sh
+cd /opt/speakup
+git log --oneline -n 5
+git checkout <commit-sha-on-dinh>
+docker compose -p speakup --env-file /opt/speakup/.env \
+  -f infra/vps/docker-compose.prod.yml \
+  -f infra/vps/docker-compose.https-only.yml \
+  -f infra/vps/docker-compose.resources.yml up -d --build api worker web speech caddy
+bash scripts/vps/healthcheck.sh
+```
 
-1. Sao lưu nhanh cơ sở dữ liệu hiện tại:
+### 9.2. Gỡ cài đặt an toàn trên VPS dùng chung
+Để dừng hẳn cụm dịch vụ SpeakUp Kids mà **không ảnh hưởng `nginx`, `reading-practice-web`, `tg-relay` hay bất kỳ container nào khác trên `160.250.133.168`**:
+
+1. Sao lưu lần cuối:
    ```bash
    bash /opt/speakup/scripts/vps/backup.sh
    ```
-2. Đưa mã nguồn về commit ổn định liền trước và build lại các container ứng dụng:
+2. Dừng và gỡ container thuộc riêng project `speakup` (giữ nguyên các volume dữ liệu):
    ```bash
-   cd /opt/speakup
-   git log --oneline -n 5
-   git checkout <commit-sha-on-dinh>
-   docker compose -p speakup -f infra/vps/docker-compose.prod.yml --env-file /opt/speakup/.env up -d --build api worker web caddy
-   bash scripts/vps/healthcheck.sh
+   docker compose -p speakup --env-file /opt/speakup/.env \
+     -f /opt/speakup/infra/vps/docker-compose.prod.yml \
+     -f /opt/speakup/infra/vps/docker-compose.https-only.yml \
+     -f /opt/speakup/infra/vps/docker-compose.resources.yml down
    ```
-
----
-
-## 11. Gỡ cài đặt an toàn (Safe Uninstall)
-
-Khi kết thúc đợt bảo vệ đồ án và muốn dừng hoặc gỡ bản demo trên VPS mà **không ảnh hưởng bất kỳ ứng dụng nào khác trên cùng máy chủ**:
-
-1. Tạo một bản sao lưu cuối cùng:
+3. *(Chỉ thực hiện khi chủ sở hữu VPS xác nhận xóa vĩnh viễn toàn bộ dữ liệu SpeakUp Kids)* Xóa đích danh từng volume mang tiền tố `speakup_` (tuyệt đối không dùng `docker volume prune` hay `docker system prune`):
    ```bash
-   bash /opt/speakup/scripts/vps/backup.sh
-   ```
-2. Dừng và gỡ các container thuộc đúng project `speakup` (giữ nguyên volume dữ liệu):
-   ```bash
-   docker compose -p speakup -f /opt/speakup/infra/vps/docker-compose.prod.yml --env-file /opt/speakup/.env down
-   ```
-3. *(Chỉ khi chủ sở hữu VPS muốn xóa hẳn dữ liệu demo của riêng SpeakUp Kids)* Xóa đích danh từng volume có tiền tố `speakup_` (tuyệt đối không dùng `docker volume prune` hay `docker system prune`):
-   ```bash
-   docker volume rm speakup_pgdata speakup_redisdata speakup_s3data speakup_models speakup_caddy_data speakup_caddy_config
+   docker volume rm speakup_pgdata speakup_redisdata speakup_s3data speakup_models speakup_voicesamples speakup_caddy_data speakup_caddy_config
    ```

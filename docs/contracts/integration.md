@@ -1,24 +1,24 @@
-# Hợp đồng tích hợp phiên bản 1, 2 & V30+
+# Hợp đồng tích hợp hệ thống SpeakUp Kids (`v1.0.0 – v1.1.0` · `98` OpenAPI Operations · `27` Prisma Models)
 
-## Cập nhật hiện hành (Milestones 4 & 6): Lộ trình Hằng ngày Duolingo Engine, Ôn tập Ngắt quãng Leitner 5 Hộp, Hồ sơ Học sinh Dân tộc Thiểu số, Proxy Chấm Phát âm Âm vị & Phòng Thu Mẫu Giọng Admin (`98` OpenAPI Operations, `0` route demo)
+## Cập nhật hiện hành (`v1.0.0 – v1.1.0` · 13/12/2026): Bộ Chấm Âm Vị `wav2vec2-vi-north-pron-v2` ONNX, Lộ trình Hằng ngày `/hoc` (Leitner 5 Hộp + `ETHNIC_MINORITY`), Game `60fps` `/mua-chu`, Góc Phụ huynh `/phu-huynh` & Phòng Thu Mẫu `/quan-tri/thu-mau` (`98` OpenAPI Operations, `27` Prisma Models, `0` route demo)
 
-OpenAPI hiện có **98 operations** (`docs/contracts/generated/openapi.json`), không tồn tại bất kỳ endpoint đăng nhập nhanh demo/sandbox nào (`0` demo endpoints):
-- **Lộ trình Hằng ngày, Chuỗi ngày Nhân văn & Ôn tập Leitner 5 Hộp (`DailyProgress`, `ReviewItem`, `ChildProfile.learnerProfile`)**:
-  - `GET /v1/children/:id/daily-path`: Trả về `DailyPathResponse` gồm 5 chặng kỹ năng sắp xếp theo hồ sơ học sinh (`NORTH_STANDARD` ưu tiên `l/n -> s/x -> tr/ch -> âm cuối -> thanh điệu`; `ETHNIC_MINORITY` ưu tiên `6 Thanh điệu -> Âm cuối -p/-t/-c/-ng/-nh -> l/n -> s/x -> tr/ch`), bài học hôm nay 8 lượt trộn `70%` bài mới + `20%` thẻ đến hạn ôn tập + `10%` nhóm âm dễ nhầm (áp dụng quy tắc *"nghe chọn trước, nói sau"* `LISTEN_SELECT` + phát mẫu `0.8×` cho `ETHNIC_MINORITY`), chuỗi ngày luyện tập nhân văn có 1 ngày nghỉ được bảo lưu mỗi tuần ISO (`streakFreezes`) và tách riêng tiến độ Thanh điệu vs Âm cuối (`ethnicMinorityBreakdown`).
-  - `POST /v1/children/:id/daily-turn`: Ghi nhận kết quả từng lượt học hoặc thẻ `WordRain` (`CompleteDailyTurnInput`), cộng XP/phút vào `DailyProgress`, cập nhật chuỗi ngày khi đạt `dailyGoalMinutes` và chuyển hộp Leitner (`1 -> 2 -> 3 -> 4 -> 5` tương ứng `1, 2, 4, 7, 14` ngày; về hộp `1` khi `CONFUSED`; giữ nguyên hộp khi `UNCLEAR`).
+OpenAPI hiện có chính xác **98 operations** (`docs/contracts/generated/openapi.json`) trên nền cơ sở dữ liệu PostgreSQL **27 Prisma models** (`apps/api/prisma/schema.prisma`, bổ sung `DailyProgress`, `ReviewItem`, `VoiceSample`), vận hành 100% ở chế độ sản xuất không tồn tại bất kỳ endpoint đăng nhập nhanh demo/sandbox hay tuyến `/defense-demo` nào (`0` demo endpoints; khởi tạo quản trị qua `npm run admin:create`):
+- **Lộ trình Hằng ngày `/hoc`, Chuỗi ngày Nhân văn & Ôn tập Leitner 5 Hộp (`DailyProgress`, `ReviewItem`, `ChildProfile.learnerProfile`)**:
+  - `GET /v1/children/:id/daily-path`: Trả về `DailyPathResponse` phục vụ bề mặt `/hoc` và `/phu-huynh`, gồm 5 chặng kỹ năng sắp xếp theo hồ sơ học sinh (`NORTH_STANDARD` ưu tiên `l/n -> s/x -> tr/ch -> âm cuối -> thanh điệu`; `ETHNIC_MINORITY` ưu tiên `6 Thanh điệu -> Âm cuối -p/-t/-c/-ng/-nh -> l/n -> s/x -> tr/ch`), bài học hôm nay 8 lượt trộn `70%` bài mới + `20%` thẻ đến hạn ôn tập + `10%` nhóm âm dễ nhầm (áp dụng quy tắc *"nghe chọn trước, nói sau"* `LISTEN_SELECT` + phát mẫu `0.8×` cho `ETHNIC_MINORITY`), chuỗi ngày luyện tập nhân văn có 1 ngày nghỉ được bảo lưu mỗi tuần ISO (`streakFreezes`) và tách riêng tiến độ Thanh điệu vs Âm cuối (`ethnicMinorityBreakdown`).
+  - `POST /v1/children/:id/daily-turn`: Ghi nhận kết quả từng lượt học trên `/hoc`, thẻ `/mua-chu` (`WordRain`) hoặc xác nhận bất biến (`idempotent`) của phụ huynh trên `/phu-huynh` (`CompleteDailyTurnInput`), cộng XP/phút vào `DailyProgress`, cập nhật chuỗi ngày khi đạt `dailyGoalMinutes` và chuyển hộp Leitner (`1 -> 2 -> 3 -> 4 -> 5` tương ứng `1, 2, 4, 7, 14` ngày; về hộp `1` khi `CONFUSED`; giữ nguyên hộp khi `UNCLEAR`).
   - `GET /v1/children/:id/review-queue`: Liệt kê danh sách thẻ `ReviewItem` đến hạn và sắp đến hạn theo 5 hộp Leitner.
-- **Proxy Chấm Phát âm Mức Âm vị & Phản xạ Nhanh `WordRain`**:
-  - `POST /v1/children/:id/pronunciation-score`: Nhận âm thanh thô `audio/wav` dưới rào `consentActive` + đồng thuận trẻ `7–8` tuổi, chuyển tiếp tới dịch vụ Python `/pronunciation/score` kèm `learnerProfile` (tự động dự phòng sang đối sánh tương phản âm tiết nếu mô hình ONNX chưa nạp) và trả `PronunciationScoreResponse` tách riêng `(initial, rime, tone)`.
-  - `POST /v1/children/:id/pronunciation-quick`: Nhận đoạn âm thanh ngắn `<= 1.5s` kèm danh sách từ ứng viên đang rơi trong `WordRain`, gọi `/pronunciation/quick` để khớp từ hoặc phát hiện ngọng cặp tối thiểu độ trễ thấp.
-- **Phòng Thu Mẫu Giọng Quản trị (`VoiceSample` — giới hạn `ADMIN` / `CONTENT_EDITOR`, ẩn danh Zero-PII)**:
-  - `POST /v1/admin/voice-samples`: Tạo bản ghi siêu dữ liệu mẫu giọng với `speakerId` ẩn danh (`^[a-z0-9_-]{3,32}$`, từ chối email/số điện thoại), từ mục tiêu NFC, nhóm cặp âm, nhãn phát âm (`dung`, `ngong:l`, `mat_am_cuoi`, `sai_thanh:nga->nang`...) và bắt buộc `consentConfirmed: true`.
-  - `PUT /v1/admin/voice-samples/:id/audio`: Tải lên và kiểm định nghiêm ngặt tệp `RIFF WAVE PCM 16 kHz mono 16-bit`, lưu trữ phục vụ kiểm thử mô hình.
+- **Proxy Chấm Phát âm Mức Âm vị `wav2vec2-vi-north-pron-v2` & Phản xạ Nhanh `/mua-chu` (`WordRain`)**:
+  - `POST /v1/children/:id/pronunciation-score`: Nhận âm thanh thô `audio/wav` dưới rào `consentActive` + đồng thuận trẻ `7–8` tuổi, chuyển tiếp tới dịch vụ Python `/pronunciation/score` chạy mô hình chính **`wav2vec2-vi-north-pron-v2`** (`int8` ONNX, `48` âm vị miền Bắc + `NorthernToneHead` 6 thanh + `Viterbi F0` + `Child-VTLN` + `Forced-Alignment GOP` & `Competitor LLR`, tự động dự phòng sang nhánh `PhoWhisper` `phowhisper-base-vi-5stage-v4` khi bật `SPEECH_FALLBACK_WHISPER=1`) kèm `learnerProfile`, trả `PronunciationScoreResponse` tách riêng 3 thành phần `(initial, rime, tone)`.
+  - `POST /v1/children/:id/pronunciation-quick`: Nhận đoạn âm thanh ngắn `<= 1.5s` kèm danh sách từ ứng viên đang rơi trong trò chơi `60fps` `/mua-chu` (`WordRain`), gọi `/pronunciation/quick` (`wav2vec2-vi-north-pron-v2` `P50 = 44,23 ms`) để khớp từ hoặc phát hiện ngọng cặp tối thiểu độ trễ thấp.
+- **Phòng Thu Mẫu Giọng Quản trị `/quan-tri/thu-mau` (`VoiceSample` — giới hạn `ADMIN` / `CONTENT_EDITOR`, ẩn danh Zero-PII)**:
+  - `POST /v1/admin/voice-samples`: Tạo bản ghi siêu dữ liệu mẫu giọng trong bộ `100` cặp tối thiểu miền Bắc với `speakerId` ẩn danh (`^[a-z0-9_-]{3,32}$`, từ chối email/số điện thoại), từ mục tiêu NFC, nhóm cặp âm, nhãn phát âm (`dung`, `ngong:l`, `mat_am_cuoi`, `sai_thanh:nga->nang`...) và bắt buộc `consentConfirmed: true`.
+  - `PUT /v1/admin/voice-samples/:id/audio`: Tải lên và kiểm định nghiêm ngặt tệp `RIFF WAVE PCM 16 kHz mono 16-bit`, lưu trữ vào volume `speakup_voicesamples` phục vụ kiểm thử mô hình.
   - `GET /v1/admin/voice-samples`: Liệt kê danh sách mẫu giọng đã thu kèm thống kê theo người đọc, nhóm cặp âm và phân loại lỗi.
   - `GET /v1/admin/voice-samples/export`: Xuất tệp manifest JSON phân chia bất giao người đọc (`speaker-disjoint`) tỷ lệ `60% train / 20% val / 20% test` sẵn sàng cho `evaluate.py`.
 
-## Cập nhật trước đó: Gỡ bỏ hoàn toàn chế độ Demo/Sandbox (`89` OpenAPI Operations thời điểm trước Milestone 4 & 6, `0` route demo)
+## Cập nhật lịch sử trước Milestone 4 & 6: Gỡ bỏ hoàn toàn chế độ Demo/Sandbox (`89` OpenAPI Operations thời điểm đó, `0` route demo)
 
-OpenAPI hiện có **89 operations** (`docs/contracts/generated/openapi.json`), không tồn tại bất kỳ endpoint đăng nhập nhanh demo/sandbox nào (`0` demo endpoints); tài khoản `ADMIN` đầu tiên được khởi tạo tường minh qua CLI cục bộ `npm run admin:create` (`scripts/admin-create.ts`), và kho học liệu đã duyệt được kiểm định qua `npm run content:audit` (`scripts/audit-content.ts` -> `docs/data/content-audit.json`).
+OpenAPI tại cột mốc ngay sau khi gỡ demo (trước khi bổ sung 9 operations của Milestone 4 & 6 để đạt `98` operations hiện hành) có **89 operations** (`docs/contracts/generated/openapi.json`), không tồn tại bất kỳ endpoint đăng nhập nhanh demo/sandbox nào (`0` demo endpoints); tài khoản `ADMIN` đầu tiên được khởi tạo tường minh qua CLI cục bộ `npm run admin:create` (`scripts/admin-create.ts`), và kho học liệu đã duyệt được kiểm định qua `npm run content:audit` (`scripts/audit-content.ts --strict` -> `docs/data/content-audit.json`, `2.606 / 2.606` bài hợp lệ).
 
 ## Bổ sung 27/11/2026 (Checkpoint V30): Tháp Ngữ Âm Khoa Học 5 Bậc, Engine 3 Game Giọng Nói 4D Thời Gian Thực & Master Admin CMS Tổng 360° (`89` OpenAPI Operations sau khi gỡ demo)
 
@@ -61,7 +61,7 @@ OpenAPI giữ nguyên chính xác **78 operations** trên **72 đường dẫn `
 
 ## Bổ sung 29/10/2026 (Checkpoint V10): Đồng bộ 100% schema OpenAPI (78 operations), siết chặt Auth/OTP/Rate-limit, tranh minh họa không lộ chữ & parity âm thanh Mobile
 
-OpenAPI hiện có **78 operations** trên **72 đường dẫn `/v1/*`** (`docs/contracts/generated/openapi.json`), được kiểm chéo tự động với tài liệu này qua `scripts/validate-docs.ts`:
+OpenAPI thời điểm V10 có **78 operations** trên **72 đường dẫn `/v1/*`** (`docs/contracts/generated/openapi.json`), được kiểm chéo tự động với tài liệu này qua `scripts/validate-docs.ts`:
 - **Siết chặt rào xác thực, trạng thái tài khoản & OTP nguyên tử**:
   - `POST /v1/auth/token`, `POST /v1/auth/login` và `POST /v1/auth/register` đều chịu rào `LEGACY_PASSWORD_AUTH=false` (`403 OTP_REQUIRED`), chặn tài khoản `PENDING_VERIFICATION` (`403 EMAIL_VERIFICATION_REQUIRED`), chặn tài khoản `LOCKED` (`423 ACCOUNT_LOCKED`), và bắt buộc `403 OTP_REQUIRED` khi `emailOtpEnabled = true` hoặc `role === 'ADMIN'` (mọi tài khoản `ADMIN` kể cả được nâng quyền qua `PUT /v1/admin/users/:id` đều bắt buộc xác thực 2 bước qua OTP email).
   - Mọi truy vấn mang Bearer JWT đi qua `verifyAuthenticatedActor` đều kiểm tra trực tiếp trạng thái DB hiện hành (`401 UNAUTHENTICATED` nếu xóa/lệch `tokenVersion`, `423 ACCOUNT_LOCKED` nếu khóa, `403 EMAIL_VERIFICATION_REQUIRED` nếu chưa xác minh email).
@@ -74,7 +74,7 @@ OpenAPI hiện có **78 operations** trên **72 đường dẫn `/v1/*`** (`docs
 
 ## Bổ sung 29/10/2026 (Checkpoint V9): 78 OpenAPI operations, che dữ liệu `?view=child`, đăng nhập Demo phía máy chủ, `speechFunnel` và `PhoWhisper` CTranslate2
 
-OpenAPI đạt **78 operations** (`docs/contracts/generated/openapi.json`), đồng bộ với `@speakup/contracts` và `scripts/export-contracts.ts`:
+OpenAPI thời điểm V9 đạt **78 operations** (`docs/contracts/generated/openapi.json`), đồng bộ với `@speakup/contracts` và `scripts/export-contracts.ts`:
 - **Đổi mật khẩu đã xác thực (`POST /v1/auth/password/change`, `PUT /v1/auth/password`)**:
   - *(Lịch sử V9, đã gỡ bỏ khỏi OpenAPI)* Chế độ đăng nhập nhanh sandbox và khóa bảo vệ tài khoản demo dùng chung đã được gỡ bỏ hoàn toàn khỏi hệ thống thực tế.
   - `POST /v1/auth/password/change` được chuẩn hóa vào OpenAPI song song với `PUT /v1/auth/password`, bắt buộc kiểm tra mật khẩu hiện tại, tăng `tokenVersion` và thu hồi toàn bộ `RefreshSession` khác.
@@ -111,7 +111,7 @@ MVP contract v1. packages/contracts/src/index.ts là canonical enum/validation c
 
 ## Bổ sung G4 local ngày14/10/2026
 
-OpenAPI hiện22 operations. GET /me trả live database role; POST children chỉ PARENT. GET children gồm guardian-owned và assigned specialist active+consent, không trả revoked/deleted. Guardian PUT children/:id/assignments/:specialistId {active} chỉ đối tượng role SPECIALIST; GET assignments guardian-only. Không public role provisioning; CLI admin:role yêu cầu cờ xác nhận local.
+OpenAPI thời điểm G4 có 22 operations. GET /me trả live database role; POST children chỉ PARENT. GET children gồm guardian-owned và assigned specialist active+consent, không trả revoked/deleted. Guardian PUT children/:id/assignments/:specialistId {active} chỉ đối tượng role SPECIALIST; GET assignments guardian-only. Không public role provisioning; CLI admin:role yêu cầu cờ xác nhận local.
 
 GET attempts/:id/reviews trả automaticEvaluation và latest effective decision/revision, snapshot, audit. PUT attempts/:id/reviews/:revision nhận decision/reason10..500, role SPECIALIST+ACTIVE assignment, COMPLETED+qualityOK/speechDetected/evaluation hợp lệ. Số liền sau mới tạo; cùng actor/payload/number replay, cạnh tranh/khác payload ->REVIEW_CONFLICT409. REVIEW_NOT_ALLOWED409 không biến lỗi audio thành trẻ sai. Max100 revisions. Guardian đọc audit nhưng không review. Automatic AttemptResponse giữ nguyên để tương thích, report dùng effective kết quả.
 

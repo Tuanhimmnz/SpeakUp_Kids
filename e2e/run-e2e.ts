@@ -852,6 +852,41 @@ async function main(): Promise<void> {
             [],
             `Unlabeled icon-only buttons on ${route} (${vp.label}): ${report.unlabeledButtons.join(', ')}`,
           );
+
+          // Wave 3 Mobile 390x844 Regression Gate: /mua-chu Start CTA must not be clipped by .wr-stage-frame (overflow: hidden)
+          if (vp.label === 'mobile-390x844' && route === '/mua-chu') {
+            const startBtn = auditPage.getByTestId('word-rain.start-btn');
+            await startBtn.scrollIntoViewIfNeeded();
+            const clipCheck = await auditPage.evaluate(() => {
+              const btn = document.querySelector('[data-testid="word-rain.start-btn"]');
+              const frame = document.querySelector('.wr-stage-frame');
+              if (!btn || !frame) return null;
+              const b = btn.getBoundingClientRect();
+              const f = frame.getBoundingClientRect();
+              return {
+                btnHeight: b.height,
+                btnTop: b.top,
+                btnBottom: b.bottom,
+                insideFrame: b.top >= f.top - 1 && b.bottom <= f.bottom + 1 && b.left >= f.left - 1 && b.right <= f.right + 1,
+                insideViewport: b.top >= 0 && b.bottom <= window.innerHeight,
+              };
+            });
+            assert.ok(clipCheck, 'word-rain.start-btn & .wr-stage-frame must exist on mobile 390x844');
+            assert.ok(
+              clipCheck.btnHeight >= 48,
+              `Expected word-rain.start-btn height >= 48px on 390x844, got ${clipCheck.btnHeight}`,
+            );
+            assert.equal(
+              clipCheck.insideFrame,
+              true,
+              `word-rain.start-btn clipped by .wr-stage-frame on 390x844: ${JSON.stringify(clipCheck)}`,
+            );
+            assert.equal(
+              clipCheck.insideViewport,
+              true,
+              `word-rain.start-btn not visible in 390x844 viewport after scrollIntoView: ${JSON.stringify(clipCheck)}`,
+            );
+          }
         }
         await auditCtx.close();
       }
@@ -925,21 +960,26 @@ async function main(): Promise<void> {
 
       await page.locator('details.ph-create-drawer > summary').click();
 
-      // Child 1: NORTH_STANDARD ("Bé Minh Bắc")
+      // Child 1: NORTH_STANDARD ("Bé Minh Bắc") — verify submit is gated until informed consent checkbox is checked
       await page.getByTestId('phu-huynh.learner-profile-select').selectOption('NORTH_STANDARD');
       await page.getByTestId('phu-huynh.goal-5').click();
       await page.getByTestId('phu-huynh.create-child-nickname').fill('Bé Minh Bắc');
       await page.getByTestId('phu-huynh.create-child-age').selectOption('4-6');
+      await page.getByTestId('phu-huynh.create-child-consent').uncheck();
+      assert.equal(await page.getByTestId('phu-huynh.create-child-submit').isDisabled(), true);
+      await page.getByTestId('phu-huynh.create-child-consent').check();
+      assert.equal(await page.getByTestId('phu-huynh.create-child-submit').isDisabled(), false);
       await page.getByTestId('phu-huynh.create-child-submit').click();
       await page
         .locator('[data-testid="phu-huynh.child-select"] option', { hasText: 'Bé Minh Bắc' })
         .waitFor({ state: 'attached', timeout: 15_000 });
 
-      // Child 2: ETHNIC_MINORITY ("Bé Bản Cao") with 5-minute daily goal
+      // Child 2: ETHNIC_MINORITY ("Bé Bản Cao") with 5-minute daily goal + explicit guardian consent
       await page.getByTestId('phu-huynh.learner-profile-select').selectOption('ETHNIC_MINORITY');
       await page.getByTestId('phu-huynh.goal-5').click();
       await page.getByTestId('phu-huynh.create-child-nickname').fill('Bé Bản Cao');
       await page.getByTestId('phu-huynh.create-child-age').selectOption('4-6');
+      await page.getByTestId('phu-huynh.create-child-consent').check();
       await page.getByTestId('phu-huynh.create-child-submit').click();
       await page
         .locator('[data-testid="phu-huynh.child-select"] option', { hasText: 'Bé Bản Cao' })
@@ -1050,6 +1090,13 @@ async function main(): Promise<void> {
       await page.getByTestId('hoc.syllable.0.initial').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.syllable.0.rime').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.syllable.0.tone').waitFor({ state: 'visible' });
+      const secondaryDisclosure = page.getByTestId('hoc.guide.secondary-disclosure');
+      if ((await secondaryDisclosure.count()) > 0) {
+        const isOpen = await secondaryDisclosure.evaluate(el => (el as HTMLDetailsElement).open);
+        if (!isOpen) {
+          await secondaryDisclosure.locator('summary').click();
+        }
+      }
       await page.getByTestId('hoc.guide.tone-curve').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.guide.final-consonant').waitFor({ state: 'visible' });
 
@@ -1124,7 +1171,15 @@ async function main(): Promise<void> {
       assert.equal(canvasDims.height, 1000, 'WordRain Canvas must render at HiDPI height 1000 (500 * 2)');
       assert.ok(canvasDims.cssWidth > 300);
 
-      // Determine which child /mua-chu attached to (first active child with consent -> northChild)
+      // Verify cross-route activeChildId persistence from /hoc (ethnicChild) -> /mua-chu, then switch to northChild
+      const childSelect = page.getByTestId('mua-chu.child-select');
+      await childSelect.waitFor({ state: 'visible', timeout: 10_000 });
+      assert.equal(
+        await childSelect.inputValue(),
+        ethnicChild.id,
+        'Expected /mua-chu to preserve activeChildId (ethnicChild) selected on /hoc',
+      );
+      await childSelect.selectOption(northChild.id);
       const wordRainChildId = northChild.id;
       const beforeWrPath = DailyPathResponse.parse(
         await (

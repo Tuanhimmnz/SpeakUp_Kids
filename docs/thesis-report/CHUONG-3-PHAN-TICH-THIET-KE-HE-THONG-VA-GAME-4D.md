@@ -1,6 +1,6 @@
-# CHƯƠNG 3: PHÂN TÍCH, THIẾT KẾ HỆ THỐNG, BẢO MẬT DỮ LIỆU TRẺ EM VÀ CƠ CHẾ TRÒ CHƠI TƯƠNG TÁC GIỌNG NÓI
+# CHƯƠNG 3: PHÂN TÍCH, THIẾT KẾ HỆ THỐNG, BẢO MẬT DỮ LIỆU TRẺ EM VÀ CƠ CHẾ LỘ TRÌNH HỌC & TRÒ CHƠI GIỌNG NÓI
 
-Từ nền tảng ngữ âm học tiếng Việt và mô hình nhận dạng `PhoWhisper` đã xác lập tại [Chương 2](./CHUONG-2-CO-SO-LY-THUYET-NGU-AM-VA-PHOWHISPER.md), chương này trình bày chi tiết phân tích và thiết kế kiến trúc tổng thể của hệ thống **SpeakUp Kids**: kiến trúc Monorepo đa dịch vụ, mô hình phân quyền tinh gọn 3 vai trò thực tế gắn với Hệ thống Quản trị Học liệu & Hồ sơ, thiết kế cơ sở dữ liệu quan hệ cùng Lộ trình Khoa học 5 Bậc, thiết kế cơ chế điều khiển giọng nói thời gian thực `VOICE_AI_LIVE` cho 3 trò chơi tương tác giọng nói và kiến trúc bảo mật Zero-PII tuân thủ pháp luật Việt Nam giai đoạn 2025–2026.
+Từ nền tảng ngữ âm học tiếng Việt, bộ chấm âm vị **`wav2vec2-vi-north-pron-v2` (`int8` ONNX)** và mô hình dự phòng `PhoWhisper` đã xác lập tại [Chương 2](./CHUONG-2-CO-SO-LY-THUYET-NGU-AM-VA-PHOWHISPER.md), chương này trình bày chi tiết phân tích và thiết kế kiến trúc tổng thể của hệ thống **SpeakUp Kids (`v1.0.0 – v1.1.0`)**: kiến trúc Monorepo đa dịch vụ vận hành chuẩn sản xuất (`0` chế độ demo/sandbox), mô hình phân quyền tinh gọn 3 vai trò thực tế gắn với Hệ thống Quản trị Học liệu & Hồ sơ, thiết kế cơ sở dữ liệu quan hệ **`27` models** (`DailyProgress`, `ReviewItem`, `VoiceSample`...), thiết kế lộ trình học hằng ngày `/hoc` (ôn tập Leitner 5 hộp + hồ sơ `ETHNIC_MINORITY`), trò chơi giọng nói `60fps` `/mua-chu` (*Mưa chữ* `WordRain`) cùng 3 trò chơi 4D `VOICE_AI_LIVE`, Góc Phụ huynh `/phu-huynh`, Phòng Thu Mẫu `/quan-tri/thu-mau` và kiến trúc bảo mật Zero-PII tuân thủ pháp luật Việt Nam giai đoạn 2025–2026.
 
 ---
 
@@ -11,28 +11,28 @@ Hệ thống được thiết kế theo kiến trúc **Modular Monolith cho mi�
 ```mermaid
 flowchart TB
     subgraph Clients["Tầng Giao Diện Người Dùng (Client Layer)"]
-        WEB["Web App (apps/web) · Next.js 16 + React 19 + Canvas 60fps · Góc Bé 4D | Phụ Huynh | Admin CMS 360"]
+        WEB["Web App (apps/web) · Next.js 16.5.1 + React 19 + Canvas 60fps · /hoc | /mua-chu | /phu-huynh | /quan-tri/thu-mau | CMS 360"]
         MOB["Mobile App (apps/mobile) · Expo / React Native · withLocalPrivacy + Đồng bộ Điểm Khích Lệ"]
     end
 
     subgraph Contracts["Tầng Hợp Đồng Dùng Chung (Shared Contracts)"]
-        ZOD["@speakup/contracts · 90 OpenAPI Schemas | Ngữ âm 5 Bậc | Needleman-Wunsch | Guardrails"]
+        ZOD["@speakup/contracts · 98 OpenAPI Operations (0 Demo) | Leitner 5 Hộp | Ngữ âm 5 Bậc | Guardrails"]
     end
 
     subgraph Backend["Tầng Nghiệp Vụ & Điều Phối (apps/api - NestJS :4000)"]
         HTTP["API Controller & Media Proxy · Auth/OTP/2FA | RBAC 3 Vai trò | Audio Range/No-Store"]
-        CORE["Platform Core Service · Khóa FOR UPDATE + dataEpoch | Outbox Dispatch | Admin 360"]
+        CORE["Platform Core Service · Khóa FOR UPDATE + dataEpoch | DailyPath & Leitner | Admin 360"]
         WRK["BullMQ Worker (concurrency = 1) · Lease 90s | Đối sánh NFC & Căn chỉnh Âm tiết"]
     end
 
     subgraph DataInfra["Tầng Lưu Trữ & Hàng Đợi Nội Bộ (Portable / VPS Infra)"]
-        PG[("PostgreSQL 17 · 22 Models + Tombstone Ledger")]
+        PG[("PostgreSQL 17 · 27 Models + Tombstone Ledger")]
         RD[("Redis + BullMQ · Hàng đợi Xử lý Âm thanh")]
-        S3[("S3Proxy Nội Bộ · Lưu Audio Thô <= 30 ngày")]
+        S3[("S3Proxy & speakup_voicesamples · Audio Trẻ <= 30d + Mẫu Thu Ẩn Danh")]
     end
 
     subgraph LocalAI["Tầng Trí Tuệ Nhân Tạo Nội Bộ (Loopback 127.0.0.1)"]
-        ASR["Speech Service (:8001) · Zero-Disk | Zero-PyAV 0.34ms | Child-VTLN 245-540Hz | 400-Frame Fast-Partial 105ms | base-vi-5stage-v4 int8"]
+        ASR["Speech Service (:8001) · Zero-Disk | wav2vec2-vi-north-pron-v2 ONNX int8 (48 Âm vị + 6 Thanh) + PhoWhisper Fallback"]
         AIB["AI Service (:8002) · ChildDataFirewall (Zero-PII) | vi_10k_brain_v1 (6-Head STE-FP16) + Qwen ONNX + Gemini Hybrid"]
     end
 
@@ -57,11 +57,11 @@ flowchart TB
 
 | Phân hệ | Đường dẫn kho mã | Công nghệ chủ đạo | Trách nhiệm thiết kế & Ranh giới bảo mật |
 |---|---|---|---|
-| **Giao diện Web trực quan & CMS** | `apps/web` | Next.js `16.4.2`, React `19.2.3`, HTML5 Canvas, WebAudio | Phục vụ Trang chủ trực quan, Quần đảo 5 Bậc, Phòng Khẩu hình + Gương soi cục bộ, 3 Trò chơi Giọng nói `VOICE_AI_LIVE`, Góc Phụ huynh và Hệ thống Quản trị Học liệu & Hồ sơ. Lưu JWT thuần trong RAM. |
+| **Giao diện Web trực quan, `/hoc` & CMS** | `apps/web` | Next.js `16.5.1`, React `19.2.3`, HTML5 Canvas, WebAudio | Phục vụ Trang chủ, Lộ trình Hằng ngày `/hoc` (Leitner 5 hộp + `ETHNIC_MINORITY`), Game `60fps` `/mua-chu` (`WordRain`) & 3 Game 4D, Góc Phụ huynh `/phu-huynh`, Phòng Thu Mẫu `/quan-tri/thu-mau` và CMS Tổng 360° `/workspace/admin`. Lưu JWT thuần trong RAM. |
 | **Ứng dụng Di động** | `apps/mobile` | Expo / React Native, TypeScript | Trải nghiệm luyện nói và trò chơi trên iOS/Android, cưỡng chế `allowBackup=false`, tự động xóa tệp ghi âm tạm khi xuống nền hoặc đăng xuất. |
-| **Gói Hợp đồng & Ngữ âm** | `packages/contracts` | TypeScript `5.9.3`, Zod | Nguồn sự thật duy nhất sinh tự động `openapi.json` (`90` operations), bộ phân tích âm tiết NFC, căn chỉnh `analyzeVietnameseUtteranceAlignment`, máy trạng thái game và rào từ cấm. |
-| **Backend API & Worker** | `apps/api` | NestJS `11.2.7`, Prisma `6.19.3`, BullMQ `5.81.5` | Kiểm soát độc quyền cơ sở dữ liệu PostgreSQL, xác thực OTP/TOTP, phân quyền RBAC, khóa dòng `FOR UPDATE` + `dataEpoch`, Transactional Outbox và proxy phát âm thanh có ghi vết kiểm toán. |
-| **Dịch vụ Tiếng nói Nội bộ** | `services/speech` | Python FastAPI, Zero-PyAV RIFF / `PyAV`, Child-VTLN Sinc, `Silero VAD`, `faster-whisper` (`int8`) | Bộ xử lý tín hiệu phi trạng thái tại `127.0.0.1:8001`: giải mã `16 kHz PCM WAV` trực tiếp trên RAM (`Zero-PyAV 0.341 ms`), chuẩn hóa thanh đạo mù mục tiêu (`245–540 Hz → 232 Hz`), cửa sổ Mel động `400` frames cho `fast_partial=1` (`104.88 ms`), chạy `PhoWhisper` ghim `SHA-256` với `promptUsed = false` + `wordLogProbs`, **không kết nối DB**. |
+| **Gói Hợp đồng & Ngữ âm** | `packages/contracts` | TypeScript `5.9.3`, Zod | Nguồn sự thật duy nhất sinh tự động `openapi.json` (**`98` operations**, `0` route demo), hợp đồng lộ trình hằng ngày `daily-path.ts`, phân tích âm tiết NFC, căn chỉnh `analyzeVietnameseUtteranceAlignment` và rào từ cấm. |
+| **Backend API & Worker** | `apps/api` | NestJS `11.2.12`, Prisma `6.19.3`, BullMQ `5.81.5` | Kiểm soát độc quyền cơ sở dữ liệu PostgreSQL (**`27` models**), xác thực OTP/TOTP, RBAC 3 vai trò, khóa dòng `FOR UPDATE` + `dataEpoch`, máy trộn Leitner `70/20/10`, Transactional Outbox và quản lý mẫu giọng nghiên cứu ẩn danh. |
+| **Dịch vụ Chấm Âm vị & ASR Nội bộ** | `services/speech` | Python FastAPI, `onnxruntime` CPU `int8`, `faster-whisper` (`int8`), `Silero VAD` | Bộ xử lý tín hiệu phi trạng thái tại `127.0.0.1:8001`: chạy bộ chấm chính **`wav2vec2-vi-north-pron-v2`** (`48` âm vị miền Bắc + `NorthernToneHead` 6 thanh + `Forced-Alignment GOP` & `LLR`, `0` PyTorch runtime) cùng nhánh dự phòng `PhoWhisper` ghim `SHA-256`, **không kết nối DB**. |
 | **Dịch vụ Trợ lý AI Sư phạm** | `services/ai` | Python FastAPI, NumPy `float16`, ONNX, Gemini Hybrid | Hoạt động tại `127.0.0.1:8002`: chặn cứng mọi trường dữ liệu trẻ em (`422 AI_FORBIDDEN_INPUT_FIELD`) trước khi cung cấp gợi ý lọc chủ đề, tóm tắt tuần cho phụ huynh và nháp học liệu cho biên tập viên. |
 
 ---
@@ -80,9 +80,9 @@ Theo quyết định kiến trúc [ADR-0017](../adr/0017-v30-unified-cms-5stage-
 | **`CONTENT_EDITOR`** | **Biên tập Học liệu** | `CONTENT_EDIT` | Truy cập Studio Học liệu để biên soạn bài tập theo 5 Bậc, gắn cặp âm tối thiểu, cấu hình mẹo khẩu hình trực quan, kiểm tra tệp giọng mẫu `.wav` / tranh `.svg` và gửi vào hàng đợi chờ duyệt. Tuyệt đối không truy cập dữ liệu trẻ em. |
 | **`ADMIN`** | **Quản trị viên Tổng (Master CMS toàn diện)** | `CHILD_ADMIN_ALL`, `ACCOUNT_ADMIN`, `CONTENT_EDIT`, `CONTENT_APPROVE`, `AUDIT_READ_SYSTEM`, `OPS_METRICS_READ` | Quản trị toàn diện hệ thống trên `/workspace/admin`: quản lý tài khoản người dùng, xem/cập nhật hồ sơ chi tiết của tất cả các bé, nghe lại bản thu kiểm tra chất lượng, gán kế hoạch bài học riêng, phê duyệt hàng loạt học liệu 5 Bậc và giám sát nhật ký kiểm toán. |
 
-**Ràng buộc kiểm toán bất biến, Khóa Fail-Closed Sandbox & Tối ưu Truy vấn Gộp `O(1)` (`V31`)**:
-- **Không vượt rào đồng ý gia đình**: Quyền quản trị tổng của `ADMIN` không vượt qua quyền tự quyết của gia đình. Khi phụ huynh chưa cấp đồng ý hoặc đã thu hồi đồng ý (`consentActive = false`), ngay cả `ADMIN` cũng bị từ chối phát âm thanh (`409 CONSENT_REQUIRED`) vì bản thu đã bị hủy theo kỷ nguyên dữ liệu. Mọi thao tác đọc chi tiết hồ sơ chi tiết, sửa lộ trình học hoặc phát lại âm thanh từ Master Admin CMS đều bắt buộc ghi bản ghi bất biến vào bảng `SystemAuditEvent` và `AuditEvent`.
-- **Chốt chặn Fail-Closed cho `demoSandboxLogin('ADMIN')` & Bảo vệ Hồ sơ Mẫu**: Endpoint đăng nhập nhanh Sandbox cho vai trò `ADMIN` kiểm tra nghiêm ngặt cả 4 nguồn địa chỉ mạng (`req.ip`, `socket.remoteAddress`, `x-forwarded-for`, `x-real-ip`) chỉ cho phép kết nối nội bộ loopback (`127.0.0.1` / `::1`) trừ khi biến môi trường `ALLOW_DEMO_ADMIN_SANDBOX=true` được bật tường minh; đồng thời 3 hồ sơ trẻ mẫu chuẩn (`PROTECTED_DEMO_CHILD_IDS`) được khóa bảo vệ chống xóa hoặc thu hồi nhầm từ trang quản trị để đảm bảo tính sẵn sàng tuyệt đối cho kịch bản Bảo vệ Đồ án.
+**Ràng buộc kiểm toán bất biến, Gỡ bỏ hoàn toàn Chế độ Demo & Tối ưu Truy vấn Gộp `O(1)` (`v1.0.0 – v1.1.0`)**:
+- **Không vượt rào đồng ý gia đình**: Quyền quản trị tổng của `ADMIN` không vượt qua quyền tự quyết của gia đình. Khi phụ huynh chưa cấp đồng ý hoặc đã thu hồi đồng ý (`consentActive = false`), ngay cả `ADMIN` cũng bị từ chối phát âm thanh (`409 CONSENT_REQUIRED`) vì bản thu đã bị hủy theo kỷ nguyên dữ liệu. Mọi thao tác đọc chi tiết hồ sơ, sửa lộ trình học hoặc phát lại âm thanh từ Master Admin CMS đều bắt buộc ghi bản ghi bất biến vào bảng `SystemAuditEvent` và `AuditEvent`.
+- **Xóa bỏ triệt để Cửa hậu Đăng nhập Demo & Khởi tạo Quản trị Tương tác (`npm run admin:create`)**: Toàn bộ cơ chế đăng nhập nhanh giả lập và tài khoản mẫu `demo.*@example.test` đã được gỡ bỏ hoàn toàn khỏi hệ thống sản xuất (`0` route demo trên OpenAPI). Tài khoản `ADMIN` đầu tiên được khởi tạo tường minh thông qua công cụ CLI tương tác `scripts/admin-create.ts` (`npm run admin:create`): nhập mật khẩu ẩn qua TTY (`>= 12` ký tự gồm chữ và số, không ghi xuống đĩa), tự động kích hoạt xác thực hai bước qua Email OTP (`emailOtpEnabled = true`, `ADMIN_FORCE_EMAIL_OTP=true`), ghi vết `ADMIN_CLI_CREATED` / `ADMIN_CLI_PROMOTED` vào `SystemAuditEvent` và hỗ trợ cờ `--purge-demo` dọn sạch dữ liệu mẫu di sản.
 - **Khử truy vấn N+1 bằng 3 Truy vấn Gộp `O(1)` An toàn Kỷ nguyên (`adminListChildren`) & 6 Chỉ mục Tổ hợp**: Thay vì lặp $4N + 2$ câu truy vấn theo từng trẻ (lên tới `452` câu truy vấn với 150 hồ sơ), hệ thống gộp toàn bộ thống kê lượt luyện, phiên chơi Trò chơi Giọng nói và lịch sử đồng ý mới nhất về **đúng 3 truy vấn SQL `$queryRaw` độ phức tạp `O(1)`**, kết nối chặt qua điều kiện `JOIN "ChildProfile" c ON c.id = a."childId" AND c."consentActive" = true AND c."dataEpoch" = a."dataEpoch"` kết hợp `LEFT JOIN LATERAL` và bộ **6 chỉ mục tổ hợp PostgreSQL** (`migrations/20261127235000_v31_composite_indexes`), đảm bảo không một bản ghi của kỷ nguyên cũ nào lọt vào thống kê quản trị.
 
 ### 3.2.2. Kiểm soát tương tranh bi quan `SELECT ... FOR UPDATE` và hàng rào `dataEpoch`
@@ -118,9 +118,9 @@ sequenceDiagram
 
 ## 3.3. Thiết Kế Cơ Sở Dữ Liệu Quan Hệ và Lộ Trình Khoa Học 5 Bậc
 
-### 3.3.1. Sơ đồ thực thể liên kết (ERD) trọng tâm
+### 3.3.1. Sơ đồ thực thể liên kết (ERD) trọng tâm (`27` Models)
 
-Cơ sở dữ liệu PostgreSQL (`apps/api/prisma/schema.prisma`) gồm **22 models** được chuẩn hóa chặt chẽ với khóa ngoại UUID, chỉ mục tổ hợp phục vụ truy vấn độ trễ thấp và ràng buộc duy nhất chống ghi trùng. Sơ đồ dưới đây thể hiện các thực thể cốt lõi của luồng:
+Cơ sở dữ liệu PostgreSQL (`apps/api/prisma/schema.prisma`) gồm chính xác **`27` models** (cùng `1` enum `JobStatus`) được chuẩn hóa chặt chẽ với khóa ngoại UUID, chỉ mục tổ hợp phục vụ truy vấn độ trễ thấp và ràng buộc duy nhất chống ghi trùng. Bên cạnh 24 thực thể quản lý người dùng, đồng thuận, phiên luyện nói, trò chơi, thông báo, lịch tập, OTP/Email và kiểm toán, phiên bản **`v1.0.0 – v1.1.0`** bổ sung 3 thực thể chuyên biệt là **`DailyProgress`** (theo dõi mục tiêu phút học & XP từng ngày), **`ReviewItem`** (quản lý thẻ ôn tập ngắt quãng 5 hộp Leitner) và **`VoiceSample`** (lưu siêu dữ liệu mẫu giọng nghiên cứu ẩn danh Zero-PII phục vụ `/quan-tri/thu-mau`). Sơ đồ dưới đây thể hiện các thực thể cốt lõi của hệ thống:
 
 ```mermaid
 erDiagram
@@ -132,8 +132,11 @@ erDiagram
     CHILD_PROFILE ||--o{ PRACTICE_ATTEMPT : "ghi nhận lượt nói"
     CHILD_PROFILE ||--o{ PRACTICE_PLAN_REVISION : "lộ trình bài học"
     CHILD_PROFILE ||--o{ GAME_SESSION : "chơi game 4D"
+    CHILD_PROFILE ||--o{ DAILY_PROGRESS : "mục tiêu hằng ngày (/hoc)"
+    CHILD_PROFILE ||--o{ REVIEW_ITEM : "thẻ Leitner 5 hộp"
     CHILD_PROFILE ||--o{ STICKER_UNLOCK : "nhận huy hiệu"
     EXERCISE ||--o{ PRACTICE_SESSION : "áp dụng học liệu"
+    EXERCISE ||--o{ REVIEW_ITEM : "ôn tập ngắt quãng"
     PRACTICE_SESSION ||--o{ PRACTICE_ATTEMPT : "chứa các lượt thu"
     PRACTICE_ATTEMPT ||--o{ REVIEW_REVISION : "nhận xét người lớn"
     PRACTICE_ATTEMPT ||--o{ AUDIT_EVENT : "ghi vết nghe lại audio"
@@ -143,6 +146,7 @@ erDiagram
         string email UK
         string role "PARENT | CONTENT_EDITOR | ADMIN"
         int tokenVersion
+        boolean emailOtpEnabled
         boolean totpEnabled
     }
     CHILD_PROFILE {
@@ -150,8 +154,11 @@ erDiagram
         uuid guardianId FK
         string nickname
         string ageBand "4-6 | 7-8"
+        string learnerProfile "NORTH_STANDARD | ETHNIC_MINORITY"
+        int dailyGoalMinutes "Mặc định 5 phút"
+        int streakDays
+        int streakFreezes "Bảo lưu tuần ISO"
         string currentStage "STAGE_1..STAGE_5"
-        string_array focusPhonemePairs
         boolean consentActive
         int dataEpoch
         datetime assentGrantedAt
@@ -165,8 +172,35 @@ erDiagram
         string phonologicalPair "l/n | tr/ch | s/x | ..."
         string minimalPairText
         json articulatoryCue
-        string dialoguePrompt
         boolean approved
+    }
+    DAILY_PROGRESS {
+        uuid id PK
+        uuid childId FK
+        date day "UNIQUE(childId, day)"
+        int xp
+        int minutes
+        int lessonsCompleted
+        boolean goalMet
+    }
+    REVIEW_ITEM {
+        uuid id PK
+        uuid childId FK
+        uuid exerciseId FK
+        int box "Hộp Leitner 1..5 (1/2/4/7/14 ngày)"
+        datetime dueAt
+        string lastVerdict "CORRECT | CONFUSED | UNCLEAR"
+        int reviewCount
+    }
+    VOICE_SAMPLE {
+        uuid id PK
+        string speakerId "Mã ẩn danh Zero-PII"
+        string word
+        string pairGroup
+        string kind "dung | ngong:* | mat_am_cuoi | sai_thanh:*"
+        string objectKey
+        float durationSeconds
+        datetime consentAt
     }
     PRACTICE_ATTEMPT {
         uuid id PK
@@ -185,11 +219,8 @@ erDiagram
         int dataEpoch
         uuid clientSessionKey
         string gameType "G1 | G2 | G3"
-        string mode "VOICE_AI_LIVE | ADULT_CONFIRM | SOLO_EFFORT"
+        string mode "VOICE_AI_LIVE | ADULT_CONFIRM"
         int starsEarned
-        int aiExactCount
-        int aiCloseCount
-        string curriculumStage
     }
 ```
 
@@ -339,6 +370,22 @@ Trên nền tảng chấm đối chiếu đó, trò chơi trọng tâm **`G1` �
  - **Mục tiêu sư phạm**: Rèn nói nối hơi cụm từ ngắn (ưu tiên `<= 3` tiếng cho lứa tuổi `4–6`), câu khung giao tiếp (Bậc 4) và phản xạ hội thoại theo tình huống (Bậc 5).
  - **Cơ chế điều khiển giọng nói 60fps**: Trên phông nền làng quê đêm có đàn đom đóm phát sáng rực lên theo nhịp năng lượng giọng nói của bé, Chim Chích đặt câu hỏi ngữ cảnh trong bong bóng hội thoại (`dialoguePrompt`). Phía dưới là **Dải thẻ âm tiết Karaoke** (`sg-g3-karaoke-strip`): ngay khi bé nói xong câu, từng tiếng được tô màu khích lệ theo kết quả căn chỉnh Needleman–Wunsch đi kèm hình minh họa khẩu hình giúp bé điều chỉnh nhẹ nhàng.
 
+### 3.4.5. Thiết kế Lộ trình Học Hằng ngày `/hoc` (Leitner 5 Hộp), Hồ sơ `ETHNIC_MINORITY`, Trò chơi `60fps` `/mua-chu` (*Mưa chữ*), Góc Phụ huynh `/phu-huynh` & Phòng Thu Mẫu `/quan-tri/thu-mau`
+
+Để duy trì thói quen luyện nói tự giác 5–10 phút mỗi ngày tại gia đình mà không tạo áp lực điểm số, phiên bản **`v1.0.0 – v1.1.0`** thiết kế bổ sung 4 phân hệ sư phạm và nghiên cứu liên hoàn:
+
+1. **Lộ trình Học Hằng ngày `/hoc` (Duolingo Daily Path & Ôn tập Ngắt quãng Leitner 5 Hộp)**:
+   - **Vòng Mục tiêu Ngày & Chuỗi ngày Nhân văn (`DailyProgress` & `Humane Streak`)**: Mỗi ngày học được theo dõi qua bảng `DailyProgress` (`@@unique([childId, day])`). Khi tổng thời gian luyện đạt `dailyGoalMinutes` (mặc định `5` phút), `goalMet` bật `true` và tăng `streakDays`. Nếu gia đình bận nghỉ 1 ngày trong tuần ISO, khiên bảo lưu tự động `streakFreezes` (được cấp lại 1 khiên mỗi tuần mới) sẽ bảo vệ chuỗi ngày của trẻ thay vì xóa trắng về `0`, loại bỏ hoàn toàn tâm lý hụt hẫng ở trẻ nhỏ.
+   - **Máy trộn Bài học `70 / 20 / 10` & 5 Hộp Leitner (`1 / 2 / 4 / 7 / 14` ngày)**: Mỗi phiên học trên `/hoc` gồm `8` lượt được tổng hợp tự động theo tỷ lệ **`70%` bài mới thuộc chặng đang mở · `20%` thẻ `ReviewItem` đã đến hạn ôn tập (`dueAt <= now`) · `10%` nhóm âm dễ nhầm của riêng bé**. Khi bộ chấm `wav2vec2-vi-north-pron-v2` trả kết quả `CORRECT`, thẻ tiến lên hộp kế tiếp (`Box 1 → 2 → 3 → 4 → 5` tương ứng chu kỳ giãn cách `1, 2, 4, 7, 14` ngày); khi `CONFUSED`, thẻ quay về `Box 1` để củng cố ngay ngày hôm sau; khi `UNCLEAR` (ồn nền hoặc nói nhỏ), thẻ giữ nguyên hộp hiện tại không phạt oan trẻ.
+   - **Phản hồi Tô màu 3 Thành phần Âm tiết**: Kết quả chấm từng tiếng từ `POST /v1/children/:id/pronunciation-score` được hiển thị thành 3 khối trực quan **Âm đầu · Vần & Âm cuối · Thanh điệu** (màu xanh ngọc khi rõ nét, vàng cam kèm mẹo đặt lưỡi/môi khi nhầm âm vị, xám êm khi cần đọc lại).
+2. **Thiết kế Chế độ Học sinh Dân tộc Thiểu số (`learnerProfile = 'ETHNIC_MINORITY'`)**:
+   - Nhiều trẻ em các dân tộc thiểu số miền núi phía Bắc khi học tiếng Việt phổ thông gặp khó khăn đặc thù ở **hệ thống 6 thanh điệu** (đặc biệt `hỏi / ngã / nặng`) và **hệ thống phụ âm cuối khép vần** (`-p, -t, -c, -ch, -m, -n, -ng, -nh`) hơn là cặp `l/n`. Khi hồ sơ đặt `learnerProfile = 'ETHNIC_MINORITY'`, `GET /v1/children/:id/daily-path` tự động đảo thứ tự cây kỹ năng sang ưu tiên **6 Thanh điệu → Phụ âm cuối → `l/n` → `s/x` → `tr/ch`**, đồng thời áp dụng quy trình 2 bước trên mỗi từ mới: **Bước 1 Nghe – Chọn (`LISTEN_SELECT`)** phát giọng mẫu ở tốc độ chậm **`0,8×`** để trẻ nhận biết thính giác trước, sau đó mới chuyển sang **Bước 2 Tập phát âm** kèm sơ đồ SVG đường lượn cao độ thanh điệu và hình minh họa khép môi/lưỡi cuối vần.
+3. **Trò chơi Giọng nói `60fps` `/mua-chu` (*Mưa chữ* — `WordRain`)**:
+   - Dựng trên HTML5 Canvas `60fps`: các thẻ từ kèm hình minh họa rơi nhẹ từ bầu trời xuống theo nhịp độ thích nghi với lứa tuổi. Trẻ cất tiếng đọc nhanh từ đang rơi (`<= 1,5s`), trình duyệt cắt gọn mẫu `16 kHz PCM WAV` gửi tới `POST /v1/children/:id/pronunciation-quick` (`wav2vec2-vi-north-pron-v2` `P50 = 44,23 ms`) đối sánh đồng thời với danh sách các thẻ đang xuất hiện trên màn hình để làm nổ sao thẻ khớp đúng và cập nhật trực tiếp vào `DailyProgress` / `ReviewItem`.
+4. **Góc Phụ huynh Định tính `/phu-huynh` (`0` `%`) & Phòng Thu Mẫu Nghiên cứu `/quan-tri/thu-mau`**:
+   - **`/phu-huynh`**: Trình bày tiến bộ bằng nhãn định tính ấm áp (`0` ký hiệu `%`), tích hợp công tắc cấp/rút đồng ý thu âm minh bạch, khay nghe lại & xác nhận bất biến (`idempotent` qua khóa lượt thu) để cha mẹ hỗ trợ chốt các lượt `UNCLEAR`, biểu đồ tách bạch tiến độ **Thanh điệu vs. Phụ âm cuối** và bản tóm tắt tuần định dạng chuẩn in **A4** (`@media print`).
+   - **`/quan-tri/thu-mau`**: Cung cấp danh mục `100` cặp tối thiểu tiếng Việt miền Bắc (`docs/data/word-pairs-v1.json`) dành cho `ADMIN` và `CONTENT_EDITOR` thu thập ngữ liệu nghiên cứu có đồng ý rõ ràng (`consentConfirmed = true`), bắt buộc mã định danh người đọc ẩn danh Zero-PII (`speakerId` không chứa email/tên thật), kiểm định nghiêm ngặt định dạng `16 kHz PCM WAV` và xuất tệp manifest chia tách **bất giao người nói (`speaker-disjoint`) theo tỷ lệ `60% train / 20% val / 20% test`** phục vụ huấn luyện và kiểm định mô hình.
+
 ---
 
 ## 3.5. Thiết Kế Bảo Mật Zero-PII và Tuân Thủ Pháp Luật Việt Nam 2025–2026
@@ -359,4 +406,4 @@ Toàn bộ kiến trúc lưu trữ, truyền tải và xử lý AI của SpeakUp
 
 ## 3.6. Tiểu Kết Chương 3
 
-Chương 3 đã đặc tả toàn diện thiết kế kiến trúc của **SpeakUp Kids**, giải quyết trọn vẹn bài toán kết hợp giữa tương tác đồ họa giọng nói thời gian thực (`VOICE_AI_LIVE` 60fps trên 3 Trò chơi Giọng nói), cấu trúc sư phạm 5 Bậc, quản trị tập trung Hệ thống Quản trị Học liệu & Hồ sơ và hàng rào an toàn dữ liệu trẻ em cấp giao dịch cơ sở dữ liệu. Chương tiếp theo ([Chương 4](./CHUONG-4-HIEN-THUC-HOA-SAN-PHAM-VA-ADMIN-CMS.md)) trình bày chi tiết kỹ thuật hiện thực hóa từng phân hệ trong mã nguồn thực tế.
+Chương 3 đã đặc tả toàn diện thiết kế kiến trúc của **SpeakUp Kids (`v1.1.0`)**, giải quyết trọn vẹn bài toán kết hợp giữa bộ chấm âm vị `wav2vec2-vi-north-pron-v2` ONNX độ trễ thấp, lộ trình học hằng ngày `/hoc` (ôn tập Leitner 5 hộp + chế độ `ETHNIC_MINORITY`), trò chơi giọng nói `60fps` (`/mua-chu` `WordRain` và 3 Trò chơi 4D `VOICE_AI_LIVE`), cơ sở dữ liệu **`27` models**, Góc Phụ huynh `/phu-huynh`, Phòng Thu Mẫu `/quan-tri/thu-mau`, Hệ thống Quản trị Học liệu & Hồ sơ không chế độ demo và hàng rào an toàn dữ liệu trẻ em cấp giao dịch cơ sở dữ liệu. Chương tiếp theo ([Chương 4](./CHUONG-4-HIEN-THUC-HOA-SAN-PHAM-VA-ADMIN-CMS.md)) trình bày chi tiết kỹ thuật hiện thực hóa từng phân hệ và **`98` OpenAPI operations** trong mã nguồn thực tế.

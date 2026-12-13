@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-# SpeakUp Kids - Safe Isolated PostgreSQL Restore & Tombstone Reconciliation Script (ADR 0014 & Backup-Retention §3.2)
+# SpeakUp Kids - Safe Isolated PostgreSQL Restore & Tombstone Reconciliation Script (v1.1.0 / ADR 0014 & Backup-Retention §3.2)
 # Nghiêm cấm mở cổng API/Worker trước khi đối chiếu Sổ cái Tombstone (tombstone-ledger.jsonl),
 # chạy AUDIO_RETENTION_DAYS và dọn sạch toàn bộ object S3 mồ côi (CleanupTask).
 
@@ -71,7 +71,6 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-COMPOSE_FILE="${REPO_ROOT}/infra/vps/docker-compose.prod.yml"
 
 # shellcheck source=scripts/vps/_lib.sh
 . "${SCRIPT_DIR}/_lib.sh"
@@ -95,7 +94,6 @@ fi
 
 POSTGRES_USER_VAL="$(read_env_var "POSTGRES_USER" "${ENV_FILE}")"
 POSTGRES_DB_VAL="$(read_env_var "POSTGRES_DB" "${ENV_FILE}")"
-SHARED_PROXY_NETWORK_VAL="${SHARED_PROXY_NETWORK:-$(read_env_var "SHARED_PROXY_NETWORK" "${ENV_FILE}")}"
 POSTGRES_USER_VAL="${POSTGRES_USER_VAL:-speakup}"
 POSTGRES_DB_VAL="${POSTGRES_DB_VAL:-speakup}"
 if [[ ! "${POSTGRES_USER_VAL}" =~ ^[a-zA-Z_][a-zA-Z0-9_]{0,40}$ ]] || [[ ! "${POSTGRES_DB_VAL}" =~ ^[a-zA-Z_][a-zA-Z0-9_]{0,40}$ ]]; then
@@ -104,11 +102,7 @@ if [[ ! "${POSTGRES_USER_VAL}" =~ ^[a-zA-Z_][a-zA-Z0-9_]{0,40}$ ]] || [[ ! "${PO
 fi
 STAGING_DB="${POSTGRES_DB_VAL}_restore_staging"
 
-COMPOSE_CMD=(docker compose -p speakup -f "${COMPOSE_FILE}")
-if [ -n "${SHARED_PROXY_NETWORK_VAL}" ]; then
-  COMPOSE_CMD+=(-f "${REPO_ROOT}/infra/vps/docker-compose.shared-proxy.yml")
-fi
-COMPOSE_CMD+=(--env-file "${ENV_FILE}")
+build_speakup_compose_cmd "${REPO_ROOT}" "${ENV_FILE}" 0
 
 echo "=== [1/6] Tạm dừng api và worker để cô lập hoàn toàn lưu lượng trong lúc khôi phục (confirmed=${CONFIRMED_RESTORE}) ==="
 "${COMPOSE_CMD[@]}" stop api worker

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# SpeakUp Kids - VPS Bootstrap Script (ADR 0014)
-# Kiểm tra môi trường VPS, cổng lắng nghe, kết nối SMTP và khởi tạo /opt/speakup/.env an toàn.
+# SpeakUp Kids - VPS Bootstrap Script (v1.1.0 / ADR 0014)
+# Kiểm tra môi trường VPS, cổng lắng nghe, kết nối SMTP và khởi tạo /opt/speakup/.env chuẩn production.
 # Tuyệt đối KHÔNG dừng hay ghi đè dịch vụ đang chạy sẵn trên VPS, KHÔNG in secret ra màn hình.
 
 SPEAKUP_DIR="${SPEAKUP_DIR:-/opt/speakup}"
@@ -32,6 +32,9 @@ df -h / || true
 echo "=== [2/5] Kiểm tra các cổng đang lắng nghe (ss -ltnp) ==="
 if command -v ss >/dev/null 2>&1; then
   ss -ltnp || true
+  if is_foreign_port80_bound; then
+    echo "Ghi chú: Phát hiện cổng 80 đang do dịch vụ khác trên host nắm giữ -> khuyến nghị HTTPS_ONLY_MODE=true (chỉ mở :443 qua Caddy TLS-ALPN)."
+  fi
 else
   echo "Cảnh báo: không tìm thấy lệnh ss."
 fi
@@ -59,12 +62,14 @@ if [ ! -f "${ENV_FILE}" ]; then
     cp "${EXAMPLE_ENV}" "${ENV_FILE}"
   else
     cat > "${ENV_FILE}" <<'EOF'
-APP_ENV=demo
-NEXT_PUBLIC_APP_ENV=demo
-EXPO_PUBLIC_APP_ENV=demo
+APP_ENV=production
+NEXT_PUBLIC_APP_ENV=production
+EXPO_PUBLIC_APP_ENV=production
 DEMO_DOMAIN=
 PUBLIC_HTTP_PORT=80
 PUBLIC_HTTPS_PORT=443
+HTTPS_ONLY_MODE=true
+RESOURCE_LIMITS_MODE=true
 POSTGRES_USER=speakup
 POSTGRES_DB=speakup
 POSTGRES_PASSWORD=CHANGE_ME
@@ -75,6 +80,9 @@ S3_SECRET_KEY=CHANGE_ME
 JWT_SECRET=
 OTP_HMAC_SECRET=
 OTP_TTL_SECONDS=300
+EMAIL_VERIFICATION_REQUIRED=true
+ADMIN_FORCE_EMAIL_OTP=true
+LEGACY_PASSWORD_AUTH=false
 ADMIN_EMAIL=hihituannee@gmail.com
 ADMIN_BOOTSTRAP_PASSWORD=
 SMTP_HOST=smtp.gmail.com
@@ -83,6 +91,8 @@ SMTP_SECURE=true
 SMTP_USER=tuannee24@gmail.com
 SMTP_PASS=
 MAIL_FROM="SpeakUp Kids <tuannee24@gmail.com>"
+SPEECH_PRON_THREADS=2
+SPEECH_PRON_INT8=1
 SPEECH_MODEL=phowhisper-tiny
 SPEECH_ALLOW_MODEL_DOWNLOAD=0
 EOF
@@ -121,11 +131,13 @@ chmod 600 "${ENV_FILE}"
 
 echo ""
 echo "=================================================================="
-echo "HOÀN TẤT BOOTSTRAP CƠ BẢN!"
+echo "HOÀN TẤT BOOTSTRAP CƠ BẢN (v1.1.0 - PRODUCTION MODE, ZERO DEMO)!"
 echo "Bước tiếp theo (người dùng tự thực hiện, KHÔNG gửi secret vào chat):"
 echo "  1. Mở ${ENV_FILE} bằng trình soạn thảo trên VPS (ví dụ: nano ${ENV_FILE})"
-echo "  2. Điền DEMO_DOMAIN (ví dụ: <ip-gach-ngang>.sslip.io hoặc tên miền riêng)"
+echo "  2. Điền DEMO_DOMAIN (ví dụ: speakup.160-250-133-168.sslip.io hoặc tên miền riêng)"
+echo "     và kiểm tra HTTPS_ONLY_MODE=true / RESOURCE_LIMITS_MODE=true trên VPS dùng chung"
 echo "  3. Điền SMTP_PASS (Gmail App Password 16 ký tự, không khoảng trắng)"
-echo "  4. Điền ADMIN_BOOTSTRAP_PASSWORD (mật khẩu khởi tạo cho hihituannee@gmail.com)"
+echo "  4. Nạp bộ chấm âm vị ONNX wav2vec2-vi-north-pron-v2 vào volume speakup_models (/models/wav2vec2-vi-north-pron-v2)"
 echo "  5. Chạy: bash scripts/vps/deploy.sh"
+echo "  6. Tạo tài khoản ADMIN tương tác: docker exec -it speakup-api-1 npm run admin:create"
 echo "=================================================================="

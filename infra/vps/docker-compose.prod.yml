@@ -4,7 +4,7 @@ x-app-build: &app-build
   context: ../..
   args:
     NEXT_PUBLIC_API_URL: /v1
-    NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-demo}
+    NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-production}
   dockerfile_inline: |
     FROM node:22-bookworm-slim
     RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates curl procps && rm -rf /var/lib/apt/lists/*
@@ -25,15 +25,15 @@ x-app-build: &app-build
     COPY docs/evidence/curated-vietnamese-audio-manifest.json ./docs/evidence/curated-vietnamese-audio-manifest.json
     RUN npm run audio:sync
     ARG NEXT_PUBLIC_API_URL=/v1
-    ARG NEXT_PUBLIC_APP_ENV=demo
+    ARG NEXT_PUBLIC_APP_ENV=production
     ENV NEXT_PUBLIC_API_URL=$${NEXT_PUBLIC_API_URL}
     ENV NEXT_PUBLIC_APP_ENV=$${NEXT_PUBLIC_APP_ENV}
     RUN npm run build:web || npm run build:web
 
 x-app-env: &app-env
-  APP_ENV: ${APP_ENV:-demo}
-  NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-demo}
-  EXPO_PUBLIC_APP_ENV: ${EXPO_PUBLIC_APP_ENV:-demo}
+  APP_ENV: ${APP_ENV:-production}
+  NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-production}
+  EXPO_PUBLIC_APP_ENV: ${EXPO_PUBLIC_APP_ENV:-production}
   DATABASE_URL: postgresql://${POSTGRES_USER:-speakup}:${POSTGRES_PASSWORD}@speakup-postgres-1:5432/${POSTGRES_DB:-speakup}
   REDIS_PASSWORD: ${REDIS_PASSWORD}
   REDIS_URL: redis://:${REDIS_PASSWORD}@speakup-redis-1:6379
@@ -219,8 +219,8 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      APP_ENV: ${APP_ENV:-demo}
-      NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-demo}
+      APP_ENV: ${APP_ENV:-production}
+      NEXT_PUBLIC_APP_ENV: ${NEXT_PUBLIC_APP_ENV:-production}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/v1}
     command: ["npx", "--workspace", "@speakup/web", "next", "start", "--hostname", "0.0.0.0", "--port", "3000"]
     ports:
@@ -256,6 +256,7 @@ services:
       SPEECH_ALLOW_MODEL_DOWNLOAD: ${SPEECH_ALLOW_MODEL_DOWNLOAD:-0}
       SPEECH_GAIN_MODE: ${SPEECH_GAIN_MODE:-peak-limited}
       SPEECH_VAD_OFF_FALLBACK: ${SPEECH_VAD_OFF_FALLBACK:-0}
+      SPEECH_FALLBACK_WHISPER: ${SPEECH_FALLBACK_WHISPER:-0}
     ports:
       - "127.0.0.1:8001:8001"
     expose:

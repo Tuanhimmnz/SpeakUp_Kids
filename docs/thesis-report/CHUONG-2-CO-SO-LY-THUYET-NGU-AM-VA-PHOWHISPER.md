@@ -1,6 +1,6 @@
-# CHƯƠNG 2: CƠ SỞ LÝ THUYẾT VỀ NGỮ ÂM HỌC TIẾNG VIỆT, NHẬN DẠNG TIẾNG NÓI PHOWHISPER VÀ CĂN CHỈNH ÂM TIẾT
+# CHƯƠNG 2: CƠ SỞ LÝ THUYẾT VỀ NGỮ ÂM HỌC TIẾNG VIỆT, BỘ CHẤM ÂM VỊ WAV2VEC2-VI-NORTH-PRON-V2, PHOWHISPER VÀ CĂN CHỈNH ÂM TIẾT
 
-Chương này trình bày nền tảng lý thuyết khoa học và các mô hình toán học đứng sau lõi xử lý tiếng nói của hệ thống **SpeakUp Kids**: từ cấu trúc hình vị – âm tiết và đặc trưng tần số cơ bản $F_0$ của 6 thanh điệu tiếng Việt, phân tích cấu âm 10 nhóm đối lập âm vị (7 nhóm âm đầu/thanh và 3 nhóm âm cuối vần) trẻ 4–8 tuổi thường nhầm lẫn, xử lý tín hiệu âm thanh thời gian thực trên trình duyệt, kiến trúc mạng Transformer Encoder–Decoder của `PhoWhisper` lượng tử hóa `CTranslate2 int8`, cho tới thuật toán quy hoạch động Needleman–Wunsch căn chỉnh từng âm tiết trong câu giao tiếp.
+Chương này trình bày nền tảng lý thuyết khoa học và các mô hình toán học đứng sau lõi xử lý tiếng nói của hệ thống **SpeakUp Kids (`v1.0.0 – v1.1.0`)**: từ cấu trúc hình vị – âm tiết và đặc trưng tần số cơ bản $F_0$ của 6 thanh điệu tiếng Việt, phân tích cấu âm 10 nhóm đối lập âm vị (7 nhóm âm đầu/thanh và 3 nhóm âm cuối vần) trẻ 4–8 tuổi thường nhầm lẫn, xử lý tín hiệu âm thanh thời gian thực trên trình duyệt, kiến trúc mô hình chấm phát âm cấp âm vị & 6 thanh điệu miền Bắc **`wav2vec2-vi-north-pron-v2` (`int8` ONNX — Forced-Alignment GOP + Confusion-Competitor LLR)**, cho tới nhánh giải mã tự do dự phòng `PhoWhisper` (`CTranslate2 int8`) và thuật toán quy hoạch động Needleman–Wunsch căn chỉnh từng âm tiết trong câu giao tiếp.
 
 ---
 
@@ -214,6 +214,58 @@ Song song với $\Delta_{\text{eff}}$, tầng hợp nhất áp dụng **3 chốt
 
 ---
 
-## 2.6. Tiểu Kết Chương 2
+## 2.6. Kiến Trúc Bộ Chấm Phát Âm Cấp Âm Vị & 6 Thanh Điệu Tiếng Việt Miền Bắc `wav2vec2-vi-north-pron-v2` (`int8` ONNX)
 
-Chương 2 đã xây dựng trọn vẹn nền tảng lý thuyết liên ngành cho hệ thống **SpeakUp Kids**: kết hợp ngữ âm học cấu trúc âm tiết và 6 thanh điệu tiếng Việt, phân tích cấu âm 10 nhóm đối lập âm vị (7 nhóm âm đầu/thanh và 3 nhóm âm cuối vần), thuật toán trích xuất cao độ $F_0$ miền thời gian cho đồ họa tương tác 60fps, luồng giải mã `Zero-PyAV RIFF PCM 16 kHz` (`0.341 ms`) kèm chuẩn hóa thanh đạo thích nghi cao độ mù mục tiêu (`245–540 Hz → 232 Hz`), cửa sổ Mel động `400` frames cho suy luận thăm dò `< 110 ms` của `PhoWhisper int8`, quy hoạch động Needleman–Wunsch và hợp nhất 2AFC trọng tâm âm tiết `wordLogProbs`. Đây là cơ sở trực tiếp để thiết kế kiến trúc hệ thống, cơ chế trò chơi trực quan và hàng rào bảo mật dữ liệu trẻ em tại [Chương 3](./CHUONG-3-PHAN-TICH-THIET-KE-HE-THONG-VA-GAME-4D.md).
+Mặc dù cơ chế đối chiếu 2 ứng viên trên `PhoWhisper` cải thiện đáng kể khả năng bắt lỗi so với giải mã tự do, kiến trúc Sequence-to-Sequence dùng từ vựng subword BPE vẫn mang thiên kiến ngôn ngữ học ở tầng Decoder và chưa tách trực tiếp điểm số cấu âm thành 3 thành tố độc lập của âm tiết tiếng Việt (**Âm đầu · Vần & Âm cuối · Thanh điệu**). Để giải quyết tận gốc bài toán chấm phát âm chuyên biệt cho trẻ em Việt Nam và học sinh dân tộc thiểu số mà không cần thư viện `PyTorch` nặng nề lúc vận hành, phiên bản **`v1.0.0 – v1.1.0`** xây dựng mô hình chính thức **`wav2vec2-vi-north-pron-v2`** (`services/speech/pron/`, `models/registry.json`).
+
+### 2.6.1. Từ điển G2P `48` Âm vị Tiếng Việt Miền Bắc và Hồ sơ Người học (`NORTH_STANDARD` / `ETHNIC_MINORITY`)
+
+Mô-đun chuyển đổi chữ viết sang âm vị `services/speech/pron/g2p_north.py` ánh xạ tất định từng âm tiết tiếng Việt chuẩn `NFC` sang chuỗi âm vị thuộc bảng từ vựng **`48` đơn vị CTC** (`vocab.json`, ký hiệu `0` là `<blank>`):
+- **22 âm vị Âm đầu (`idx 1..22`)**: Bao gồm tắc thanh hầu mặc định `/ʔ/` cùng các phụ âm đầu khu biệt sư phạm (`/ɓ/`, `/k/`, `/kw/`, `/tɕ/`, `/ʈʂ/`, `/z/`, `/ɗ/`, `/ɣ/`, `/h/`, `/x/`, `/l/`, `/m/`, `/n/`, `/ɲ/`, `/ŋ/`, `/p/`, `/f/`, `/s/`, `/ʂ/`, `/t/`, `/tʰ/`, `/v/`), vừa phản ánh chuẩn âm vị tiếng Việt miền Bắc vừa giữ đối lập mục tiêu cho các bài luyện chính âm học đường (`l/n`, `s/x`, `tr/ch`).
+- **1 âm đệm tròn môi (`idx 23`)**: `/w/` (`-o-` / `-u-`).
+- **14 hạt nhân Nguyên âm đơn & Nguyên âm đôi/ba (`idx 24..37`)**: Phân biệt đầy đủ độ dài ngắn (`/a/` vs `/ă/`, `/ə/` vs `/əː/`) và các nguyên âm đôi chuyển sắc (`/iə/`, `/uə/`, `/ɯə/`).
+- **10 vị trí Âm cuối (`idx 38..47`)**: Bao gồm 8 phụ âm cuối khép vần đóng vai trò khu biệt nghĩa sống còn trong tiếng Việt (`-p`, `-t`, `-c`, `-ch`, `-m`, `-n`, `-ng`, `-nh`) và 2 bán nguyên âm cuối (`-i/-y`, `-u/-o`).
+
+Trên nền G2P này, hàm `get_confusion_competitors` tự động sinh tập **đối thủ cạnh tranh âm vị (*Phonological Confusion Competitors*)** sát thực tế cho từng thành tố: đối lập phụ âm đầu (`l ↔ n`, `s ↔ x`, `tr ↔ ch`, `r/d/gi`), đối lập thay thế hoặc **rơi mất hoàn toàn phụ âm cuối** (ví dụ `-t ↔ -c ↔ Ø`, `-n ↔ -ng ↔ Ø`, `-m ↔ -p ↔ Ø` — lỗi rất phổ biến ở học sinh dân tộc thiểu số `ETHNIC_MINORITY` có tiếng mẹ đẻ thiên về âm tiết mở), và đối lập giữa 6 thanh điệu miền Bắc (`ngang`, `huyền`, `sắc`, `hỏi`, `ngã`, `nặng`, đặc biệt cặp `hỏi ↔ ngã` và `ngã ↔ nặng`).
+
+### 2.6.2. Mạng Biểu diễn Âm học Wav2Vec2 CTC Kết hợp Đầu Phân loại 6 Thanh `NorthernToneHead` và Đường lượn `Viterbi F0`
+
+Kiến trúc mô hình `wav2vec2-vi-north-pron-v2` kế thừa bộ trích xuất đặc trưng tự giám sát tiếng Việt `nguyenvulebinh/wav2vec2-base-vietnamese-250h` và mở rộng thành hai nhánh dự đoán đồng thời ở cấp khung thời gian ($50\,\text{frames/giây}$):
+
+```mermaid
+flowchart LR
+    W["PCM 16kHz + Cắt lặng + Child-VTLN"] --> B["Wav2Vec2 Acoustic Backbone (int8 ONNX)"]
+    W --> F0["Quỹ đạo Viterbi F0 5-D (mean, slope, curvature, min_pos, glottal_drop)"]
+    B --> CTC["Đầu CTC 48 Âm vị · log P(p_t | x)"]
+    B --> H["Biểu diễn Ngữ cảnh Thanh 256-D"]
+    CTC --> VA["Căn chỉnh Cưỡng bức Viterbi Ổn định Nhóm rộng"]
+    VA --> GOP["GOP + Competitor LLR + DSP Âm xát/Âm cuối"]
+    VA --> POOL["Gộp Khung Hữu thanh Từng Âm tiết"]
+    POOL --> TH["NorthernToneHead (tone_classifier.onnx · 6 Thanh Miền Bắc)"]
+    F0 --> TH
+    GOP --> OUT["Phán quyết 3 Phần: Âm đầu · Vần & Âm cuối · Thanh điệu (CORRECT / CONFUSED / UNCLEAR)"]
+    TH --> OUT
+```
+
+1. **Nhánh Âm vị CTC (`wav2vec2_phoneme_tone.int8.onnx`)**: Xuất ma trận xác suất logarit hậu nghiệm $\log P(p_t \mid \mathbf{x}) \in \mathbb{R}^{T \times 48}$ cho 48 nhãn âm vị/blank và chuỗi biểu diễn ẩn ngữ cảnh 256 chiều $\mathbf{h}_t \in \mathbb{R}^{256}$.
+2. **Nhánh Thanh điệu Kết hợp Phổ – Cao độ (`NorthernToneHead` — `tone_classifier.onnx`)**: Sau khi bộ căn chỉnh xác định đoạn khung $[t_{\text{start}}, t_{\text{end}})$ của từng âm tiết, hệ thống trích xuất đồng thời vector gộp trung bình phần vần hữu thanh $\bar{\mathbf{h}}_{\text{rime}} \in \mathbb{R}^{256}$ và vector **5 đặc trưng hình học quỹ đạo cao độ `Viterbi F0` chuẩn hóa theo người nói** (`f0_contour.py`): độ cao trung bình tương đối `mean`, độ dốc tuyến tính `slope`, độ cong bậc hai `curvature`, vị trí điểm võng cực tiểu `min_pos` (khu biệt thanh `hỏi`) và độ sụt năng lượng/cao độ khép thanh hầu giữa hoặc cuối vần `glottal_drop` (khu biệt thanh `ngã` và thanh `nặng`), từ đó phân loại chính xác xác suất hậu nghiệm 6 thanh điệu miền Bắc $P(y_{\text{tone}} \mid \bar{\mathbf{h}}_{\text{rime}}, \mathbf{f}_{F_0})$.
+
+### 2.6.3. Căn chỉnh Cưỡng bức Ổn định Nhóm rộng, Điểm GOP, Tỷ số Hợp lý Đối thủ (LLR) và Lượng tử hóa `int8` ONNX
+
+Một nhược điểm kinh điển của căn chỉnh cưỡng bức Viterbi CTC thông thường trong chấm phát âm là hiện tượng **ép co âm vị phát âm sai (*Mispronounced-Phoneme Squashing*)**: khi trẻ nói `"lón"` nhưng chuỗi ép căn chỉnh là `/n ɔ n/`, thuật toán Viterbi có xu hướng dồn nhãn `/n/` vào đúng 1 khung biên nhiễu `20 ms` để tránh phạt, làm mờ lỗi ngọng. Trong `services/speech/pron/scorer.py`, đồ án khắc phục bằng **Căn chỉnh Viterbi Ổn định Nhóm rộng (*Broad-Class Stabilized Forced Alignment*)**: tại mỗi bước căn chỉnh, năng lượng phát xạ của một âm vị được lấy cực đại có điều hòa trên toàn nhóm vị trí cấu âm rộng tương ứng (nhóm Âm đầu `1..22`, Âm đệm `23`, Âm chính `24..37`, Âm cuối `38..47`), giữ cho biên thời gian $[t_a, t_b)$ của âm đầu và phần vần luôn bám đúng thực tế âm học ngay cả khi trẻ phát âm nhầm âm vị.
+
+Trên đoạn khung $[t_a, t_b)$ đã định vị của từng đơn vị mục tiêu $u$ (Âm đầu hoặc Vần/Âm cuối) và tập đối thủ cạnh tranh $\mathcal{C}(u)$, hệ thống tính đồng thời điểm **Goodness of Pronunciation (GOP)** và **Biên độ Tỷ số Hợp lý Đối thủ (*Competitor Log-Likelihood Ratio — LLR*)** bằng quy hoạch động CTC Forward chính xác $\mathcal{L}_{\text{CTC}}$ kết hợp hiệu chỉnh tín hiệu số DSP cho dải tần âm xát cao (`s/x`) và năng lượng đóng âm cuối (`-p/-t/-c/-m/-n/-ng`):
+
+$$\text{GOP}(u) = \frac{1}{t_b - t_a} \sum_{t = t_a}^{t_b - 1} \log \frac{P(u \mid \mathbf{x}_t)}{\max_{v \in \mathcal{B}(u)} P(v \mid \mathbf{x}_t)}, \qquad \text{Margin}(u) = \mathcal{L}_{\text{CTC}}(u \mid \mathbf{x}_{t_a:t_b}) - \max_{c \in \mathcal{C}(u)} \mathcal{L}_{\text{CTC}}(c \mid \mathbf{x}_{t_a:t_b}) + \Delta_{\text{DSP}}(u)$$
+
+- Khi $\text{Margin}(u) \ge \tau_{\text{min}}$ và $\text{GOP}(u) \ge \gamma_{\text{min}}$: thành tố đạt chuẩn (`ok = true`, tô màu **Xanh ngọc khích lệ**).
+- Khi $\text{Margin}(u) \le \tau_{\text{confused}}$ (đối thủ cạnh tranh $c^*$ thắng rõ rệt): thành tố được đánh dấu `CONFUSED` (tô màu **Vàng cam ấm** kèm ghi nhận chính xác âm nghe được `heard = c*` và mẹo sửa khẩu hình trực tiếp).
+- Trong vùng trung gian $(\tau_{\text{confused}}, \tau_{\text{min}})$: thành tố rơi vào trạng thái an toàn `UNCLEAR` để mời nghe lại hoặc chuyển sang khay xác nhận bất biến của phụ huynh trên `/phu-huynh`.
+
+Toàn bộ mạng nơ-ron được xuất sang đồ thị tĩnh ONNX và lượng tử hóa động **`int8`** (`wav2vec2_phoneme_tone.int8.onnx` giảm kích thước từ `365,4 MiB` xuống **`121,3 MiB`**), chạy trực tiếp bằng `onnxruntime` CPU (`SPEECH_PRON_THREADS=2` trên VPS / `4` trên máy trạm) mà **không cần cài đặt `torch` hay `torchaudio` lúc vận hành**, đồng thời hiệu chuẩn bộ ngưỡng $(\tau_{\text{min}}, \tau_{\text{confused}}, \gamma_{\text{min}})$ trên tập kiểm định bất giao người nói & họ từ `val_eval` đảm bảo tỷ lệ khen nhầm `falsePraiseRate <= 15%` (thực tế đạt **`4,76%`**).
+
+---
+
+## 2.7. Tiểu Kết Chương 2
+
+Chương 2 đã xây dựng trọn vẹn nền tảng lý thuyết liên ngành cho hệ thống **SpeakUp Kids (`v1.1.0`)**: kết hợp ngữ âm học cấu trúc âm tiết và 6 thanh điệu tiếng Việt, phân tích cấu âm 10 nhóm đối lập âm vị, xử lý tín hiệu $F_0$ `MPM/NSDF` thời gian thực `60fps`, kiến trúc bộ chấm âm vị & 6 thanh miền Bắc chính thức **`wav2vec2-vi-north-pron-v2` (`48` âm vị G2P, CTC + `NorthernToneHead` + `Viterbi F0`, `Forced-Alignment GOP` & `Competitor LLR`, `int8` ONNX)** song hành cùng nhánh dự phòng `PhoWhisper int8` (`Zero-PyAV 0,341 ms`, `Child-VTLN`, quy hoạch động Needleman–Wunsch). Đây là cơ sở trực tiếp để thiết kế kiến trúc hệ thống `27` models, lộ trình `/hoc`, trò chơi giọng nói `/mua-chu` & 4D và hàng rào bảo mật dữ liệu trẻ em tại [Chương 3](./CHUONG-3-PHAN-TICH-THIET-KE-HE-THONG-VA-GAME-4D.md).
