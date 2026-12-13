@@ -1,6 +1,6 @@
-# Bộ 18 Câu hỏi Phản biện Chuyên sâu và Đáp án Kỹ thuật (`G6-02` · Kiến trúc Sản xuất `v1.2.0`)
+# Bộ 18 Câu hỏi Phản biện Chuyên sâu và Đáp án Kỹ thuật (`G6-02` · Kiến trúc Sản xuất `v2.0.0`)
 
-- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống **SpeakUp Kids `v1.2.0`**)
+- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống **SpeakUp Kids `v2.0.0`**)
 - **Sinh viên thực hiện**: **Dương Trọng Tuấn** (MSV `1771020715`, Lớp `CNTT 17-08`, Khoa CNTT — Trường Đại học Đại Nam) · GVHD: **ThS. Lê Tuấn Anh**
 
 Tài liệu này chuẩn bị câu trả lời súc tích, chính xác về mặt kỹ thuật kèm dẫn chứng mã nguồn và bằng chứng kiểm thử đã theo dõi trong Git cho **18 câu hỏi phản biện chuyên sâu nhất** dự kiến từ Hội đồng Chấm Đồ án Tốt nghiệp (xem thêm bộ câu hỏi tóm tắt theo mạch 6 chương tại [Chương 6 Thuyết minh](../thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md)).
@@ -14,7 +14,7 @@ Tài liệu này chuẩn bị câu trả lời súc tích, chính xác về mặ
    - Trẻ 4–8 tuổi gặp khó khăn trong phát triển ngôn ngữ rất nhạy cảm với nhãn phán xét kiểu *"Đạt 42% / Sai rồi"*, còn phụ huynh dễ hiểu lầm một con số phần trăm chưa qua thẩm định lâm sàng trẻ em (IRB) là chẩn đoán âm ngữ trị liệu.
    - Do đó, toàn bộ bề mặt học tập `/hoc`, trò chơi `/mua-chu` và Góc Phụ huynh `/phu-huynh` cam kết **`0` ký hiệu `%`** và **`0` từ ngữ chê trách** (được kiểm tra tự động qua `scanChildSurfaceTextForForbiddenTerms`).
 2. **Phân định trung thực hai tầng mô hình (`childConsentFieldDataUsed = false`)**:
-   - **Bộ chấm âm vị chính `wav2vec2-vi-north-pron-v2` (`int8` ONNX)**: Chỉ hiệu chuẩn ngưỡng quyết định GOP & Competitor LLR trên tập giữ lại bất giao người đọc và bất giao họ từ `val_eval` (`calibrated: true` trong [registry.json](../../models/registry.json), kiểm soát trần khen nhầm `falsePraiseRate = 4.76% <= 15%` trên tập `test_eval` đóng băng mù) nhằm xuất **phản hồi định tính 3 phần âm tiết (`Âm đầu · Vần & Âm cuối · Thanh điệu`: `GOOD` / `RETRY` / `UNCLEAR`)** và hướng dẫn khẩu hình cụ thể, tuyệt đối không xuất điểm `%`.
+   - **Bộ chấm âm vị chính `wav2vec2-vi-north-pron-v2` (`int8` ONNX · `DSP v2.1`)**: Chỉ hiệu chuẩn ngưỡng quyết định GOP & DSP-Fused Competitor LLR v2.1 trên tập giữ lại bất giao người đọc và bất giao họ từ `val_eval` (`calibrated: true` trong [registry.json](../../models/registry.json), kiểm soát trần khen nhầm `falsePraiseRate = 1.59% <= 15%`, chỉ `1/63` ca trên tập `test_eval` đóng băng mù) nhằm xuất **phản hồi định tính 3 phần âm tiết (`Âm đầu · Vần & Âm cuối · Thanh điệu`: `GOOD` / `RETRY` / `UNCLEAR`)** và hướng dẫn khẩu hình cụ thể, tuyệt đối không xuất điểm `%`.
    - **Nhánh chép lời tự do dự phòng `PhoWhisper` (`faster-whisper`)**: Trong gói `@speakup/contracts` (`packages/contracts/src/index.ts`), xác suất token BPE người lớn chưa hiệu chuẩn luôn giữ trung thực `recognitionConfidence: null` và `Evaluation.calibrated: false`, chỉ trả về trạng thái hành động thận trọng (`TARGET_MATCHED`, `NEEDS_REVIEW`, `RECORD_AGAIN`).
 - **Dẫn chứng**: [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Báo cáo `eval-final`](../ai/eval-final.md), [registry.json](../../models/registry.json), [speech-http.json](../evidence/speech-http.json).
 
@@ -40,7 +40,7 @@ Tài liệu này chuẩn bị câu trả lời súc tích, chính xác về mặ
    - Dịch vụ Python `services/speech` (`127.0.0.1:8001`) là bộ xử lý tín hiệu thuần túy phi trạng thái (`stateless Zero-Disk signal processor`, nhận tệp âm thanh hoàn toàn trên RAM, không spool ra `/tmp` và không có chuỗi kết nối PostgreSQL).
    - Toàn bộ **`98` thao tác hợp đồng OpenAPI** (`0` route demo/sandbox) và **`27` mô hình dữ liệu Prisma PostgreSQL** (`User`, `ChildProfile`, `Exercise`, `DailyProgress`, `ReviewItem`, `PracticeAttempt`, `VoiceSample`, `DatasetRelease`, `DeletionTombstone`...) thuộc quyền sở hữu độc quyền của Backend NestJS (`apps/api/src/platform.ts`). Cách tách này đảm bảo mọi lệnh đọc/ghi kết quả của trẻ bắt buộc đi qua RBAC, khóa dòng `ChildProfile FOR UPDATE` và kiểm tra `consentActive` / `dataEpoch`.
 2. **Phối hợp bộ chấm âm vị có mục tiêu & nhánh chép lời mù chống ảo giác**:
-   - Khi chấm phát âm trên `/hoc` và `/mua-chu`, `/pronunciation/score` và `/pronunciation/quick` dùng `wav2vec2-vi-north-pron-v2` (`int8` ONNX) căn chỉnh cưỡng bức chuỗi âm vị G2P để đo tỷ số hợp lý đối thủ (`GOP + Competitor LLR`) trên từng âm đầu, âm cuối và thanh điệu — hoàn toàn không có mô hình ngôn ngữ sinh chữ nên không thể "bịa chữ".
+   - Khi chấm phát âm trên `/hoc`, `/voice-lab` và toàn bộ 5 trò chơi giọng nói (`G1`, `G2`, `G3`, `/mua-chu`, `/non-la-jump`), `/pronunciation/score` và `/pronunciation/quick` dùng `wav2vec2-vi-north-pron-v2` (`int8` ONNX · `DSP v2.1`) căn chỉnh cưỡng bức chuỗi âm vị G2P để đo tỷ số hợp lý đối thủ (`GOP + DSP-Fused Competitor LLR v2.1`) trên từng âm đầu, âm cuối và thanh điệu — hoàn toàn không có mô hình ngôn ngữ sinh chữ nên không thể "bịa chữ".
    - Khi chạy nhánh chép lời tự do `/v1/transcriptions` (`PhoWhisper`), hợp đồng cưỡng chế bất biến `promptUsed: z.literal(false)` — tuyệt đối không truyền `targetText` vào `initial_prompt` của Whisper để chống ảo giác theo mồi (*prompt-induced hallucination*).
 - **Dẫn chứng**: [Thiết kế hệ thống](../architecture/system-design.md), [openapi.json](../contracts/generated/openapi.json), `services/speech/app.py`, `apps/api/prisma/schema.prisma`.
 
@@ -91,7 +91,7 @@ Hệ thống giải quyết bài toán đua đồng thời (Race Condition) này
 **Trả lời kỹ thuật**:
 1. **Tối ưu hóa đồ thị ONNX `int8` cho đường nóng thời gian thực (`/hoc` & `/mua-chu`)**:
    - Bộ chấm chính `wav2vec2-vi-north-pron-v2` được lượng tử hóa động `MatMul/Gemm` sang `QUInt8` (`121.3 MB`, giữ `fp32` cho 7 tầng CNN sóng âm 1D) và chạy thuần trên `onnxruntime` CPU (`0` phụ thuộc `torch`) với `ORT_SEQUENTIAL`, tắt `allow_spinning`, gộp lô `tone_session` và căn chỉnh Viterbi vector hóa trên NumPy.
-   - Nhờ đó, trên CPU 4 luồng cục bộ, `/pronunciation/score` đạt **`P50 = 29.11 ms` (`P95 = 40.97 ms`)** và `/pronunciation/quick` (bắt 3 thẻ từ rơi `/mua-chu`) đạt **`P50 = 44.23 ms` (`P95 = 46.94 ms`)** — nhanh gấp **`9.2×–13.7×`** so với giải mã `PhoWhisper`.
+   - Nhờ đó, trên CPU 4 luồng cục bộ, `/pronunciation/score` đạt **`P50 = 29.87 ms` (`P95 = 42.55 ms`)** và `/pronunciation/quick` (bắt 3 thẻ từ rơi `/mua-chu`) đạt **`P50 = 46.43 ms` (`P95 = 51.45 ms`)** — nhanh gấp **`8.8×–13.6×`** so với giải mã `PhoWhisper`.
 2. **Tuần tự hóa `concurrency = 1` & Chống tràn hàng đợi (`Backpressure`) cho luồng chép lời bất đồng bộ**:
    - Với các tác vụ chép lời `faster-whisper` nặng trên BullMQ Worker (`apps/api/src/worker.ts`), việc đặt `concurrency = 1` ngăn tranh chấp bộ nhớ đệm L3 và tránh OOM trên VPS/máy trạm nhỏ.
    - Ngay khi xác nhận upload, hệ thống kiểm soát tải bằng khóa tư vấn `SELECT pg_advisory_xact_lock(4901)`: nếu tổng số lượt `QUEUED` + `PROCESSING` chạm ngưỡng trần (`20` lượt đang chờ), API từ chối nhận thêm với mã `429 QUEUE_BUSY` để client backoff an toàn, đồng thời tự thu hồi mọi job treo quá 90 giây (`STALE_LEASE`).
@@ -151,12 +151,12 @@ Hệ thống tách biệt rõ **Quota đánh giá hợp lệ của bài tập (`
 **Trả lời kỹ thuật**:
 1. **Tách bạch nghiêm ngặt 4 lớp bằng chứng (`E-1` → `E-4`)**:
    - `E-1` (`Fake-provider deterministic test`): Chứng minh máy trạng thái 10 bước, idempotency, hạn mức lỗi kỹ thuật và khóa tương tranh PostgreSQL.
-   - `E-2` (`Real-model open & speaker-disjoint benchmark`): Chứng minh mô hình `wav2vec2-vi-north-pron-v2` ONNX `int8` (`F1 = 0.8759` trên `126` ca `test_eval.jsonl`, `PER = 9.95%` trên `804` câu `test.jsonl`) và `PhoWhisper` hoạt động thật trên ngữ liệu hợp pháp bất giao người nói.
+   - `E-2` (`Real-model open & speaker-disjoint benchmark`): Chứng minh mô hình `wav2vec2-vi-north-pron-v2` ONNX `int8` (`F1 = 0.8986`, `Accuracy = 88.89%`, `falsePraiseRate = 1.59%`, McNemar `35 : 2` trên `126` ca `test_eval.jsonl`; `PER = 9.95%`, `Tone = 91.25%` trên `804` câu `test.jsonl`) và `PhoWhisper` hoạt động thật trên ngữ liệu hợp pháp bất giao người nói.
    - `E-3` (`Browser Playwright & Android APK 0.4.0 live E2E`): Chứng minh toàn bộ luồng thực tế `/hoc`, `/mua-chu`, `/phu-huynh`, `/quan-tri/thu-mau` và ứng dụng di động.
    - `E-4` (`Clinical child-speech field benchmark` — `G5-01`, `G5-03`): Đánh giá lâm sàng quy mô lớn trên giọng nói trẻ em 4–8 tuổi thực địa.
 2. **Liêm chính học thuật kết hợp hạ tầng thu mẫu sẵn sàng IRB (`/quan-tri/thu-mau`)**:
    - Thu thập giọng nói trẻ em 4–8 tuổi khi chưa có phê duyệt của Hội đồng Đạo đức (IRB) là vi phạm đạo đức nghiên cứu và Điều 24 Luật `91/2025/QH15`. Vì vậy đồ án trung thực giữ `childConsentFieldDataUsed = false` và `G5-01` / `G5-03 = NOT_VERIFIED`.
-   - Đồng thời, đồ án đã xây dựng hoàn chỉnh **Phòng Thu Mẫu `/quan-tri/thu-mau`** (`VoiceSample`, `DatasetRelease`) thu âm chuẩn `16 kHz mono PCM WAV` trên `100` cặp đối lập tối thiểu kèm xác nhận đồng thuận, kiểm tra chất lượng tín hiệu và tự động xuất gói dữ liệu chia tách **bất giao người nói `60/20/20` (`train/val/test`)** để nhóm nghiên cứu có thể tái hiệu chuẩn `calibration.json` ngay khi có IRB.
+   - Đồng thời, đồ án đã xây dựng hoàn chỉnh **Phòng Thu Mẫu `/quan-tri/thu-mau`** (`VoiceSample`, `DatasetRelease`) thu âm chuẩn `16 kHz mono PCM WAV` trên `100` cặp đối lập tối thiểu với **Auto-QC phòng thu tức thời** (`snrDb`, `clippingRatio`, `activeSpeechMs`), kiểm chứng âm vị ONNX 1 chạm, bộ đếm tiến độ **`X / 100 cặp từ đã thu`** và tự động xuất gói dữ liệu chia tách **bất giao người nói `60/20/20` (`train/val/test`)** để nhóm nghiên cứu có thể tái hiệu chuẩn `calibration.json` ngay khi có IRB.
 - **Dẫn chứng**: [Truy vết yêu cầu](../quality/traceability.md), [Chiến lược kiểm thử](../quality/test-strategy.md), [Ma trận giới hạn](limitations-matrix.md), [eval-final.md](../ai/eval-final.md).
 
 ---
@@ -190,12 +190,12 @@ Hệ thống tách biệt rõ **Quota đánh giá hợp lệ của bài tập (`
 
 **Trả lời kỹ thuật**:
 1. **Duy trì động lực bền vững không gây áp lực điểm số (`/hoc`)**:
-   - Mỗi phiên học hằng ngày trên `/hoc` chỉ kéo dài 5–10 phút (8 lượt luyện được bộ trộn tự động chọn theo tỷ lệ **`70%` từ đến hạn ôn + `20%` bài mới theo bậc + `10%` từ đã vững để khích lệ**) từ **5 Hộp ôn tập ngắt quãng Leitner (`1 / 2 / 4 / 7 / 14` ngày)**.
+   - Mỗi phiên học hằng ngày trên `/hoc` chỉ kéo dài 5–10 phút với **3 nhiệm vụ nhỏ mỗi ngày (Daily Micro-Quests)**, **Gương phản chiếu thính giác giọng tự thân** (`Nghe lại giọng con` & `So sánh chậm 0,8× (Mẫu → Con)`), và *Giỏ thẻ nhớ lâu* **5 Hộp ôn tập ngắt quãng Leitner (`1 / 2 / 4 / 7 / 14` ngày)**.
    - Cơ chế **Chuỗi ngày Nhân văn (`Humane Streak`)** cấp sẵn khiên bảo lưu tuần (`streakFreezes`) để trẻ nghỉ ốm hoặc bận cuối tuần không bị "mất trắng chuỗi ngày" gây nản chí.
    - Phản hồi sau mỗi lượt thu tô màu trực quan **3 thành phần âm tiết (`Âm đầu · Vần & Âm cuối · Thanh điệu`)** kèm gợi ý đặt lưỡi/môi cụ thể thay vì hiển thị điểm `%`.
 2. **Thích nghi chuyên biệt cho trẻ dân tộc thiểu số (`ETHNIC_MINORITY`) & Đồng hành trên `/phu-huynh`**:
-   - Khác với hồ sơ `NORTH_STANDARD` (thường ưu tiên cặp phụ âm đầu `l/n`, `s/x`, `tr/ch`), khi chọn hồ sơ **`ETHNIC_MINORITY`** cho trẻ học tiếng Việt phổ thông như ngôn ngữ thứ hai, lộ trình `/hoc` tự động đảo ưu tiên sang **6 Thanh điệu Bắc Bộ & Phụ âm cuối khép vần (`-p/-t/-c/-m/-n/-ng`)**, mở **Bước 1 Nghe-Chọn ở tốc độ chậm `0.8×`** cùng sơ đồ SVG đường cao độ/khẩu hình trước khi trẻ tập nói.
-   - Trên `/phu-huynh`, cha mẹ theo dõi lưới 10 nhóm âm vị, bảng tách tiến độ Thanh điệu vs Âm cuối, nghe lại các lượt `UNCLEAR` và in **Phiếu Tóm tắt Tuần chuẩn A4** để phối hợp cùng giáo viên.
+   - Khi chọn hồ sơ **`ETHNIC_MINORITY`**, lộ trình `/hoc` tự động đảo ưu tiên sang **6 Thanh điệu Bắc Bộ & Phụ âm cuối khép vần (`-p/-t/-c/-m/-n/-ng`)**, mở **Bước 1 Nghe-Chọn ở tốc độ chậm `0.8×`** và cung cấp **Ghi chú hỗ trợ tiếng mẹ đẻ vùng cao Zero-PII** (*Chung vùng cao phía Bắc*, *Tày – Nùng*, *Thái – Mường*, *H'Mông – Dao* kèm kỹ thuật *"Giữ khẩu hình"* khép âm cuối & cử chỉ tay 6 thanh điệu).
+   - Trên `/phu-huynh`, cha mẹ theo dõi **4 bậc thành thạo tiếng Việt** trên lưới 10 nhóm âm vị, bấm **ghim `1–3` nhóm âm trọng tâm** đồng bộ thẳng sang `/hoc` và `/mua-chu`, nghe chậm **`0.8×`** các lượt `UNCLEAR` và in **Phiếu Tóm tắt Tuần chuẩn A4** để phối hợp cùng giáo viên.
 - **Dẫn chứng**: `apps/web/app/hoc/`, `apps/web/app/phu-huynh/`, `packages/contracts/src/ui-guardrails.ts`, [Hợp đồng tích hợp](../contracts/integration.md).
 
 ---
@@ -203,8 +203,8 @@ Hệ thống tách biệt rõ **Quota đánh giá hợp lệ của bài tập (`
 ## Câu 16 (Trò chơi 60fps `/mua-chu`, Master Admin CMS 360° & Vận hành Sản xuất Không Demo): Hệ thống đảm bảo hiệu năng 60fps cho trò chơi giọng nói và quản trị an toàn ở môi trường sản xuất HTTPS thực tế như thế nào?
 
 **Trả lời kỹ thuật**:
-1. **Tổ hợp Game Giọng nói 60fps (`/mua-chu` `WordRain` + 3 Game 4D `G1/G2/G3`)**:
-   - Trò chơi **`/mua-chu` (*Mưa chữ* — `WordRain`)** dựng trên HTML5 Canvas `60fps`, cắt các đoạn giọng nói ngắn `<= 1.5s` gửi về `/pronunciation/quick` (`wav2vec2-vi-north-pron-v2` ONNX `int8`, **`P50 = 44.23 ms`**) để bắt tức thì 1 trong 3 thẻ từ đang rơi trên màn hình.
+1. **Tổ hợp 5 Game Giọng nói 60fps Hợp nhất ONNX (`/mua-chu` Adaptive `WordRain 2.0`, `/non-la-jump` + 3 Game 4D `G1/G2/G3`)**:
+   - Trò chơi **`/mua-chu` (Adaptive `WordRain 2.0`)** dựng trên HTML5 Canvas `60fps`, nạp động thẻ đến hạn ôn tập & nhóm âm ghim từ PostgreSQL (`GET /v1/children/:id/review-queue`), cắt các đoạn giọng nói ngắn `<= 1.5s` gửi về `/pronunciation/quick` (`wav2vec2-vi-north-pron-v2` ONNX `int8`, **`P50 = 46.43 ms`**, `P95 = 51.45 ms`) để bắt nổ tức thì thẻ từ đang rơi và cập nhật hộp Leitner, kèm công tắc tắt chuông, `prefers-reduced-motion` và vòng ôn giỏ thẻ.
    - Bộ thu `VoiceTurnRecorder` (`apps/web/app/components/speech-games/voice-turn-recorder.ts`) dùng vòng đệm tiền ghi **`PcmPreRollRingBuffer` `350 ms`** giữ trọn phụ âm đầu, ước lượng cao độ **McLeod Pitch Method (`NSDF 85–520 Hz`)** chuẩn hóa bán âm thích nghi người nói và truyền telemetry qua `useRef` (`0 Hz` React churn khi nghỉ).
 2. **Kiến trúc Sản xuất Zero-Demo, Master Admin CMS 360° Truy vấn `O(1)` & HTTPS VPS**:
    - Toàn bộ các tuyến và tài khoản demo/sandbox giả lập (như `/defense-demo`) đã được loại bỏ hoàn toàn (`0` demo endpoints trong `openapi.json`); tài khoản `ADMIN` được khởi tạo an toàn qua CLI `npm run admin:create` kèm xác thực OTP/TOTP 2FA.
@@ -213,17 +213,17 @@ Hệ thống tách biệt rõ **Quota đánh giá hợp lệ của bài tập (`
 
 ---
 
-## Câu 17 (Đột phá `wav2vec2-vi-north-pron-v2` ONNX `int8` Đối sánh `PhoWhisper`): Vì sao mô hình Whisper thông thường hay tự "sửa lỗi nói ngọng" (`"lón lá" → "nón lá"`, rơi âm cuối `-t/-c/-ng`), và `wav2vec2-vi-north-pron-v2` đã vượt `PhoWhisper` `+16.78 pp F1` như thế nào?
+## Câu 17 (Đột phá `wav2vec2-vi-north-pron-v2` ONNX `int8` `DSP v2.1` Đối sánh `PhoWhisper`): Vì sao mô hình Whisper thông thường hay tự "sửa lỗi nói ngọng" (`"lón lá" → "nón lá"`, rơi âm cuối `-t/-c/-ng`), và `wav2vec2-vi-north-pron-v2` đã vượt `PhoWhisper` `+19.05 pp F1` như thế nào?
 
 **Trả lời kỹ thuật**:
 1. **Căn nguyên thiên kiến mô hình ngôn ngữ của ASR Seq2Seq (`PhoWhisper`)**:
    - `PhoWhisper` giải mã tự hồi quy trên đơn vị subword BPE có tích hợp mô hình ngôn ngữ ở Decoder: khi người học đọc sai âm vị tạo thành tiếng hiếm hoặc vô nghĩa (`"lón lá"`, `"bắ"` mất âm cuối `-c`, `"xôi"` thay `"sôi"`), xác suất tiên nghiệm ngôn ngữ kéo kết quả chép lời về từ đúng phổ biến. Ngay cả khi ép căn chỉnh 2 ứng viên BPE (`V39/V42 2AFC`, đạt `58.57%` trên `N = 420` mẫu), đơn vị token BPE vẫn gộp chung cả âm đầu – vần – thanh điệu nên không thể tách độc lập từng thành tố cấu âm.
-2. **Kiến trúc Chấm Âm vị – Thanh điệu `wav2vec2-vi-north-pron-v2` (`int8` ONNX CTC + GOP + Viterbi F0 + Child-VTLN)**:
+2. **Kiến trúc Chấm Âm vị – Thanh điệu `wav2vec2-vi-north-pron-v2` (`int8` ONNX CTC + GOP + DSP-Fused LLR v2.1 + Viterbi F0 + Child-VTLN)**:
    - Mô hình loại bỏ hoàn toàn Decoder ngôn ngữ mức từ, tinh chỉnh trực tiếp từ `nguyenvulebinh/wav2vec2-base-vietnamese-250h` trên GPU `RTX 3060` (`6.254` mẫu `train`, `75` người đọc độc lập) với **Đầu CTC `48` âm vị Bắc Bộ** (tách riêng 10 âm cuối không bật hơi `-m, -n, -ng, -nh, -p, -t, -c, -ch, -w, -j`) và **Đầu 6 Thanh điệu `NorthernToneHead`** kết hợp vector hai nửa âm tiết `512-D` (bắt hiện tượng nghẹn thanh hầu *creaky voice* của thanh ngã/nặng) cùng **5 đặc trưng quỹ đạo `1D-Viterbi F0`**.
-   - Lúc suy luận, bộ chấm áp dụng chuẩn hóa thanh đạo mù mục tiêu **`Child-VTLN` (`ref_f0_hz >= 255 Hz → 232 Hz`)**, căn chỉnh cưỡng bức Viterbi và tính **`Forced-Alignment GOP + DSP-Fused Competitor LLR`** cho từng âm vị đối thủ.
+   - Lúc suy luận, bộ chấm áp dụng chuẩn hóa thanh đạo mù mục tiêu **`Child-VTLN` (`ref_f0_hz >= 255 Hz → 232 Hz`, kết hợp bách phân vị thứ `85` của $F_0$ hữu thanh)**, bắc cầu qua điểm khép thanh hầu `1–3` khung `[ʔ]` của thanh `ngã [32ʔ4]` và tính **`Forced-Alignment GOP + DSP-Fused Competitor LLR v2.1`** (đảo dấu locus âm cuối trên nguyên âm tròn môi sau & `LPC-8 F3-F2 velar pinch`) cho từng âm vị đối thủ.
 3. **Kết quả đối sánh trực diện trên tập kiểm thử đóng băng mù (`126` ca `test_eval.jsonl` & `804` câu `test.jsonl`)**:
-   - **`overallMispronunciationF1 = 0.8759`**, vượt xa `PhoWhisper` (`0.7081`) tới **`+16.78 pp`**, kiểm định cặp **McNemar thắng `33 : 3`** (`PER = 9.95%`, `Tone Acc = 91.21%`).
-   - Vượt trội trên mọi nhóm lỗi và miền thanh quản: **`l/n F1 = 1.0000`** (`vs 0.8750`), **`tr/ch F1 = 1.0000`** (`vs 0.6667`), **`s/x F1 = 0.8571`** (`vs 0.5882`, `+26.89 pp`), **`final_coda F1 = 0.8421`** (`vs 0.6809`), **`tone F1 = 0.8163`** (`vs 0.6786`), **`child_vtln F1 = 0.8889`** (`vs 0.6829`, `+20.60 pp`), đồng thời kéo tỷ lệ khen nhầm xuống **`falsePraiseRate = 4.76% <= 15%`** ở độ trễ **`P50 = 29.11 ms`**.
+   - **`overallMispronunciationF1 = 0.8986`**, vượt xa `PhoWhisper` (`0.7081`) tới **`+19.05 pp`**, **`overallAccuracy = 88.89%`** (so với `62.70%`), kiểm định cặp **McNemar thắng `35 : 2`** (`PER = 9.95%`, `Tone Acc = 91.25%`).
+   - Vượt trội trên mọi nhóm lỗi và miền thanh quản: **`l/n F1 = 1.0000`** (`vs 0.8750`), **`tr/ch F1 = 1.0000`** (`vs 0.6667`), **`final_coda F1 = 0.9231`** (`vs 0.6809`, `+24.22 pp`), **`s/x F1 = 0.8571`** (`vs 0.5882`, `+26.89 pp`), **`tone F1 = 0.8163`** (`vs 0.6786`), **`adult_clean F1 = 0.9067`** (`vs 0.7342`), **`child_vtln F1 = 0.8889`** (`vs 0.6829`, `+20.60 pp`), đồng thời kéo tỷ lệ khen nhầm xuống **`falsePraiseRate = 1.59% <= 15%`** (`1/63` ca) ở độ trễ **`P50 = 29.87 ms`**.
 - **Dẫn chứng**: [eval-final.md](../ai/eval-final.md), [registry.json](../../models/registry.json), `services/speech/pron/scorer.py`, [v42-latency-and-recognition-benchmark.json](../overnight/20261208/v42-latency-and-recognition-benchmark.json).
 
 ---
@@ -235,5 +235,5 @@ Hệ thống tách biệt rõ **Quota đánh giá hợp lệ của bài tập (`
    - Bộ mã hóa mặc định `MediaRecorder WebM/Opus 32 kbps` của trình duyệt làm suy hao trung bình **`-6.780 dB`** năng lượng dải tần cao `4.0–7.6 kHz` — đúng vùng tập trung năng lượng ma sát rối của phụ âm xát răng/quặt lưỡi (`s/x`, `tr/ch`) và xung tắt của phụ âm cuối (`-p/-t/-c`).
    - Hệ thống thu trực tiếp luồng PCM từ WebAudio qua **bộ lọc thông thấp chống răng cưa `17-tap Hann-Windowed Sinc FIR (fc = 7.600 Hz)`** xuất tệp `16 kHz PCM WAV` không nén (`attachWebAudioLosslessWavTap`), phục hồi **`+5.671 dB`** năng lượng dải `4.0–7.6 kHz` (`~3.69×` công suất tuyến tính) và đi thẳng vào bộ giải mã **`Zero-PyAV RIFF PCM16k` (`P50 = 0.341 ms`)**.
 2. **Hiệp đồng trực tiếp với đặc trưng DSP vật lý trong `wav2vec2-vi-north-pron-v2`**:
-   - Nhờ bảo toàn nguyên vẹn phổ tần số đến sát tần số Nyquist `8.000 Hz` ngay từ micro trình duyệt, các bộ trích xuất đặc trưng vật lý trong `services/speech/pron/scorer.py` — gồm tỷ số năng lượng dải xát **`SBER (4.3–7.8 kHz / 1.7–3.9 kHz)`** phân biệt `/s/` với `/x/`, độ dốc tắt năng lượng âm tắc khép vần `-p/-t/-c` và dịch chuyển trọng tâm phổ `LPC-8 F2` cho `-m/-n/-ng` — nhận được tín hiệu không suy hao, góp phần quyết định đưa **`s/x F1` lên `0.8571`**, **`tr/ch F1` lên `1.0000`** và **`final_coda F1` lên `0.8421`**.
+   - Nhờ bảo toàn nguyên vẹn phổ tần số đến sát tần số Nyquist `8.000 Hz` ngay từ micro trình duyệt, các bộ trích xuất đặc trưng vật lý `DSP v2.1` trong `services/speech/pron/scorer.py` — gồm tỷ số năng lượng dải xát **`SBER (4.3–7.8 kHz / 1.7–3.9 kHz)`** phân biệt `/s/` với `/x/`, độ nghiêng phổ bật hơi cho `/tr/–/ch/`, đảo dấu locus âm cuối trên nguyên âm tròn môi sau và `LPC-8 F3-F2 velar pinch` cho `-p/-t/-c/-m/-n/-ng` — nhận được tín hiệu không suy hao, góp phần quyết định đưa **`s/x F1` lên `0.8571`**, **`tr/ch F1` lên `1.0000`** và **`final_coda F1` lên `0.9231`**.
 - **Dẫn chứng**: `apps/web/app/components/speech-games/voice-turn-recorder.ts`, `services/speech/pron/scorer.py`, [v40-pcm16k-vs-opus32k-ablation.json](../overnight/20261208/v40-pcm16k-vs-opus32k-ablation.json), [eval-final.md](../ai/eval-final.md).
