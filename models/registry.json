@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "updatedAt": "2026-12-13T09:38:50.618231+00:00",
+  "defaultPronunciationModelId": "wav2vec2-vi-north-pron-v2",
+  "fallbackTranscriptionModelId": "phowhisper-base-vi-5stage-v4",
+  "models": [
+    {
+      "id": "wav2vec2-vi-north-pron-v2",
+      "task": "northern-vietnamese-phoneme-tone-gop-scoring",
+      "runtime": "onnxruntime-cpu-int8",
+      "requiresTorchAtRuntime": false,
+      "upstreamBackbone": "nguyenvulebinh/wav2vec2-base-vietnamese-250h",
+      "phonemeVocabSize": 48,
+      "northernToneClasses": 6,
+      "f0ContourFeatures": [
+        "mean",
+        "slope",
+        "curvature",
+        "min_pos",
+        "glottal_drop"
+      ],
+      "localCacheDir": ".cache/models/wav2vec2-vi-north-pron-v2",
+      "artifacts": {
+        "wav2vec2_phoneme_tone.onnx": {
+          "sha256": "c7794f4f2633e3c459bfa594c0ff02f2083e181cb1ec1a660e043b2168bbbed9",
+          "sizeBytes": 383133496
+        },
+        "wav2vec2_phoneme_tone.int8.onnx": {
+          "sha256": "3f24844230c5dbfcde76e4c291f783eadfa3696456f03c6c9ddfa5a359d079ab",
+          "sizeBytes": 127242826
+        },
+        "tone_classifier.onnx": {
+          "sha256": "66906840ce9bd18a05237a1aae8805fd22129386f5833ac08e0d4d5a5d54a4d0",
+          "sizeBytes": 356942
+        },
+        "vocab.json": {
+          "sha256": "723474f017560e0a58907e5afac537bfe8c91b9ca6b4c9cd31cb166ce091cf2b",
+          "sizeBytes": 779
+        },
+        "calibration.json": {
+          "sha256": "865ab4e4a77c9b3224e48b6c8a4859a058708b7fd299485ec8999c38647bfe92",
+          "sizeBytes": 846
+        }
+      },
+      "training": {
+        "device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "epochs": 8,
+        "optimizerSteps": 3595,
+        "trainUtterances": 6254,
+        "valUtterances": 432
+      },
+      "heldOutMetrics": {
+        "per": 0.0994,
+        "northernToneAccuracy": 0.9117,
+        "overallMispronunciationF1": 0.8163,
+        "lnMinimalPairF1": 1.0,
+        "finalCodaF1": 0.7347,
+        "toneMinimalPairF1": 0.7917,
+        "falsePraiseRate": 0.0476,
+        "quickCpuP50Ms": 80.99,
+        "quickCpuP95Ms": 88.45,
+        "scoreCpuP50Ms": 47.68,
+        "scoreCpuP95Ms": 74.03
+      },
+      "calibrated": true,
+      "calibrationDataset": "val_eval_speaker_and_family_disjoint",
+      "childConsentFieldDataUsed": false
+    },
+    {
+      "id": "phowhisper-base-vi-5stage-v4",
+      "task": "free-decode-vietnamese-transcription-fallback",
+      "runtime": "faster-whisper-ctranslate2-int8",
+      "envFlag": "SPEECH_FALLBACK_WHISPER=1",
+      "upstreamBackbone": "vinai/PhoWhisper-base",
+      "revision": "275f9ae8d22ce5ddf152de1f3ca2141d54ac6d99",
+      "modelBinSha256": "275f9ae8d22ce5ddf152de1f3ca2141d54ac6d996caa101c7f161445777bb448",
+      "license": "BSD-3-Clause"
+    }
+  ]
+}
