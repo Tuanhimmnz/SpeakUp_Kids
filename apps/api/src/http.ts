@@ -333,8 +333,17 @@ export class ApiController {
   }
 
   @Get('children/:id/daily-path')
-  async dailyPath(@Req() request: ApiRequest, @Param('id') id: string) {
-    return this.platform.dailyPath(this.id(id), await this.user(request));
+  async dailyPath(@Req() request: ApiRequest, @Param('id') id: string, @Query() query?: unknown) {
+    const parsedQuery = z
+      .object({
+        unitId: z.preprocess(
+          v => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+          z.string().trim().min(1).max(80).optional(),
+        ),
+      })
+      .passthrough()
+      .parse(query ?? {});
+    return this.platform.dailyPath(this.id(id), await this.user(request), undefined, parsedQuery.unitId);
   }
 
   @Post('children/:id/daily-turn')

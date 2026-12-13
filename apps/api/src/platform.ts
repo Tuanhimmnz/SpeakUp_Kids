@@ -28,6 +28,7 @@ import {
   CURRICULUM_STAGE_META,
   ChildAssentInput,
   ChildAssentResponse,
+  CompleteDailyTurnResponse,
   ContentReviewDecisionInput,
   ContentReviewQueueQuery,
   ContentReviewQueueResponse,
@@ -137,19 +138,23 @@ import {
   buildChildDailyPathResponse,
   buildChildDailyStreakSummary,
   buildEthnicMinorityBreakdown,
+  clearChildDailyPathCaches,
   findDailyProgressForDay,
   formatUtcDayDate,
   formatVnDay,
+  getDailyTurnIdempotencyEntry,
   normalizeDailyGoalMinutes,
   normalizeLearnerProfile,
   parseUtcDayDate,
   recordChildDailyTurn,
+  setDailyTurnIdempotencyEntry,
   type CatalogExerciseCandidate,
   type DailyProgressDbDelegate,
   type DailyProgressRowLike,
 } from './daily-path.js';
 import {
   buildChildReviewQueue,
+  upsertChildReviewItem,
   type ReviewItemDbDelegate,
   type ReviewItemRowLike,
 } from './review.js';
@@ -280,6 +285,9 @@ async function applyChildTombstoneEntry(
       data: {
         consentActive: false,
         assentGrantedAt: null,
+        streakDays: 0,
+        streakFreezes: 1,
+        lastStreakDate: null,
         dataEpoch: nextEpoch,
         ...(options.isDeleted ? { deletedAt: parsedDeletedAt, nickname: 'deleted', ageBand: 'removed' } : {}),
       },
@@ -294,6 +302,13 @@ async function applyChildTombstoneEntry(
     await tx.practiceSchedule.deleteMany({ where: { childId } });
     await tx.stickerUnlock.deleteMany({ where: { childId } });
     await tx.gameSession.deleteMany({ where: { childId } });
+    if (typeof (tx as { dailyProgress?: { deleteMany?: unknown } }).dailyProgress?.deleteMany === 'function') {
+      await tx.dailyProgress.deleteMany({ where: { childId } });
+    }
+    if (typeof (tx as { reviewItem?: { deleteMany?: unknown } }).reviewItem?.deleteMany === 'function') {
+      await tx.reviewItem.deleteMany({ where: { childId } });
+    }
+    clearChildDailyPathCaches(childId);
     if (options.isDeleted && typeof (tx as { auditEvent?: { deleteMany?: unknown } }).auditEvent?.deleteMany === 'function') {
       await tx.auditEvent.deleteMany({ where: { childId } });
     }
@@ -518,7 +533,9 @@ export class Platform {
   }
 
   async lockChild(transaction: Transaction, childId: string) {
-    await transaction.$queryRaw`SELECT id FROM "ChildProfile" WHERE id = ${childId}::uuid FOR UPDATE`;
+    if (typeof transaction.$queryRaw === 'function') {
+      await transaction.$queryRaw`SELECT id FROM "ChildProfile" WHERE id = ${childId}::uuid FOR UPDATE`;
+    }
     const child = await transaction.childProfile.findUnique({ where: { id: childId } });
     if (!child || child.deletedAt) throw new ApiError('NOT_FOUND', 404);
     return child;
@@ -1439,7 +1456,14 @@ export class Platform {
         data: {
           consentActive: granted,
           dataEpoch: epoch,
-          ...(!granted || deleted ? { assentGrantedAt: null } : {}),
+          ...(!granted || deleted
+            ? {
+                assentGrantedAt: null,
+                streakDays: 0,
+                streakFreezes: 1,
+                lastStreakDate: null,
+              }
+            : {}),
           ...(deleted ? { deletedAt: now, nickname: 'deleted', ageBand: 'removed' } : {}),
         },
       });
@@ -1461,6 +1485,13 @@ export class Platform {
         await transaction.practiceSchedule.deleteMany({ where: { childId } });
         await transaction.stickerUnlock.deleteMany({ where: { childId } });
         await transaction.gameSession.deleteMany({ where: { childId } });
+        if (typeof (transaction as { dailyProgress?: { deleteMany?: unknown } }).dailyProgress?.deleteMany === 'function') {
+          await transaction.dailyProgress.deleteMany({ where: { childId } });
+        }
+        if (typeof (transaction as { reviewItem?: { deleteMany?: unknown } }).reviewItem?.deleteMany === 'function') {
+          await transaction.reviewItem.deleteMany({ where: { childId } });
+        }
+        clearChildDailyPathCaches(childId);
         if (deleted && typeof (transaction as { auditEvent?: { deleteMany?: unknown } }).auditEvent?.deleteMany === 'function') {
           await transaction.auditEvent.deleteMany({ where: { childId } });
         }
@@ -1929,26 +1960,102 @@ export class Platform {
       const effective = effectiveObservation(attempt);
       const latest = attempt.reviews.at(-1);
       if (change) {
-        const assignment = await transaction.specialistAssignment.findFirst({
-          where: {
-            childId: child.id,
-            specialistId: userId,
-            active: true,
-            specialist: { role: { in: [...SPECIALIST_ROLE_NAMES] } },
-          },
-          include: { specialist: { select: { role: true } } },
+        const actor = await transaction.user?.findUnique?.({
+          where: { id: userId },
+          select: { id: true, role: true, status: true },
         });
-        const specialistRole =
-          (assignment as { specialist?: { role?: string } } | null)?.specialist?.role ??
-          (await transaction.user?.findUnique?.({ where: { id: userId }, select: { role: true } }))?.role;
-        if (!assignment || (specialistRole && !canRolePerform(specialistRole, 'CHILD_REVIEW_ASSIGNED'))) {
-          throw new ApiError('NOT_FOUND', 404);
+        if (actor?.status === 'LOCKED') throw new ApiError('ACCOUNT_LOCKED', 423);
+        if (actor?.status === 'PENDING_VERIFICATION') {
+          throw new ApiError('EMAIL_VERIFICATION_REQUIRED', 403);
         }
-        if (!effective.usable) throw new ApiError('REVIEW_NOT_ALLOWED', 409);
+        const isOwningGuardian =
+          child.guardianId === userId &&
+          (!actor || canRolePerform(actor.role, 'CHILD_WRITE_OWNED'));
+
+        if (!isOwningGuardian) {
+          const assignment = await transaction.specialistAssignment.findFirst({
+            where: {
+              childId: child.id,
+              specialistId: userId,
+              active: true,
+              specialist: { role: { in: [...SPECIALIST_ROLE_NAMES] } },
+            },
+            include: { specialist: { select: { role: true } } },
+          });
+          const specialistRole =
+            (assignment as { specialist?: { role?: string } } | null)?.specialist?.role ??
+            actor?.role;
+          if (!assignment || (specialistRole && !canRolePerform(specialistRole, 'CHILD_REVIEW_ASSIGNED'))) {
+            throw new ApiError('NOT_FOUND', 404);
+          }
+          if (!effective.usable) throw new ApiError('REVIEW_NOT_ALLOWED', 409);
+        } else {
+          const attemptStatus =
+            (attempt as { status?: string; jobStatus?: string }).status ??
+            (attempt as { jobStatus?: string }).jobStatus;
+          if (attemptStatus !== 'COMPLETED' && attemptStatus !== 'FAILED') {
+            throw new ApiError('REVIEW_NOT_ALLOWED', 409);
+          }
+        }
+
         const replay = attempt.reviews.find(review => review.revision === change.revision);
-        if (replay && replay.actorId === userId && replay.decision === change.decision && replay.reason === change.reason) return replay;
-        if (change.revision !== (latest?.revision ?? 0) + 1) throw new ApiError('REVIEW_CONFLICT', 409);
-        return transaction.reviewRevision.create({ data: { attemptId, actorId: userId, ...change } });
+        if (
+          replay &&
+          replay.decision === change.decision &&
+          (isOwningGuardian || replay.actorId === userId)
+        ) {
+          return replay;
+        }
+        if (change.revision !== (latest?.revision ?? 0) + 1) {
+          throw new ApiError('REVIEW_CONFLICT', 409);
+        }
+
+        let createdReview;
+        try {
+          createdReview = await transaction.reviewRevision.create({
+            data: { attemptId, actorId: userId, ...change },
+          });
+        } catch (err) {
+          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+            throw new ApiError('REVIEW_CONFLICT', 409);
+          }
+          throw err;
+        }
+
+        if (
+          isOwningGuardian &&
+          (change.decision === 'TARGET_MATCHED' || change.decision === 'NOT_MATCHED')
+        ) {
+          let exerciseId: string | null = null;
+          if (
+            attempt.sessionId &&
+            typeof (transaction.practiceSession as { findUnique?: unknown })?.findUnique ===
+              'function'
+          ) {
+            const sess = await transaction.practiceSession.findUnique({
+              where: { id: attempt.sessionId },
+              select: { exerciseId: true },
+            });
+            if (sess && typeof (sess as { exerciseId?: unknown }).exerciseId === 'string') {
+              exerciseId = (sess as { exerciseId: string }).exerciseId;
+            }
+          }
+          if (!exerciseId) {
+            exerciseId = safeParseExerciseSnapshot(attempt.snapshot)?.id ?? null;
+          }
+          if (exerciseId) {
+            await upsertChildReviewItem(
+              transaction as unknown as { reviewItem?: ReviewItemDbDelegate },
+              {
+                childId: child.id,
+                exerciseId,
+                verdict: change.decision === 'TARGET_MATCHED' ? 'CORRECT' : 'CONFUSED',
+              },
+            );
+          }
+        }
+
+        return createdReview;
       }
       const audioEvents = await transaction.auditEvent.findMany({
         where: { attemptId, childId: child.id, dataEpoch: child.dataEpoch },
@@ -6146,6 +6253,12 @@ export class Platform {
           ...(input.dailyGoalMinutes !== undefined ? { dailyGoalMinutes: input.dailyGoalMinutes } : {}),
           ...(input.guardianNotes !== undefined ? { guardianNotes: input.guardianNotes } : {}),
           ...(input.consentActive !== undefined ? { consentActive: input.consentActive } : {}),
+          ...(consentRevoked
+            ? { streakDays: 0, streakFreezes: 1, lastStreakDate: null }
+            : {
+                ...(input.streakDays !== undefined ? { streakDays: input.streakDays } : {}),
+                ...(input.streakFreezes !== undefined ? { streakFreezes: input.streakFreezes } : {}),
+              }),
           dataEpoch: nextEpoch,
           assentGrantedAt: nextAssent,
         },
@@ -6184,6 +6297,13 @@ export class Platform {
         await transaction.practiceSchedule.deleteMany({ where: { childId } });
         await transaction.stickerUnlock.deleteMany({ where: { childId } });
         await transaction.gameSession.deleteMany({ where: { childId } });
+        if (typeof (transaction as { dailyProgress?: { deleteMany?: unknown } }).dailyProgress?.deleteMany === 'function') {
+          await transaction.dailyProgress.deleteMany({ where: { childId } });
+        }
+        if (typeof (transaction as { reviewItem?: { deleteMany?: unknown } }).reviewItem?.deleteMany === 'function') {
+          await transaction.reviewItem.deleteMany({ where: { childId } });
+        }
+        clearChildDailyPathCaches(childId);
         const attempts = await transaction.practiceAttempt.findMany({
           where: { childId },
           select: { objectKey: true },
@@ -6621,7 +6741,7 @@ export class Platform {
   // Milestones 4 & 6: Daily Path, 5-Box Leitner, Pronunciation Proxy & Voice Samples
   // ==========================================================================
 
-  async dailyPath(childId: string, userId: string, nowOverride?: Date) {
+  async dailyPath(childId: string, userId: string, nowOverride?: Date, unitId?: string) {
     const now = nowOverride ?? new Date();
     return this.db.$transaction(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
@@ -6726,6 +6846,7 @@ export class Platform {
         todayProgress,
         recentGoalDays,
         recentAttemptConfusions,
+        unitId: unitId ?? null,
         now,
         hasAsset: p => this.hasPublicAsset(p),
       });
@@ -6739,60 +6860,158 @@ export class Platform {
     nowOverride?: Date,
   ) {
     const now = nowOverride ?? new Date();
-    return this.db.$transaction(async transaction => {
-      const child = await this.requireGuardian(transaction, childId, userId);
-      if (!child.consentActive) throw new ApiError('CONSENT_REQUIRED', 409);
-      this.assertChildAssentIfRequired(child);
+    const rawRec =
+      rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)
+        ? (rawInput as Record<string, unknown>)
+        : null;
+    const cleanIdempotencyKey =
+      typeof rawRec?.idempotencyKey === 'string' && rawRec.idempotencyKey.trim().length > 0
+        ? z.string().trim().min(1).max(128).parse(rawRec.idempotencyKey)
+        : null;
+
+    return withSerializedChildDailyTurn(
+      (this.db as unknown as object) ?? this,
+      childId,
+      () =>
+        this.db.$transaction(async transaction => {
+          const child = await this.requireGuardian(transaction, childId, userId);
+          if (!child.consentActive) throw new ApiError('CONSENT_REQUIRED', 409);
+          this.assertChildAssentIfRequired(child);
+
+      const idemCacheKey = cleanIdempotencyKey
+        ? `${child.id}:${child.dataEpoch}:${cleanIdempotencyKey}`
+        : null;
+      if (idemCacheKey) {
+        const cached = getDailyTurnIdempotencyEntry(idemCacheKey, now.getTime());
+        if (cached) {
+          return cached;
+        }
+        const sysAuditDelegate = (
+          transaction as unknown as {
+            systemAuditEvent?: {
+              findFirst?: (args: {
+                where: Record<string, unknown>;
+                orderBy?: unknown;
+              }) => Promise<{ reason?: string | null } | null>;
+            };
+          }
+        ).systemAuditEvent;
+        if (typeof sysAuditDelegate?.findFirst === 'function') {
+          const priorAudit = await sysAuditDelegate.findFirst({
+            where: {
+              action: 'DAILY_TURN_IDEMPOTENT',
+              targetType: 'ChildProfile',
+              targetId: idemCacheKey,
+            },
+            orderBy: { createdAt: 'desc' },
+          });
+          if (typeof priorAudit?.reason === 'string' && priorAudit.reason.trim().startsWith('{')) {
+            try {
+              const parsedPrior = CompleteDailyTurnResponse.safeParse(
+                JSON.parse(priorAudit.reason),
+              );
+              if (parsedPrior.success) {
+                setDailyTurnIdempotencyEntry(idemCacheKey, parsedPrior.data, now.getTime());
+                return parsedPrior.data;
+              }
+            } catch {
+              // Ignore malformed audit reason and execute turn normally
+            }
+          }
+        }
+      }
 
       let effectiveRawInput: unknown = rawInput;
+      let skipReviewItem = false;
       if (
-        rawInput &&
-        typeof rawInput === 'object' &&
-        !Array.isArray(rawInput) &&
-        typeof (rawInput as Record<string, unknown>).exerciseId !== 'string' &&
-        (rawInput as Record<string, unknown>).source === 'WORD_RAIN'
+        rawRec &&
+        typeof rawRec.exerciseId !== 'string' &&
+        rawRec.source === 'WORD_RAIN'
       ) {
         const wrParsed = z
           .object({
-            idempotencyKey: z.string().max(120).optional(),
+            idempotencyKey: z.string().trim().min(1).max(128).optional(),
+            unitId: z.string().trim().min(1).max(80).optional(),
             entryId: z.string().max(80).optional(),
-            word: z.string().min(1).max(120).optional(),
-            targetText: z.string().min(1).max(120).optional(),
+            word: z.string().min(1).max(160).optional(),
+            targetText: z.string().min(1).max(160).optional(),
             phonemeGroup: z.string().max(40).optional(),
             verdict: z.enum(['CORRECT', 'CONFUSED', 'UNCLEAR']),
             xpEarned: z.number().int().min(0).max(200).optional(),
             durationSeconds: z.number().nonnegative().max(600).optional(),
+            lessonCompleted: z.boolean().optional(),
             source: z.literal('WORD_RAIN'),
           })
           .strict()
+          .refine(val => Boolean(val.targetText || val.word), {
+            message: 'word or targetText is required for WORD_RAIN daily turn',
+          })
           .parse(rawInput);
-        const targetCandidate = normalizeVietnameseText(
+        const cleanWord = normalizeVietnameseText(
           wrParsed.targetText ?? wrParsed.word ?? '',
-        ).toLocaleLowerCase('vi-VN');
-        const rows =
+        ).trim();
+        const targetCandidate = cleanWord.toLocaleLowerCase('vi-VN');
+        const matchesExactWord = (row: { targetText?: unknown; title?: unknown }): boolean => {
+          const normTarget =
+            typeof row.targetText === 'string'
+              ? normalizeVietnameseText(row.targetText).toLocaleLowerCase('vi-VN')
+              : '';
+          if (normTarget && normTarget === targetCandidate) return true;
+          const normTitle =
+            typeof row.title === 'string'
+              ? normalizeVietnameseText(row.title).toLocaleLowerCase('vi-VN')
+              : '';
+          return Boolean(normTitle && normTitle === targetCandidate);
+        };
+
+        let matchedExercise: { id: string } | null = null;
+        if (
+          cleanWord.length > 0 &&
+          typeof (transaction.exercise as { findFirst?: unknown })?.findFirst === 'function'
+        ) {
+          const firstRow = await transaction.exercise.findFirst({
+            where: {
+              approved: true,
+              enabled: true,
+              OR: [
+                { targetText: { equals: cleanWord, mode: 'insensitive' } },
+                { title: { equals: cleanWord, mode: 'insensitive' } },
+              ],
+            },
+            orderBy: { id: 'asc' },
+          });
+          if (firstRow && matchesExactWord(firstRow)) {
+            matchedExercise = { id: firstRow.id };
+          }
+        }
+
+        if (
+          !matchedExercise &&
+          cleanWord.length > 0 &&
           typeof (transaction.exercise as { findMany?: unknown })?.findMany === 'function'
-            ? await transaction.exercise.findMany({
-                where: { approved: true, enabled: true },
-                select: { id: true, targetText: true },
-                take: 500,
-              })
-            : [];
-        const exactMatch = rows.find(
-          r => normalizeVietnameseText(r.targetText).toLocaleLowerCase('vi-VN') === targetCandidate,
-        );
-        const partialMatch =
-          exactMatch ??
-          rows.find(r =>
-            targetCandidate.length > 0 &&
-            normalizeVietnameseText(r.targetText).toLocaleLowerCase('vi-VN').includes(targetCandidate),
-          ) ??
-          rows[0];
-        if (!partialMatch) throw new ApiError('NOT_FOUND', 404);
+        ) {
+          const rows = await transaction.exercise.findMany({
+            where: { approved: true, enabled: true },
+            select: { id: true, targetText: true, title: true },
+            take: 500,
+          });
+          const exactRow = rows.find(r => matchesExactWord(r));
+          if (exactRow) {
+            matchedExercise = { id: exactRow.id };
+          }
+        }
+
+        if (!matchedExercise) {
+          skipReviewItem = true;
+        }
         effectiveRawInput = {
-          exerciseId: partialMatch.id,
+          exerciseId: matchedExercise?.id ?? '00000000-0000-4000-8000-000000000000',
           verdict: wrParsed.verdict,
           ...(wrParsed.xpEarned !== undefined ? { xpEarned: wrParsed.xpEarned } : {}),
           ...(wrParsed.durationSeconds !== undefined ? { durationSeconds: wrParsed.durationSeconds } : {}),
+          ...(wrParsed.lessonCompleted !== undefined ? { lessonCompleted: wrParsed.lessonCompleted } : {}),
+          ...(wrParsed.idempotencyKey !== undefined ? { idempotencyKey: wrParsed.idempotencyKey } : {}),
+          ...(wrParsed.unitId !== undefined ? { unitId: wrParsed.unitId } : {}),
           ...(wrParsed.phonemeGroup && wrParsed.verdict === 'CONFUSED'
             ? { confusedGroup: wrParsed.phonemeGroup }
             : {}),
@@ -6800,17 +7019,19 @@ export class Platform {
         };
       }
 
-      const parsedExId = z
-        .object({ exerciseId: z.string().uuid() })
-        .passthrough()
-        .parse(effectiveRawInput).exerciseId;
-      if (typeof (transaction.exercise as { findUnique?: unknown })?.findUnique === 'function') {
-        const ex = await transaction.exercise.findUnique({ where: { id: parsedExId } });
-        if (!ex) throw new ApiError('NOT_FOUND', 404);
+      if (!skipReviewItem) {
+        const parsedExId = z
+          .object({ exerciseId: z.string().uuid() })
+          .passthrough()
+          .parse(effectiveRawInput).exerciseId;
+        if (typeof (transaction.exercise as { findUnique?: unknown })?.findUnique === 'function') {
+          const ex = await transaction.exercise.findUnique({ where: { id: parsedExId } });
+          if (!ex) throw new ApiError('NOT_FOUND', 404);
+        }
       }
 
       const cRec = child as Record<string, unknown>;
-      return recordChildDailyTurn({
+      const turnResponse = await recordChildDailyTurn({
         tx: transaction as unknown as Parameters<typeof recordChildDailyTurn>[0]['tx'],
         child: {
           id: child.id,
@@ -6820,9 +7041,31 @@ export class Platform {
           lastStreakDate: cRec.lastStreakDate as Date | string | null | undefined,
         },
         rawInput: effectiveRawInput,
+        skipReviewItem,
         now,
       });
-    });
+
+      if (idemCacheKey) {
+        if (
+          typeof (transaction as { systemAuditEvent?: { create?: unknown } }).systemAuditEvent
+            ?.create === 'function'
+        ) {
+          await transaction.systemAuditEvent.create({
+            data: {
+              actorId: userId,
+              action: 'DAILY_TURN_IDEMPOTENT',
+              targetType: 'ChildProfile',
+              targetId: idemCacheKey,
+              reason: JSON.stringify(turnResponse),
+            },
+          });
+        }
+        setDailyTurnIdempotencyEntry(idemCacheKey, turnResponse, now.getTime());
+      }
+
+      return turnResponse;
+    }),
+    );
   }
 
   async reviewQueue(childId: string, userId: string, nowOverride?: Date) {
@@ -6930,7 +7173,7 @@ export class Platform {
         learnerProfile: ctx.learnerProfile,
         ageBand: ctx.ageBand,
         correlationId: correlationId ?? randomUUID(),
-        timeoutMs: speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS),
+        timeoutMs: Math.min(speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS), 8_500),
       });
     } finally {
       this.activeGameVoiceTurns = Math.max(0, this.activeGameVoiceTurns - 1);
@@ -6948,7 +7191,7 @@ export class Platform {
     const cleanMime = this.assertRawAudioRequest(audioBytes, mimeType);
     const parsedQuery = z
       .object({
-        candidates: z.union([z.string().max(2048), z.array(z.string().max(120))]).optional(),
+        candidates: z.union([z.string().max(2048), z.array(z.string().max(160))]).optional(),
         targetText: z.string().max(160).optional(),
       })
       .parse(rawQuery ?? {});
@@ -6991,7 +7234,7 @@ export class Platform {
         learnerProfile: ctx.learnerProfile,
         ageBand: ctx.ageBand,
         correlationId: correlationId ?? randomUUID(),
-        timeoutMs: speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS),
+        timeoutMs: Math.min(speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS), 4_500),
       });
     } finally {
       this.activeGameVoiceTurns = Math.max(0, this.activeGameVoiceTurns - 1);
@@ -7097,14 +7340,30 @@ export class Platform {
       await this.requireVoiceSampleStudioActor(transaction, userId);
       const delegate = (transaction as unknown as { voiceSample?: VoiceSampleDbDelegate })
         .voiceSample;
-      const rows =
+      const [rows, totalCountOverride, uploadedAudioCountOverride] = await Promise.all([
         typeof delegate?.findMany === 'function'
-          ? await delegate.findMany({
+          ? delegate.findMany({
               orderBy: { createdAt: 'desc' },
-              take: 500,
             })
-          : [];
-      return buildVoiceSampleListResponse(rows);
+          : Promise.resolve([]),
+        typeof delegate?.count === 'function'
+          ? delegate.count()
+          : Promise.resolve(undefined),
+        typeof delegate?.count === 'function'
+          ? delegate.count({
+              where: {
+                objectKey: { not: null },
+                byteSize: { gt: 0 },
+                durationSeconds: { gt: 0 },
+              },
+            })
+          : Promise.resolve(undefined),
+      ]);
+      return buildVoiceSampleListResponse(rows, {
+        maxItems: 500,
+        totalCountOverride,
+        uploadedAudioCountOverride,
+      });
     });
   }
 
@@ -7136,5 +7395,33 @@ export class Platform {
       }
       return manifest;
     });
+  }
+}
+
+const dailyTurnLocksByScope = new WeakMap<object, Map<string, Promise<void>>>();
+
+async function withSerializedChildDailyTurn<T>(
+  scope: object,
+  childId: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  let locks = dailyTurnLocksByScope.get(scope);
+  if (!locks) {
+    locks = new Map();
+    dailyTurnLocksByScope.set(scope, locks);
+  }
+  const prev = locks.get(childId) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(task);
+  const settled = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  locks.set(childId, settled);
+  try {
+    return await next;
+  } finally {
+    if (locks.get(childId) === settled) {
+      locks.delete(childId);
+    }
   }
 }

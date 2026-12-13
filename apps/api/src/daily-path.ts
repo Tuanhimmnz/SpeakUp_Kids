@@ -37,6 +37,7 @@ import { derivePhonologicalMinimalFoil10Group } from './ln-contrast-fusion.js';
 import { matchesExercisePhonemeGroup10 } from './progress.js';
 import {
   clampLeitnerBox,
+  computeNextLeitnerState,
   upsertChildReviewItem,
   type ReviewItemDbDelegate,
   type ReviewItemRowLike,
@@ -544,7 +545,8 @@ export function buildSkillTreeUnits(params: {
   learnerProfile: LearnerProfileType;
   catalog: readonly CatalogExerciseCandidate[];
   reviewItems: readonly ReviewItemRowLike[];
-}): { units: DailyPathUnitType[]; activeSpec: SkillUnitSpec } {
+  requestedUnitId?: string | null;
+}): { units: DailyPathUnitType[]; activeSpec: SkillUnitSpec; focusedOnRequestedUnit: boolean } {
   const specs =
     params.learnerProfile === 'ETHNIC_MINORITY'
       ? ETHNIC_MINORITY_UNIT_SPECS
@@ -606,11 +608,24 @@ export function buildSkillTreeUnits(params: {
     });
   });
 
+  const cleanReqUnitId = params.requestedUnitId?.trim() ?? '';
+  if (cleanReqUnitId) {
+    const requestedIdx = units.findIndex(u => u.unitId === cleanReqUnitId && u.unlocked);
+    if (requestedIdx >= 0 && specs[requestedIdx]) {
+      return {
+        units,
+        activeSpec: specs[requestedIdx]!,
+        focusedOnRequestedUnit: true,
+      };
+    }
+  }
+
   const activeIdx = units.findIndex(u => u.unlocked && u.masteryLevel !== 'STEADY');
   const chosenIdx = activeIdx >= 0 ? activeIdx : 0;
   return {
     units,
     activeSpec: specs[chosenIdx]!,
+    focusedOnRequestedUnit: false,
   };
 }
 
@@ -824,6 +839,7 @@ export function buildDailyLessonTurns(params: {
   catalog: readonly CatalogExerciseCandidate[];
   reviewItems: readonly ReviewItemRowLike[];
   mostConfusedGroup: string | null;
+  focusActiveUnit?: boolean;
   now?: Date;
   hasAsset?: (assetPath: string | null | undefined) => boolean;
 }): DailyPathTurnType[] {
@@ -842,11 +858,27 @@ export function buildDailyLessonTurns(params: {
     }
   }
 
+  const activeUnitUnseen = params.catalog
+    .filter(ex => !params.reviewItems.some(r => r.exerciseId === ex.id) && matchesUnitKind(ex, params.activeSpec.kind))
+    .sort((a, b) =>
+      deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
+    );
+  const activeUnitSeen = params.catalog
+    .filter(ex => params.reviewItems.some(r => r.exerciseId === ex.id) && matchesUnitKind(ex, params.activeSpec.kind))
+    .sort((a, b) =>
+      deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
+    );
+  const activeUnitPool = [...activeUnitUnseen, ...activeUnitSeen];
+  const strictUnitFocus = Boolean(params.focusActiveUnit && activeUnitPool.length > 0);
+
   const seenExerciseIds = new Set(params.reviewItems.map(r => r.exerciseId));
   const dueReviews = params.reviewItems
     .filter(r => {
       const dueMs = (r.dueAt instanceof Date ? r.dueAt : new Date(r.dueAt)).getTime();
-      return dueMs <= nowMs && catalogById.has(r.exerciseId);
+      if (dueMs > nowMs) return false;
+      const ex = catalogById.get(r.exerciseId);
+      if (!ex) return false;
+      return strictUnitFocus ? matchesUnitKind(ex, params.activeSpec.kind) : true;
     })
     .sort((a, b) => {
       const da = (a.dueAt instanceof Date ? a.dueAt : new Date(a.dueAt)).getTime();
@@ -854,11 +886,6 @@ export function buildDailyLessonTurns(params: {
       return clampLeitnerBox(a.box) - clampLeitnerBox(b.box) || da - db;
     });
 
-  const activeUnitUnseen = params.catalog
-    .filter(ex => !seenExerciseIds.has(ex.id) && matchesUnitKind(ex, params.activeSpec.kind))
-    .sort((a, b) =>
-      deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
-    );
   const otherUnseen = params.catalog
     .filter(ex => !seenExerciseIds.has(ex.id) && !matchesUnitKind(ex, params.activeSpec.kind))
     .sort((a, b) =>
@@ -870,10 +897,17 @@ export function buildDailyLessonTurns(params: {
       deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
     );
 
-  const newCandidatesPool = [...activeUnitUnseen, ...otherUnseen, ...fallbackSeenPool];
+  const newCandidatesPool = strictUnitFocus
+    ? activeUnitPool
+    : [...activeUnitUnseen, ...otherUnseen, ...fallbackSeenPool];
+  const fallbackPaddingPool = strictUnitFocus ? activeUnitPool : params.catalog;
   const confusedPool = params.mostConfusedGroup
     ? params.catalog
-        .filter(ex => matchesConfusedGroupKey(ex, params.mostConfusedGroup!))
+        .filter(
+          ex =>
+            matchesConfusedGroupKey(ex, params.mostConfusedGroup!) &&
+            (!strictUnitFocus || matchesUnitKind(ex, params.activeSpec.kind)),
+        )
         .sort((a, b) =>
           deterministicOrderKey(`${seed}:confused`, a.id).localeCompare(
             deterministicOrderKey(`${seed}:confused`, b.id),
@@ -893,13 +927,17 @@ export function buildDailyLessonTurns(params: {
     }> = [];
     let speakSlot = 0;
 
+    let recycleCursor = 0;
     const pickUnused = (pool: readonly CatalogExerciseCandidate[]): CatalogExerciseCandidate | null => {
       const fresh = pool.find(ex => !usedIds.has(ex.id));
       if (fresh) {
         usedIds.add(fresh.id);
         return fresh;
       }
-      return pool[0] ?? null;
+      if (pool.length === 0) return null;
+      const picked = pool[recycleCursor % pool.length] ?? null;
+      recycleCursor += 1;
+      return picked;
     };
 
     const appendBucketTurns = (
@@ -959,7 +997,7 @@ export function buildDailyLessonTurns(params: {
       appendBucketTurns(confusedPool, 'CONFUSED_FOCUS', targetConfusedTurns);
     }
     if (rawTurns.length < LESSON_TURN_COUNT) {
-      appendBucketTurns(params.catalog, 'NEW', LESSON_TURN_COUNT - rawTurns.length);
+      appendBucketTurns(fallbackPaddingPool, 'NEW', LESSON_TURN_COUNT - rawTurns.length);
     }
 
     // For 7-8 ageBand, guarantee at least one READ_WORD speaking turn when speaking turns exist
@@ -1018,8 +1056,8 @@ export function buildDailyLessonTurns(params: {
     }
   }
 
-  while (pickedEntries.length < LESSON_TURN_COUNT && params.catalog.length > 0) {
-    const fallback = params.catalog[pickedEntries.length % params.catalog.length]!;
+  while (pickedEntries.length < LESSON_TURN_COUNT && fallbackPaddingPool.length > 0) {
+    const fallback = fallbackPaddingPool[pickedEntries.length % fallbackPaddingPool.length]!;
     pickedEntries.push({ row: fallback, bucket: 'NEW' });
   }
 
@@ -1137,9 +1175,66 @@ export interface DailyProgressDbDelegate {
       updatedAt: Date;
     };
   }) => Promise<DailyProgressRowLike>;
+  deleteMany?: (args: { where: { childId: string } }) => Promise<{ count: number }>;
 }
 
 const subMinuteRemainderCache = new Map<string, number>();
+const DAILY_TURN_IDEMPOTENCY_MAX = 4096;
+const DAILY_TURN_IDEMPOTENCY_TTL_MS = 24 * 3_600_000;
+const dailyTurnIdempotencyCache = new Map<
+  string,
+  { response: CompleteDailyTurnResponseType; expiresAtMs: number }
+>();
+
+export function getDailyTurnIdempotencyEntry(
+  cacheKey: string,
+  nowMs = Date.now(),
+): CompleteDailyTurnResponseType | null {
+  const found = dailyTurnIdempotencyCache.get(cacheKey);
+  if (!found) return null;
+  if (found.expiresAtMs <= nowMs) {
+    dailyTurnIdempotencyCache.delete(cacheKey);
+    return null;
+  }
+  dailyTurnIdempotencyCache.delete(cacheKey);
+  dailyTurnIdempotencyCache.set(cacheKey, found);
+  return found.response;
+}
+
+export function setDailyTurnIdempotencyEntry(
+  cacheKey: string,
+  response: CompleteDailyTurnResponseType,
+  nowMs = Date.now(),
+): void {
+  if (dailyTurnIdempotencyCache.has(cacheKey)) {
+    dailyTurnIdempotencyCache.delete(cacheKey);
+  } else if (dailyTurnIdempotencyCache.size >= DAILY_TURN_IDEMPOTENCY_MAX) {
+    for (const [k, entry] of dailyTurnIdempotencyCache.entries()) {
+      if (entry.expiresAtMs <= nowMs) {
+        dailyTurnIdempotencyCache.delete(k);
+      }
+      if (dailyTurnIdempotencyCache.size < DAILY_TURN_IDEMPOTENCY_MAX) break;
+    }
+    if (dailyTurnIdempotencyCache.size >= DAILY_TURN_IDEMPOTENCY_MAX) {
+      const oldestKey = dailyTurnIdempotencyCache.keys().next().value;
+      if (oldestKey !== undefined) dailyTurnIdempotencyCache.delete(oldestKey);
+    }
+  }
+  dailyTurnIdempotencyCache.set(cacheKey, {
+    response,
+    expiresAtMs: nowMs + DAILY_TURN_IDEMPOTENCY_TTL_MS,
+  });
+}
+
+export function clearChildDailyPathCaches(childId: string): void {
+  const prefix = `${childId}:`;
+  for (const k of subMinuteRemainderCache.keys()) {
+    if (k.startsWith(prefix)) subMinuteRemainderCache.delete(k);
+  }
+  for (const k of dailyTurnIdempotencyCache.keys()) {
+    if (k.startsWith(prefix)) dailyTurnIdempotencyCache.delete(k);
+  }
+}
 
 function consumeDurationIntoMinutes(key: string, durationSeconds: number): number {
   const cleanSec = Math.max(0, durationSeconds);
@@ -1190,6 +1285,7 @@ export async function buildChildDailyPathResponse(params: {
   todayProgress: DailyProgressRowLike | null;
   recentGoalDays?: readonly string[];
   recentAttemptConfusions?: ReadonlyMap<string, number>;
+  unitId?: string | null;
   now?: Date;
   hasAsset?: (assetPath: string | null | undefined) => boolean;
 }): Promise<DailyPathResponseType> {
@@ -1213,10 +1309,11 @@ export async function buildChildDailyPathResponse(params: {
     exercisesById.set(ex.id, ex);
   }
 
-  const { units, activeSpec } = buildSkillTreeUnits({
+  const { units, activeSpec, focusedOnRequestedUnit } = buildSkillTreeUnits({
     learnerProfile,
     catalog: params.catalog,
     reviewItems: params.reviewItems,
+    requestedUnitId: params.unitId ?? null,
   });
 
   const mostConfusedGroup = detectMostConfusedPhonemeGroup({
@@ -1234,6 +1331,7 @@ export async function buildChildDailyPathResponse(params: {
     catalog: params.catalog,
     reviewItems: params.reviewItems,
     mostConfusedGroup,
+    focusActiveUnit: focusedOnRequestedUnit,
     now,
     hasAsset: params.hasAsset,
   });
@@ -1350,6 +1448,7 @@ export async function recordChildDailyTurn(params: {
     lastStreakDate?: Date | string | null;
   };
   rawInput: unknown;
+  skipReviewItem?: boolean;
   now?: Date;
 }): Promise<CompleteDailyTurnResponseType> {
   const input: CompleteDailyTurnInputType = CompleteDailyTurnInput.parse(params.rawInput);
@@ -1431,12 +1530,21 @@ export async function recordChildDailyTurn(params: {
     });
   }
 
-  const leitner = await upsertChildReviewItem(params.tx, {
-    childId: params.child.id,
-    exerciseId: input.exerciseId,
-    verdict: input.verdict,
-    now,
-  });
+  const leitner = params.skipReviewItem
+    ? (() => {
+        const computed = computeNextLeitnerState({
+          currentBox: 1,
+          verdict: input.verdict,
+          now,
+        });
+        return { box: computed.box, dueAt: computed.dueAt, reviewCount: 0 };
+      })()
+    : await upsertChildReviewItem(params.tx, {
+        childId: params.child.id,
+        exerciseId: input.exerciseId,
+        verdict: input.verdict,
+        now,
+      });
 
   const curStreakDays =
     typeof params.child.streakDays === 'number' ? Math.max(0, Math.trunc(params.child.streakDays)) : 0;

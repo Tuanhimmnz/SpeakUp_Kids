@@ -218,6 +218,7 @@ export class OtpAuthService {
   private readonly dummyPasswordHash = hashPassword('dummy-anti-enumeration-password-99');
   private readonly ipBuckets = new Map<string, number[]>();
   private readonly consumedMfaTokens = new Map<string, number>();
+  private readonly mfaUserLocks = new Map<string, Promise<void>>();
 
   constructor(options: OtpAuthServiceOptions) {
     this.db = options.db;
@@ -309,6 +310,25 @@ export class OtpAuthService {
     }
     recent.push(nowMs);
     this.ipBuckets.set(ipHash, recent);
+  }
+
+  private async withMfaUserLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.mfaUserLocks.get(userId) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>(resolveLock => {
+      release = resolveLock;
+    });
+    const chain = prev.then(() => current, () => current);
+    this.mfaUserLocks.set(userId, chain);
+    await prev.catch(() => undefined);
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.mfaUserLocks.get(userId) === chain) {
+        this.mfaUserLocks.delete(userId);
+      }
+    }
   }
 
   private async runInTx<T>(fn: (tx: PrismaClient) => Promise<T>): Promise<T> {
@@ -659,13 +679,17 @@ export class OtpAuthService {
     return outcome.challenge;
   }
 
-  private async createSessionTokens(user: { id: string; role: string; tokenVersion: number }, deviceLabel: string) {
+  private async createSessionTokensWithClient(
+    client: PrismaClient,
+    user: { id: string; role: string; tokenVersion: number },
+    deviceLabel: string,
+  ) {
     const now = this.nowFn();
     const { token: refreshToken, tokenHash } = generateOpaqueToken();
     const familyId = randomUUID();
     const expiresAt = new Date(now.getTime() + 7 * 86_400_000);
 
-    await this.db.refreshSession.create({
+    await client.refreshSession.create({
       data: {
         userId: user.id,
         tokenHash,
@@ -683,6 +707,10 @@ export class OtpAuthService {
     });
 
     return { accessToken, refreshToken, familyId };
+  }
+
+  private async createSessionTokens(user: { id: string; role: string; tokenVersion: number }, deviceLabel: string) {
+    return this.createSessionTokensWithClient(this.db, user, deviceLabel);
   }
 
   /**
@@ -1079,105 +1107,203 @@ export class OtpAuthService {
       typeof decoded.jti === 'string' && decoded.jti.length > 0
         ? decoded.jti
         : hashOpaqueToken(mfaPendingToken);
-    for (const [k, exp] of this.consumedMfaTokens.entries()) {
-      if (exp <= nowSec) this.consumedMfaTokens.delete(k);
-    }
-    if (this.consumedMfaTokens.has(mfaTokenKey)) {
-      throw new ApiError('MFA_TOKEN_INVALID_OR_EXPIRED', 401);
-    }
-
-    const user = await this.db.user.findUnique({ where: { id: decoded.sub } });
-    if (!user) throw new ApiError('UNAUTHENTICATED', 401);
-    if (user.status === 'LOCKED' || (user.lockedUntil && user.lockedUntil > now)) {
-      throw new ApiError('ACCOUNT_LOCKED', 423);
-    }
+    const tokenExpSec = typeof decoded.exp === 'number' ? decoded.exp : nowSec + this.otpTtlSeconds;
+    const effectiveDevice =
+      deviceLabel?.trim() ||
+      (typeof decoded.deviceLabel === 'string' ? decoded.deviceLabel : 'Browser/Device');
+    const targetUserId = decoded.sub!;
 
     if (decoded.mfaMethod === 'TOTP') {
-      if (!user.totpEnabled || !user.totpSecretEnc) {
-        throw new ApiError('MFA_TOKEN_INVALID_OR_EXPIRED', 401);
-      }
-      const totpSecret = decryptTotpSecret(user.totpSecretEnc, this.jwtSecret);
-      if (!verifyTotpCode(totpSecret, code, now.getTime())) {
-        const baseFailures =
-          user.lockedUntil && user.lockedUntil <= now ? 0 : user.failedLoginCount;
-        const nextFailures = baseFailures + 1;
-        const shouldLock = nextFailures >= ACCOUNT_LOCK_MAX_FAILURES;
-        const lockedUntil = shouldLock ? new Date(now.getTime() + ACCOUNT_LOCK_DURATION_MS) : null;
-        await this.db.user.update({
-          where: { id: user.id },
-          data: { failedLoginCount: nextFailures, lockedUntil },
-        });
-        if (shouldLock) {
-          await this.db.systemAuditEvent.create({
+      const totpOutcome = await this.withMfaUserLock(targetUserId, () =>
+        this.runInTx(async tx => {
+          if (typeof (tx as { $queryRaw?: unknown }).$queryRaw === 'function') {
+            if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
+              await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${targetUserId}::uuid FOR UPDATE`;
+            } else {
+              await tx.$queryRaw`SELECT id FROM "User" WHERE id::text = ${targetUserId} FOR UPDATE`;
+            }
+          }
+
+          for (const [k, exp] of this.consumedMfaTokens.entries()) {
+            if (exp <= nowSec) this.consumedMfaTokens.delete(k);
+          }
+          if (this.consumedMfaTokens.has(mfaTokenKey)) {
+            return {
+              ok: false as const,
+              errorCode: 'MFA_TOKEN_INVALID_OR_EXPIRED',
+              status: 401,
+            };
+          }
+
+          const user = await tx.user.findUnique({ where: { id: targetUserId } });
+          if (!user) {
+            return { ok: false as const, errorCode: 'UNAUTHENTICATED', status: 401 };
+          }
+          if (user.status === 'LOCKED' || (user.lockedUntil && user.lockedUntil > now)) {
+            return { ok: false as const, errorCode: 'ACCOUNT_LOCKED', status: 423 };
+          }
+          if (!user.totpEnabled || !user.totpSecretEnc) {
+            return {
+              ok: false as const,
+              errorCode: 'MFA_TOKEN_INVALID_OR_EXPIRED',
+              status: 401,
+            };
+          }
+
+          const totpSecret = decryptTotpSecret(user.totpSecretEnc, this.jwtSecret);
+          if (!verifyTotpCode(totpSecret, code, now.getTime())) {
+            const baseFailures =
+              user.lockedUntil && user.lockedUntil <= now ? 0 : user.failedLoginCount;
+            const nextFailures = baseFailures + 1;
+            const shouldLock = nextFailures >= ACCOUNT_LOCK_MAX_FAILURES;
+            const lockedUntil = shouldLock ? new Date(now.getTime() + ACCOUNT_LOCK_DURATION_MS) : null;
+            await tx.user.update({
+              where: { id: user.id },
+              data: { failedLoginCount: nextFailures, lockedUntil },
+            });
+            if (shouldLock) {
+              await tx.systemAuditEvent.create({
+                data: {
+                  actorId: user.id,
+                  action: 'ACCOUNT_TEMP_LOCKED',
+                  targetType: 'User',
+                  targetId: user.id,
+                  createdAt: now,
+                },
+              });
+              return { ok: false as const, errorCode: 'ACCOUNT_LOCKED', status: 423 };
+            }
+            return { ok: false as const, errorCode: 'INVALID_TOTP', status: 401 };
+          }
+
+          this.consumedMfaTokens.set(mfaTokenKey, tokenExpSec + 60);
+
+          const seenDevice = await tx.refreshSession.findFirst({
+            where: { userId: user.id, deviceLabel: effectiveDevice },
+          });
+          const priorSessionsCount = await tx.refreshSession.count({
+            where: { userId: user.id },
+          });
+          const isNewDevice = !seenDevice && (priorSessionsCount > 0 || effectiveDevice !== 'Browser/Device');
+
+          await tx.user.update({
+            where: { id: user.id },
+            data: { lastLoginAt: now, failedLoginCount: 0, lockedUntil: null },
+          });
+
+          const { accessToken, refreshToken } = await this.createSessionTokensWithClient(
+            tx,
+            user,
+            effectiveDevice,
+          );
+
+          await tx.systemAuditEvent.create({
             data: {
               actorId: user.id,
-              action: 'ACCOUNT_TEMP_LOCKED',
+              action: 'AUTH_MFA_LOGIN_VERIFIED',
               targetType: 'User',
               targetId: user.id,
               createdAt: now,
             },
           });
-          throw new ApiError('ACCOUNT_LOCKED', 423);
-        }
-        throw new ApiError('INVALID_TOTP', 401);
+
+          return {
+            ok: true as const,
+            user,
+            accessToken,
+            refreshToken,
+            isNewDevice,
+          };
+        }),
+      );
+
+      if (!totpOutcome.ok) {
+        throw new ApiError(totpOutcome.errorCode, totpOutcome.status);
       }
-    } else {
+
+      if (totpOutcome.isNewDevice) {
+        await this.mailService.sendNewDeviceLoginMail({
+          to: totpOutcome.user.email,
+          occurredAt: now,
+          deviceLabel: effectiveDevice,
+        });
+      }
+
+      return {
+        status: 'AUTHENTICATED' as const,
+        userId: totpOutcome.user.id,
+        role: totpOutcome.user.role,
+        accessToken: totpOutcome.accessToken,
+        refreshToken: totpOutcome.refreshToken,
+        isNewDevice: totpOutcome.isNewDevice,
+      };
+    }
+
+    return this.withMfaUserLock(targetUserId, async () => {
+      for (const [k, exp] of this.consumedMfaTokens.entries()) {
+        if (exp <= nowSec) this.consumedMfaTokens.delete(k);
+      }
+      if (this.consumedMfaTokens.has(mfaTokenKey)) {
+        throw new ApiError('MFA_TOKEN_INVALID_OR_EXPIRED', 401);
+      }
+
+      const user = await this.db.user.findUnique({ where: { id: targetUserId } });
+      if (!user) throw new ApiError('UNAUTHENTICATED', 401);
+      if (user.status === 'LOCKED' || (user.lockedUntil && user.lockedUntil > now)) {
+        throw new ApiError('ACCOUNT_LOCKED', 423);
+      }
+
       await this.verifyOtpChallenge({
         email: user.email,
         purpose: 'LOGIN_2FA',
         code,
         expectedUserId: user.id,
       });
-    }
 
-    const tokenExpSec = typeof decoded.exp === 'number' ? decoded.exp : nowSec + this.otpTtlSeconds;
-    this.consumedMfaTokens.set(mfaTokenKey, tokenExpSec + 60);
+      this.consumedMfaTokens.set(mfaTokenKey, tokenExpSec + 60);
 
-    const effectiveDevice =
-      deviceLabel?.trim() ||
-      (typeof decoded.deviceLabel === 'string' ? decoded.deviceLabel : 'Browser/Device');
-
-    const seenDevice = await this.db.refreshSession.findFirst({
-      where: { userId: user.id, deviceLabel: effectiveDevice },
-    });
-    const priorSessionsCount = await this.db.refreshSession.count({
-      where: { userId: user.id },
-    });
-    const isNewDevice = !seenDevice && (priorSessionsCount > 0 || effectiveDevice !== 'Browser/Device');
-
-    await this.db.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: now, failedLoginCount: 0, lockedUntil: null },
-    });
-
-    const { accessToken, refreshToken } = await this.createSessionTokens(user, effectiveDevice);
-
-    await this.db.systemAuditEvent.create({
-      data: {
-        actorId: user.id,
-        action: 'AUTH_MFA_LOGIN_VERIFIED',
-        targetType: 'User',
-        targetId: user.id,
-        createdAt: now,
-      },
-    });
-
-    if (isNewDevice) {
-      await this.mailService.sendNewDeviceLoginMail({
-        to: user.email,
-        occurredAt: now,
-        deviceLabel: effectiveDevice,
+      const seenDevice = await this.db.refreshSession.findFirst({
+        where: { userId: user.id, deviceLabel: effectiveDevice },
       });
-    }
+      const priorSessionsCount = await this.db.refreshSession.count({
+        where: { userId: user.id },
+      });
+      const isNewDevice = !seenDevice && (priorSessionsCount > 0 || effectiveDevice !== 'Browser/Device');
 
-    return {
-      status: 'AUTHENTICATED' as const,
-      userId: user.id,
-      role: user.role,
-      accessToken,
-      refreshToken,
-      isNewDevice,
-    };
+      await this.db.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: now, failedLoginCount: 0, lockedUntil: null },
+      });
+
+      const { accessToken, refreshToken } = await this.createSessionTokens(user, effectiveDevice);
+
+      await this.db.systemAuditEvent.create({
+        data: {
+          actorId: user.id,
+          action: 'AUTH_MFA_LOGIN_VERIFIED',
+          targetType: 'User',
+          targetId: user.id,
+          createdAt: now,
+        },
+      });
+
+      if (isNewDevice) {
+        await this.mailService.sendNewDeviceLoginMail({
+          to: user.email,
+          occurredAt: now,
+          deviceLabel: effectiveDevice,
+        });
+      }
+
+      return {
+        status: 'AUTHENTICATED' as const,
+        userId: user.id,
+        role: user.role,
+        accessToken,
+        refreshToken,
+        isNewDevice,
+      };
+    });
   }
 
   /**
@@ -1262,6 +1388,11 @@ export class OtpAuthService {
     const normalizedEmail = z.string().email().max(254).parse(email.trim()).toLowerCase();
     validatePasswordStrength(newPassword);
 
+    const preCheckUser = await this.db.user.findUnique({ where: { email: normalizedEmail } });
+    if (preCheckUser?.status === 'LOCKED') {
+      throw new ApiError('ACCOUNT_LOCKED', 423);
+    }
+
     await this.verifyOtpChallenge({
       email: normalizedEmail,
       purpose: 'PASSWORD_RESET',
@@ -1270,6 +1401,7 @@ export class OtpAuthService {
 
     const user = await this.db.user.findUnique({ where: { email: normalizedEmail } });
     if (!user) throw new ApiError('INVALID_CREDENTIALS', 401);
+    if (user.status === 'LOCKED') throw new ApiError('ACCOUNT_LOCKED', 423);
 
     const now = this.nowFn();
     const updated = await this.db.user.update({

@@ -182,6 +182,8 @@ export const CompleteDailyTurnInput = z
     confusedGroup: z.string().max(40).optional(),
     source: z.enum(['DAILY_LESSON', 'WORD_RAIN']).default('DAILY_LESSON'),
     lessonCompleted: z.boolean().optional(),
+    idempotencyKey: z.string().trim().min(1).max(128).optional(),
+    unitId: z.string().trim().min(1).max(80).optional(),
   })
   .strict();
 export type CompleteDailyTurnInputType = z.infer<typeof CompleteDailyTurnInput>;

@@ -20,6 +20,18 @@ export const LEITNER_BOX_INTERVAL_DAYS: Readonly<Record<LeitnerBoxNumber, number
 };
 
 const DAY_MS = 86_400_000;
+const VN_UTC_OFFSET_MS = 7 * 3_600_000;
+
+/**
+ * Anchors `(currentVnDay + intervalDays)` to `00:00:00.000 Asia/Ho_Chi_Minh (+07:00)`
+ * (i.e. `17:00:00.000Z` of the preceding UTC date).
+ */
+export function computeVnMidnightDueAt(now: Date, intervalDays: number): Date {
+  const vnShiftedMs = now.getTime() + VN_UTC_OFFSET_MS;
+  const vnDayIndex = Math.floor(vnShiftedMs / DAY_MS);
+  const currentVnMidnightUtcMs = vnDayIndex * DAY_MS - VN_UTC_OFFSET_MS;
+  return new Date(currentVnMidnightUtcMs + intervalDays * DAY_MS);
+}
 
 export function clampLeitnerBox(box: number | null | undefined): LeitnerBoxNumber {
   if (typeof box !== 'number' || !Number.isFinite(box)) return 1;
@@ -57,7 +69,7 @@ export function computeNextLeitnerState(params: {
     const intervalDays = LEITNER_BOX_INTERVAL_DAYS[nextBox];
     return {
       box: nextBox,
-      dueAt: new Date(now.getTime() + intervalDays * DAY_MS),
+      dueAt: computeVnMidnightDueAt(now, intervalDays),
       intervalDays,
       lastVerdict: verdict,
     };
@@ -66,7 +78,7 @@ export function computeNextLeitnerState(params: {
   if (verdict === 'CONFUSED') {
     return {
       box: 1,
-      dueAt: new Date(now.getTime() + DAY_MS),
+      dueAt: computeVnMidnightDueAt(now, 1),
       intervalDays: 1,
       lastVerdict: verdict,
     };
@@ -152,6 +164,7 @@ export interface ReviewItemDbDelegate {
       updatedAt: Date;
     };
   }) => Promise<ReviewItemRowLike>;
+  deleteMany?: (args: { where: { childId: string } }) => Promise<{ count: number }>;
 }
 
 export async function upsertChildReviewItem(

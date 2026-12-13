@@ -53,8 +53,10 @@ export function effectiveObservation(attempt: Pick<ReportAttempt, 'status' | 'ev
   const speech = SpeechResponse.safeParse(attempt.speech);
   const usable = attempt.status === 'COMPLETED' && evaluation.success && speech.success && speech.data.quality.code === 'OK' && speech.data.quality.speechDetected;
   const latest = [...attempt.reviews].sort((left, right) => right.revision - left.revision)[0];
+  const hasExplicitReview =
+    Boolean(latest) && (attempt.status === 'COMPLETED' || attempt.status === 'FAILED');
   const parsed = ReviewDecision.safeParse(latest?.decision ?? (evaluation.success ? evaluation.data.feedbackCode : null));
-  const decision = usable && parsed.success ? parsed.data : null;
+  const decision = (usable || hasExplicitReview) && parsed.success ? parsed.data : null;
   return { usable, decision, revision: latest?.revision ?? 0, automaticEvaluation: evaluation.success ? evaluation.data : null, eligible: decision === 'TARGET_MATCHED' || decision === 'NOT_MATCHED', duration: usable && speech.success ? speech.data.quality.durationSeconds : 0 };
 }
 
@@ -327,7 +329,7 @@ function resolveEvaluatedDecision(
       speech: attempt.speech,
       reviews: attempt.reviews ?? [],
     });
-    return obs.usable ? obs.decision : null;
+    return obs.decision;
   }
   if (attempt.status !== 'COMPLETED') return null;
   const evaluation = Evaluation.safeParse(attempt.evaluation);

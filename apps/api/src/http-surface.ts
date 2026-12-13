@@ -394,7 +394,9 @@ export function configureHttpSurface(
         model: typeof body.model === 'string' ? body.model : null,
         revision: typeof body.revision === 'string' ? body.revision : null,
         warm: Boolean(body.warm),
-        calibrated: false,
+        pronReady: typeof body.pronReady === 'boolean' ? body.pronReady : false,
+        pronModel: typeof body.pronModel === 'string' ? body.pronModel : null,
+        calibrated: Boolean(body.pronCalibrated),
       });
     } catch {
       res.status(503).json({
@@ -404,6 +406,8 @@ export function configureHttpSurface(
         model: null,
         revision: null,
         warm: false,
+        pronReady: false,
+        pronModel: null,
         calibrated: false,
       });
     }
@@ -458,9 +462,17 @@ export function configureHttpSurface(
         return;
       }
 
-      const envMode = (process.env.APP_ENV ?? '').trim().toLowerCase();
+      const rawAppEnv = (process.env.APP_ENV ?? process.env.NODE_ENV ?? '').trim().toLowerCase();
+      const envMode = rawAppEnv || (process.env.NODE_TEST_CONTEXT ? 'test' : 'development');
       const rawAuthHeader = req.headers.authorization;
-      if (envMode === 'production' || typeof rawAuthHeader === 'string') {
+      const requiresVoiceLabAuth =
+        (envMode === 'production' && process.env.ALLOW_PUBLIC_VOICE_LAB !== 'true') ||
+        (envMode !== 'development' &&
+          envMode !== 'test' &&
+          envMode !== 'demo' &&
+          process.env.ALLOW_PUBLIC_VOICE_LAB !== 'true') ||
+        (envMode === 'demo' && process.env.ALLOW_PUBLIC_VOICE_LAB === 'false');
+      if (requiresVoiceLabAuth || typeof rawAuthHeader === 'string') {
         const platformInstance = resolvedPlatform;
         if (!platformInstance) {
           await rejectPreBody(401, {
@@ -602,9 +614,9 @@ export function configureHttpSurface(
         const str = Array.isArray(val) ? (val[0] ?? '') : (val ?? '');
         if (!str) return '';
         try {
-          return decodeURIComponent(str).normalize('NFC').trim().slice(0, 120);
+          return decodeURIComponent(str).normalize('NFC').trim().slice(0, 160);
         } catch {
-          return str.normalize('NFC').trim().slice(0, 120);
+          return str.normalize('NFC').trim().slice(0, 160);
         }
       };
 
@@ -874,7 +886,15 @@ export function configureHttpSurface(
         }
       }
       if (resolvedPlatform?.isGameVoiceTurnBusy()) {
-        handler(req, res);
+        const correlationId = (req as ApiRequest).correlationId ?? randomUUID();
+        res.status(503).json(
+          ErrorResponse.parse({
+            code: 'SPEECH_UNAVAILABLE',
+            message: 'SPEECH_UNAVAILABLE',
+            reasonCode: 'MODEL_BUSY',
+            correlationId,
+          }),
+        );
         return;
       }
       gameVoiceTurnLimiter(req, res, (limitErr?: unknown) => {

@@ -37,6 +37,16 @@
     },
     "lessonCompleted": {
       "type": "boolean"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "unitId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
     }
   },
   "required": [

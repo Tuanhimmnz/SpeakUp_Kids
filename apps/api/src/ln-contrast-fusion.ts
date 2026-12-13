@@ -520,8 +520,8 @@ export async function callSpeechWithOptionalContrast(params: {
   const canRunContrast =
     cleanTarget.length > 0 &&
     cleanFoil.length > 0 &&
-    cleanTarget.length <= 120 &&
-    cleanFoil.length <= 120 &&
+    cleanTarget.length <= 160 &&
+    cleanFoil.length <= 160 &&
     normalizeCandidateKey(cleanTarget) !== normalizeCandidateKey(cleanFoil);
 
   if (canRunContrast) {
