@@ -1,6 +1,6 @@
-# Kịch bản Demo Trực tiếp 5–7 Phút và Phương án Dự phòng (`G6-02` · `v2.2.0`)
+# Kịch bản Demo Trực tiếp 5–7 Phút và Phương án Dự phòng (`G6-02` · `v2.3.0`)
 
-Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**Live Demo 5–7 phút** trên kiến trúc sản xuất thực tế **`v2.2.0`** — `0` chế độ demo/sandbox, tài khoản `ADMIN` tạo qua `npm run admin:create` và tài khoản Phụ huynh xác minh Email OTP thật) trước Hội đồng Bảo vệ Đồ án, bám sát Mục 12 của [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Thiết kế hệ thống](../architecture/system-design.md) và [Hợp đồng tích hợp](../contracts/integration.md).
+Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**Live Demo 5–7 phút** trên kiến trúc sản xuất thực tế **`v2.3.0`** — `0` chế độ demo/sandbox, tài khoản `ADMIN` tạo qua `npm run admin:create` và tài khoản Phụ huynh xác minh Email OTP thật) trước Hội đồng Bảo vệ Đồ án, bám sát Mục 12 của [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Thiết kế hệ thống](../architecture/system-design.md) và [Hợp đồng tích hợp](../contracts/integration.md).
 
 ---
 
@@ -102,8 +102,8 @@ flowchart LR
 - **Màn hình hiển thị**: Chuyển sang `/hoc`, `/mua-chu`, `/phu-huynh`, `/quan-tri/thu-mau`, không gian Quản trị viên Tổng `/workspace/admin` và `/voice-lab`.
 - **Thao tác**:
   1. Mở **`/hoc` & 5 Game Giọng nói Hợp nhất ONNX (`wav2vec2-vi-north-pron-v2` `int8`, `P50 = 29,87 ms` / `46,43 ms`)**: thử nhanh `/mua-chu` (Adaptive `WordRain 2.0`), **`G1` Phi Đội Nón Lá 4D**, **`G2` Vườn Pha Lê 6 Thanh** (`MPM/NSDF 85–520 Hz`), **`G3` Truyện Kể Tương Tác 4D** và bấm **So sánh chậm `0,8×` (`Mẫu → Con`)**.
-  2. Trên **`/phu-huynh`** (`0` `%`): bấm **nghe giọng mẫu miền Bắc `16 kHz` 1 chạm + chuyển công tắc chậm `0,8×`** ngay trên thẻ *Gợi ý 5 phút tối nay cùng con*, ghim `1–3` nhóm âm và mở Phiếu in tuần A4 gấp đôi không PII.
-  3. Chuyển nhanh sang **`/quan-tri/thu-mau` & Master Admin CMS Tổng 360° (`/workspace/admin`, tinh gọn 3 vai trò `PARENT`, `CONTENT_EDITOR`, `ADMIN`)**: lọc cặp từ chưa thu + nghe giọng mẫu miền Bắc + xem Auto-QC `16 kHz` PCM & xuất gói `60/20/20`, mở hồ sơ 360° của bé (truy vấn gộp `O(1)` bảo toàn `dataEpoch` & hàng rào đọc 30 ngày) và kiểm tra `/voice-lab` (`8` nhóm âm vị).
+  2. Trên **`/phu-huynh`** (`0` `%`): xem thẻ tổng kết *Nhịp đồng hành 7 ngày & Giỏ thẻ nhớ lâu*, bấm **nghe giọng mẫu miền Bắc `16 kHz` 1 chạm + chuyển công tắc chậm `0,8×`** ngay trên thẻ *Gợi ý 5 phút tối nay cùng con*, ghim `1–3` nhóm âm và mở Phiếu in tuần A4 gấp đôi không PII.
+  3. Chuyển nhanh sang **`/quan-tri/thu-mau` & Master Admin CMS Tổng 360° (`/workspace/admin`, tinh gọn 3 vai trò `PARENT`, `CONTENT_EDITOR`, `ADMIN`)**: bật tự chuyển cặp / lọc người đọc + lọc cặp từ chưa thu + nghe giọng mẫu miền Bắc + xem Auto-QC `16 kHz` PCM & xuất gói `60/20/20`, mở hồ sơ 360° của bé (truy vấn gộp `O(1)` bảo toàn `dataEpoch` & hàng rào đọc 30 ngày) và kiểm tra `/voice-lab` (`8` nhóm âm vị).
 
 ---
 
