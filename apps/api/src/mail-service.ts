@@ -25,6 +25,32 @@ export type OtpMailPurpose = 'REGISTER_VERIFY' | 'LOGIN_2FA' | 'PASSWORD_RESET' 
 export type EmailDeliveryStatus = 'QUEUED' | 'SENT' | 'FAILED' | 'BOUNCED';
 
 export const SPEAKUP_LOGO_CID = 'speakup-logo@speakup.local';
+export const MAX_MAIL_DEVICE_LABEL_CHARS = 120;
+
+const MAIL_HEADER_CONTROL_CHARS_RE = /[\r\n\u0000-\u001F\u007F]/g;
+
+export function sanitizeMailHeaderField(
+  rawValue: string | null | undefined,
+  maxLength = 512,
+): string {
+  if (typeof rawValue !== 'string') return '';
+  const stripped = rawValue.replace(MAIL_HEADER_CONTROL_CHARS_RE, '').trim();
+  const cap = Number.isFinite(maxLength) && maxLength > 0 ? Math.trunc(maxLength) : 512;
+  return stripped.length > cap ? stripped.slice(0, cap).trimEnd() : stripped;
+}
+
+export function sanitizeMailHeaders(
+  headers?: Readonly<Record<string, string>>,
+): Record<string, string> | undefined {
+  if (!headers) return undefined;
+  const sanitized: Record<string, string> = {};
+  for (const [rawKey, rawVal] of Object.entries(headers)) {
+    const cleanKey = sanitizeMailHeaderField(rawKey, 128).replace(/[:\s]+/g, '');
+    if (!cleanKey) continue;
+    sanitized[cleanKey] = sanitizeMailHeaderField(rawVal, 512);
+  }
+  return Object.keys(sanitized).length > 0 ? sanitized : undefined;
+}
 
 export interface MailAttachment {
   filename: string;
@@ -144,16 +170,20 @@ export class SmtpTransport implements MailTransport {
   }
 
   async sendMail(msg: MailMessage): Promise<{ messageId: string }> {
-    if (!isLoopbackSmtpHost(this.smtpHost) && isRfc2606ReservedRecipient(msg.to)) {
+    const safeFrom = sanitizeMailHeaderField(msg.from, 320);
+    const safeTo = sanitizeMailHeaderField(msg.to, 320);
+    const safeSubject = sanitizeMailHeaderField(msg.subject, 256);
+    const safeHeaders = sanitizeMailHeaders(msg.headers);
+    if (!isLoopbackSmtpHost(this.smtpHost) && isRfc2606ReservedRecipient(safeTo)) {
       return { messageId: `<rfc2606-suppressed-${randomUUID()}@speakup.local>` };
     }
     const info = await this.getOrCreateTransporter().sendMail({
-      from: msg.from,
-      to: msg.to,
-      subject: msg.subject,
+      from: safeFrom,
+      to: safeTo,
+      subject: safeSubject,
       html: msg.html,
       text: msg.text,
-      headers: msg.headers,
+      headers: safeHeaders,
       attachments: msg.attachments?.map(att => ({
         filename: att.filename,
         content: att.content,
@@ -223,6 +253,10 @@ export class FakeTransport implements MailTransport {
     const messageId = `<fake-${randomUUID()}@speakup.local>`;
     this.sentMessages.push({
       ...msg,
+      from: sanitizeMailHeaderField(msg.from, 320),
+      to: sanitizeMailHeaderField(msg.to, 320),
+      subject: sanitizeMailHeaderField(msg.subject, 256),
+      headers: sanitizeMailHeaders(msg.headers),
       messageId,
       sentAt: new Date(),
     });
@@ -421,9 +455,17 @@ export function renderEmailTemplate(input: RenderEmailTemplateInput): RenderedEm
   const expiresAt = input.expiresAt ?? new Date(now.getTime() + 5 * 60_000);
   const expTimeVn = formatVietnamTime(expiresAt);
   const occurredVn = formatVietnamDateTime(now);
-  const otpCode = input.otpCode ? escapeHtml(input.otpCode.trim()) : '';
-  const deviceLabel = escapeHtml(input.deviceLabel?.trim() || 'Trình duyệt / Thiết bị mới');
-  const newEmailMasked = input.newEmailMasked ? escapeHtml(input.newEmailMasked) : '';
+  const otpCode = input.otpCode ? escapeHtml(sanitizeMailHeaderField(input.otpCode, 32)) : '';
+  const cleanDeviceLabelRaw = sanitizeMailHeaderField(
+    input.deviceLabel,
+    MAX_MAIL_DEVICE_LABEL_CHARS,
+  );
+  const safeDeviceText = cleanDeviceLabelRaw || 'Trình duyệt / Thiết bị mới';
+  const safePreheaderDevice = cleanDeviceLabelRaw || 'mới';
+  const deviceLabel = escapeHtml(safeDeviceText);
+  const newEmailMasked = input.newEmailMasked
+    ? escapeHtml(sanitizeMailHeaderField(input.newEmailMasked, 256))
+    : '';
 
   let subject = '';
   let preheader = '';
@@ -466,7 +508,7 @@ export function renderEmailTemplate(input: RenderEmailTemplateInput): RenderedEm
       textLines = [
         'SpeakUp Kids - Mã xác thực đăng nhập 2 bước (2FA)',
         '',
-        `Thiết bị yêu cầu: ${input.deviceLabel ?? 'Trình duyệt / Thiết bị mới'}`,
+        `Thiết bị yêu cầu: ${safeDeviceText}`,
         `Mã OTP: ${input.otpCode ?? ''}`,
         `Mã hết hạn sau 5 phút (lúc ${expTimeVn}, giờ Việt Nam).`,
         'Nếu không phải bạn, hãy bỏ qua email này.',
@@ -533,7 +575,7 @@ export function renderEmailTemplate(input: RenderEmailTemplateInput): RenderedEm
         'SpeakUp Kids - Mật khẩu tài khoản đã được thay đổi',
         '',
         `Thời gian thực hiện: ${occurredVn}`,
-        `Thiết bị: ${input.deviceLabel ?? 'Trình duyệt / Thiết bị mới'}`,
+        `Thiết bị: ${safeDeviceText}`,
         'Toàn bộ các phiên đăng nhập trước đó đã được thu hồi để bảo vệ an toàn.',
         'Nếu không phải bạn thực hiện, vui lòng đặt lại mật khẩu ngay lập tức.',
       ];
@@ -542,7 +584,7 @@ export function renderEmailTemplate(input: RenderEmailTemplateInput): RenderedEm
 
     case 'NEW_DEVICE_LOGIN': {
       subject = '[SpeakUp Kids] Cảnh báo đăng nhập từ thiết bị mới';
-      preheader = `Phát hiện đăng nhập mới trên thiết bị ${input.deviceLabel ?? 'mới'} lúc ${occurredVn}.`;
+      preheader = `Phát hiện đăng nhập mới trên thiết bị ${safePreheaderDevice} lúc ${occurredVn}.`;
       badgeTitle = 'Hoạt động đăng nhập mới';
       heading = 'Phát hiện đăng nhập từ thiết bị mới';
       introParagraph =
@@ -563,7 +605,7 @@ export function renderEmailTemplate(input: RenderEmailTemplateInput): RenderedEm
       textLines = [
         'SpeakUp Kids - Cảnh báo đăng nhập từ thiết bị mới',
         '',
-        `Thiết bị: ${input.deviceLabel ?? 'Trình duyệt / Thiết bị mới'}`,
+        `Thiết bị: ${safeDeviceText}`,
         `Thời gian: ${occurredVn}`,
         'Nếu không phải bạn, vui lòng đăng xuất mọi thiết bị và đổi mật khẩu ngay.',
       ];
@@ -654,7 +696,7 @@ export function renderEmailTemplate(input: RenderEmailTemplateInput): RenderedEm
 
   return {
     purpose: input.purpose,
-    subject,
+    subject: sanitizeMailHeaderField(subject, 256),
     preheader,
     html,
     text,
@@ -757,6 +799,7 @@ export interface EnqueueMailInput {
   html: string;
   text: string;
   attachments?: MailAttachment[];
+  headers?: Record<string, string>;
 }
 
 export interface EnqueueMailResult {
@@ -816,7 +859,10 @@ export class MailService {
   }
 
   async enqueueMail(input: EnqueueMailInput): Promise<EnqueueMailResult> {
-    const normalizedTo = input.to.trim().toLowerCase();
+    const normalizedTo = sanitizeMailHeaderField(input.to, 320).toLowerCase();
+    const sanitizedFrom = sanitizeMailHeaderField(this.from, 320);
+    const sanitizedSubject = sanitizeMailHeaderField(input.subject, 256);
+    const sanitizedHeaders = sanitizeMailHeaders(input.headers);
     const recipientMasked = maskEmail(normalizedTo);
     const recipientHash = hashEmail(normalizedTo);
     const createdAt = this.nowFn();
@@ -848,13 +894,14 @@ export class MailService {
         let sent: { messageId: string } | null = null;
         try {
           sent = await this.transport.sendMail({
-            from: this.from,
+            from: sanitizedFrom,
             to: normalizedTo,
-            subject: input.subject,
+            subject: sanitizedSubject,
             html: input.html,
             text: input.text,
             purpose: input.purpose,
             attachments: input.attachments,
+            headers: sanitizedHeaders,
           });
         } catch (error) {
           const errorCode = sanitizeMailErrorCode(error);

@@ -1359,6 +1359,7 @@ export interface DailyProgressDbDelegate {
 }
 
 const subMinuteRemainderCache = new Map<string, number>();
+let lastActiveRemainderVnDayStr: string | null = null;
 export const GAME_DAILY_TURN_MAX_XP_PER_TURN = 15;
 export const GAME_DAILY_TURN_MAX_SECONDS_PER_TURN = 30;
 export const GAME_DAILY_TURN_MAX_XP_PER_SOURCE_DAY = 150;
@@ -1367,6 +1368,7 @@ const gameSourceDailyAllowanceCache = new Map<
   string,
   { xpCredited: number; secondsCredited: number }
 >();
+let lastActiveAllowanceVnDayStr: string | null = null;
 const DAILY_TURN_IDEMPOTENCY_MAX = 4096;
 const DAILY_TURN_IDEMPOTENCY_TTL_MS = 24 * 3_600_000;
 const dailyTurnIdempotencyCache = new Map<
@@ -1427,6 +1429,33 @@ export function clearChildDailyPathCaches(childId: string): void {
   }
 }
 
+export function sweepStaleVnDayDailyPathCaches(activeVnDayStr: string): {
+  evictedAllowanceKeys: number;
+  evictedRemainderKeys: number;
+} {
+  let evictedAllowanceKeys = 0;
+  const todaySegment = `:${activeVnDayStr}:`;
+  for (const existingKey of [...gameSourceDailyAllowanceCache.keys()]) {
+    if (!existingKey.includes(todaySegment)) {
+      gameSourceDailyAllowanceCache.delete(existingKey);
+      evictedAllowanceKeys += 1;
+    }
+  }
+  lastActiveAllowanceVnDayStr = activeVnDayStr;
+
+  let evictedRemainderKeys = 0;
+  const todaySuffix = `:${activeVnDayStr}`;
+  for (const existingKey of [...subMinuteRemainderCache.keys()]) {
+    if (!existingKey.endsWith(todaySuffix)) {
+      subMinuteRemainderCache.delete(existingKey);
+      evictedRemainderKeys += 1;
+    }
+  }
+  lastActiveRemainderVnDayStr = activeVnDayStr;
+
+  return { evictedAllowanceKeys, evictedRemainderKeys };
+}
+
 export function getGameSourceDailyUsageForKey(key: string): {
   xpCredited: number;
   secondsCredited: number;
@@ -1434,27 +1463,35 @@ export function getGameSourceDailyUsageForKey(key: string): {
   return gameSourceDailyAllowanceCache.get(key) ?? { xpCredited: 0, secondsCredited: 0 };
 }
 
-function commitGameSourceDailyUsage(
+export function getGameSourceDailyAllowanceCacheSize(): number {
+  return gameSourceDailyAllowanceCache.size;
+}
+
+export function commitGameSourceDailyUsage(
   key: string,
   usage: { xpCredited: number; secondsCredited: number },
   todayStr: string,
 ): void {
-  gameSourceDailyAllowanceCache.set(key, {
-    xpCredited: Math.max(0, Math.trunc(usage.xpCredited)),
-    secondsCredited: Math.max(0, Math.trunc(usage.secondsCredited)),
-  });
-  if (gameSourceDailyAllowanceCache.size > 2048) {
+  if (
+    (lastActiveAllowanceVnDayStr !== null && lastActiveAllowanceVnDayStr !== todayStr) ||
+    gameSourceDailyAllowanceCache.size > 2048
+  ) {
     const todaySegment = `:${todayStr}:`;
-    for (const existingKey of gameSourceDailyAllowanceCache.keys()) {
+    for (const existingKey of [...gameSourceDailyAllowanceCache.keys()]) {
       if (!existingKey.includes(todaySegment)) {
         gameSourceDailyAllowanceCache.delete(existingKey);
       }
     }
-    while (gameSourceDailyAllowanceCache.size > 8192) {
-      const firstKey = gameSourceDailyAllowanceCache.keys().next().value;
-      if (firstKey === undefined || firstKey === key) break;
-      gameSourceDailyAllowanceCache.delete(firstKey);
-    }
+  }
+  lastActiveAllowanceVnDayStr = todayStr;
+  gameSourceDailyAllowanceCache.set(key, {
+    xpCredited: Math.max(0, Math.trunc(usage.xpCredited)),
+    secondsCredited: Math.max(0, Math.trunc(usage.secondsCredited)),
+  });
+  while (gameSourceDailyAllowanceCache.size > 8192) {
+    const firstKey = gameSourceDailyAllowanceCache.keys().next().value;
+    if (firstKey === undefined || firstKey === key) break;
+    gameSourceDailyAllowanceCache.delete(firstKey);
   }
 }
 
@@ -1475,19 +1512,23 @@ export function commitSubMinuteRemainder(
   nextRemainder: number,
   todayStr: string,
 ): void {
-  subMinuteRemainderCache.set(key, Math.max(0, nextRemainder));
-  if (subMinuteRemainderCache.size > 2048) {
+  if (
+    (lastActiveRemainderVnDayStr !== null && lastActiveRemainderVnDayStr !== todayStr) ||
+    subMinuteRemainderCache.size > 2048
+  ) {
     const todaySuffix = `:${todayStr}`;
-    for (const existingKey of subMinuteRemainderCache.keys()) {
+    for (const existingKey of [...subMinuteRemainderCache.keys()]) {
       if (!existingKey.endsWith(todaySuffix)) {
         subMinuteRemainderCache.delete(existingKey);
       }
     }
-    while (subMinuteRemainderCache.size > 8192) {
-      const firstKey = subMinuteRemainderCache.keys().next().value;
-      if (firstKey === undefined || firstKey === key) break;
-      subMinuteRemainderCache.delete(firstKey);
-    }
+  }
+  lastActiveRemainderVnDayStr = todayStr;
+  subMinuteRemainderCache.set(key, Math.max(0, nextRemainder));
+  while (subMinuteRemainderCache.size > 8192) {
+    const firstKey = subMinuteRemainderCache.keys().next().value;
+    if (firstKey === undefined || firstKey === key) break;
+    subMinuteRemainderCache.delete(firstKey);
   }
 }
 
@@ -1541,6 +1582,12 @@ export async function buildChildDailyPathResponse(params: {
 }): Promise<DailyPathResponseType> {
   const now = params.now ?? new Date();
   const dayStr = formatVnDay(now);
+  if (
+    (lastActiveAllowanceVnDayStr !== null && dayStr > lastActiveAllowanceVnDayStr) ||
+    (lastActiveRemainderVnDayStr !== null && dayStr > lastActiveRemainderVnDayStr)
+  ) {
+    sweepStaleVnDayDailyPathCaches(dayStr);
+  }
   const learnerProfile = normalizeLearnerProfile(params.child.learnerProfile);
   const dailyGoalMinutes = normalizeDailyGoalMinutes(params.child.dailyGoalMinutes);
   const ageBand: AgeBandType = params.child.ageBand === '7-8' ? '7-8' : '4-6';
@@ -1644,6 +1691,12 @@ export function buildChildDailyStreakSummary(params: {
 }): DailyStreakSummaryType {
   const now = params.now ?? new Date();
   const dayStr = formatVnDay(now);
+  if (
+    (lastActiveAllowanceVnDayStr !== null && dayStr > lastActiveAllowanceVnDayStr) ||
+    (lastActiveRemainderVnDayStr !== null && dayStr > lastActiveRemainderVnDayStr)
+  ) {
+    sweepStaleVnDayDailyPathCaches(dayStr);
+  }
   const learnerProfile = normalizeLearnerProfile(params.child.learnerProfile);
   const dailyGoalMinutes = normalizeDailyGoalMinutes(params.child.dailyGoalMinutes);
   const lastStreakDayStr = formatUtcDayDate(params.child.lastStreakDate);
@@ -1709,6 +1762,12 @@ export async function recordChildDailyTurn(params: {
   const input: CompleteDailyTurnInputType = CompleteDailyTurnInput.parse(params.rawInput);
   const now = params.now ?? new Date();
   const dayStr = formatVnDay(now);
+  if (
+    (lastActiveAllowanceVnDayStr !== null && dayStr > lastActiveAllowanceVnDayStr) ||
+    (lastActiveRemainderVnDayStr !== null && dayStr > lastActiveRemainderVnDayStr)
+  ) {
+    sweepStaleVnDayDailyPathCaches(dayStr);
+  }
   const dayDate = parseUtcDayDate(dayStr);
 
   const dailyGoalMinutes = normalizeDailyGoalMinutes(params.child.dailyGoalMinutes);
