@@ -836,6 +836,14 @@ export function buildProgressSummary(input: {
 
 export const computeProgress = buildProgressSummary;
 
+const TECHNICAL_EXCLUDED_ATTEMPT_STATUSES = new Set([
+  'FAILED',
+  'TIMED_OUT',
+  'UPLOAD_FAILED',
+  'REJECTED',
+  'EXPIRED',
+]);
+
 export function buildProgressReport(
   sessions: ReportSession[],
   window: z.infer<typeof ReportWindow>,
@@ -847,64 +855,239 @@ export function buildProgressReport(
     reviewRows?: readonly ReportReviewRowInput[];
   },
 ) {
-  const format = new Intl.DateTimeFormat('en-CA', { timeZone: window.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
-  const epochFilteredSessions: ReportSession[] = sessions.map(session => ({
-    ...session,
-    attempts: session.attempts.filter(
-      attempt => attempt.dataEpoch === undefined || attempt.dataEpoch === window.dataEpoch,
-    ),
-  }));
-  const parsedSessions = epochFilteredSessions.flatMap(session => {
-    const snapshot = safeParseExerciseSnapshot(session.snapshot);
-    return snapshot ? [{ session, snapshot }] : [];
+  const format = new Intl.DateTimeFormat('en-CA', {
+    timeZone: window.timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
   });
-  const observations = parsedSessions.flatMap(({ session, snapshot }) => session.attempts.map(attempt => {
-    const effective = effectiveObservation(attempt);
-    return { attempt, session, snapshot, date: format.format(session.createdAt), ...effective, automatic: effective.automaticEvaluation?.feedbackCode ?? null };
-  })).sort((left, right) => left.attempt.createdAt.getTime() - right.attempt.createdAt.getTime() || left.attempt.id.localeCompare(right.attempt.id));
-  const eligible = observations.filter(item => item.eligible);
-  const groups = new Map<string, typeof eligible>();
-  for (const item of eligible) groups.set(item.session.id, [...(groups.get(item.session.id) ?? []), item]);
-  const sessionGroups = [...groups.values()];
-  const matched = eligible.filter(item => item.decision === 'TARGET_MATCHED').length;
-  const firstMatched = sessionGroups.filter(items => items[0].decision === 'TARGET_MATCHED').length;
-  const technicalExcluded = observations.filter(item => ['FAILED', 'TIMED_OUT', 'UPLOAD_FAILED', 'REJECTED', 'EXPIRED'].includes(item.attempt.status)).length;
-  const unresolved = observations.filter(item => item.decision === 'NEEDS_REVIEW').length;
-  const outageExcludedSessions = parsedSessions.filter(({ session }) => isOutageOnlySession(session)).length;
-  const completionEligibleSessions = parsedSessions.filter(({ session }) => !isOutageOnlySession(session));
-  const sessionCompletion = ratio(completionEligibleSessions.filter(({ session }) => session.state === 'COMPLETED').length, completionEligibleSessions.length);
-  const adherence = plan && plan.targetSessionsPerWeek
-    ? (() => {
-        const plannedSet = new Set(plan.exerciseIds);
-        const denominator = Math.max(1, Math.round((plan.targetSessionsPerWeek * window.days) / 7));
-        const numerator = sessionGroups.filter(items => items[0].session.state === 'COMPLETED' && plannedSet.has(items[0].snapshot.id)).length;
-        return { numerator, denominator, value: numerator / denominator, reason: 'SCHEDULED_PLAN_SESSIONS' as const };
-      })()
-    : { value: null, reason: 'NO_SCHEDULE_IMPLEMENTED' as const };
+  const parsedSessions: Array<{ session: ReportSession; snapshot: ParsedSnapshot; date: string }> = [];
   const targets = new Map<string, ParsedSnapshot>();
-  for (const { snapshot } of parsedSessions) { targets.set(snapshot.id + ':' + snapshot.version, snapshot); }
-  const dates = [...new Set(parsedSessions.map(({ session }) => format.format(session.createdAt)))].sort();
+  const dateSet = new Set<string>();
+  let outageExcludedSessions = 0;
+  let completionEligibleCount = 0;
+  let completionCompletedCount = 0;
+
+  for (const rawSession of sessions) {
+    const filteredAttempts = rawSession.attempts.filter(
+      attempt => attempt.dataEpoch === undefined || attempt.dataEpoch === window.dataEpoch,
+    );
+    const session: ReportSession = { ...rawSession, attempts: filteredAttempts };
+    const snapshot = safeParseExerciseSnapshot(session.snapshot);
+    if (!snapshot) continue;
+    const date = format.format(session.createdAt);
+    parsedSessions.push({ session, snapshot, date });
+    targets.set(`${snapshot.id}:${snapshot.version}`, snapshot);
+    dateSet.add(date);
+    if (isOutageOnlySession(session)) {
+      outageExcludedSessions += 1;
+    } else {
+      completionEligibleCount += 1;
+      if (session.state === 'COMPLETED') {
+        completionCompletedCount += 1;
+      }
+    }
+  }
+
+  const observations = parsedSessions
+    .flatMap(({ session, snapshot, date }) =>
+      session.attempts.map(attempt => {
+        const effective = effectiveObservation(attempt);
+        return {
+          attempt,
+          session,
+          snapshot,
+          date,
+          ...effective,
+          automatic: effective.automaticEvaluation?.feedbackCode ?? null,
+        };
+      }),
+    )
+    .sort(
+      (left, right) =>
+        left.attempt.createdAt.getTime() - right.attempt.createdAt.getTime() ||
+        left.attempt.id.localeCompare(right.attempt.id),
+    );
+
+  type ObservationItem = (typeof observations)[number];
+  const eligible: ObservationItem[] = [];
+  const groups = new Map<string, ObservationItem[]>();
+  const eligibleByTargetKey = new Map<string, ObservationItem[]>();
+  const dailyByDate = new Map<
+    string,
+    { observedAttempts: number; eligibleObservations: number; matchedObservations: number }
+  >();
+  let matched = 0;
+  let technicalExcluded = 0;
+  let unresolved = 0;
+  let validRecordingSeconds = 0;
+
+  for (const item of observations) {
+    validRecordingSeconds += item.duration;
+    if (TECHNICAL_EXCLUDED_ATTEMPT_STATUSES.has(item.attempt.status)) {
+      technicalExcluded += 1;
+    }
+    if (item.decision === 'NEEDS_REVIEW') {
+      unresolved += 1;
+    }
+
+    let dayStats = dailyByDate.get(item.date);
+    if (!dayStats) {
+      dayStats = { observedAttempts: 0, eligibleObservations: 0, matchedObservations: 0 };
+      dailyByDate.set(item.date, dayStats);
+    }
+    dayStats.observedAttempts += 1;
+    if (item.eligible) {
+      dayStats.eligibleObservations += 1;
+    }
+    if (item.decision === 'TARGET_MATCHED') {
+      dayStats.matchedObservations += 1;
+    }
+
+    if (item.eligible) {
+      eligible.push(item);
+      if (item.decision === 'TARGET_MATCHED') {
+        matched += 1;
+      }
+      let sessionBucket = groups.get(item.session.id);
+      if (!sessionBucket) {
+        sessionBucket = [];
+        groups.set(item.session.id, sessionBucket);
+      }
+      sessionBucket.push(item);
+
+      const targetKey = `${item.snapshot.id}:${item.snapshot.version}`;
+      let targetBucket = eligibleByTargetKey.get(targetKey);
+      if (!targetBucket) {
+        targetBucket = [];
+        eligibleByTargetKey.set(targetKey, targetBucket);
+      }
+      targetBucket.push(item);
+    }
+  }
+
+  const sessionsByTargetKey = new Map<string, ObservationItem[][]>();
+  const plannedSet = plan && plan.targetSessionsPerWeek ? new Set(plan.exerciseIds) : null;
+  let firstMatched = 0;
+  let retryIncidenceCount = 0;
+  let completedPracticedCount = 0;
+  let adherenceNumerator = 0;
+
+  for (const items of groups.values()) {
+    const first = items[0]!;
+    if (first.decision === 'TARGET_MATCHED') {
+      firstMatched += 1;
+    }
+    if (items.length > 1) {
+      retryIncidenceCount += 1;
+    }
+    if (first.session.state === 'COMPLETED') {
+      completedPracticedCount += 1;
+      if (plannedSet?.has(first.snapshot.id)) {
+        adherenceNumerator += 1;
+      }
+    }
+    const targetKey = `${first.snapshot.id}:${first.snapshot.version}`;
+    let targetSessions = sessionsByTargetKey.get(targetKey);
+    if (!targetSessions) {
+      targetSessions = [];
+      sessionsByTargetKey.set(targetKey, targetSessions);
+    }
+    targetSessions.push(items);
+  }
+
+  const sessionCompletion = ratio(completionCompletedCount, completionEligibleCount);
+  const adherence =
+    plan && plan.targetSessionsPerWeek
+      ? (() => {
+          const denominator = Math.max(1, Math.round((plan.targetSessionsPerWeek * window.days) / 7));
+          return {
+            numerator: adherenceNumerator,
+            denominator,
+            value: adherenceNumerator / denominator,
+            reason: 'SCHEDULED_PLAN_SESSIONS' as const,
+          };
+        })()
+      : { value: null, reason: 'NO_SCHEDULE_IMPLEMENTED' as const };
+  const dates = [...dateSet].sort();
   // R5 P1-5: Report phonemeGroupMastery reflects real window PracticeSession observations only
   // (never inflated by cumulative Leitner ReviewItem box levels).
-  const phonemeGroupMastery = buildPhonemeGroupMastery(
-    observations,
-    window.dataEpoch,
-  );
+  const phonemeGroupMastery = buildPhonemeGroupMastery(observations, window.dataEpoch);
+
   return ProgressReportResponse.parse({
-    generatedAt: generatedAt.toISOString(), window, ruleVersion: 'progress-effective-v1', evaluationRuleVersion: 'transcript-exact-v1', calibrated: false,
-    totals: { sessions: parsedSessions.length, observedAttempts: observations.length, eligibleObservations: eligible.length, matchedObservations: matched, unresolvedReviews: unresolved, technicalExcluded, otherExcluded: observations.length - eligible.length - unresolved - technicalExcluded, outageExcludedSessions, validRecordingSeconds: observations.reduce((total, item) => total + item.duration, 0) },
-    metrics: { targetMatch: ratio(matched, eligible.length), firstAttemptMatch: ratio(firstMatched, groups.size), retryRate: ratio(eligible.length - groups.size, groups.size), retryIncidence: ratio(sessionGroups.filter(items => items.length > 1).length, groups.size), completedPracticedSessions: ratio(sessionGroups.filter(items => items[0].session.state === 'COMPLETED').length, groups.size), sessionCompletion },
+    generatedAt: generatedAt.toISOString(),
+    window,
+    ruleVersion: 'progress-effective-v1',
+    evaluationRuleVersion: 'transcript-exact-v1',
+    calibrated: false,
+    totals: {
+      sessions: parsedSessions.length,
+      observedAttempts: observations.length,
+      eligibleObservations: eligible.length,
+      matchedObservations: matched,
+      unresolvedReviews: unresolved,
+      technicalExcluded,
+      otherExcluded: observations.length - eligible.length - unresolved - technicalExcluded,
+      outageExcludedSessions,
+      validRecordingSeconds,
+    },
+    metrics: {
+      targetMatch: ratio(matched, eligible.length),
+      firstAttemptMatch: ratio(firstMatched, groups.size),
+      retryRate: ratio(eligible.length - groups.size, groups.size),
+      retryIncidence: ratio(retryIncidenceCount, groups.size),
+      completedPracticedSessions: ratio(completedPracticedCount, groups.size),
+      sessionCompletion,
+    },
     adherence,
     targets: [...targets.values()].map(snapshot => {
-      const target = eligible.filter(item => item.snapshot.id === snapshot.id && item.snapshot.version === snapshot.version);
-      const targetGroups = sessionGroups.filter(items => items[0].snapshot.id === snapshot.id && items[0].snapshot.version === snapshot.version);
-      const targetMatch = ratio(target.filter(item => item.decision === 'TARGET_MATCHED').length, target.length);
-      const firstAttemptMatch = ratio(targetGroups.filter(items => items[0].decision === 'TARGET_MATCHED').length, targetGroups.length);
-      const recentMisses = target.slice(-2).length === 2 && target.slice(-2).every(item => item.decision === 'NOT_MATCHED');
-      const practiceCriteria = window.days !== 14 ? 'NOT_EVALUATED_WINDOW' : target.length < 5 || targetGroups.length < 3 ? 'INSUFFICIENT_DATA' : (targetMatch.value ?? 0) >= 0.8 && (firstAttemptMatch.value ?? 0) >= 0.7 && !recentMisses ? 'PRACTICE_CRITERIA_MET' : 'CRITERIA_NOT_MET';
-      return { exerciseId: snapshot.id, version: snapshot.version, title: snapshot.title, eligibleObservations: target.length, eligibleSessions: targetGroups.length, targetMatch, firstAttemptMatch, practiceCriteria };
+      const targetKey = `${snapshot.id}:${snapshot.version}`;
+      const target = eligibleByTargetKey.get(targetKey) ?? [];
+      const targetGroups = sessionsByTargetKey.get(targetKey) ?? [];
+      let targetMatchedCount = 0;
+      for (const item of target) {
+        if (item.decision === 'TARGET_MATCHED') targetMatchedCount += 1;
+      }
+      let targetFirstMatchedCount = 0;
+      for (const items of targetGroups) {
+        if (items[0]!.decision === 'TARGET_MATCHED') targetFirstMatchedCount += 1;
+      }
+      const targetMatch = ratio(targetMatchedCount, target.length);
+      const firstAttemptMatch = ratio(targetFirstMatchedCount, targetGroups.length);
+      const recentMisses =
+        target.length >= 2 &&
+        target[target.length - 2]!.decision === 'NOT_MATCHED' &&
+        target[target.length - 1]!.decision === 'NOT_MATCHED';
+      const practiceCriteria =
+        window.days !== 14
+          ? 'NOT_EVALUATED_WINDOW'
+          : target.length < 5 || targetGroups.length < 3
+            ? 'INSUFFICIENT_DATA'
+            : (targetMatch.value ?? 0) >= 0.8 &&
+                (firstAttemptMatch.value ?? 0) >= 0.7 &&
+                !recentMisses
+              ? 'PRACTICE_CRITERIA_MET'
+              : 'CRITERIA_NOT_MET';
+      return {
+        exerciseId: snapshot.id,
+        version: snapshot.version,
+        title: snapshot.title,
+        eligibleObservations: target.length,
+        eligibleSessions: targetGroups.length,
+        targetMatch,
+        firstAttemptMatch,
+        practiceCriteria,
+      };
     }),
-    daily: dates.map(date => { const items = observations.filter(item => item.date === date); return { date, observedAttempts: items.length, eligibleObservations: items.filter(item => item.eligible).length, matchedObservations: items.filter(item => item.decision === 'TARGET_MATCHED').length }; }),
+    daily: dates.map(date => {
+      const stats = dailyByDate.get(date);
+      return {
+        date,
+        observedAttempts: stats?.observedAttempts ?? 0,
+        eligibleObservations: stats?.eligibleObservations ?? 0,
+        matchedObservations: stats?.matchedObservations ?? 0,
+      };
+    }),
     history: (() => {
       let selected = observations.slice(-100);
       if (observations.length > 100) {

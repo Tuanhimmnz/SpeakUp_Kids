@@ -185,6 +185,8 @@ export interface EmailDeliveryLogFilter {
   cursor?: string;
 }
 
+export const MAX_CONSUMED_MFA_TOKENS = 10_000;
+
 export interface OtpAuthServiceOptions {
   db: PrismaClient;
   mailService?: MailService;
@@ -196,6 +198,7 @@ export interface OtpAuthServiceOptions {
   maxAttempts?: number;
   hourlyLimit?: number;
   ipHourlyLimit?: number;
+  maxConsumedMfaTokens?: number;
   now?: () => Date;
   logger?: (entry: SafeAuthLogEntry | SafeMailLogEntry) => void;
 }
@@ -212,6 +215,7 @@ export class OtpAuthService {
   readonly maxAttempts: number;
   readonly hourlyLimit: number;
   readonly ipHourlyLimit: number;
+  readonly maxConsumedMfaTokens: number;
   private nowFn: () => Date;
   private readonly loggerFn?: (entry: SafeAuthLogEntry | SafeMailLogEntry) => void;
   private readonly capturedAuthLogs: Array<SafeAuthLogEntry | SafeMailLogEntry> = [];
@@ -237,6 +241,10 @@ export class OtpAuthService {
     this.maxAttempts = Math.max(1, options.maxAttempts ?? OTP_MAX_ATTEMPTS);
     this.hourlyLimit = Math.max(1, options.hourlyLimit ?? OTP_HOURLY_LIMIT);
     this.ipHourlyLimit = Math.max(1, options.ipHourlyLimit ?? 25);
+    this.maxConsumedMfaTokens = Math.max(
+      1,
+      Math.trunc(options.maxConsumedMfaTokens ?? MAX_CONSUMED_MFA_TOKENS),
+    );
 
     this.mailService =
       options.mailService ??
@@ -261,6 +269,31 @@ export class OtpAuthService {
 
   getLogs(): Array<SafeAuthLogEntry | SafeMailLogEntry> {
     return [...this.capturedAuthLogs];
+  }
+
+  getConsumedMfaTokenCount(): number {
+    return this.consumedMfaTokens.size;
+  }
+
+  private sweepExpiredConsumedMfaTokens(nowSec: number): void {
+    for (const [k, exp] of this.consumedMfaTokens.entries()) {
+      if (exp <= nowSec) {
+        this.consumedMfaTokens.delete(k);
+      }
+    }
+  }
+
+  private recordConsumedMfaToken(mfaTokenKey: string, expiresAtSec: number, nowSec: number): void {
+    this.sweepExpiredConsumedMfaTokens(nowSec);
+    if (this.consumedMfaTokens.has(mfaTokenKey)) {
+      this.consumedMfaTokens.delete(mfaTokenKey);
+    }
+    while (this.consumedMfaTokens.size >= this.maxConsumedMfaTokens) {
+      const oldestKey = this.consumedMfaTokens.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.consumedMfaTokens.delete(oldestKey);
+    }
+    this.consumedMfaTokens.set(mfaTokenKey, expiresAtSec);
   }
 
   private emitAuthLog(entry: SafeAuthLogEntry): void {
@@ -1140,9 +1173,7 @@ export class OtpAuthService {
             }
           }
 
-          for (const [k, exp] of this.consumedMfaTokens.entries()) {
-            if (exp <= nowSec) this.consumedMfaTokens.delete(k);
-          }
+          this.sweepExpiredConsumedMfaTokens(nowSec);
           if (this.consumedMfaTokens.has(mfaTokenKey)) {
             return {
               ok: false as const,
@@ -1192,7 +1223,7 @@ export class OtpAuthService {
             return { ok: false as const, errorCode: 'INVALID_TOTP', status: 401 };
           }
 
-          this.consumedMfaTokens.set(mfaTokenKey, tokenExpSec + 60);
+          this.recordConsumedMfaToken(mfaTokenKey, tokenExpSec + 60, nowSec);
 
           const seenDevice = await tx.refreshSession.findFirst({
             where: { userId: user.id, deviceLabel: effectiveDevice },
@@ -1256,9 +1287,7 @@ export class OtpAuthService {
     }
 
     return this.withMfaUserLock(targetUserId, async () => {
-      for (const [k, exp] of this.consumedMfaTokens.entries()) {
-        if (exp <= nowSec) this.consumedMfaTokens.delete(k);
-      }
+      this.sweepExpiredConsumedMfaTokens(nowSec);
       if (this.consumedMfaTokens.has(mfaTokenKey)) {
         throw new ApiError('MFA_TOKEN_INVALID_OR_EXPIRED', 401);
       }
@@ -1276,7 +1305,7 @@ export class OtpAuthService {
         expectedUserId: user.id,
       });
 
-      this.consumedMfaTokens.set(mfaTokenKey, tokenExpSec + 60);
+      this.recordConsumedMfaToken(mfaTokenKey, tokenExpSec + 60, nowSec);
 
       const seenDevice = await this.db.refreshSession.findFirst({
         where: { userId: user.id, deviceLabel: effectiveDevice },

@@ -80,3 +80,75 @@ export function isAttemptExpiredByRetention(
   const anchor = attempt.completedAt ?? attempt.createdAt;
   return TERMINAL_STATES.has(attempt.status) && anchor <= cutoff;
 }
+
+export interface DrainableServer {
+  listening?: boolean;
+  close: (callback?: (err?: Error) => void) => unknown;
+  closeIdleConnections?: () => void;
+  closeAllConnections?: () => void;
+}
+
+export const DEFAULT_SERVER_DRAIN_TIMEOUT_MS = 5_000;
+
+export async function closeServer(
+  server: DrainableServer | null | undefined,
+  options?: { drainTimeoutMs?: number } | number,
+): Promise<{ timedOut: boolean }> {
+  if (!server) {
+    return { timedOut: false };
+  }
+  if (server.listening === false) {
+    server.closeIdleConnections?.();
+    return { timedOut: false };
+  }
+
+  const rawTimeout =
+    typeof options === 'number'
+      ? options
+      : (options?.drainTimeoutMs ?? DEFAULT_SERVER_DRAIN_TIMEOUT_MS);
+  const drainTimeoutMs = Number.isFinite(rawTimeout)
+    ? Math.max(10, Math.trunc(rawTimeout))
+    : DEFAULT_SERVER_DRAIN_TIMEOUT_MS;
+
+  server.closeIdleConnections?.();
+
+  let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+  let timedOut = false;
+
+  const closePromise = new Promise<void>((resolveClose, rejectClose) => {
+    try {
+      server.close(err => {
+        if (err && (err as NodeJS.ErrnoException).code !== 'ERR_SERVER_NOT_RUNNING') {
+          rejectClose(err);
+          return;
+        }
+        resolveClose();
+      });
+    } catch (syncErr) {
+      if ((syncErr as NodeJS.ErrnoException)?.code === 'ERR_SERVER_NOT_RUNNING') {
+        resolveClose();
+        return;
+      }
+      rejectClose(syncErr);
+    }
+  });
+
+  const timeoutPromise = new Promise<void>(resolveTimeout => {
+    timeoutHandle = setTimeout(() => {
+      timedOut = true;
+      server.closeIdleConnections?.();
+      server.closeAllConnections?.();
+      resolveTimeout();
+    }, drainTimeoutMs);
+    timeoutHandle.unref?.();
+  });
+
+  try {
+    await Promise.race([closePromise, timeoutPromise]);
+    return { timedOut };
+  } finally {
+    if (timeoutHandle !== null) {
+      clearTimeout(timeoutHandle);
+    }
+  }
+}

@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { raw, type Request, type Response } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { randomUUID } from 'node:crypto';
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { open, readFile, realpath, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import {
@@ -38,6 +38,7 @@ import {
 } from './voice-samples.js';
 
 const ALLOWLISTED_MEDIA_SLUG = /^[a-z0-9-]+\.(svg|wav|png|jpg|jpeg|webp)$/;
+const MAX_PUBLIC_RANGE_CHUNK_BYTES = MAX_AUDIO_BYTES;
 
 const PUBLIC_MEDIA_MIME_BY_EXT: Record<string, string> = {
   '.svg': 'image/svg+xml; charset=utf-8',
@@ -48,10 +49,61 @@ const PUBLIC_MEDIA_MIME_BY_EXT: Record<string, string> = {
   '.webp': 'image/webp',
 };
 
+export function resolveAuthenticatedRateLimitKey(
+  req: Pick<Request, 'headers' | 'ip'>,
+  jwtSecret?: string | null,
+): string {
+  if (
+    jwtSecret &&
+    typeof req.headers.authorization === 'string' &&
+    req.headers.authorization.startsWith('Bearer ')
+  ) {
+    try {
+      const claims = authenticateClaims(req.headers.authorization, jwtSecret);
+      if (claims?.userId) {
+        return `user:${claims.userId}`;
+      }
+    } catch {
+      // Fall back to IP bucket when token validation fails
+    }
+  }
+  return `ip:${ipKeyGenerator(req.ip ?? '127.0.0.1')}`;
+}
+
+function normalizeWeakEtagToken(raw: string): string {
+  const trimmed = raw.trim();
+  return trimmed.replace(/^[wW]\//, '').trim();
+}
+
+function matchesIfNoneMatch(
+  headerValue: string | readonly string[] | undefined,
+  currentEtag: string,
+): boolean {
+  if (!headerValue) return false;
+  const joined = Array.isArray(headerValue) ? headerValue.join(',') : String(headerValue);
+  const normalizedTarget = normalizeWeakEtagToken(currentEtag);
+  for (const rawPart of joined.split(',')) {
+    const candidate = rawPart.trim();
+    if (!candidate) continue;
+    if (candidate === '*') return true;
+    if (normalizeWeakEtagToken(candidate) === normalizedTarget) return true;
+  }
+  return false;
+}
+
+function applyDefensiveResponseHeaders(response: {
+  setHeader: (name: string, value: string) => void;
+}): void {
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('Referrer-Policy', 'no-referrer');
+  response.setHeader('X-Frame-Options', 'DENY');
+  response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+}
+
 function sendPublicMediaNotFound(request: Request, response: Response): void {
   const correlationId = (request as ApiRequest).correlationId ?? randomUUID();
   response.setHeader('Cache-Control', 'no-store');
-  response.setHeader('X-Content-Type-Options', 'nosniff');
+  applyDefensiveResponseHeaders(response);
   response.status(404).json(
     ErrorResponse.parse({
       code: 'NOT_FOUND',
@@ -98,7 +150,18 @@ async function serveAllowlistedPublicAsset(
       sendPublicMediaNotFound(request, response);
       return;
     }
+    const fileStat = await stat(realCandidate);
+    if (!fileStat.isFile()) {
+      sendPublicMediaNotFound(request, response);
+      return;
+    }
+
+    const totalSize = fileStat.size;
+    const mtimeHex = Math.max(0, Math.trunc(fileStat.mtimeMs)).toString(16);
+    const etag = `W/"${totalSize.toString(16)}-${mtimeHex}"`;
+
     response.setHeader('Content-Type', contentType);
+    response.setHeader('ETag', etag);
     if (ext === '.wav') {
       response.setHeader('Accept-Ranges', 'bytes');
     }
@@ -107,20 +170,20 @@ async function serveAllowlistedPublicAsset(
         'Content-Security-Policy',
         "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       );
-      response.setHeader('X-Frame-Options', 'DENY');
     }
     response.setHeader('Cache-Control', 'public, max-age=3600');
-    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    applyDefensiveResponseHeaders(response);
 
-    const rangeHeader = request.headers.range;
-    if (request.method === 'HEAD' && (ext !== '.wav' || typeof rangeHeader !== 'string')) {
-      const fileStat = await stat(realCandidate);
-      response.setHeader('Content-Length', String(fileStat.size));
-      response.status(200).end();
+    if (
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      matchesIfNoneMatch(request.headers['if-none-match'], etag)
+    ) {
+      response.status(304).end();
       return;
     }
 
-    const bytes = await readFile(realCandidate);
+    const rangeHeader = request.headers.range;
     if (ext === '.wav' && typeof rangeHeader === 'string' && rangeHeader.startsWith('bytes=')) {
       const spec = rangeHeader.slice(6).trim();
       if (!spec.includes(',')) {
@@ -128,55 +191,83 @@ async function serveAllowlistedPublicAsset(
         if (dashIdx >= 0) {
           const startPart = spec.slice(0, dashIdx).trim();
           const endPart = spec.slice(dashIdx + 1).trim();
+          let rangeStart: number | null = null;
+          let rangeEnd: number | null = null;
+          let unsatisfiable = false;
+
           if (!startPart && /^\d+$/.test(endPart)) {
             const suffixLen = Number.parseInt(endPart, 10);
-            if (suffixLen === 0 || bytes.byteLength === 0) {
-              response.setHeader('Content-Range', `bytes */${bytes.byteLength}`);
-              response.status(416).end();
-              return;
+            if (suffixLen === 0 || totalSize === 0) {
+              unsatisfiable = true;
+            } else {
+              const cappedSuffix = Math.min(suffixLen, totalSize, MAX_PUBLIC_RANGE_CHUNK_BYTES);
+              rangeStart = Math.max(0, totalSize - cappedSuffix);
+              rangeEnd = totalSize - 1;
             }
-            const start = Math.max(0, bytes.byteLength - suffixLen);
-            const end = bytes.byteLength - 1;
-            const chunk = bytes.subarray(start, end + 1);
-            response.setHeader('Content-Range', `bytes ${start}-${end}/${bytes.byteLength}`);
-            response.setHeader('Content-Length', String(chunk.byteLength));
+          } else if (/^\d+$/.test(startPart) && (!endPart || /^\d+$/.test(endPart))) {
+            const rawStart = Number.parseInt(startPart, 10);
+            const rawEnd = endPart ? Number.parseInt(endPart, 10) : totalSize - 1;
+            if (!endPart || rawEnd >= rawStart) {
+              if (rawStart >= totalSize || totalSize === 0) {
+                unsatisfiable = true;
+              } else {
+                rangeStart = rawStart;
+                rangeEnd = Math.min(
+                  rawEnd,
+                  totalSize - 1,
+                  rawStart + MAX_PUBLIC_RANGE_CHUNK_BYTES - 1,
+                );
+              }
+            }
+          }
+
+          if (unsatisfiable) {
+            response.setHeader('Content-Range', `bytes */${totalSize}`);
+            response.status(416).end();
+            return;
+          }
+
+          if (rangeStart !== null && rangeEnd !== null) {
+            const chunkLength = rangeEnd - rangeStart + 1;
+            response.setHeader('Content-Range', `bytes ${rangeStart}-${rangeEnd}/${totalSize}`);
+            response.setHeader('Content-Length', String(chunkLength));
             if (request.method === 'HEAD') {
               response.status(206).end();
               return;
             }
-            response.status(206).send(chunk);
-            return;
-          }
-          if (/^\d+$/.test(startPart) && (!endPart || /^\d+$/.test(endPart))) {
-            const rawStart = Number.parseInt(startPart, 10);
-            const rawEnd = endPart ? Number.parseInt(endPart, 10) : bytes.byteLength - 1;
-            if (!endPart || rawEnd >= rawStart) {
-              if (rawStart >= bytes.byteLength || bytes.byteLength === 0) {
-                response.setHeader('Content-Range', `bytes */${bytes.byteLength}`);
-                response.status(416).end();
-                return;
+            const handle = await open(realCandidate, 'r');
+            try {
+              const buffer = Buffer.allocUnsafe(chunkLength);
+              let offset = 0;
+              while (offset < chunkLength) {
+                const { bytesRead } = await handle.read(
+                  buffer,
+                  offset,
+                  chunkLength - offset,
+                  rangeStart + offset,
+                );
+                if (bytesRead === 0) break;
+                offset += bytesRead;
               }
-              const start = rawStart;
-              const end = Math.min(rawEnd, bytes.byteLength - 1);
-              const chunk = bytes.subarray(start, end + 1);
-              response.setHeader('Content-Range', `bytes ${start}-${end}/${bytes.byteLength}`);
-              response.setHeader('Content-Length', String(chunk.byteLength));
-              if (request.method === 'HEAD') {
-                response.status(206).end();
-                return;
-              }
-              response.status(206).send(chunk);
+              const slice = offset === chunkLength ? buffer : buffer.subarray(0, offset);
+              response.setHeader('Content-Length', String(slice.byteLength));
+              response.status(206).send(slice);
               return;
+            } finally {
+              await handle.close();
             }
           }
         }
       }
     }
-    response.setHeader('Content-Length', String(bytes.byteLength));
+
+    response.setHeader('Content-Length', String(totalSize));
     if (request.method === 'HEAD') {
       response.status(200).end();
       return;
     }
+    const bytes = await readFile(realCandidate);
+    response.setHeader('Content-Length', String(bytes.byteLength));
     response.status(200).send(bytes);
   } catch {
     sendPublicMediaNotFound(request, response);
@@ -229,6 +320,8 @@ export function configureHttpSurface(
     for (const extra of [
       'http://localhost:3000',
       'http://127.0.0.1:3000',
+      'http://localhost:3100',
+      'http://127.0.0.1:3100',
       'http://localhost:3117',
       'http://127.0.0.1:3117',
     ]) {
@@ -250,15 +343,17 @@ export function configureHttpSurface(
       'X-Minimal-Pair-Text',
       'X-Fast-Partial',
       'X-Candidates',
+      'Range',
+      'If-None-Match',
     ],
-    exposedHeaders: ['X-Correlation-ID'],
+    exposedHeaders: ['X-Correlation-ID', 'ETag', 'Accept-Ranges', 'Content-Range', 'Content-Length'],
   });
   app.use((request: ApiRequest, response: { setHeader: (name: string, value: string) => void }, next: () => void) => {
     const header = request.headers['x-correlation-id'];
     request.correlationId = z.string().uuid().safeParse(header).success ? String(header) : randomUUID();
     response.setHeader('X-Correlation-ID', request.correlationId);
     response.setHeader('Cache-Control', 'no-store');
-    response.setHeader('X-Content-Type-Options', 'nosniff');
+    applyDefensiveResponseHeaders(response);
     next();
   });
 
@@ -1208,14 +1303,17 @@ export function configureHttpSurface(
     },
   );
 
+  const authenticatedRateLimitKey = (req: Request) =>
+    resolveAuthenticatedRateLimitKey(req, resolvedPlatform?.jwtSecret);
   app.use('/v1/auth', rateLimit({ windowMs: 60_000, limit: 15, standardHeaders: 'draft-8', legacyHeaders: false, handler }));
-  app.use('/v1/ai', rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, handler }));
-  app.use('/v1', rateLimit({ windowMs: 60_000, limit: 360, standardHeaders: 'draft-8', legacyHeaders: false, handler }));
+  app.use('/v1/ai', rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: authenticatedRateLimitKey, handler }));
+  app.use('/v1', rateLimit({ windowMs: 60_000, limit: 360, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: authenticatedRateLimitKey, handler }));
   const gameVoiceTurnLimiter = rateLimit({
     windowMs: 60_000,
     limit: 150,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    keyGenerator: authenticatedRateLimitKey,
     handler,
   });
   const dailyTurnLimiter = rateLimit({
@@ -1223,21 +1321,7 @@ export function configureHttpSurface(
     limit: 60,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    keyGenerator: (req: Request) => {
-      if (
-        resolvedPlatform?.jwtSecret &&
-        typeof req.headers.authorization === 'string' &&
-        req.headers.authorization.startsWith('Bearer ')
-      ) {
-        try {
-          const claims = authenticateClaims(req.headers.authorization, resolvedPlatform.jwtSecret);
-          return `user:${claims.userId}`;
-        } catch {
-          // Fall back to IP bucket when token validation fails
-        }
-      }
-      return `ip:${ipKeyGenerator(req.ip ?? '127.0.0.1')}`;
-    },
+    keyGenerator: authenticatedRateLimitKey,
     handler,
   });
   const rawAudioParser = raw({ type: () => true, limit: '4mb' });
@@ -1309,6 +1393,7 @@ export function configureHttpSurface(
     limit: 60,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    keyGenerator: authenticatedRateLimitKey,
     handler,
   });
   const voiceSampleAudioUploadLimiter = rateLimit({
@@ -1316,6 +1401,7 @@ export function configureHttpSurface(
     limit: 60,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    keyGenerator: authenticatedRateLimitKey,
     handler,
   });
   const attemptAudioParser = raw({ type: 'audio/*', limit: '4mb' });
