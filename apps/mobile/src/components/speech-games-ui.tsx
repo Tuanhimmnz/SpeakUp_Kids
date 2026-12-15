@@ -52,10 +52,14 @@ import {
 import {
   MOBILE_PHONOLOGICAL_PAIR_CHIPS,
   MOBILE_STAGE_CHIPS,
+  matchMobileSpokenStoryBranch,
+  normalizeMobileStoryBranchMatchText,
   resolveMobileAssetUrl,
+  resolveMobileEffectiveStoryBranches,
   type ExercisePairFilter,
   type ExerciseStageFilter,
   type Gateway,
+  type MobileStoryBranchChoice,
 } from '../practice';
 import { isSafeRecordingUri } from '../recording-uri';
 import { tokens } from '../theme/tokens';
@@ -92,9 +96,13 @@ export {
   formatMobileGameSyllableStatus,
   formatMobileVoiceAiOutcomeCheer,
   isMobileMeteringSupported,
+  matchMobileSpokenStoryBranch,
+  normalizeMobileStoryBranchMatchText,
+  resolveMobileEffectiveStoryBranches,
   shouldDisableMobileAdultDecisionButtons,
   shouldHideMobileGameTargetText,
   type MobileGameSessionSavePayload,
+  type MobileStoryBranchChoice,
   type MobileThreePartSyllableFeedback,
 };
 
@@ -304,6 +312,7 @@ export function MobileSpeechGamesHub({
   } | null>(null);
   const [replaySeq, setReplaySeq] = useState<number>(0);
   const [isSlowPromptPlaying, setIsSlowPromptPlaying] = useState<boolean>(false);
+  const [selectedBranchByKey, setSelectedBranchByKey] = useState<Record<string, string>>({});
 
   const machineStateRef = useRef(machineState);
   useEffect(() => {
@@ -566,6 +575,18 @@ export function MobileSpeechGamesHub({
       }
 
       const parsed = GameVoiceTurnResponse.parse(raw);
+      if (game === 'G3') {
+        const candidateBranches = resolveMobileEffectiveStoryBranches(target, selectedStage, false);
+        const matchedBranch = matchMobileSpokenStoryBranch(
+          candidateBranches,
+          parsed.sanitizedTranscript,
+          parsed.rawTranscript,
+        );
+        if (matchedBranch) {
+          const branchKey = `${target.exerciseId}:${turnTargetIndex}`;
+          setSelectedBranchByKey(prev => ({ ...prev, [branchKey]: matchedBranch.id }));
+        }
+      }
       const elapsedTurnSec =
         recStartedMs > 0
           ? Math.min(30, Math.max(1, Math.round((Date.now() - recStartedMs) / 1000)))
@@ -1044,6 +1065,7 @@ export function MobileSpeechGamesHub({
     setSessionSaveError(false);
     setVoiceTurnNotice('');
     setLastVoiceTurn(null);
+    setSelectedBranchByKey({});
     clientKeyRef.current = createMobileGameSessionKey(Crypto);
 
     const pool =
@@ -1136,6 +1158,29 @@ export function MobileSpeechGamesHub({
     currentVoiceResponse?.pronunciationScore ?? null,
     { hideTargetText },
   );
+  const g3StoryBranches =
+    activeGame === 'G3' && currentTarget
+      ? resolveMobileEffectiveStoryBranches(currentTarget, selectedStage, hideTargetText)
+      : [];
+  const currentBranchStateKey =
+    currentTarget && machineState
+      ? `${currentTarget.exerciseId}:${machineState.currentTargetIndex}`
+      : '';
+  const spokenMatchedStoryBranch =
+    activeGame === 'G3' && g3StoryBranches.length >= 2 && currentVoiceResponse
+      ? matchMobileSpokenStoryBranch(
+          g3StoryBranches,
+          currentVoiceResponse.sanitizedTranscript,
+          currentVoiceResponse.rawTranscript,
+        )
+      : null;
+  const manualSelectedBranchId = currentBranchStateKey
+    ? selectedBranchByKey[currentBranchStateKey]
+    : undefined;
+  const activeStoryBranch =
+    g3StoryBranches.find(branch => branch.id === manualSelectedBranchId) ??
+    spokenMatchedStoryBranch ??
+    null;
 
   return (
     <View
@@ -1798,7 +1843,7 @@ export function MobileSpeechGamesHub({
                       testID="mobile.game.g3KaraokeStrip"
                       style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}
                     >
-                      {currentTarget.targetText
+                      {(activeStoryBranch?.targetText ?? currentTarget.targetText)
                         .trim()
                         .split(/\s+/)
                         .filter(Boolean)
@@ -1832,6 +1877,100 @@ export function MobileSpeechGamesHub({
                             </View>
                           );
                         })}
+                    </View>
+                  )}
+
+                  {activeGame === 'G3' && g3StoryBranches.length >= 2 && (
+                    <View
+                      testID="mobile.g3.branchChoices"
+                      style={{ alignSelf: 'stretch', gap: 8 }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '800',
+                          color: '#115E59',
+                          textAlign: 'center',
+                        }}
+                      >
+                        Chọn nhánh chuyện để kể tiếp:
+                      </Text>
+                      {g3StoryBranches.map((branch, idx) => {
+                        const isSelected = activeStoryBranch?.id === branch.id;
+                        const branchDisabled = machineState.phase === 'PAUSED';
+                        return (
+                          <Pressable
+                            key={branch.id}
+                            testID={'mobile.g3.branchChoice.' + idx}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${branch.label}: ${branch.targetText}`}
+                            accessibilityState={{
+                              selected: isSelected,
+                              disabled: branchDisabled,
+                            }}
+                            disabled={branchDisabled}
+                            onPress={() => {
+                              if (!currentBranchStateKey) return;
+                              setSelectedBranchByKey(prev => ({
+                                ...prev,
+                                [currentBranchStateKey]: branch.id,
+                              }));
+                            }}
+                            style={{
+                              minHeight: 52,
+                              paddingVertical: 10,
+                              paddingHorizontal: 14,
+                              borderRadius: tokens.radius.lg,
+                              borderWidth: 1.5,
+                              borderColor: isSelected
+                                ? MOBILE_AA_COLORS.brandTealSolid
+                                : tokens.hsl(tokens.themes.child.border),
+                              backgroundColor: isSelected ? '#CCFBF1' : '#FFFFFF',
+                              opacity: branchDisabled ? 0.5 : 1,
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <View testID={'mobile.g3.branchCard.' + branch.id} style={{ gap: 2 }}>
+                              <Text
+                                style={{
+                                  fontWeight: '800',
+                                  fontSize: 14,
+                                  color: isSelected
+                                    ? '#115E59'
+                                    : tokens.hsl(tokens.themes.child.text),
+                                }}
+                              >
+                                {branch.label}
+                              </Text>
+                              <Text
+                                style={{
+                                  fontWeight: '700',
+                                  fontSize: 16,
+                                  color: tokens.hsl(tokens.themes.child.text),
+                                }}
+                              >
+                                “{branch.targetText}”
+                              </Text>
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                      {activeStoryBranch && (
+                        <View
+                          testID="mobile.g3.branchOutcome"
+                          style={{
+                            padding: 12,
+                            borderRadius: tokens.radius.md,
+                            backgroundColor: '#FEF3C7',
+                            borderWidth: 1,
+                            borderColor: '#F59E0B',
+                          }}
+                        >
+                          <Text style={{ fontWeight: '700', color: '#78350F' }}>
+                            {activeStoryBranch.outcomeText}
+                          </Text>
+                        </View>
+                      )}
                     </View>
                   )}
 

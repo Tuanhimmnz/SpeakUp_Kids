@@ -1,4 +1,5 @@
 import {
+  Exercise,
   GameContentItem,
   GameContentResponse,
   GameType,
@@ -11,6 +12,8 @@ import { z } from 'zod';
 export const PUBLIC_CATALOG_CACHE_FILENAME = 'public-catalog-v1.json';
 export const PUBLIC_CATALOG_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 export const MAX_PUBLIC_CATALOG_BUCKETS = 36;
+export const MAX_PUBLIC_CHILD_EXERCISE_DECK_ITEMS = 120;
+export const MAX_PUBLIC_CHILD_EXERCISE_DECK_BUCKETS = 16;
 
 export const MOBILE_PRACTICE_SLOW_RATE = 0.8;
 export const MOBILE_GAME_SLOW_REPLAY_RATE = 0.78;
@@ -123,14 +126,119 @@ export const PublicCatalogBucketSchema = z
 
 export type PublicCatalogBucketEntry = z.infer<typeof PublicCatalogBucketSchema>;
 
+export type PublicChildExerciseItem = z.infer<typeof Exercise>;
+
+export const PublicChildExerciseDeckSchema = z
+  .object({
+    items: z.array(Exercise).max(MAX_PUBLIC_CHILD_EXERCISE_DECK_ITEMS),
+    cachedAtMs: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export type PublicChildExerciseDeckEntry = z.infer<typeof PublicChildExerciseDeckSchema>;
+
 export const PublicCatalogEnvelopeSchema = z
   .object({
     schemaVersion: z.literal(1),
     buckets: z.record(z.string(), PublicCatalogBucketSchema),
+    exerciseDecks: z.record(z.string(), PublicChildExerciseDeckSchema).optional(),
   })
   .strict();
 
 export type PublicCatalogEnvelope = z.infer<typeof PublicCatalogEnvelopeSchema>;
+
+export interface PublicChildExerciseFilterInput {
+  readonly stage?: string | null;
+  readonly pair?: string | null;
+  readonly ageBand?: string | null;
+}
+
+export function buildPublicChildExerciseDeckKey(input?: PublicChildExerciseFilterInput): string {
+  const cleanStage = (input?.stage ?? 'ALL').trim() || 'ALL';
+  const cleanPair = (input?.pair ?? 'ALL').trim() || 'ALL';
+  const cleanAge = (input?.ageBand ?? 'ALL').trim() || 'ALL';
+  return `CHILD_DECK::stage=${cleanStage}::pair=${cleanPair}::age=${cleanAge}`;
+}
+
+const PUBLIC_EXERCISE_ALLOWLIST_KEYS = [
+  'id',
+  'title',
+  'targetText',
+  'acceptedAnswers',
+  'contentUnit',
+  'interactionMode',
+  'version',
+  'maxAttempts',
+  'modelAudio',
+  'promptImage',
+  'curriculumStage',
+  'phonologicalPair',
+  'minimalPairText',
+  'minimalPairAudio',
+  'minimalPairImage',
+  'southernModelAudio',
+  'storyBranches',
+  'articulatoryCue',
+  'dialoguePrompt',
+  'dialoguePromptAudio',
+  'topic',
+  'syllableCount',
+  'tones',
+  'initials',
+] as const;
+
+export function isPlayableChildCatalogExercise(item: PublicChildExerciseItem): boolean {
+  if (item.interactionMode === 'PICTURE_NAMING') {
+    return Boolean(item.promptImage);
+  }
+  if (item.interactionMode === 'LISTEN_REPEAT') {
+    return Boolean(item.modelAudio || item.southernModelAudio);
+  }
+  if (item.interactionMode === 'CHOICE_SPEAK') {
+    return Boolean(item.promptImage);
+  }
+  return false;
+}
+
+export function sanitizePublicChildExercises(
+  rawInput: unknown,
+  maxItems: number = MAX_PUBLIC_CHILD_EXERCISE_DECK_ITEMS,
+): PublicChildExerciseItem[] {
+  const rawList: readonly unknown[] = Array.isArray(rawInput)
+    ? rawInput
+    : rawInput &&
+        typeof rawInput === 'object' &&
+        Array.isArray((rawInput as { items?: unknown }).items)
+      ? ((rawInput as { items: readonly unknown[] }).items ?? [])
+      : [];
+  if (rawList.length === 0) {
+    return [];
+  }
+  const safeCap = Math.max(1, Math.min(MAX_PUBLIC_CHILD_EXERCISE_DECK_ITEMS, Math.trunc(maxItems)));
+  const seenIds = new Set<string>();
+  const sanitized: PublicChildExerciseItem[] = [];
+
+  for (const rawEntry of rawList) {
+    if (!rawEntry || typeof rawEntry !== 'object') continue;
+    const record = rawEntry as Record<string, unknown>;
+    const cleanShape: Record<string, unknown> = {};
+    for (const key of PUBLIC_EXERCISE_ALLOWLIST_KEYS) {
+      if (record[key] !== undefined) {
+        cleanShape[key] = record[key];
+      }
+    }
+    const parsed = Exercise.safeParse(cleanShape);
+    if (!parsed.success) continue;
+    if (!isPlayableChildCatalogExercise(parsed.data)) continue;
+    if (seenIds.has(parsed.data.id)) continue;
+    seenIds.add(parsed.data.id);
+    sanitized.push(parsed.data);
+    if (sanitized.length >= safeCap) {
+      break;
+    }
+  }
+  return sanitized;
+}
 
 export interface PublicCatalogFilterKeyInput {
   readonly gameType: GameTypeValue;
@@ -316,12 +424,14 @@ export interface MobileOfflinePublicCatalogCacheOptions {
   readonly driver?: PublicCatalogStorageDriver;
   readonly ttlMs?: number;
   readonly maxBuckets?: number;
+  readonly maxExerciseDecks?: number;
 }
 
 export class MobileOfflinePublicCatalogCache {
   private driver: PublicCatalogStorageDriver;
   private readonly ttlMs: number;
   private readonly maxBuckets: number;
+  private readonly maxExerciseDecks: number;
 
   constructor(options?: MobileOfflinePublicCatalogCacheOptions) {
     this.driver = options?.driver ?? createInMemoryCatalogDriver();
@@ -333,72 +443,98 @@ export class MobileOfflinePublicCatalogCache {
       typeof options?.maxBuckets === 'number' && options.maxBuckets >= 3
         ? Math.trunc(options.maxBuckets)
         : MAX_PUBLIC_CATALOG_BUCKETS;
+    this.maxExerciseDecks =
+      typeof options?.maxExerciseDecks === 'number' && options.maxExerciseDecks >= 1
+        ? Math.trunc(options.maxExerciseDecks)
+        : MAX_PUBLIC_CHILD_EXERCISE_DECK_BUCKETS;
   }
 
   setDriver(driver: PublicCatalogStorageDriver): void {
     this.driver = driver;
   }
 
-  private isExpired(entry: PublicCatalogBucketEntry, nowMs: number): boolean {
-    if (entry.cachedAtMs > nowMs + 60_000) {
+  private isTimestampExpired(cachedAtMs: number, nowMs: number): boolean {
+    if (cachedAtMs > nowMs + 60_000) {
       return true;
     }
-    return nowMs - entry.cachedAtMs > this.ttlMs;
+    return nowMs - cachedAtMs > this.ttlMs;
   }
 
-  private async loadValidBuckets(
-    nowMs: number,
-  ): Promise<{ buckets: Record<string, PublicCatalogBucketEntry>; mutated: boolean }> {
+  private async loadValidState(nowMs: number): Promise<{
+    buckets: Record<string, PublicCatalogBucketEntry>;
+    exerciseDecks: Record<string, PublicChildExerciseDeckEntry>;
+    mutated: boolean;
+  }> {
     const rawText = await this.driver.readText();
     if (!rawText || !rawText.trim()) {
-      return { buckets: {}, mutated: false };
+      return { buckets: {}, exerciseDecks: {}, mutated: false };
     }
     let parsedJson: unknown;
     try {
       parsedJson = JSON.parse(rawText);
     } catch {
       await this.driver.clear();
-      return { buckets: {}, mutated: false };
+      return { buckets: {}, exerciseDecks: {}, mutated: false };
     }
     const envelope = PublicCatalogEnvelopeSchema.safeParse(parsedJson);
     if (!envelope.success) {
       await this.driver.clear();
-      return { buckets: {}, mutated: false };
+      return { buckets: {}, exerciseDecks: {}, mutated: false };
     }
 
     const validBuckets: Record<string, PublicCatalogBucketEntry> = {};
+    const validDecks: Record<string, PublicChildExerciseDeckEntry> = {};
     let mutated = false;
     for (const [key, bucket] of Object.entries(envelope.data.buckets)) {
-      if (this.isExpired(bucket, nowMs)) {
+      if (this.isTimestampExpired(bucket.cachedAtMs, nowMs)) {
         mutated = true;
         continue;
       }
       validBuckets[key] = bucket;
     }
-    return { buckets: validBuckets, mutated };
+    for (const [key, deck] of Object.entries(envelope.data.exerciseDecks ?? {})) {
+      if (this.isTimestampExpired(deck.cachedAtMs, nowMs)) {
+        mutated = true;
+        continue;
+      }
+      validDecks[key] = deck;
+    }
+    return { buckets: validBuckets, exerciseDecks: validDecks, mutated };
   }
 
-  private trimToMaxBuckets(
-    buckets: Record<string, PublicCatalogBucketEntry>,
-  ): Record<string, PublicCatalogBucketEntry> {
-    const entries = Object.entries(buckets);
-    if (entries.length <= this.maxBuckets) {
-      return buckets;
+  private trimRecordByCachedAt<T extends { readonly cachedAtMs: number }>(
+    record: Record<string, T>,
+    cap: number,
+  ): Record<string, T> {
+    const entries = Object.entries(record);
+    if (entries.length <= cap) {
+      return record;
     }
     entries.sort((a, b) => b[1].cachedAtMs - a[1].cachedAtMs);
-    const trimmed: Record<string, PublicCatalogBucketEntry> = {};
-    for (const [key, value] of entries.slice(0, this.maxBuckets)) {
+    const trimmed: Record<string, T> = {};
+    for (const [key, value] of entries.slice(0, cap)) {
       trimmed[key] = value;
     }
     return trimmed;
   }
 
-  private async persistBuckets(buckets: Record<string, PublicCatalogBucketEntry>): Promise<void> {
-    const bounded = this.trimToMaxBuckets(buckets);
-    const envelope: PublicCatalogEnvelope = {
-      schemaVersion: 1,
-      buckets: bounded,
-    };
+  private async persistState(
+    buckets: Record<string, PublicCatalogBucketEntry>,
+    exerciseDecks: Record<string, PublicChildExerciseDeckEntry>,
+  ): Promise<void> {
+    const boundedBuckets = this.trimRecordByCachedAt(buckets, this.maxBuckets);
+    const boundedDecks = this.trimRecordByCachedAt(exerciseDecks, this.maxExerciseDecks);
+    const envelope: PublicCatalogEnvelope =
+      Object.keys(boundedDecks).length > 0
+        ? {
+            schemaVersion: 1,
+            buckets: boundedBuckets,
+            exerciseDecks: boundedDecks,
+          }
+        : {
+            schemaVersion: 1,
+            buckets: boundedBuckets,
+          };
     await this.driver.writeText(JSON.stringify(envelope));
   }
 
@@ -411,7 +547,7 @@ export class MobileOfflinePublicCatalogCache {
     if (!sanitized) {
       return null;
     }
-    const { buckets } = await this.loadValidBuckets(nowMs);
+    const { buckets, exerciseDecks } = await this.loadValidState(nowMs);
     const key = buildPublicCatalogBucketKey({
       gameType: sanitized.gameType,
       stage: filter.stage,
@@ -419,7 +555,7 @@ export class MobileOfflinePublicCatalogCache {
       ageBand: filter.ageBand,
     });
     buckets[key] = sanitized;
-    await this.persistBuckets(buckets);
+    await this.persistState(buckets, exerciseDecks);
     return sanitized;
   }
 
@@ -432,7 +568,7 @@ export class MobileOfflinePublicCatalogCache {
     responses: readonly [unknown, unknown, unknown],
     nowMs: number = Date.now(),
   ): Promise<number> {
-    const { buckets } = await this.loadValidBuckets(nowMs);
+    const { buckets, exerciseDecks } = await this.loadValidState(nowMs);
     let savedCount = 0;
     for (const raw of responses) {
       const sanitized = sanitizePublicGameContentEntry(raw, nowMs);
@@ -447,7 +583,7 @@ export class MobileOfflinePublicCatalogCache {
       savedCount += 1;
     }
     if (savedCount > 0) {
-      await this.persistBuckets(buckets);
+      await this.persistState(buckets, exerciseDecks);
     }
     return savedCount;
   }
@@ -456,9 +592,9 @@ export class MobileOfflinePublicCatalogCache {
     filter: PublicCatalogFilterKeyInput,
     nowMs: number = Date.now(),
   ): Promise<PublicCatalogBucketEntry | null> {
-    const { buckets, mutated } = await this.loadValidBuckets(nowMs);
+    const { buckets, exerciseDecks, mutated } = await this.loadValidState(nowMs);
     if (mutated) {
-      await this.persistBuckets(buckets);
+      await this.persistState(buckets, exerciseDecks);
     }
     const key = buildPublicCatalogBucketKey(filter);
     return buckets[key] ?? null;
@@ -477,9 +613,9 @@ export class MobileOfflinePublicCatalogCache {
     readonly g2: { readonly targets: GameTargetItem[]; readonly reason: string | null };
     readonly g3: { readonly targets: GameTargetItem[]; readonly reason: string | null };
   }> {
-    const { buckets, mutated } = await this.loadValidBuckets(nowMs);
+    const { buckets, exerciseDecks, mutated } = await this.loadValidState(nowMs);
     if (mutated) {
-      await this.persistBuckets(buckets);
+      await this.persistState(buckets, exerciseDecks);
     }
     const g1 = toMobileGameTargetsFromPublicBucket(
       buckets[
@@ -519,6 +655,74 @@ export class MobileOfflinePublicCatalogCache {
       g2,
       g3,
     };
+  }
+
+  async saveChildExerciseDeck(
+    filter: PublicChildExerciseFilterInput | undefined,
+    rawExercises: unknown,
+    nowMs: number = Date.now(),
+    options?: { readonly mergeWithExisting?: boolean; readonly maxItems?: number },
+  ): Promise<PublicChildExerciseItem[]> {
+    const incoming = sanitizePublicChildExercises(
+      rawExercises,
+      options?.maxItems ?? MAX_PUBLIC_CHILD_EXERCISE_DECK_ITEMS,
+    );
+    if (incoming.length === 0) {
+      return [];
+    }
+    const { buckets, exerciseDecks } = await this.loadValidState(nowMs);
+    const key = buildPublicChildExerciseDeckKey(filter);
+    let combined = incoming;
+    if (options?.mergeWithExisting) {
+      const existing = exerciseDecks[key]?.items ?? [];
+      const seen = new Set<string>(incoming.map(item => item.id));
+      const merged = [...incoming];
+      for (const prev of existing) {
+        if (seen.has(prev.id)) continue;
+        seen.add(prev.id);
+        merged.push(prev);
+        if (merged.length >= MAX_PUBLIC_CHILD_EXERCISE_DECK_ITEMS) {
+          break;
+        }
+      }
+      combined = merged;
+    }
+    exerciseDecks[key] = PublicChildExerciseDeckSchema.parse({
+      items: combined,
+      cachedAtMs: Math.max(0, Math.trunc(nowMs)),
+    });
+    await this.persistState(buckets, exerciseDecks);
+    return combined;
+  }
+
+  async readChildExerciseDeck(
+    filter?: PublicChildExerciseFilterInput,
+    nowMs: number = Date.now(),
+  ): Promise<PublicChildExerciseItem[] | null> {
+    const { buckets, exerciseDecks, mutated } = await this.loadValidState(nowMs);
+    if (mutated) {
+      await this.persistState(buckets, exerciseDecks);
+    }
+    const exactKey = buildPublicChildExerciseDeckKey(filter);
+    const exactHit = exerciseDecks[exactKey];
+    if (exactHit && exactHit.items.length > 0) {
+      return exactHit.items;
+    }
+    const allKey = buildPublicChildExerciseDeckKey({
+      stage: 'ALL',
+      pair: 'ALL',
+      ageBand: filter?.ageBand ?? 'ALL',
+    });
+    const ageHit = exerciseDecks[allKey];
+    if (ageHit && ageHit.items.length > 0) {
+      return ageHit.items;
+    }
+    const rootAllKey = buildPublicChildExerciseDeckKey();
+    const rootAllHit = exerciseDecks[rootAllKey];
+    if (rootAllHit && rootAllHit.items.length > 0) {
+      return rootAllHit.items;
+    }
+    return null;
   }
 
   async clear(): Promise<void> {

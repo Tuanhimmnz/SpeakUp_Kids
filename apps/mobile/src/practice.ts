@@ -16,12 +16,14 @@ import {
   analyzeVietnameseUtteranceAlignment,
   assessMicPreflightLevel,
   buildVietnamesePhonologicalCompanionHint,
+  canonicalizeVietnameseTextOrthography,
   computeEncouragingAiScore,
   deriveCodaMinimalFoil,
   detectPhonologicalPairGroup,
   inferCurriculumStage,
   mapFeedbackToChildView,
   matchesPhonologicalPairGroup,
+  normalizeVietnameseText,
   sanitizeObservedTranscriptForCompanion,
   selectCompanionDisplayTips,
   shuffleDeckDeterministic,
@@ -35,6 +37,7 @@ import {
   type DialectModeType,
   type EncouragingAiScoreResult,
   type ExerciseSortModeType,
+  type GameTargetItem,
   type InteractionModeType,
   type MicPreflightAssessment,
   type PhonemeContrastGroup10Type,
@@ -47,6 +50,12 @@ import {
 import type { z } from 'zod';
 import { DEFAULT_API_BASE, normalizeMobileCatalogRequestPath } from './api-base';
 import { shouldHideTargetTextInChildMode } from './components/ui-kit-logic';
+import {
+  isOfflineCatalogFallbackEligibleError,
+  sanitizePublicChildExercises,
+  sharedMobileOfflineCatalogCache,
+  type MobileOfflinePublicCatalogCache,
+} from './offline-catalog-cache';
 
 export { normalizeMobileCatalogRequestPath };
 
@@ -735,6 +744,7 @@ export class Practice {
     this.closing = true;
     const seq = ++this.closingSeq;
     const sessionId = this.sessionId;
+    const staleUri = this.uri;
     this.sessionId = null;
     this.key = null;
     this.attemptId = null;
@@ -743,6 +753,11 @@ export class Practice {
     try {
       try {
         await this.capture.discard();
+        if (staleUri) {
+          try {
+            await this.capture.remove(staleUri);
+          } catch {}
+        }
       } catch {
         if (seq === this.closingSeq) {
           this.cleanupFailed = true;
@@ -756,6 +771,41 @@ export class Practice {
     } finally {
       if (seq === this.closingSeq) this.closing = false;
     }
+  }
+
+  async recoverAfterAudioInterruption(rearmStart = true): Promise<boolean> {
+    if (
+      this.pendingWork ||
+      this.closing ||
+      this.cleanupFailed ||
+      !isRecoverableMobileAudioInterruption({
+        phase: this.view.phase,
+        error: this.view.error,
+      })
+    ) {
+      return false;
+    }
+    const staleUri = this.uri;
+    this.uri = null;
+    this.key = null;
+    this.attemptId = null;
+    try {
+      await this.capture.discard();
+      if (staleUri) {
+        try {
+          await this.capture.remove(staleUri);
+        } catch {}
+      }
+    } catch {
+      this.cleanupFailed = true;
+      this.show('ERROR', 'LOCAL_CLEANUP_FAILED', null);
+      return false;
+    }
+    this.show('IDLE', '', null);
+    if (rearmStart) {
+      await this.start();
+    }
+    return true;
   }
 }
 
@@ -1731,4 +1781,209 @@ export function buildMobileUnclearReviewPutPayload(
         ? 'Phụ huynh đã nghe lại bản thu tại nhà và xác nhận con đọc rõ từ mục tiêu.'
         : 'Phụ huynh đã nghe lại bản thu tại nhà và đưa từ này vào danh sách cần ôn lại.',
   };
+}
+
+// ============================================================================
+// v2.6.0: Post-Interruption Recovery, Zero-PII Child Deck Cache & G3 Branching
+// ============================================================================
+
+export const MOBILE_RECOVERABLE_AUDIO_INTERRUPTION_CODES = new Set<string>([
+  'AUDIO_INTERRUPTED',
+  'AUDIO_FOCUS_LOST',
+  'RECORDER_ERROR',
+]);
+
+export function isRecoverableMobileAudioInterruption(params: {
+  readonly phase: PracticePhase;
+  readonly error: string;
+  readonly consentActive?: boolean;
+  readonly assentDeclined?: boolean;
+}): boolean {
+  if (params.consentActive === false || params.assentDeclined) {
+    return false;
+  }
+  const code = (params.error ?? '').trim();
+  if (!MOBILE_RECOVERABLE_AUDIO_INTERRUPTION_CODES.has(code)) {
+    return false;
+  }
+  return params.phase === 'INTERRUPTED' || params.phase === 'ERROR';
+}
+
+export function buildMobileChildExerciseCatalogPath(options?: {
+  readonly sort?: ExerciseSortModeType | null;
+  readonly ageBand?: AgeBandType | null;
+  readonly stage?: ExerciseStageFilter | null;
+  readonly pair?: ExercisePairFilter | null;
+}): string {
+  const params = new URLSearchParams();
+  params.set('view', 'child');
+  params.set('sort', options?.sort ?? MOBILE_DEFAULT_EXERCISE_SORT_MODE);
+  if (options?.ageBand) params.set('ageBand', options.ageBand);
+  if (options?.stage && options.stage !== 'ALL') params.set('stage', options.stage);
+  if (options?.pair && options.pair !== 'ALL') params.set('pair', options.pair);
+  return `/exercises?${params.toString()}`;
+}
+
+export async function fetchMobileChildExerciseDeckWithOfflineCache(params: {
+  readonly api: Gateway;
+  readonly ageBand?: AgeBandType | null;
+  readonly stage?: ExerciseStageFilter | null;
+  readonly pair?: ExercisePairFilter | null;
+  readonly sort?: ExerciseSortModeType | null;
+  readonly cache?: MobileOfflinePublicCatalogCache;
+  readonly nowMs?: number;
+}): Promise<{
+  readonly items: z.infer<typeof Exercise>[];
+  readonly fromOfflineCache: boolean;
+}> {
+  const activeCache = params.cache ?? sharedMobileOfflineCatalogCache;
+  const effectiveNow = typeof params.nowMs === 'number' ? params.nowMs : Date.now();
+  const filter = {
+    stage: params.stage ?? 'ALL',
+    pair: params.pair ?? 'ALL',
+    ageBand: params.ageBand ?? 'ALL',
+  };
+  try {
+    const requestPath = buildMobileChildExerciseCatalogPath({
+      sort: params.sort,
+      ageBand: params.ageBand,
+      stage: params.stage,
+      pair: params.pair,
+    });
+    const raw = await params.api.request(requestPath, 'GET');
+    const parsed = Exercise.array().parse(raw);
+    const playable = sanitizePublicChildExercises(parsed);
+    if (playable.length > 0) {
+      await activeCache.saveChildExerciseDeck(filter, playable, effectiveNow);
+    }
+    return {
+      items: playable,
+      fromOfflineCache: false,
+    };
+  } catch (err) {
+    if (isOfflineCatalogFallbackEligibleError(err)) {
+      const cached = await activeCache.readChildExerciseDeck(filter, effectiveNow);
+      if (cached && cached.length > 0) {
+        return {
+          items: cached,
+          fromOfflineCache: true,
+        };
+      }
+    }
+    throw err;
+  }
+}
+
+export interface MobileStoryBranchChoice {
+  readonly id: string;
+  readonly label: string;
+  readonly targetText: string;
+  readonly promptImage?: string | null | undefined;
+  readonly outcomeText: string;
+}
+
+export function normalizeMobileStoryBranchMatchText(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const cleaned = normalizeVietnameseText(raw)
+    .toLocaleLowerCase('vi-VN')
+    .replace(/[^\p{L}\p{N}\p{M}\s]+/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  return canonicalizeVietnameseTextOrthography(cleaned);
+}
+
+export function resolveMobileEffectiveStoryBranches(
+  target: Pick<
+    GameTargetItem,
+    | 'targetText'
+    | 'minimalPairText'
+    | 'promptImage'
+    | 'minimalPairImage'
+    | 'curriculumStage'
+    | 'storyBranches'
+  >,
+  selectedStage?: string | null,
+  hideTargetText = false,
+): readonly MobileStoryBranchChoice[] {
+  if (hideTargetText) {
+    return [];
+  }
+  if (target.storyBranches && target.storyBranches.length >= 2) {
+    return target.storyBranches.slice(0, 3);
+  }
+  const effectiveStage = selectedStage && selectedStage !== 'ALL' ? selectedStage : target.curriculumStage;
+  if (effectiveStage === 'STAGE_5_DIALOGUE_STORY') {
+    const altTarget =
+      target.minimalPairText && target.minimalPairText.trim().length > 0
+        ? target.minimalPairText.trim()
+        : 'em nhỏ đội nón lá nhé';
+    return [
+      {
+        id: 'branch-a',
+        label: 'Nhánh A · Qua cầu sen',
+        targetText: target.targetText,
+        promptImage: target.promptImage ?? null,
+        outcomeText:
+          'Chim Chích nhảy qua cầu lá sen hồng, mở cổng làng đón ánh trăng vàng!',
+      },
+      {
+        id: 'branch-b',
+        label: 'Nhánh B · Ghé bến tre',
+        targetText: altTarget,
+        promptImage: target.minimalPairImage ?? target.promptImage ?? null,
+        outcomeText:
+          'Chim Chích ghé bến tre xanh rì, thắp đèn đom đóm sáng rực dòng suối!',
+      },
+    ];
+  }
+  return [];
+}
+
+export function matchMobileSpokenStoryBranch(
+  branches: readonly MobileStoryBranchChoice[],
+  ...spokenCandidates: readonly (string | null | undefined)[]
+): MobileStoryBranchChoice | null {
+  if (branches.length < 2) return null;
+  const candidateTexts = spokenCandidates
+    .map(text => normalizeMobileStoryBranchMatchText(text))
+    .filter(Boolean);
+  if (candidateTexts.length === 0) return null;
+
+  for (const spoken of candidateTexts) {
+    const spokenTokens = spoken.split(' ').filter(Boolean);
+    let bestBranch: MobileStoryBranchChoice | null = null;
+    let bestScore = 0;
+    let tie = false;
+
+    for (const branch of branches) {
+      const normTarget = normalizeMobileStoryBranchMatchText(branch.targetText);
+      if (!normTarget) continue;
+      if (spoken === normTarget || spoken.includes(normTarget)) {
+        return branch;
+      }
+      const targetTokens = normTarget.split(' ').filter(Boolean);
+      if (targetTokens.length === 0) continue;
+      let hits = 0;
+      for (const tok of targetTokens) {
+        if (spokenTokens.includes(tok)) {
+          hits += 1;
+        }
+      }
+      const score = hits / targetTokens.length;
+      if (hits >= 1 && score >= 0.5) {
+        if (score > bestScore) {
+          bestScore = score;
+          bestBranch = branch;
+          tie = false;
+        } else if (score === bestScore) {
+          tie = true;
+        }
+      }
+    }
+
+    if (bestBranch && !tie) {
+      return bestBranch;
+    }
+  }
+  return null;
 }

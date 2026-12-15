@@ -33,6 +33,8 @@ import type { z } from 'zod';
 import { API_BASE, removeRecording } from './api';
 import {
   MOBILE_PRACTICE_SLOW_RATE,
+  bindDefaultExpoFileSystemCache,
+  sharedMobileOfflineCatalogCache,
   wrapMobileSamplePlayerWithRate,
 } from './offline-catalog-cache';
 import {
@@ -46,6 +48,7 @@ import {
   MOBILE_SAMPLE_PLAYBACK_ERROR_MESSAGE,
   MOBILE_SYLLABLE_STATUS_LABELS,
   Practice,
+  buildMobileChildExerciseCatalogPath,
   buildMobileChoiceSpeakOptions,
   buildMobileExerciseCatalogPath,
   buildMobilePracticeAlignmentView,
@@ -54,9 +57,11 @@ import {
   createMobileMicPreflightController,
   createMobileSamplePlaybackController,
   dbfsSamplesToMicPreflight,
+  fetchMobileChildExerciseDeckWithOfflineCache,
   friendlyPracticePhaseLabel,
   generateClientUUID,
   isMobileRecordButtonDisabled,
+  isRecoverableMobileAudioInterruption,
   normalizeMobileCatalogRequestPath,
   resolveMobileArticulatoryCue,
   resolveMobileAssetUrl,
@@ -83,6 +88,7 @@ export {
   MOBILE_DIALECT_MODE_LABELS,
   MOBILE_SAMPLE_PLAYBACK_ERROR_MESSAGE,
   MOBILE_SYLLABLE_STATUS_LABELS,
+  buildMobileChildExerciseCatalogPath,
   buildMobileChoiceSpeakOptions,
   buildMobileExerciseCatalogPath,
   buildMobilePracticeAlignmentView,
@@ -91,9 +97,11 @@ export {
   createMobileMicPreflightController,
   createMobileSamplePlaybackController,
   dbfsSamplesToMicPreflight,
+  fetchMobileChildExerciseDeckWithOfflineCache,
   friendlyPracticePhaseLabel,
   generateClientUUID,
   isMobileRecordButtonDisabled,
+  isRecoverableMobileAudioInterruption,
   normalizeMobileCatalogRequestPath,
   resolveMobileArticulatoryCue,
   resolveMobileAssetUrl,
@@ -113,6 +121,15 @@ type ExerciseItem = z.infer<typeof Exercise>;
 type ChildItem = z.infer<typeof ChildResponse>;
 
 const CAT_BUNDLED_ASSET = require('../assets/cat.png');
+
+try {
+  bindDefaultExpoFileSystemCache({
+    File,
+    cacheDirectory: Paths.cache,
+  });
+} catch {
+  // Non-native test environments fall back automatically to in-memory storage
+}
 
 function safeDeleteLocalTempAudio(uri: string | null | undefined): void {
   if (!uri) return;
@@ -158,6 +175,7 @@ export interface PracticePanelSurfaceProps {
   onPlayContrastAudio?(): void;
   onPlaySouthernAudio?(): void;
   onRunMicPreflight?(): void;
+  onRecoverInterruptedAudio?(): void;
   onStartOrStop(): void;
   onRetry(): void;
   onClose(action: 'completion' | 'cancellation'): void;
@@ -190,6 +208,7 @@ export function PracticePanelSurface({
   onPlayContrastAudio,
   onPlaySouthernAudio,
   onRunMicPreflight,
+  onRecoverInterruptedAudio,
   onStartOrStop,
   onRetry,
   onClose,
@@ -583,6 +602,59 @@ export function PracticePanelSurface({
         </Text>
       )}
 
+      {onRecoverInterruptedAudio &&
+        isRecoverableMobileAudioInterruption({
+          phase,
+          error,
+          consentActive,
+          assentDeclined,
+        }) && (
+          <View
+            testID="mobile.practice.interruptedRecoveryCard"
+            style={{
+              padding: 12,
+              borderRadius: tokens.radius.lg,
+              backgroundColor: '#CCFBF1',
+              borderWidth: 1,
+              borderColor: '#0F766E',
+              gap: 8,
+            }}
+          >
+            <Text style={[styles.small, { color: '#115E59', fontWeight: '700' }]}>
+              Cuộc gọi hoặc âm thanh hệ thống vừa làm micro tạm nghỉ. Thẻ bài của bé vẫn giữ nguyên!
+            </Text>
+            <Pressable
+              testID="mobile.practice.recoverInterruptedAudioBtn"
+              accessibilityRole="button"
+              accessibilityLabel="Mở lại mic để bé nói tiếp"
+              disabled={isPlayingModelAudio || isSpeakerCooldown || isPreflightActive}
+              onPress={onRecoverInterruptedAudio}
+              style={{
+                minHeight: 48,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderRadius: tokens.radius.lg,
+                backgroundColor: '#177875',
+                justifyContent: 'center',
+                alignItems: 'center',
+                opacity:
+                  isPlayingModelAudio || isSpeakerCooldown || isPreflightActive ? 0.55 : 1,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: 'Nunito',
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: '#FFFFFF',
+                }}
+              >
+                Mở lại mic để bé nói tiếp
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
       {assentDeclined && phase !== 'CLOSED' && (
         <Text testID="mobile-assent-declined-notice" style={styles.notice}>
           Không sao cả! Khi nào con sẵn sàng thì bấm &quot;Con sẵn sàng!&quot; ở trên để mở micro nhé.
@@ -872,11 +944,13 @@ export function PracticePanel({
       directory: 'cache',
     },
     status => {
+      const currentPhase = practiceRef.current?.snapshot().phase;
       if (
         (status.hasError || status.isFinished) &&
-        practiceRef.current?.snapshot().phase === 'RECORDING'
+        (currentPhase === 'RECORDING' || currentPhase === 'PREPARING')
       ) {
-        void practiceRef.current.interrupt('AUDIO_INTERRUPTED');
+        safeDeleteLocalTempAudio(recorder.uri ?? status.url);
+        void practiceRef.current?.interrupt('AUDIO_INTERRUPTED');
       }
     },
   );
@@ -1077,9 +1151,27 @@ export function PracticePanel({
       },
       remove: async uri => removeRecording(uri),
       discard: async () => {
-        if (recorder.getStatus().canRecord) await recorder.stop();
-        await setAudioModeAsync({ allowsRecording: false });
-        if (recorder.uri) removeRecording(recorder.uri);
+        const statusBefore = recorder.getStatus();
+        const pendingUri = recorder.uri ?? statusBefore.url ?? null;
+        try {
+          if (statusBefore.isRecording || statusBefore.canRecord) {
+            await recorder.stop();
+          }
+        } catch {
+          // OS call or audio focus interruption may have already halted native recorder
+        }
+        const afterUri = recorder.uri ?? recorder.getStatus().url ?? pendingUri;
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+          shouldPlayInBackground: false,
+        }).catch(() => undefined);
+        if (afterUri) {
+          safeDeleteLocalTempAudio(afterUri);
+        }
+        if (pendingUri && pendingUri !== afterUri) {
+          safeDeleteLocalTempAudio(pendingUri);
+        }
       },
     }),
     [recorder],
@@ -1326,6 +1418,54 @@ export function PracticePanel({
   }, [nativeState.durationMillis, state.phase, practice]);
 
   useEffect(() => {
+    if (!child.consentActive) return;
+    void sharedMobileOfflineCatalogCache
+      .saveChildExerciseDeck({ ageBand: child.ageBand }, [exercise], Date.now(), {
+        mergeWithExisting: true,
+      })
+      .catch(() => undefined);
+  }, [child.ageBand, child.consentActive, exercise]);
+
+  const handleRecoverInterruptedAudio = useCallback(async () => {
+    if (!child.consentActive || assentDeclined) return;
+    const playbackSnap = mobilePlaybackRef.current?.snapshot();
+    const preflightSnap = micPreflightRef.current?.snapshot();
+    if (
+      isPlayingModelAudio ||
+      Boolean(playbackSnap?.isPlayingModelAudio) ||
+      isSpeakerCooldown ||
+      Boolean(playbackSnap?.isSpeakerCooldown) ||
+      isPreflightActive ||
+      Boolean(preflightSnap?.isActive)
+    ) {
+      return;
+    }
+    resetParentGrade();
+    stopModelPlayback();
+    await stopMicPreflight();
+    safeDeleteLocalTempAudio(recorder.uri ?? recorder.getStatus().url);
+    await setAudioModeAsync({
+      allowsRecording: false,
+      playsInSilentMode: true,
+      shouldPlayInBackground: false,
+    }).catch(() => undefined);
+    setPlaybackErrorState({ key: roundKey, value: '' });
+    await practice.recoverAfterAudioInterruption(true);
+  }, [
+    assentDeclined,
+    child.consentActive,
+    isPlayingModelAudio,
+    isPreflightActive,
+    isSpeakerCooldown,
+    practice,
+    recorder,
+    resetParentGrade,
+    roundKey,
+    stopMicPreflight,
+    stopModelPlayback,
+  ]);
+
+  useEffect(() => {
     if (state.phase === 'FEEDBACK') onResult();
   }, [state.phase, onResult]);
 
@@ -1357,6 +1497,7 @@ export function PracticePanel({
       onPlayContrastAudio={playContrastAudio}
       onPlaySouthernAudio={playSouthernAudio}
       onRunMicPreflight={() => void runMicPreflight()}
+      onRecoverInterruptedAudio={() => void handleRecoverInterruptedAudio()}
       onStartOrStop={() => {
         if (state.phase === 'RECORDING') {
           void practice.stop();
