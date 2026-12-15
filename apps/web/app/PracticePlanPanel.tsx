@@ -112,7 +112,7 @@ import { resolveApiBaseUrl } from './_ui/api-url';
 
 const apiUrl = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 const errors: Record<string, string> = {
-  PLAN_CONFLICT: 'Kế hoạch đã thay đổi. Tải lại và đọc revision mới trước khi lưu; không tự ghi đè.',
+  PLAN_CONFLICT: 'Kế hoạch vừa có bản cập nhật mới. Hãy tải lại trước khi lưu để không ghi đè.',
   EXERCISE_UNAVAILABLE: 'Có bài không còn được duyệt, thiếu nội dung hoặc không phù hợp nhóm tuổi. Hãy tải lại.',
   CONSENT_REQUIRED: 'Quyền đồng ý đã thay đổi. Hãy mở lại hồ sơ.',
   NOT_FOUND: 'Không còn quyền truy cập hồ sơ. Hãy tải lại danh sách.',
@@ -280,13 +280,13 @@ export function PracticePlanPanel({
         hasUnsavedDraftRef.current = false;
         const loaded = await load(false);
         if (loaded) {
-          setSaveStatus(`Đã lưu kế hoạch revision ${targetRevision}.`);
+          setSaveStatus(`Đã lưu kế hoạch (lần cập nhật #${targetRevision}).`);
         }
       }
     } catch (cause) {
       if (current !== generation.current) return;
       const code = cause instanceof Error ? cause.message : '';
-      setError(errors[code] ?? 'Chưa xác nhận đã lưu. Thử lưu lại cùng nội dung/revision hoặc tải lại để kiểm tra.');
+      setError(errors[code] ?? 'Chưa xác nhận đã lưu. Hãy thử lưu lại hoặc tải lại danh sách để kiểm tra.');
       if (['PLAN_CONFLICT', 'EXERCISE_UNAVAILABLE', 'CONSENT_REQUIRED', 'NOT_FOUND'].includes(code)) { hasUnsavedDraftRef.current = false; setReloadRequired(true); setSuggestions(null); setPlan(null); setSelected([]); setPinned(''); setReason(''); }
       setBusy(false);
     }
@@ -361,7 +361,7 @@ export function PracticePlanPanel({
 
   return <section className={compact ? 'panel practice-plan practice-plan-compact' : 'panel practice-plan'} data-child-mode={childMode ? 'true' : undefined} aria-label="Kế hoạch và gợi ý bài">
     <div className="adult-toolbar"><div><p className="eyebrow">BƯỚC NHỎ TIẾP THEO</p><h2>Gợi ý bài luyện</h2></div><button type="button" className="secondary" disabled={busy} onClick={() => { setSaveStatus(''); void load(false); }}>Tải lại gợi ý</button></div>
-    {!compact && <p className="muted">Dựa trên 14 ngày gần nhất và phiên bản bài hiện tại. Lỗi thu âm, lỗi kỹ thuật và lượt chưa review được tách riêng, không chê bai hay gây áp lực cho bé. Chỉ ghi nhận quan sát luyện tập, không đánh giá chuyên môn hay độ chuẩn phát âm.</p>}
+    {!compact && <p className="muted">Dựa trên 14 ngày gần nhất và phiên bản bài hiện tại. Trục trặc thu âm và lượt chờ người lớn nghe lại được tách riêng, không chê bai hay gây áp lực cho bé. Chỉ ghi nhận quan sát luyện tập, không đánh giá chuyên môn hay độ chuẩn phát âm.</p>}
     {busy && <p role="status">Đang xác nhận kế hoạch với máy chủ…</p>}
     {saveStatus && !busy && <p role="status" className="muted" data-testid="plan.save-status">{saveStatus}</p>}
     {error && <p role="alert" className="error">{error}</p>}
@@ -419,7 +419,7 @@ export function PracticePlanPanel({
         </div>
       )}
     </>}
-    {!childMode && plan && suggestions && <details><summary>Chỉnh kế hoạch và ghim bài · revision {latest?.revision ?? 0}</summary>
+    {!childMode && plan && suggestions && <details><summary>Chỉnh kế hoạch và ghim bài · lần cập nhật #{latest?.revision ?? 0}</summary>
       <p>Chọn theo thứ tự muốn luyện (tối đa 12). Người giám hộ hoặc chuyên viên được phân công có thể thay đổi, luôn lưu tác giả và lý do.</p>
       <form onSubmit={event => { event.preventDefault(); void save(); }}>
         <fieldset disabled={busy || reloadRequired}>
@@ -634,7 +634,7 @@ export function PracticePlanPanel({
           type="submit"
           disabled={!canSubmitPlan}
         >
-          {busy ? 'Đang lưu kế hoạch…' : `Lưu kế hoạch revision ${(latest?.revision ?? 0) + 1}`}
+          {busy ? 'Đang lưu kế hoạch…' : `Lưu kế hoạch (lần cập nhật #${(latest?.revision ?? 0) + 1})`}
         </button>
       </form>
       {plan.revisions.length > 0 && <details><summary>Lịch sử thay đổi kế hoạch</summary>{[...plan.revisions].reverse().map(entry => <article key={entry.revision}><strong>Lần cập nhật #{entry.revision}{entry.targetSessionsPerWeek ? ' · ' + entry.targetSessionsPerWeek + ' phiên/tuần' : ''}</strong><p>{entry.reason}</p><small>{new Date(entry.createdAt).toLocaleString('vi-VN')} · người lớn đồng hành</small></article>)}</details>}

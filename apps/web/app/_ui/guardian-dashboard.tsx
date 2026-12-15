@@ -1052,7 +1052,7 @@ export function GuardianDashboard({
       <section
         ref={reviewDetailRef}
         className="panel review-editor"
-        aria-label="Chi tiết review"
+        aria-label="Chi tiết đánh giá lượt nói"
         data-testid="guardian.review-detail"
       >
         <div className="report-card-head">
@@ -2519,10 +2519,10 @@ export function GuardianDashboard({
             {isSupervisor && (
               <section className="panel" data-testid="guardian.supervisor-note">
                 <p className="eyebrow">VAI TRÒ GIÁM SÁT CHUYÊN MÔN</p>
-                <h2>Quyền giám sát hồ sơ chỉ đọc &amp; đồng hành review</h2>
+                <h2>Quyền giám sát hồ sơ chỉ đọc &amp; đồng hành đánh giá</h2>
                 <p className="muted">
                   Tài khoản Giám sát viên được xem tiến độ quan sát, kiểm tra lịch sử bản ghi được cấp
-                  phép và ghi nhận ý kiến review chuyên môn. Các quyền quản lý phân công hoặc xóa hồ
+                  phép và ghi nhận ý kiến đồng hành chuyên môn. Các quyền quản lý phân công hoặc xóa hồ
                   sơ thuộc về Phụ huynh chính.
                 </p>
               </section>

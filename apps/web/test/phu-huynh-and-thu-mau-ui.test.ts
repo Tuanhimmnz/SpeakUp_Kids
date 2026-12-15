@@ -303,12 +303,27 @@ test('M6-UI-01: /phu-huynh renders 4 Vietnamese mastery levels, zero %, ETHNIC_M
   assert.equal(plain.includes('Con đã đọc rõ'), true);
   assert.equal(plain.includes('Đưa vào ôn tập lại'), true);
 
-  // 5. A4 weekly print sheet contains zero PII (no email, no UUIDs, no token)
+  // 5. A4 weekly print sheet contains zero PII and zero sensitive ethnic-origin labels (no nickname, no "dân tộc", no email, no UUIDs, no token)
   assert.equal(html.includes('data-testid="phu-huynh.a4-print-sheet"'), true);
   assert.equal(plain.includes('In phiếu theo dõi tuần (A4)'), true);
   assert.equal(html.includes('phu.huynh.private@example.vn'), false);
   assert.equal(html.includes('99999999-9999-4999-8999-999999999999'), false);
   assert.equal(html.includes('secret-guardian-jwt-token'), false);
+  const a4SheetMatch = html.match(
+    /<section[^>]*data-testid="phu-huynh\.a4-print-sheet"[^>]*>([\s\S]*?)<\/section>/,
+  );
+  assert.ok(a4SheetMatch, 'Expected A4 print sheet section in SSR HTML');
+  assert.equal(a4SheetMatch[1]!.includes('Bé Mây'), false, 'A4 sheet must not print child nickname');
+  assert.equal(
+    a4SheetMatch[1]!.toLowerCase().includes('dân tộc'),
+    false,
+    'A4 sheet must not print sensitive ethnic-origin wording',
+  );
+  assert.equal(
+    html.toLowerCase().includes('dân tộc'),
+    false,
+    'On-screen /phu-huynh uses neutral Vietnamese-reinforcement label instead of naming ethnicity',
+  );
 
   // 6. NORTH_STANDARD hides ethnic split by default while offering manual toggle
   const northChild = ChildResponse.parse({ ...child, learnerProfile: 'NORTH_STANDARD' });

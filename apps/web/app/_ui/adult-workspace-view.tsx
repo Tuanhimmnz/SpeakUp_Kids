@@ -3154,7 +3154,7 @@ export function AdultWorkspaceView({
               </button>
               <span className="muted">
                 {cmdkQuery.trim().length < 3
-                  ? 'Nhập >= 3 ký tự ở ô trên để hỏi tài liệu hướng dẫn'
+                  ? 'Nhập tối thiểu 3 ký tự ở ô trên để hỏi tài liệu hướng dẫn'
                   : 'Chỉ tra cứu tài liệu hướng dẫn, không gửi thông tin của bé'}
               </span>
             </div>
@@ -3185,7 +3185,8 @@ export function AdultWorkspaceView({
                   <div className="cmdk-ai-citations">
                     {cmdkAiResult.citations.map((c, idx) => (
                       <span key={`${c.docPath}-${idx}`} className="badge badge-info">
-                        {c.docPath} {c.section} · {c.title}
+                        {c.title}
+                        {c.section ? ` · ${c.section}` : ''}
                       </span>
                     ))}
                   </div>

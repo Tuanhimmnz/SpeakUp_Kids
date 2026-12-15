@@ -474,13 +474,11 @@ export function VietnameseToneExplorer({
     >
       <div className="tone-explorer-header">
         <div>
-          <p className="about-chapter-kicker">
-            CHƯƠNG 02 · NGỮ ÂM TIẾNG VIỆT &amp; GIỌNG ĐỌC NGƯỜI THẬT
-          </p>
+          <p className="about-chapter-kicker">NGỮ ÂM TIẾNG VIỆT &amp; GIỌNG ĐỌC NGƯỜI THẬT</p>
           <h2>Trạm Khám Phá 6 Thanh Điệu Tiếng Việt</h2>
           <p className="muted">
-            Quan sát đường nét cao độ trực quan kèm tranh minh họa gần gũi và nghe giọng đọc người
-            thật ở hai nhịp độ dành cho gia đình cùng trẻ làm quen từng thanh điệu.
+            Nghe giọng đọc người thật ở hai nhịp độ và quan sát đường cao độ trực quan của 6 thanh
+            điệu tiếng Việt.
           </p>
         </div>
         <div className="actions" role="group" aria-label="Tốc độ nghe mẫu thanh điệu">
@@ -674,14 +672,14 @@ export const PERSONA_SHOWCASE_ITEMS: readonly PersonaShowcaseSpec[] = [
     id: 'child',
     tabLabel: 'Góc của Bé',
     tabIcon: 'star',
-    roleBadge: 'Bề mặt Trẻ em · 5 Quần Đảo & 5 Trò Chơi Giọng Nói',
-    headline: 'Quần đảo 5 Bậc tươi sáng, nút thu âm lớn và 5 trò chơi điều khiển bằng giọng nói',
+    roleBadge: 'Góc của Bé · 5 Đảo & 5 Trò Chơi Giọng Nói',
+    headline: 'Nút thu âm lớn, 5 hòn đảo tươi sáng và lời khen ấm áp cho mọi lượt nói',
     summary:
-      'Mọi lượt nói hợp lệ đều nhận lời khen ấm áp như nhau. Giao diện trẻ hoàn toàn tách biệt khỏi nhận xét chi tiết của người lớn, không đếm giây thu âm và luôn ẩn chữ ở bài gọi tên tranh.',
+      'Không gian riêng của bé tách biệt hoàn toàn với nhận xét người lớn, không đếm ngược thời gian và luôn ẩn chữ trên thẻ đố tranh.',
     highlights: [
-      'Nút thu âm tròn lớn kèm vòng sóng âm theo nhịp giọng nói, tự khóa khi loa đang phát mẫu.',
-      'Bản đồ 5 Hòn Đảo theo 5 Bậc cùng 5 trò chơi giọng nói trực tiếp: Phi Đội Nón Lá, Vườn Pha Lê 6 Thanh, Truyện Kể Tương Tác, Mưa Chữ 60fps và Nón Lá Vượt Đồng.',
-      'Sưu tầm 12 nhãn dán khi hoàn thành phiên luyện, bảo vệ khu người lớn sau cổng phép tính giữ nút 3 giây.',
+      'Nút thu âm tròn lớn kèm vòng sóng âm trực quan, tự khóa khi loa đang phát mẫu.',
+      'Bản đồ 5 hòn đảo cùng 5 trò chơi giọng nói: Phi Đội Nón Lá, Pha Lê 6 Thanh, Truyện Kể, Mưa Chữ và Nón Lá Vượt Đồng.',
+      'Sổ 12 nhãn dán khích lệ nỗ lực và cổng phép tính giữ 3 giây trước khi sang khu người lớn.',
     ],
     mascotPose: 'happy',
     illustrationPath: '/assets/4d/island-stage1-mouth-4d.png',
@@ -697,14 +695,14 @@ export const PERSONA_SHOWCASE_ITEMS: readonly PersonaShowcaseSpec[] = [
     id: 'guardian',
     tabLabel: 'Phụ huynh',
     tabIcon: 'home',
-    roleBadge: 'Cha mẹ & Đồng giám hộ · Quyền đồng ý dữ liệu',
-    headline: 'Chủ động quản lý quyền thu âm, lộ trình 5 Bậc và theo dõi hoạt động của con minh bạch',
+    roleBadge: 'Cha mẹ & Đồng giám hộ · Quyền riêng tư gia đình',
+    headline: 'Làm chủ quyền thu âm, chọn trọng tâm luyện nói và theo dõi tiến độ của con',
     summary:
-      'Phụ huynh khởi tạo hồ sơ bằng biệt danh ở nhà, chọn bậc học trọng tâm cho con, cấp hoặc thu hồi quyền thu âm bất cứ lúc nào và xem lịch sử qua số lượt quan sát rõ ràng.',
+      'Bố mẹ tạo hồ sơ bằng biệt danh ở nhà, bật hoặc tắt thu âm bất cứ lúc nào và nhận gợi ý 5 phút đồng hành mỗi tối.',
     highlights: [
-      'Khi bố mẹ rút lại đồng ý thu âm, mọi bản thu đang chờ xử lý của hồ sơ sẽ dừng lại ngay lập tức.',
-      'Chỉnh nhanh bậc ngôn ngữ hiện tại từ Bậc 1 đến Bậc 5, cặp âm ưu tiên và xem tóm tắt 5 trò chơi giọng nói cùng báo cáo 7, 14, 31 ngày.',
-      'Mã mời đồng hành một lần có thời hạn 24 giờ và quyền thu hồi kết nối ngay lập tức khi gia đình cần.',
+      'Rút lại đồng ý thu âm chỉ với một chạm; mọi bản thu đang chờ sẽ dừng ngay lập tức.',
+      'Chọn nhóm âm ưu tiên, xem lịch sử luyện tập 7–31 ngày và nghe lại bản thu của con an toàn.',
+      'Mã mời người đồng hành dùng một lần trong 24 giờ và có thể thu hồi bất cứ lúc nào.',
     ],
     mascotPose: 'hello',
     illustrationPath: '/illustrations/items/ba-me.svg',
@@ -720,14 +718,14 @@ export const PERSONA_SHOWCASE_ITEMS: readonly PersonaShowcaseSpec[] = [
     id: 'editor',
     tabLabel: 'Biên tập Học liệu',
     tabIcon: 'layers',
-    roleBadge: 'Biên tập Học liệu 5 Bậc · Trình biên tập bài học',
-    headline: 'Soạn thảo giáo trình 5 Bậc gần gũi, tranh minh họa trực quan và kiểm duyệt giọng đọc tiếng Việt',
+    roleBadge: 'Biên tập Học liệu · Giáo trình 5 Bậc',
+    headline: 'Biên soạn từ vựng gần gũi, tranh minh họa rõ nét và giọng đọc mẫu hai miền',
     summary:
-      'Biên tập viên chuyên trách xây dựng kho 2.606 bài học phân tầng từ khẩu hình, 10 nhóm đối âm tiếng Việt, 320 bài song giọng Bắc – Nam đến 56 truyện kể phân nhánh mà hoàn toàn không chạm vào dữ liệu riêng tư của trẻ.',
+      'Đội ngũ học liệu chăm chút kho 2.606 bài luyện nói và 56 truyện kể tương tác mà không tiếp cận dữ liệu riêng tư của bất kỳ bé nào.',
     highlights: [
-      'Trình biên tập kiểm tra tự động dấu thanh tiếng Việt, cặp âm đối lập, câu hỏi hội thoại, chỉ dẫn vị trí môi lưỡi và tranh minh họa.',
-      'Quản lý kho giọng đọc người thật rõ nét theo 5 Bậc và bộ tranh minh họa riêng không lộ chữ đáp án.',
-      'Tích hợp phòng thử giọng và trợ lý gợi ý nháp chỉ gửi văn bản trước khi gửi quản trị viên duyệt xuất bản.',
+      'Chuẩn hóa dấu thanh, cặp đối âm tiếng Việt, gợi ý môi lưỡi và tranh đố không lộ chữ.',
+      'Đối chiếu giọng đọc mẫu Bắc – Nam tự nhiên theo 5 bậc từ âm đơn đến kể chuyện.',
+      'Mọi bài học mới đều qua bước duyệt nội dung kỹ lưỡng trước khi mở cho gia đình.',
     ],
     mascotPose: 'listening',
     illustrationPath: '/assets/4d/island-stage2-tones-4d.png',
@@ -743,14 +741,14 @@ export const PERSONA_SHOWCASE_ITEMS: readonly PersonaShowcaseSpec[] = [
     id: 'admin',
     tabLabel: 'Quản trị hệ thống',
     tabIcon: 'shield',
-    roleBadge: 'Quản trị hệ thống & Kiểm tra vận hành',
-    headline: 'Quản lý tập trung tài khoản, hồ sơ học tập, duyệt xuất bản học liệu & nhật ký minh bạch',
+    roleBadge: 'Quản trị & Bảo vệ an toàn nền tảng',
+    headline: 'Giữ môi trường học tập ổn định, minh bạch quyền truy cập và xóa dữ liệu đúng hạn',
     summary:
-      'Bảng Quản trị hệ thống hợp nhất điều phối tài khoản, theo dõi tiến độ 5 Bậc, kiểm duyệt bài học mới và giám sát vận hành ổn định.',
+      'Đảm bảo quyền riêng tư của từng gia đình được tôn trọng xuyên suốt từ lúc tạo hồ sơ biệt danh đến khi xóa dữ liệu theo yêu cầu.',
     highlights: [
-      'Theo dõi tiến độ từng bậc học, lịch sử hoạt động 5 trò chơi giọng nói và nhật ký truy cập bản thu có lưu vết minh bạch.',
-      'Duyệt xuất bản hàng loạt học liệu 5 Bậc, quản lý vòng đời tài khoản và nhật ký gửi mã xác thực qua email.',
-      'Giám sát thời gian phản hồi nhận diện giọng nói, trạng thái hàng đợi xử lý và nhật ký xóa dữ liệu đúng hạn.',
+      'Mọi lượt mở nghe bản thu đều kiểm tra đúng quyền bố mẹ hoặc người đồng hành được gia đình ủy quyền.',
+      'Duyệt xuất bản học liệu mới để nội dung đến với trẻ luôn trong sáng, gần gũi và an toàn.',
+      'Tự động dọn sạch tệp âm thanh quá hạn lưu trữ hoặc ngay khi gia đình xóa hồ sơ.',
     ],
     mascotPose: 'thinking',
     illustrationPath: '/assets/4d/hero-archipelago-4d.png',
@@ -827,13 +825,10 @@ export function InteractivePersonaShowcase({
     >
       <div className="tone-explorer-header">
         <div>
-          <p className="about-chapter-kicker">
-            CHƯƠNG 04 · KHÔNG GIAN ĐỒNG HÀNH CHO GIA ĐÌNH &amp; ĐỘI NGŨ
-          </p>
-          <h2>4 Không Gian Chuyên Biệt Trên Cùng Một Chuẩn Tôn Trọng Trẻ</h2>
+          <p className="about-chapter-kicker">KHÔNG GIAN ĐỒNG HÀNH CHO GIA ĐÌNH</p>
+          <h2>4 Không Gian Riêng Trên Cùng Một Chuẩn Tôn Trọng Trẻ</h2>
           <p className="muted">
-            Chọn từng vai trò để khám phá cách SpeakUp Kids giữ trọn niềm vui hồn nhiên của bé song
-            song với công cụ theo dõi rõ ràng cho Phụ huynh, Biên tập viên và Quản trị hệ thống.
+            Giữ trọn niềm vui hồn nhiên của bé song song với công cụ đồng hành rõ ràng cho gia đình.
           </p>
         </div>
         <Sticker seedKey={`persona-${currentPersona.id}`} tone="mint" icon="sparkles">

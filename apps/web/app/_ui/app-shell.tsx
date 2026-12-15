@@ -341,7 +341,7 @@ export function AppHeader({
                 aria-current={isHocActive ? 'page' : undefined}
                 data-testid="app.header.nav-hoc"
               >
-                Lộ trình ngày
+                Lộ trình
               </Link>
               <Link
                 href="/mua-chu"
@@ -379,7 +379,7 @@ export function AppHeader({
                       }
                     }}
                   >
-                    Phòng thử giọng
+                    Thử giọng
                   </Link>
                   <Link
                     href="/phu-huynh"
@@ -427,7 +427,7 @@ export function AppHeader({
               </span>
             )}
             {rightAction}
-            {!userRole && !compactChildHeader && surface !== 'home' && (
+            {!userRole && !compactChildHeader && surface === 'about' && (
               <Link
                 href="/#home-auth-section"
                 className="button-link app-header-demo-cta"
@@ -449,7 +449,7 @@ export function AppHeader({
                     }
                   }}
                 >
-                  Không gian quản lý
+                  Quản lý
                 </Link>
               )
             ) : (
@@ -740,61 +740,65 @@ export function AppFooter({
       }
     };
 
-  if (variant === 'workspace' || hideAdultLinks) {
+  if (hideAdultLinks) {
     return (
       <footer className="app-footer app-footer-slim" data-testid="app.shell.footer">
         <div className="app-footer-inner">
           <div className="app-footer-ethics" data-testid="app.footer.ethics-copy">
-            <strong>SpeakUp Kids</strong> ·{' '}
-            {variant === 'workspace'
-              ? 'Bản thu của bé được bảo mật riêng tư, không lưu dấu vết trên trình duyệt. Công cụ giáo dục phi lâm sàng đồng hành cùng gia đình và đội ngũ biên tập.'
-              : 'Không gian luyện nói tiếng Việt ấm áp cùng gia đình và người đồng hành.'}
+            SpeakUp Kids · Cùng Chim Chích luyện phát âm mỗi ngày
           </div>
-          {!hideAdultLinks ? (
-            <nav className="app-footer-links" aria-label="Liên kết nhanh chân trang">
-              <Link href="/" className="app-footer-link">
-                Trang chủ
-              </Link>
-              <Link href="/hoc" className="app-footer-link">
-                Lộ trình ngày
-              </Link>
-              <Link href="/mua-chu" className="app-footer-link">
-                Mưa chữ
-              </Link>
-              <Link
-                href="/library"
-                className="app-footer-link"
-                onClick={handleAdultLinkClick('/library')}
-              >
-                Thư viện
-              </Link>
-              <Link
-                href="/voice-lab"
-                className="app-footer-link"
-                onClick={handleAdultLinkClick('/voice-lab')}
-              >
-                Phòng thử giọng
-              </Link>
-              <Link
-                href="/phu-huynh"
-                className="app-footer-link"
-                onClick={handleAdultLinkClick('/phu-huynh')}
-              >
-                Phụ huynh
-              </Link>
-              <Link
-                href="/workspace"
-                className="app-footer-link"
-                onClick={handleAdultLinkClick('/workspace')}
-              >
-                Không gian quản lý
-              </Link>
-            </nav>
-          ) : (
-            <span className="app-footer-legal" data-testid="app.footer.legal-copy">
-              Luật BVDLCN 91/2025/QH15 · Luật Trẻ em 102/2016/QH13
-            </span>
-          )}
+        </div>
+      </footer>
+    );
+  }
+
+  if (variant === 'workspace') {
+    return (
+      <footer className="app-footer app-footer-slim" data-testid="app.shell.footer">
+        <div className="app-footer-inner">
+          <div className="app-footer-ethics" data-testid="app.footer.ethics-copy">
+            <strong>SpeakUp Kids</strong> · Bản thu của bé được bảo mật riêng tư, không lưu dấu vết
+            trên trình duyệt.
+          </div>
+          <nav className="app-footer-links" aria-label="Liên kết nhanh chân trang">
+            <Link href="/" className="app-footer-link">
+              Trang chủ
+            </Link>
+            <Link href="/hoc" className="app-footer-link">
+              Lộ trình
+            </Link>
+            <Link href="/mua-chu" className="app-footer-link">
+              Mưa chữ
+            </Link>
+            <Link
+              href="/library"
+              className="app-footer-link"
+              onClick={handleAdultLinkClick('/library')}
+            >
+              Thư viện
+            </Link>
+            <Link
+              href="/voice-lab"
+              className="app-footer-link"
+              onClick={handleAdultLinkClick('/voice-lab')}
+            >
+              Phòng thử giọng
+            </Link>
+            <Link
+              href="/phu-huynh"
+              className="app-footer-link"
+              onClick={handleAdultLinkClick('/phu-huynh')}
+            >
+              Phụ huynh
+            </Link>
+            <Link
+              href="/workspace"
+              className="app-footer-link"
+              onClick={handleAdultLinkClick('/workspace')}
+            >
+              Quản lý
+            </Link>
+          </nav>
         </div>
       </footer>
     );
@@ -804,16 +808,25 @@ export function AppFooter({
     <footer className="app-footer app-footer-mega" data-testid="app.shell.footer">
       <div className="app-footer-grid" aria-label="Bản đồ liên kết chân trang">
         <div className="app-footer-col">
-          <strong className="app-footer-col-title">Sản phẩm</strong>
+          <strong className="app-footer-col-title">Luyện nói &amp; Trò chơi</strong>
           <ul className="app-footer-col-list">
             <li>
               <Link href="/hoc" className="app-footer-link">
-                Lộ trình ngày
+                Lộ trình hằng ngày
               </Link>
             </li>
             <li>
               <Link href="/mua-chu" className="app-footer-link">
                 Trò chơi Mưa chữ
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/non-la-jump"
+                className="app-footer-link"
+                onClick={handleAdultLinkClick('/non-la-jump')}
+              >
+                Nón Lá · Nói &amp; Nhảy
               </Link>
             </li>
             <li>
@@ -829,7 +842,7 @@ export function AppFooter({
         </div>
 
         <div className="app-footer-col">
-          <strong className="app-footer-col-title">Hệ sinh thái 3 Vai Trò</strong>
+          <strong className="app-footer-col-title">Gia đình &amp; Minh bạch</strong>
           <ul className="app-footer-col-list">
             <li>
               <Link
@@ -837,7 +850,7 @@ export function AppFooter({
                 className="app-footer-link"
                 onClick={handleAdultLinkClick('/phu-huynh')}
               >
-                Phụ huynh &amp; Hồ sơ Gia đình
+                Góc Phụ huynh
               </Link>
             </li>
             <li>
@@ -855,64 +868,16 @@ export function AppFooter({
                 className="app-footer-link"
                 onClick={handleAdultLinkClick('/workspace')}
               >
-                Không gian quản lý
+                Quản lý hồ sơ
               </Link>
             </li>
-          </ul>
-        </div>
-
-        <div className="app-footer-col">
-          <strong className="app-footer-col-title">Minh bạch &amp; Trải nghiệm</strong>
-          <ul className="app-footer-col-list">
             <li>
               <Link
                 href="/about"
                 className="app-footer-link"
                 onClick={handleAdultLinkClick('/about')}
               >
-                Giới thiệu tổng quan
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/about#bao-mat"
-                className="app-footer-link"
-                onClick={handleAdultLinkClick('/about#bao-mat')}
-              >
-                Giới hạn AI phi lâm sàng
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/non-la-jump"
-                className="app-footer-link"
-                onClick={handleAdultLinkClick('/non-la-jump')}
-              >
-                Trò chơi Nói &amp; Nhảy L/N
-              </Link>
-            </li>
-          </ul>
-        </div>
-
-        <div className="app-footer-col">
-          <strong className="app-footer-col-title">Pháp lý &amp; Dữ liệu</strong>
-          <ul className="app-footer-col-list">
-            <li>
-              <Link
-                href="/about#phap-ly"
-                className="app-footer-link"
-                onClick={handleAdultLinkClick('/about#phap-ly')}
-              >
-                Tuân thủ 6 đạo luật Việt Nam
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/about#hoi-dap"
-                className="app-footer-link"
-                onClick={handleAdultLinkClick('/about#hoi-dap')}
-              >
-                Lưu trữ 30 ngày &amp; Quyền xóa
+                Giới thiệu &amp; Quyền riêng tư
               </Link>
             </li>
           </ul>
@@ -921,12 +886,10 @@ export function AppFooter({
 
       <div className="app-footer-bottom">
         <p className="app-footer-ethics" data-testid="app.footer.ethics-copy">
-          <strong>SpeakUp Kids</strong> · Công cụ giáo dục phi lâm sàng đồng hành cùng gia đình
-          trên lộ trình 5 Bậc ngôn ngữ và 5 trò chơi giọng nói. Không chấm độ chuẩn phát âm.
+          <strong>SpeakUp Kids</strong> · Công cụ giáo dục phi lâm sàng đồng hành cùng gia đình.
         </p>
         <p className="app-footer-legal" data-testid="app.footer.legal-copy">
-          Tuân thủ Luật BVDLCN 91/2025/QH15 · Nghị định 356/2025/NĐ-CP · Luật Trẻ em 102/2016/QH13 ·
-          Luật An ninh mạng 24/2018/QH14 &amp; 116/2025/QH15 · Luật CNCNS/TTNT 134/2025/QH15
+          Bảo vệ dữ liệu trẻ em theo Luật BVDLCN 91/2025/QH15 &amp; Luật Trẻ em 102/2016/QH13
         </p>
       </div>
       <FloatingBackToTop />

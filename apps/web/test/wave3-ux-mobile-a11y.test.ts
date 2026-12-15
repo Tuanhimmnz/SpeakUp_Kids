@@ -710,8 +710,12 @@ test('W3-07 (Wave D): /voice-lab clean status pill & 0,8x replay toggle, /librar
     false,
   );
   assert.equal(
-    voiceLabSrc.includes('result.pronunciationModel || result.pronunciationScore.modelId'),
+    voiceLabSrc.includes('PHÂN TÍCH PHÁT ÂM TỪNG TIẾNG (ÂM ĐẦU · VẦN &amp; ÂM CUỐI · THANH ĐIỆU)'),
     true,
+  );
+  assert.equal(
+    voiceLabSrc.includes('result.pronunciationModel || result.pronunciationScore.modelId'),
+    false,
   );
 
   // 2. /library pure Vietnamese game label & compact smart-search example disclosure

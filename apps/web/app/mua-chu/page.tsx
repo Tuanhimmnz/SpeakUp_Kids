@@ -264,7 +264,7 @@ export default function MuaChuPage() {
   return (
     <main id="speakup-main-content" tabIndex={-1} className="wr-page-shell">
       <AppHeader
-        surface="home"
+        surface="mua-chu"
         userRole={session.user?.role}
         userEmail={session.user?.maskedEmail}
       />

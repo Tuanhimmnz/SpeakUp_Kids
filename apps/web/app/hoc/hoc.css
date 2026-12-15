@@ -1,13 +1,13 @@
-/* SpeakUp Kids — /hoc Daily Learning Path & Syllable Color Feedback Styles */
+/* SpeakUp Kids — /hoc Daily Learning Path, Local Mouth Mirror & Mistake-Repair Styles */
 .hoc-page-shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
-.hoc-page-container { flex: 1; width: 1120px; max-width: calc(100vw - 32px); margin: 0 auto; padding: 20px 0 48px; display: flex; flex-direction: column; gap: 20px; }
-.hoc-top-strip, .hoc-mascot-guide, .hoc-unit-banner, .hoc-player-header, .hoc-feedback-top {
+.hoc-page-container, .hoc-daily-path { flex: 1; width: 1120px; max-width: calc(100vw - 32px); margin: 0 auto; padding: 20px 0 48px; display: flex; flex-direction: column; gap: 20px; }
+.hoc-top-strip, .hoc-mascot-guide, .hoc-unit-banner, .hoc-player-header, .hoc-feedback-top, .hoc-mirror-head, .hoc-repair-header, .hoc-repair-invite-card {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
 }
 .hoc-top-heading h1 { margin: 6px 0 0; font-size: 1.75rem; line-height: 1.25; }
 .hoc-top-controls, .hoc-profile-tags, .hoc-ethnic-summary-row, .hoc-unit-meta-row,
 .hoc-speak-controls, .hoc-celebration-stats, .hoc-celebration-actions, .hoc-feedback-actions,
-.hoc-quests-head, .hoc-ethnic-l1-row {
+.hoc-quests-head, .hoc-quest-actions, .hoc-ethnic-l1-row, .hoc-repair-footer {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
 }
 .hoc-kicker-tag, .hoc-feedback-kicker {
@@ -19,7 +19,7 @@
   min-height: 48px; min-width: 120px; padding: 8px 14px; border-radius: 14px;
   border: 2px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700;
 }
-.hoc-profile-switcher, .hoc-speed-toggle {
+.hoc-profile-switcher, .hoc-speed-toggle, .hoc-contrast-toggle {
   display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 4px; border-radius: 16px;
   background: var(--surface); border: 2px solid var(--border);
 }
@@ -42,36 +42,37 @@
 .hoc-recording { background: #be123c; outline: 4px solid rgba(225, 29, 72, 0.28); }
 .hoc-start-hero-btn, .hoc-replay-northern-btn { min-height: 52px; }
 .hoc-loading-note { margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-weight: 700; }
-.hoc-map-shell, .hoc-winding-map, .hoc-syllable-list { display: flex; flex-direction: column; gap: 18px; }
+.hoc-map-shell, .hoc-habit-hero, .hoc-winding-map, .hoc-syllable-list { display: flex; flex-direction: column; gap: 18px; }
 .hoc-habit-bar {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: center;
   gap: 14px; padding: 16px 18px; border-radius: 22px; background: var(--surface); border: 2px solid var(--border);
 }
 .hoc-habit-metric { display: flex; align-items: center; gap: 12px; }
 .hoc-goal-ring-svg { flex-shrink: 0; }
-.hoc-habit-icon { width: 48px; height: 48px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.hoc-habit-icon { width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .hoc-habit-icon-sun { background: rgba(245, 158, 11, 0.18); color: #b45309; }
 .hoc-habit-icon-teal { background: rgba(15, 118, 110, 0.14); color: var(--brand-teal); }
 .hoc-habit-copy { display: flex; flex-direction: column; gap: 2px; }
 .hoc-habit-label { font-size: 0.82rem; font-weight: 700; color: var(--text-muted); }
 .hoc-mascot-guide, .hoc-unit-section, .hoc-player-card, .hoc-celebration-card, .hoc-feedback-card, .hoc-daily-quests {
-  padding: 20px 22px; border-radius: 24px; background: var(--surface); border: 2px solid var(--border);
+  padding: 18px 20px; border-radius: 24px; background: var(--surface); border: 2px solid var(--border);
 }
-.hoc-daily-quests { display: flex; flex-direction: column; gap: 14px; }
-.hoc-quests-title { font-size: 1.08rem; }
-.hoc-quests-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.hoc-daily-quests { display: flex; flex-direction: column; gap: 12px; }
+.hoc-quests-head { justify-content: space-between; }
+.hoc-quests-title { font-size: 1.05rem; }
+.hoc-quests-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .hoc-quest-item {
-  padding: 14px 16px; border-radius: 18px; background: var(--surface-raised); border: 1.5px solid var(--border);
-  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; border-radius: 18px; background: var(--surface-raised); border: 1.5px solid var(--border);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
 }
-.hoc-quest-top { display: flex; align-items: center; gap: 12px; }
+.hoc-quest-top { display: flex; align-items: center; gap: 10px; }
 .hoc-ethnic-l1-box {
   padding: 12px 14px; border-radius: 16px; background: rgba(245, 158, 11, 0.12);
   border: 1.5px solid rgba(245, 158, 11, 0.42); display: flex; flex-direction: column; gap: 8px;
 }
 .hoc-ethnic-l1-tip { margin: 0; font-size: 0.94rem; font-weight: 700; color: #78350f; }
-.hoc-mascot-intro, .hoc-prompt-showcase { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-.hoc-mascot-text h2, .hoc-unit-title-group h3 { margin: 6px 0 4px; }
+.hoc-mascot-intro, .hoc-prompt-showcase, .hoc-articulation-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.hoc-mascot-text h2, .hoc-unit-title-group h3 { margin: 4px 0 2px; }
 .hoc-mascot-text p, .hoc-unit-title-group p { margin: 0; color: var(--text-muted); }
 .hoc-ethnic-priority-pill, .hoc-domain-pill {
   display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px;
@@ -105,7 +106,7 @@
 .hoc-node-pending { opacity: 0.72; }
 .hoc-node-num, .hoc-turn-count-label { font-size: 0.92rem; font-weight: 800; }
 .hoc-node-mascot-spot { display: inline-flex; }
-.hoc-player-card, .hoc-turn-stage { display: flex; flex-direction: column; gap: 18px; }
+.hoc-player-card, .hoc-turn-stage, .hoc-repair-stage { display: flex; flex-direction: column; gap: 16px; }
 .hoc-turn-progress { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 6px; }
 .hoc-turn-segments { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
 .hoc-turn-seg { height: 10px; border-radius: 999px; background: var(--border); }
@@ -126,11 +127,40 @@
 .hoc-choice-word, .hoc-target-heading, .hoc-syllable-word { font-size: 1.65rem; font-weight: 900; margin: 0; }
 .hoc-prompt-img { border-radius: 18px; background: var(--surface-raised); padding: 8px; border: 1px solid var(--border); }
 .hoc-prompt-copy, .hoc-feedback-heading { display: flex; flex-direction: column; gap: 6px; }
-.hoc-articulatory-tip, .hoc-gentle-coach, .hoc-syllable-hint { margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--text-muted); }
-.hoc-syllable-item, .hoc-visual-guide {
-  padding: 14px 16px; border-radius: 18px; background: var(--surface-raised); border: 1px solid var(--border);
+.hoc-articulatory-tip, .hoc-gentle-coach, .hoc-syllable-hint { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--text-muted); }
+.hoc-syllable-item, .hoc-visual-guide, .hoc-mirror-panel, .hoc-repair-stage {
+  padding: 14px 16px; border-radius: 18px; background: var(--surface-raised); border: 1.5px solid var(--border);
   display: flex; flex-direction: column; gap: 12px;
 }
+.hoc-repair-stage, .hoc-repair-invite-card { align-self: stretch; text-align: left; }
+.hoc-repair-invite-card {
+  padding: 14px 18px; border-radius: 18px; background: rgba(245, 158, 11, 0.14);
+  border: 2px solid rgba(245, 158, 11, 0.45);
+}
+.hoc-first-try-banner {
+  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+  padding: 10px 18px; border-radius: 999px; background: rgba(16, 185, 129, 0.16);
+  border: 2px solid #10b981; color: #065f46;
+}
+.hoc-mirror-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.hoc-articulation-col, .hoc-mirror-camera-col { display: flex; flex-direction: column; gap: 10px; }
+.hoc-tone-split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.hoc-tone-split-card {
+  padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--border);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.hoc-tone-split-example { font-size: 0.92rem; font-weight: 800; color: var(--brand-teal); }
+.hoc-mirror-frame {
+  border-radius: 16px; overflow: hidden; border: 2px solid var(--brand-teal);
+  background: #0f172a; display: flex; justify-content: center; align-items: center; min-height: 168px;
+}
+.hoc-mirror-video { max-width: 280px; height: 180px; object-fit: cover; transform: scaleX(-1); }
+.hoc-mirror-placeholder {
+  min-height: 152px; padding: 14px; border-radius: 16px; border: 2px dashed var(--border);
+  background: var(--surface); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 8px; text-align: center; font-weight: 700; color: var(--text-muted);
+}
+.hoc-mirror-privacy { font-size: 0.82rem; font-weight: 700; color: var(--text-muted); }
 .hoc-syllable-word-row, .hoc-tone-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .hoc-syllable-parts, .hoc-tone-grid, .hoc-coda-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
 .hoc-part-chip, .hoc-tone-curve-card, .hoc-coda-card { padding: 12px; border-radius: 16px; border: 2px solid var(--border); display: flex; flex-direction: column; gap: 4px; }

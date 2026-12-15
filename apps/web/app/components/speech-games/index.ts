@@ -1,7 +1,22 @@
 'use client';
 
-export { SpeechGamesHub, type SpeechGamesHubProps } from './hub';
-export { MIRROR_PAUSE_GAP_MS, SpeechGameStage, type LatestVoiceTurnSnapshot } from './stage';
+export {
+  ADULT_DEEP_PAIR_FOCUS_OPTIONS,
+  CHILD_COMPACT_PAIR_FOCUS_OPTIONS,
+  GAME_PAIR_FOCUS_OPTIONS,
+  SpeechGamesHub,
+  resolveHubPromptPlaybackRate,
+  type SpeechGamesHubProps,
+} from './hub';
+export {
+  MIRROR_PAUSE_GAP_MS,
+  SpeechGameStage,
+  buildChildThreePartRetryHints,
+  describeParentContrastLabelVi,
+  describeParentPitchLabelVi,
+  type ChildThreePartRetryHints,
+  type LatestVoiceTurnSnapshot,
+} from './stage';
 export {
   AdultGameSummaryPanel,
   readAllowClosePreference,
@@ -26,7 +41,14 @@ export { StoryQuestStage, type StoryQuestStageProps } from './story-quest-stage'
 export {
   LN_RUNNER_CURATED_PHRASES,
   NonLaRunnerArcade,
+  RUNNER_FOCUS_GROUP_OPTIONS,
+  canRunnerAccessMicrophone,
+  getRunnerCuratedDeck,
+  resolveRunnerFocusGroup,
+  resolveRunnerSamplePlaybackRate,
+  scoreRunnerSpeechChunk,
   type LnRunnerPhraseEntry,
+  type RunnerFocusGroup,
   type RunnerSessionTelemetry,
 } from './nonla-runner-arcade';
 export {

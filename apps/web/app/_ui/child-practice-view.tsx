@@ -441,7 +441,6 @@ export function ChildPracticeView({
   const [mirrorActive, setMirrorActive] = useState(false);
   const [mirrorError, setMirrorError] = useState('');
   const [mouthGymSheetOpen, setMouthGymSheetOpen] = useState(false);
-  const [mouthStudioOpen, setMouthStudioOpen] = useState(false);
   const mirrorStreamRef = useRef<MediaStream | null>(null);
   const mirrorVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraEpochRef = useRef(0);
@@ -2195,9 +2194,7 @@ export function ChildPracticeView({
                   className="mouth-studio-box mouth-studio-disclosure"
                   data-testid="child.practice.mouth-studio"
                   onToggle={event => {
-                    const nextOpen = event.currentTarget.open;
-                    setMouthStudioOpen(nextOpen);
-                    if (!nextOpen) {
+                    if (!event.currentTarget.open) {
                       stopMouthMirror();
                     }
                   }}
@@ -2206,9 +2203,6 @@ export function ChildPracticeView({
                     <PopIcon name="sparkles" size={16} />
                     <span>Gợi ý cho bố mẹ</span>
                   </summary>
-                  <div className="mouth-gym-inline-studio">
-                    <MouthGymWarmup compact active={mouthStudioOpen} />
-                  </div>
                   {exercise && (
                     <div className="prompt-visual-coach">
                       <SagittalVocalTractCoach
@@ -2399,7 +2393,7 @@ export function ChildPracticeView({
                   <div className="child-parent-note">
                     <p className="muted">
                       Một lần ghi âm tối đa 14 giây. Im lặng hoặc trục trặc thiết bị không bao giờ tính vào lượt
-                      luyện của bé. Kiểm tra tín hiệu thiết bị trên bộ nhớ tạm — không ghi lưu âm thanh.
+                      luyện của bé. Kiểm tra tín hiệu thiết bị ngay trên thiết bị — không ghi lưu âm thanh.
                     </p>
                   </div>
                 </div>
@@ -2652,11 +2646,7 @@ export function ChildPracticeView({
                           ? `${effectiveAdultAttempt.speech.quality.durationSeconds.toFixed(1)} giây · ${SPEECH_QUALITY_CODE_LABELS[effectiveAdultAttempt.speech.quality.code] ?? 'Đã kiểm tra âm thanh'}`
                           : 'Đang xử lý…'}
                       </strong>
-                      <small className="muted">
-                        {effectiveAdultAttempt?.speech
-                          ? `Phản hồi ${Math.round(effectiveAdultAttempt.speech.latencyMs)} ms`
-                          : 'Tự động lọc khoảng lặng đầu cuối'}
-                      </small>
+                      <small className="muted">Tự động lọc khoảng lặng đầu cuối</small>
                     </div>
                   </div>
                 )}
@@ -2899,9 +2889,6 @@ export function ChildPracticeView({
               <div className="adult-ai-inspector-wrap" data-testid="child.practice.evidence-unlocked">
                 <p>
                   Trạng thái xử lý: <strong>{JOB_STATUS_LABELS[attempt.jobStatus] ?? 'Đang cập nhật'}</strong>
-                  {effectiveAdultAttempt?.speech
-                    ? ` · Phản hồi ${Math.round(effectiveAdultAttempt.speech.latencyMs)} ms`
-                    : ''}
                 </p>
 
                 <div
@@ -2959,7 +2946,7 @@ export function ChildPracticeView({
                         </strong>
                         <small className="muted">
                           {effectiveAdultAttempt?.speech
-                            ? `Phản hồi ${Math.round(effectiveAdultAttempt.speech.latencyMs)} ms`
+                            ? 'Đã tách khoảng lặng đầu cuối'
                             : 'Chưa có thông số sóng âm'}
                         </small>
                       </div>
@@ -3038,18 +3025,18 @@ export function ChildPracticeView({
 
       {progress && (guardianUnlocked || (!supervisingAdultMode && adultEvidenceUnlocked)) && (
         <section className="panel progress" data-testid="child.practice.progress-summary">
-          <h2>Lịch sử thực từ hệ thống</h2>
+          <h2>Tóm tắt buổi tập của bé</h2>
           <div>
             <strong>{progress.observedAttempts}</strong>
-            <span>Lần gửi hiện có</span>
+            <span>Tổng lượt bé đã nói</span>
           </div>
           <div>
             <strong>{progress.eligibleObservations}</strong>
-            <span>Quan sát đủ điều kiện</span>
+            <span>Lượt nghe rõ hợp lệ</span>
           </div>
           <div>
             <strong>{progress.excludedObservations}</strong>
-            <span>Chưa đủ bằng chứng hoặc lỗi kỹ thuật</span>
+            <span>Lượt âm nhỏ hoặc ồn (không tính)</span>
           </div>
         </section>
       )}
@@ -3062,7 +3049,9 @@ export function ChildPracticeView({
         side="right"
         testId="child.practice.mouth-gym-sheet"
       >
-        <MouthGymWarmup active={mouthGymSheetOpen} hideTitle childFriendlyBadge />
+        <div className="mouth-gym-inline-studio">
+          <MouthGymWarmup active={mouthGymSheetOpen} hideTitle childFriendlyBadge />
+        </div>
       </Sheet>
     </div>
   );

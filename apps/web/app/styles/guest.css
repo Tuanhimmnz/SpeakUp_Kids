@@ -569,7 +569,7 @@ select.compact-select.header-child-pill {
 
 .app-footer-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
 }
@@ -1536,30 +1536,6 @@ body:has(.library-dock-expanded) .app-back-to-top {
   gap: 10px;
 }
 
-.home-steps-inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.home-step-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.home-step-arrow {
-  color: var(--muted);
-  font-weight: 800;
-  font-size: 13px;
-}
-
 .home-bento-row-4 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -1868,81 +1844,6 @@ body:has(.library-dock-expanded) .app-back-to-top {
   color: var(--ink);
   background: var(--surface-mint);
   border-top: 1px solid var(--line);
-}
-
-.v30-stage-strip {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-@media (max-width: 960px) {
-  .v30-stage-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.v30-stage-pill {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  min-height: 54px;
-  padding: 6px 10px;
-  border-radius: 14px;
-  background: var(--surface-warm);
-  color: var(--ink);
-  border: 1.5px solid var(--line);
-  box-shadow: none;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-standard),
-    background var(--dur-fast) var(--ease-standard),
-    transform var(--dur-fast) var(--ease-standard);
-}
-
-.v30-stage-pill:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
-}
-
-.v30-stage-pill.active {
-  background: var(--surface-mint);
-  border-color: var(--accent);
-}
-
-.v30-stage-pill-thumb {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  object-fit: cover;
-  flex-shrink: 0;
-  border: 1px solid var(--line);
-}
-
-.v30-stage-pill-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.v30-stage-pill-copy strong {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.v30-stage-pill-copy small {
-  font-size: 11px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .onboarding-goal-picker {

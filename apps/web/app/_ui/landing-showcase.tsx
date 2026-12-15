@@ -1,14 +1,9 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
-  CURRICULUM_STAGES,
-  CURRICULUM_STAGE_META,
   analyzeVietnameseSyllable,
-  inferCurriculumStage,
   normalizeVietnameseText,
-  type CurriculumStageType,
   type ExerciseSnapshot,
 } from '@speakup/contracts';
 import { resolveApiBaseUrl } from './api-url';
@@ -119,14 +114,6 @@ interface SegmentBentoCardItem {
   title: string;
   description: string;
 }
-
-const STAGE_4D_THUMBS: Record<CurriculumStageType, string> = {
-  STAGE_1_ARTICULATION: '/assets/4d/island-stage1-mouth-4d.png',
-  STAGE_2_SYLLABLE_TONE: '/assets/4d/island-stage2-tones-4d.png',
-  STAGE_3_WORD_POSITION: '/assets/4d/island-stage3-words-4d.png',
-  STAGE_4_PHRASE_CARRIER: '/assets/4d/island-stage4-phrases-4d.png',
-  STAGE_5_DIALOGUE_STORY: '/assets/4d/island-stage5-story-4d.png',
-};
 
 export const DEFAULT_GUEST_SHOWCASE_DECK: readonly ExerciseSnapshot[] = [
   {
@@ -652,7 +639,7 @@ const SEGMENT_BENTO_CARDS: Record<NormalizedSegmentId, readonly SegmentBentoCard
       badge: '5 trò chơi giọng nói',
       icon: 'gamepad',
       title: 'Điều khiển trực tiếp bằng giọng',
-      description: 'Phi Đội Nón Lá, Vườn Pha Lê 6 Thanh, Truyện Kể Tương Tác, Mưa Chữ 60fps và Nón Lá Vượt Đồng phản hồi micro thời gian thực.',
+      description: 'Phi Đội Nón Lá, Vườn Pha Lê 6 Thanh, Truyện Kể Tương Tác, Mưa Chữ và Nón Lá Vượt Đồng phản hồi micro trực tiếp.',
     },
   ],
   guardian: [
@@ -734,8 +721,8 @@ const SEGMENT_BENTO_CARDS: Record<NormalizedSegmentId, readonly SegmentBentoCard
       id: 'council-3',
       badge: 'Bảo vệ trẻ em',
       icon: 'award',
-      title: 'Riêng tư & Tuân thủ luật Việt Nam',
-      description: 'Hồ sơ chỉ dùng biệt danh ở nhà, không quảng cáo và tuân thủ Luật BVDLCN 91/2025/QH15 cùng Luật Trẻ em 102/2016/QH13.',
+      title: 'Riêng tư cho cả gia đình',
+      description: 'Hồ sơ chỉ dùng biệt danh ở nhà, không quảng cáo và thiết kế bảo vệ dữ liệu riêng tư của trẻ em tại Việt Nam.',
     },
   ],
 };
@@ -813,7 +800,6 @@ export function LandingSegmentedShowcase({
   const [activeSegment, setActiveSegment] = useState<NormalizedSegmentId>(() =>
     normalizeSegmentTab(initialTab ?? defaultTab),
   );
-  const [selectedStage, setSelectedStage] = useState<CurriculumStageType | null>(null);
   const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
   const [localSelectedId, setLocalSelectedId] = useState<string>(
     () => selectedExerciseId ?? exerciseId ?? exercise?.id ?? exercises[0]?.id ?? '',
@@ -880,14 +866,8 @@ export function LandingSegmentedShowcase({
 
   const previewDeck = useMemo(() => {
     const sourcePool = exercises.length > 0 ? exercises : DEFAULT_GUEST_SHOWCASE_DECK;
-    if (selectedStage) {
-      const stagePool = sourcePool.filter(item => inferCurriculumStage(item) === selectedStage);
-      if (stagePool.length > 0) {
-        return selectDiverseShowcaseCards(stagePool, 4);
-      }
-    }
     return selectDiverseShowcaseCards(sourcePool, 4);
-  }, [exercises, selectedStage]);
+  }, [exercises]);
 
   const effectiveSelectedId =
     selectedExerciseId ?? exerciseId ?? (localSelectedId || previewDeck[0]?.id || '');
@@ -1018,24 +998,6 @@ export function LandingSegmentedShowcase({
     >
       <div className="home-bento-showcase" data-testid="home.segmented-showcase">
         <div className="home-showcase-top">
-          <div className="home-steps-inline" data-testid="home.how-it-works">
-            <span className="home-step-item">
-              <strong>1.</strong> Soi khẩu hình
-            </span>
-            <span className="home-step-arrow" aria-hidden="true">
-              ·
-            </span>
-            <span className="home-step-item">
-              <strong>2.</strong> Luyện 5 Bậc &amp; Chơi Game Giọng Nói
-            </span>
-            <span className="home-step-arrow" aria-hidden="true">
-              ·
-            </span>
-            <span className="home-step-item">
-              <strong>3.</strong> Gia đình &amp; thầy cô đồng hành
-            </span>
-          </div>
-
           <div
             className="landing-tabs-nav"
             role="tablist"
@@ -1063,49 +1025,6 @@ export function LandingSegmentedShowcase({
               );
             })}
           </div>
-        </div>
-
-        <div className="v30-stage-strip" aria-label="Lộ trình khoa học 5 bậc phát triển lời nói">
-          {CURRICULUM_STAGES.map(stageKey => {
-            const meta = CURRICULUM_STAGE_META[stageKey];
-            const isStageActive = selectedStage === stageKey;
-            const compactStageLabel =
-              stageKey === 'STAGE_1_ARTICULATION'
-                ? 'Bậc 1 · Khẩu hình'
-                : stageKey === 'STAGE_2_SYLLABLE_TONE'
-                  ? 'Bậc 2 · Vần & 6 Thanh'
-                  : stageKey === 'STAGE_3_WORD_POSITION'
-                    ? 'Bậc 3 · Từ đơn & Ghép'
-                    : stageKey === 'STAGE_4_PHRASE_CARRIER'
-                      ? 'Bậc 4 · Cụm từ & Câu'
-                      : 'Bậc 5 · Kể chuyện';
-            return (
-              <button
-                key={stageKey}
-                type="button"
-                aria-pressed={isStageActive}
-                className={isStageActive ? 'v30-stage-pill active' : 'v30-stage-pill'}
-                onClick={() => {
-                  setActiveSegment('child');
-                  setSelectedStage(prev => (prev === stageKey ? null : stageKey));
-                }}
-                data-testid={`home.stage-pill.${stageKey}`}
-              >
-                <img
-                  src={STAGE_4D_THUMBS[stageKey]}
-                  alt=""
-                  aria-hidden="true"
-                  width={42}
-                  height={42}
-                  className="v30-stage-pill-thumb"
-                />
-                <div className="v30-stage-pill-copy">
-                  <strong>{compactStageLabel}</strong>
-                  <small>{meta.recommendedGame === 'G1' ? 'Nón Lá l/n' : meta.recommendedGame === 'G2' ? 'Pha Lê 6 Thanh' : 'Truyện Kể'}</small>
-                </div>
-              </button>
-            );
-          })}
         </div>
 
         {playbackNotice && (

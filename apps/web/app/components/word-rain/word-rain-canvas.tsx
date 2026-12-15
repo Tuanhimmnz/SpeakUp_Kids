@@ -1430,7 +1430,7 @@ export function WordRainCanvas({
           data-testid="word-rain.guest-login-banner"
         >
           <span>
-            Chế độ khách xem thử: Chạm thẻ đang rơi để nghe mẫu Bắc Bộ và bấm Bé đã đọc theo mẫu, hoặc đăng nhập tài khoản phụ huynh để chấm giọng trực tiếp qua micro.
+            Chế độ xem thử: Chạm thẻ để nghe mẫu Bắc Bộ hoặc đăng nhập để chấm giọng qua micro.
           </span>
           <Link
             href="/workspace"

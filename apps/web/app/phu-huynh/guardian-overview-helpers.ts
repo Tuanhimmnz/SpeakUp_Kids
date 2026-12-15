@@ -33,18 +33,21 @@ export const GUARDIAN_MASTERY_LEGEND_ORDER: readonly CanonicalGuardianMasteryKey
 export const LEARNER_PROFILE_OPTIONS: ReadonlyArray<{
   readonly value: LearnerProfileType;
   readonly shortLabel: string;
+  readonly printLabel: string;
   readonly description: string;
 }> = [
   {
     value: 'NORTH_STANDARD',
-    shortLabel: 'Trẻ miền Bắc phổ thông',
-    description: 'Trẻ miền Bắc phổ thông (ưu tiên sửa ngọng L/N, S/X, TR/CH)',
+    shortLabel: 'Chế độ tiếng Việt phổ thông',
+    printLabel: 'Chế độ nghe chuẩn 1,0×',
+    description: 'Chế độ tiếng Việt phổ thông (ưu tiên nhóm âm L/N, S/X, TR/CH)',
   },
   {
     value: 'ETHNIC_MINORITY',
-    shortLabel: 'Trẻ dân tộc thiểu số tăng cường tiếng Việt',
+    shortLabel: 'Chế độ tăng cường tiếng Việt (nghe chậm 0,8×)',
+    printLabel: 'Chế độ nghe chậm 0,8×',
     description:
-      'Trẻ dân tộc thiểu số tăng cường tiếng Việt giọng Bắc (ưu tiên Thanh điệu & Âm cuối)',
+      'Chế độ tăng cường tiếng Việt (nghe chậm 0,8× · ưu tiên Thanh điệu & Âm cuối)',
   },
 ] as const;
 
@@ -85,11 +88,31 @@ export function getTodayHoChiMinhIso(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now);
 }
 
+export interface RecentDayProgressPoint {
+  readonly date: string;
+  readonly minutes: number;
+  readonly xp?: number;
+  readonly lessonsCompleted?: number;
+  readonly goalMet?: boolean;
+}
+
 export function buildSevenDayPracticeBars(params: {
-  reportDaily: GuardianProgressReport['daily'] | undefined;
+  reportDaily?: GuardianProgressReport['daily'] | undefined;
+  recentDays?: readonly RecentDayProgressPoint[] | undefined;
+  report?:
+    | (Partial<GuardianProgressReport> & {
+        dailyStreak?: { recentDays?: readonly RecentDayProgressPoint[] };
+      })
+    | null;
   anchorDayIso?: string;
   todayMinutes?: number;
 }): SevenDayPracticeBar[] {
+  const reportDailyRows = params.reportDaily ?? params.report?.daily ?? [];
+  const streakRecentRows =
+    params.recentDays ??
+    params.report?.dailyStreakSummary?.recentDays ??
+    params.report?.dailyStreak?.recentDays ??
+    [];
   const anchorRaw =
     params.anchorDayIso && /^\d{4}-\d{2}-\d{2}$/.test(params.anchorDayIso)
       ? params.anchorDayIso
@@ -98,11 +121,19 @@ export function buildSevenDayPracticeBars(params: {
   const anchorUtc = Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr));
 
   const byDate = new Map<string, { observedAttempts: number; matchedObservations: number }>();
-  for (const row of params.reportDaily ?? []) {
+  for (const row of reportDailyRows) {
     byDate.set(row.date, {
       observedAttempts: row.observedAttempts,
       matchedObservations: row.matchedObservations,
     });
+  }
+
+  const recentByDate = new Map<string, RecentDayProgressPoint>();
+  for (const row of streakRecentRows) {
+    const prev = recentByDate.get(row.date);
+    if (!prev || row.minutes > prev.minutes) {
+      recentByDate.set(row.date, row);
+    }
   }
 
   const bars: SevenDayPracticeBar[] = [];
@@ -113,12 +144,14 @@ export function buildSevenDayPracticeBars(params: {
     const dd = String(dt.getUTCDate()).padStart(2, '0');
     const iso = `${yyyy}-${mm}-${dd}`;
     const entry = byDate.get(iso);
-    const attempts = entry?.observedAttempts ?? 0;
-    const estimatedMinutes = attempts > 0 ? Math.max(1, Math.round(attempts * 1.5)) : 0;
+    const dailyProgressRow = recentByDate.get(iso);
+    const attempts = entry?.observedAttempts ?? dailyProgressRow?.lessonsCompleted ?? 0;
+    const sessionEstimatedMinutes = attempts > 0 && entry ? Math.max(1, Math.round(attempts * 1.5)) : 0;
+    const mergedMinutes = Math.max(dailyProgressRow?.minutes ?? 0, sessionEstimatedMinutes);
     const minutes =
       offset === 0 && typeof params.todayMinutes === 'number'
-        ? Math.max(params.todayMinutes, estimatedMinutes)
-        : estimatedMinutes;
+        ? Math.max(params.todayMinutes, mergedMinutes)
+        : mergedMinutes;
     bars.push({
       date: iso,
       shortLabel: formatShortViDay(iso),

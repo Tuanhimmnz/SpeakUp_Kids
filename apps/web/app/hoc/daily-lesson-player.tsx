@@ -7,21 +7,20 @@ import {
   type PronunciationScoreResponseType, type PronunciationVerdictType,
 } from '@speakup/contracts';
 import { PopIcon } from '../_ui/icons';
-import { buildSyntheticPronunciationScore } from './hoc-preview-data';
+import { appendUniqueMissedTurn, buildSyntheticPronunciationScore } from './hoc-preview-data';
+import { LessonCelebrationCard } from './lesson-celebration-card';
 import { LessonSessionBanners } from './lesson-session-banners';
-import {
-  LessonCelebrationCard,
-  LessonPlayerHeader,
-  ListenSelectTurnStage,
-  SpeakingTurnStage,
-} from './lesson-turn-views';
+import { LessonPlayerHeader, ListenSelectTurnStage, SpeakingTurnStage } from './lesson-turn-views';
 import { SyllableColorFeedback } from './syllable-color-feedback';
 import { useLessonAudio } from './use-lesson-audio';
 
 export interface DailyLessonTestHook {
   completeCurrentTurn: (verdict?: PronunciationVerdictType) => Promise<void>;
   completeAllTurns: (verdict?: PronunciationVerdictType) => Promise<void>;
-  getState: () => { turnIndex: number; totalTurns: number; completed: boolean; earnedXp: number; streakDays: number };
+  getState: () => {
+    turnIndex: number; totalTurns: number; completed: boolean;
+    earnedXp: number; streakDays: number; missedCount: number;
+  };
   mockScoreVerdict?: PronunciationVerdictType;
 }
 
@@ -36,6 +35,7 @@ export interface DailyLessonPlayerProps {
   readonly childId?: string;
   readonly consentActive?: boolean;
   readonly initialCompleted?: boolean;
+  readonly initialMissedTurns?: readonly DailyPathTurnType[];
   readonly initialScorePreview?: PronunciationScoreResponseType | null;
   readonly initialSelfAudioUrl?: string;
   readonly onExitToMap: () => void;
@@ -48,7 +48,7 @@ const CONSENT_REQUIRED_MSG =
 
 export function DailyLessonPlayer({
   dailyPath, apiUrl, authToken = '', childId = '', consentActive = true,
-  initialCompleted = false, initialScorePreview = null, initialSelfAudioUrl = '',
+  initialCompleted = false, initialMissedTurns, initialScorePreview = null, initialSelfAudioUrl = '',
   onExitToMap, onLessonFinished, fetchImpl,
 }: DailyLessonPlayerProps) {
   const turns = dailyPath.todayLesson.turns;
@@ -65,21 +65,30 @@ export function DailyLessonPlayer({
   const [scoreResult, setScoreResult] = useState<PronunciationScoreResponseType | null>(initialScorePreview);
   const [turnDone, setTurnDone] = useState(Boolean(initialScorePreview));
   const [lessonCompleted, setLessonCompleted] = useState(initialCompleted);
+  const [missedTurns, setMissedTurns] = useState<DailyPathTurnType[]>(() =>
+    initialMissedTurns ? [...initialMissedTurns].slice(0, 2) : [],
+  );
   const [earnedXp, setEarnedXp] = useState(0);
-  const [correctTurns, setCorrectTurns] = useState(0);
+  const [correctTurns, setCorrectTurns] = useState(() =>
+    initialCompleted && !(initialMissedTurns && initialMissedTurns.length > 0) ? turns.length : 0,
+  );
   const [liveStreakDays, setLiveStreakDays] = useState(dailyPath.streakDays);
   const [statusNotice, setStatusNotice] = useState('');
   const [retryAlert, setRetryAlert] = useState('');
 
   const turnStartMsRef = useRef<number>(Date.now());
-  const lessonRunIdRef = useRef<string>(`hoc-${Date.now().toString(36)}`);
+  const lessonRunIdRef = useRef<string>(
+    `hoc_${
+      typeof globalThis.crypto?.randomUUID === 'function'
+        ? globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+        : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+    }`,
+  );
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
+    return () => { mountedRef.current = false; };
   }, []);
 
   useEffect(() => {
@@ -88,11 +97,17 @@ export function DailyLessonPlayer({
   }, [currentTurn?.exercise.id, currentTurn?.exercise.slowPlaybackDefault, isEthnic, turnIdx]);
 
   const submitDailyTurn = useCallback(
-    async (turn: DailyPathTurnType, verdict: PronunciationVerdictType, isFinalTurn: boolean) => {
-      const xpGain = verdict === 'CORRECT' ? 15 : 10;
+    async (
+      turn: DailyPathTurnType,
+      verdict: PronunciationVerdictType,
+      isFinalTurn: boolean,
+      skippedWithoutMic = false,
+    ) => {
+      const xpGain = skippedWithoutMic ? 0 : verdict === 'CORRECT' ? 15 : 10;
       const elapsedSec = Math.min(120, Math.max(12, Math.round((Date.now() - turnStartMsRef.current) / 1000)));
-      setEarnedXp(prev => prev + xpGain);
+      if (xpGain > 0) setEarnedXp(prev => prev + xpGain);
       if (verdict === 'CORRECT') setCorrectTurns(prev => prev + 1);
+      else setMissedTurns(prev => appendUniqueMissedTurn(prev, turn, 2));
       if (isGuestPreview) {
         if (isFinalTurn) setLiveStreakDays(prev => Math.max(1, prev + (dailyPath.goalMet ? 0 : 1)));
         return;
@@ -100,7 +115,7 @@ export function DailyLessonPlayer({
       if (!consentActive) return;
       const fetcher = fetchImpl ?? fetch;
       const unitId = dailyPath.todayLesson.unitId;
-      const idempotencyKey = `${lessonRunIdRef.current}-${unitId}-${turn.turnIndex}`.slice(0, 120);
+      const idempotencyKey = `${lessonRunIdRef.current}_${unitId}_${turn.turnIndex}`.slice(0, 120);
       try {
         const res = await fetcher(`${apiUrl}/children/${encodeURIComponent(childId)}/daily-turn`, {
           method: 'POST',
@@ -210,7 +225,7 @@ export function DailyLessonPlayer({
   });
 
   const completeTurnDeterministic = useCallback(
-    async (verdict: PronunciationVerdictType = 'CORRECT') => {
+    async (verdict: PronunciationVerdictType = 'CORRECT', skippedWithoutMic = false) => {
       if (!currentTurn || lessonCompleted) return;
       const isFinal = turnIdx >= turns.length - 1;
       setRetryAlert('');
@@ -220,7 +235,7 @@ export function DailyLessonPlayer({
         setScoreResult(buildSyntheticPronunciationScore(currentTurn.exercise.targetText, verdict, dailyPath.learnerProfile));
       }
       setTurnDone(true);
-      await submitDailyTurn(currentTurn, verdict, isFinal);
+      await submitDailyTurn(currentTurn, verdict, isFinal, skippedWithoutMic);
     },
     [currentTurn, dailyPath.learnerProfile, lessonCompleted, submitDailyTurn, turnIdx, turns.length],
   );
@@ -237,18 +252,22 @@ export function DailyLessonPlayer({
         }
         if (mountedRef.current) setLessonCompleted(true);
       },
-      getState: () => ({ turnIndex: turnIdx, totalTurns: turns.length, completed: lessonCompleted, earnedXp, streakDays: liveStreakDays }),
+      getState: () => ({
+        turnIndex: turnIdx, totalTurns: turns.length, completed: lessonCompleted,
+        earnedXp, streakDays: liveStreakDays, missedCount: missedTurns.length,
+      }),
     };
-    return () => {
-      delete window.__SPEAKUP_TEST_DAILY_LESSON__;
-    };
-  }, [completeTurnDeterministic, earnedXp, lessonCompleted, liveStreakDays, submitDailyTurn, turnIdx, turns]);
+    return () => { delete window.__SPEAKUP_TEST_DAILY_LESSON__; };
+  }, [completeTurnDeterministic, earnedXp, lessonCompleted, liveStreakDays, missedTurns.length, submitDailyTurn, turnIdx, turns]);
 
   if (lessonCompleted || !currentTurn) {
     return (
       <LessonCelebrationCard
         dailyPath={dailyPath} totalTurns={turns.length} correctTurns={correctTurns}
-        earnedXp={earnedXp} liveStreakDays={liveStreakDays} onExitToMap={onExitToMap}
+        earnedXp={earnedXp} liveStreakDays={liveStreakDays} missedTurns={missedTurns}
+        apiUrl={apiUrl} authToken={authToken} childId={childId} consentActive={consentActive}
+        fetchImpl={fetchImpl} onRepairEarnedXp={delta => setEarnedXp(prev => prev + delta)}
+        onExitToMap={onExitToMap}
       />
     );
   }
@@ -267,7 +286,9 @@ export function DailyLessonPlayer({
           selectedChoice={selectedChoice} turnDone={turnDone} onPlayModel={audio.playNorthernModel}
           onPickChoice={kind => {
             setSelectedChoice(kind);
-            if (kind === 'target' && !turnDone) {
+            if (kind === 'foil' && !turnDone) {
+              setMissedTurns(prev => appendUniqueMissedTurn(prev, currentTurn, 2));
+            } else if (kind === 'target' && !turnDone) {
               setTurnDone(true);
               void submitDailyTurn(currentTurn, 'CORRECT', turnIdx >= turns.length - 1);
             }
@@ -286,22 +307,21 @@ export function DailyLessonPlayer({
       {scoreResult && (
         <SyllableColorFeedback
           syllables={scoreResult.syllables} learnerProfile={dailyPath.learnerProfile}
+          overallVerdict={scoreResult.overallVerdict} targetText={currentTurn.exercise.targetText}
+          turnResetKey={`${turnIdx}:${currentTurn.exercise.id}`}
           coachingHint={scoreResult.coachingHint} phonologicalPair={currentTurn.exercise.phonologicalPair}
-          playingNorthernAudio={audio.playingModel}
-          hasSelfAudio={audio.hasSelfAudio}
-          playingSelfAudio={audio.playingSelf}
-          comparingSlowAudio={audio.comparingSlow}
+          playingNorthernAudio={audio.playingModel} hasSelfAudio={audio.hasSelfAudio}
+          playingSelfAudio={audio.playingSelf} comparingSlowAudio={audio.comparingSlow}
           onReplayNorthernModel={currentTurn.exercise.modelAudio ? audio.playNorthernModel : undefined}
-          onReplaySelfVoice={() => audio.playSelfVoice(1)}
-          onCompareSlow={audio.playCompareSlow}
+          onReplaySelfVoice={() => audio.playSelfVoice(1)} onCompareSlow={audio.playCompareSlow}
         />
       )}
 
       <footer className="hoc-player-footer">
         {!turnDone ? (
-          <button type="button" className="hoc-btn hoc-btn-secondary" onClick={() => void completeTurnDeterministic('CORRECT')} data-testid="hoc.lesson.a11y-complete-turn">
+          <button type="button" className="hoc-btn hoc-btn-secondary" onClick={() => void completeTurnDeterministic('UNCLEAR', true)} data-testid="hoc.lesson.a11y-complete-turn">
             <PopIcon name="check" size={18} />
-            <span>Hoàn thành lượt này (chế độ bàn phím)</span>
+            <span>Qua lượt (không dùng micro)</span>
           </button>
         ) : (
           <button

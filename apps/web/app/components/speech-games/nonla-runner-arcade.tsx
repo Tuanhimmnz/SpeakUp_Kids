@@ -2,21 +2,46 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import type { GameContentItemType } from '@speakup/contracts';
+import type { GameContentItemType, LearnerProfileType } from '@speakup/contracts';
+import {
+  createGameRunNonce,
+  submitGameDailyTurn,
+} from '../../_ui/game-daily-turn-bridge';
 import { PopIcon } from '../../_ui/icons';
 import { resolveMediaHref } from '../../_ui/media-url';
+import { usePrefersReducedMotion } from '../../_ui/use-active-child-profile';
 import {
   computeLiveSpokenMatch,
   createZeroCloudRollingWaveQueue,
   extractViInitialToken,
-  hasStandaloneLnInitial,
-  invertLnInitials,
   normalizeViSpeech,
   type ZeroCloudRollingWaveQueue,
 } from './live-speech-matcher';
+import {
+  LN_RUNNER_CURATED_PHRASES,
+  RUNNER_FOCUS_GROUP_OPTIONS,
+  deriveRunnerMinimalFoil,
+  getRunnerCuratedDeck,
+  itemMatchesRunnerFocusGroup,
+  resolveRunnerFocusGroup,
+  resolveValidatedRunnerThumbnail,
+  type LnRunnerPhraseEntry,
+  type RunnerDifficultyWave,
+  type RunnerFocusGroup,
+} from './runner-focus-lexicon';
 import { encodeFloat32ChunksToWavBlob } from './voice-turn-recorder';
 
-export type RunnerDifficultyWave = 'easy' | 'medium' | 'hard';
+export {
+  LN_RUNNER_CURATED_PHRASES,
+  RUNNER_FOCUS_GROUP_OPTIONS,
+  deriveRunnerMinimalFoil,
+  getRunnerCuratedDeck,
+  resolveRunnerFocusGroup,
+  resolveValidatedRunnerThumbnail,
+  type LnRunnerPhraseEntry,
+  type RunnerDifficultyWave,
+  type RunnerFocusGroup,
+};
 export type RunnerObstacleKind = 'pole' | 'wire';
 export type RunnerObstacleVariant = 'coc_tre' | 'day_den_long' | 'ganh_hang_rong' | 'cong_lang';
 export type RunnerPlayPolicy = 'practice_bounce' | 'endless_streak';
@@ -27,159 +52,153 @@ export const RUNNER_PACE_MULTIPLIER: Readonly<Record<RunnerArcadePace, number>> 
   adventure: 1.0,
 };
 
-export interface LnRunnerPhraseEntry {
-  readonly id: string;
-  readonly level: RunnerDifficultyWave;
-  readonly text: string;
-  readonly contrastPhrase?: string | null;
-  readonly modelAudio?: string | null;
-  readonly promptImage?: string | null;
+export function resolveRunnerSamplePlaybackRate(
+  learnerProfile?: LearnerProfileType | null,
+): 0.8 | 1.0 {
+  return learnerProfile === 'ETHNIC_MINORITY' ? 0.8 : 1.0;
 }
 
-export const LN_RUNNER_CURATED_PHRASES: readonly LnRunnerPhraseEntry[] = [
-  {
-    id: 'ln-e01',
-    level: 'easy',
-    text: 'Nón lá',
-    contrastPhrase: 'Lá non',
-    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-non-la.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-non.svg',
-  },
-  {
-    id: 'ln-e02',
-    level: 'easy',
-    text: 'Lá non',
-    contrastPhrase: 'Nón lá',
-    modelAudio: '/audio/curriculum-v30/v30-s1-l-n-la-non.wav',
-    promptImage: '/illustrations/ln-v1/ln-not-la.svg',
-  },
-  {
-    id: 'ln-e03',
-    level: 'easy',
-    text: 'Lươn nướng',
-    modelAudio: '/audio/v37-diverse/v37-ln-luon-nuong.wav',
-    promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg',
-  },
-  {
-    id: 'ln-e04',
-    level: 'easy',
-    text: 'Lúa nếp',
-    modelAudio: '/audio/curriculum-v30/v30-s1-l-n-lua-moi.wav',
-    promptImage: '/illustrations/v37-diverse/v37-ln-rice-harvest.svg',
-  },
-  {
-    id: 'ln-e05',
-    level: 'easy',
-    text: 'Nắng lên',
-    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-nang-am.wav',
-    promptImage: '/illustrations/ln-v1/ln-gio-nang.svg',
-  },
-  {
-    id: 'ln-e06',
-    level: 'easy',
-    text: 'Nồi lớn',
-    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-noi-dat.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
-  },
-  {
-    id: 'ln-e07',
-    level: 'easy',
-    text: 'Lối nhỏ',
-    modelAudio: '/audio/v37-diverse/v37-ln-loi-nho.wav',
-    promptImage: '/illustrations/ln-v1/ln-loi-mon.svg',
-  },
-  {
-    id: 'ln-e08',
-    level: 'easy',
-    text: 'Nước lạnh',
-    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-nuoc-loc.wav',
-    promptImage: '/illustrations/items/bong-hoa.svg',
-  },
-  { id: 'ln-e09', level: 'easy', text: 'Lặng lẽ', promptImage: '/illustrations/ln-v1/ln-ho-lang.svg' },
-  { id: 'ln-e10', level: 'easy', text: 'Lần lượt', promptImage: '/illustrations/ln-v1/ln-bay-len.svg' },
-  { id: 'ln-e11', level: 'easy', text: 'Nem lụi', promptImage: '/illustrations/ln-v1/ln-cai-noi.svg' },
-  { id: 'ln-e12', level: 'easy', text: 'Nổi nóng', promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg' },
-  {
-    id: 'ln-e13',
-    level: 'easy',
-    text: 'Lung linh',
-    modelAudio: '/audio/curriculum-v30/v30-s3-l-n-lung-linh.wav',
-    promptImage: '/illustrations/items/ngoi-sao.svg',
-  },
-  {
-    id: 'ln-e14',
-    level: 'easy',
-    text: 'Nếp làng',
-    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-lang-xom.wav',
-    promptImage: '/illustrations/ln-v1/ln-lang-que.svg',
-  },
-  { id: 'ln-e15', level: 'easy', text: 'Lụa là', promptImage: '/illustrations/items/bong-hoa.svg' },
-  { id: 'ln-e16', level: 'easy', text: 'Lưới lớn', promptImage: '/illustrations/ln-v1/ln-ho-lang.svg' },
-  {
-    id: 'ln-m01',
-    level: 'medium',
-    text: 'Nồi nước lèo',
-    modelAudio: '/audio/v37-diverse/v37-ln-noi-nuoc-leo.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
-  },
-  {
-    id: 'ln-m02',
-    level: 'medium',
-    text: 'Lúa nếp nương',
-    modelAudio: '/audio/v37-diverse/v37-ln-lua-nep-nuong.wav',
-    promptImage: '/illustrations/v37-diverse/v37-ln-rice-harvest.svg',
-  },
-  { id: 'ln-m03', level: 'medium', text: 'Nón lá lệch', promptImage: '/illustrations/ln-v1/ln-cai-non.svg' },
-  { id: 'ln-m04', level: 'medium', text: 'Nem nướng nóng', promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg' },
-  { id: 'ln-m05', level: 'medium', text: 'Lợn lăn lộn', promptImage: '/illustrations/ln-v1/ln-bung-no.svg' },
-  { id: 'ln-m06', level: 'medium', text: 'Nước lạnh lắm', promptImage: '/illustrations/ln-v1/ln-ho-lang.svg' },
-  { id: 'ln-m07', level: 'medium', text: 'Lòng lợn luộc', promptImage: '/illustrations/ln-v1/ln-cai-noi.svg' },
-  { id: 'ln-m08', level: 'medium', text: 'Nóng lòng luôn', promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg' },
-  {
-    id: 'ln-m09',
-    level: 'medium',
-    text: 'Nồi lòng nóng',
-    modelAudio: '/audio/curriculum-v30/v30-s4-l-n-noi-canh-nong.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
-  },
-  { id: 'ln-m10', level: 'medium', text: 'Lá non làng', promptImage: '/illustrations/ln-v1/ln-not-la.svg' },
-  { id: 'ln-m11', level: 'medium', text: 'Nắng lên luôn', promptImage: '/illustrations/ln-v1/ln-gio-nang.svg' },
-  { id: 'ln-m12', level: 'medium', text: 'Lươn luồn lách', promptImage: '/illustrations/ln-v1/ln-ho-lang.svg' },
-  {
-    id: 'ln-h01',
-    level: 'hard',
-    text: 'Lòng luộc lần lượt',
-    modelAudio: '/audio/v37-diverse/v37-ln-long-luoc-lan-luot.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
-  },
-  {
-    id: 'ln-h02',
-    level: 'hard',
-    text: 'Nồi niêu lăn lóc',
-    modelAudio: '/audio/v37-diverse/v37-ln-noi-nieu-lan-loc.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-noi.svg',
-  },
-  { id: 'ln-h03', level: 'hard', text: 'Nồi lớn nấu nem', promptImage: '/illustrations/ln-v1/ln-cai-noi.svg' },
-  { id: 'ln-h04', level: 'hard', text: 'Líu lo lẫn lộn', promptImage: '/illustrations/items/ngoi-sao.svg' },
-  { id: 'ln-h05', level: 'hard', text: 'Lần lượt lộn ngược', promptImage: '/illustrations/ln-v1/ln-bay-len.svg' },
-  { id: 'ln-h06', level: 'hard', text: 'Lợn lộn lên lầu', promptImage: '/illustrations/ln-v1/ln-lang-que.svg' },
-  { id: 'ln-h07', level: 'hard', text: 'Lòng lợn nóng nực', promptImage: '/illustrations/ln-v1/ln-ngon-lua.svg' },
-  {
-    id: 'ln-h08',
-    level: 'hard',
-    text: 'Nón lá lung linh',
-    modelAudio: '/audio/curriculum-v30/v30-s4-l-n-be-doi-non-la.wav',
-    promptImage: '/illustrations/ln-v1/ln-cai-non.svg',
-  },
-  { id: 'ln-h09', level: 'hard', text: 'Lúa nếp làng này', promptImage: '/illustrations/v37-diverse/v37-ln-rice-harvest.svg' },
-  {
-    id: 'ln-h10',
-    level: 'hard',
-    text: 'Nắng lên lấp lánh',
-    modelAudio: '/audio/curriculum-v30/v30-s4-l-n-nang-len-lap-lanh.wav',
-    promptImage: '/illustrations/items/mat-troi.svg',
-  },
-];
+export function canRunnerAccessMicrophone(params: {
+  readonly authToken?: string | null;
+  readonly childId?: string | null;
+  readonly consentActive?: boolean;
+  readonly guestAdultMicConfirmed?: boolean;
+}): boolean {
+  if (params.consentActive === false) {
+    return false;
+  }
+  const hasAuth = Boolean(params.authToken && params.authToken.trim().length > 0);
+  if (hasAuth) {
+    return Boolean(params.childId && params.childId.trim().length > 0 && params.consentActive === true);
+  }
+  return params.guestAdultMicConfirmed === true;
+}
+
+export async function scoreRunnerSpeechChunk(params: {
+  readonly apiUrl: string;
+  readonly authToken?: string | null;
+  readonly childId?: string | null;
+  readonly consentActive?: boolean;
+  readonly guestAdultMicConfirmed?: boolean;
+  readonly wavBlob: Blob;
+  readonly isFinal: boolean;
+  readonly requiredPhrase: string;
+  readonly foilPhrase: string;
+  readonly fetchImpl?: typeof fetch;
+}): Promise<{
+  readonly blocked: boolean;
+  readonly authRequired?: boolean;
+  readonly rawTranscript: string;
+  readonly focusVerdict: 'TARGET_HEARD' | 'FOIL_HEARD' | null;
+  readonly prefixSpokenCount?: number;
+  readonly foilPrefixSpokenCount?: number;
+}> {
+  const token = (params.authToken ?? '').trim();
+  const childId = (params.childId ?? '').trim();
+  const fetcher = params.fetchImpl ?? fetch;
+  const cleanBase = (params.apiUrl || '/v1').trim().replace(/\/+$/, '') || '/v1';
+
+  if (token.length > 0) {
+    if (!childId || params.consentActive !== true) {
+      return { blocked: true, rawTranscript: '', focusVerdict: null };
+    }
+    if (!params.isFinal) {
+      return { blocked: false, rawTranscript: '', focusVerdict: null };
+    }
+    const candidatesJson = encodeURIComponent(
+      JSON.stringify([params.requiredPhrase, params.foilPhrase]),
+    );
+    const endpoint = `${cleanBase}/children/${encodeURIComponent(childId)}/pronunciation-quick?candidates=${candidatesJson}`;
+    const res = await fetcher(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'audio/wav',
+      },
+      body: params.wavBlob,
+      signal: AbortSignal.timeout(3600),
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { blocked: false, authRequired: true, rawTranscript: '', focusVerdict: null };
+    }
+    if (!res.ok) {
+      return { blocked: false, rawTranscript: '', focusVerdict: null };
+    }
+    const data = (await res.json()) as {
+      verdict?: string;
+      matchedWord?: string | null;
+      rawTranscript?: string;
+      transcript?: string;
+      focusVerdict?: string | null;
+      prefixSpokenCount?: number;
+      foilPrefixSpokenCount?: number;
+    };
+    const matchedNorm = normalizeViSpeech(data.matchedWord ?? '');
+    const reqNorm = normalizeViSpeech(params.requiredPhrase);
+    const foilNorm = normalizeViSpeech(params.foilPhrase);
+    let focusVerdict: 'TARGET_HEARD' | 'FOIL_HEARD' | null = null;
+    if (data.focusVerdict === 'TARGET_HEARD' || data.focusVerdict === 'FOIL_HEARD') {
+      focusVerdict = data.focusVerdict;
+    } else if (data.verdict === 'CORRECT' && (!matchedNorm || matchedNorm === reqNorm)) {
+      focusVerdict = 'TARGET_HEARD';
+    } else if (
+      data.verdict === 'CONFUSED' ||
+      data.verdict === 'FOIL_HEARD' ||
+      (matchedNorm && matchedNorm === foilNorm)
+    ) {
+      focusVerdict = 'FOIL_HEARD';
+    }
+    return {
+      blocked: false,
+      rawTranscript: (data.rawTranscript ?? data.transcript ?? data.matchedWord ?? '').trim(),
+      focusVerdict,
+      prefixSpokenCount: data.prefixSpokenCount,
+      foilPrefixSpokenCount: data.foilPrefixSpokenCount,
+    };
+  }
+
+  if (params.consentActive === false || params.guestAdultMicConfirmed !== true) {
+    return { blocked: true, rawTranscript: '', focusVerdict: null };
+  }
+
+  const voiceLabRoot = cleanBase.replace(/\/v1$/, '');
+  const res = await fetcher(`${voiceLabRoot}/voice-lab/transcribe`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'audio/wav',
+      'X-Adult-Voice-Consent': 'confirmed',
+      'X-Fast-Partial': params.isFinal ? '0' : '1',
+      'X-Target-Text': encodeURIComponent(params.requiredPhrase),
+      'X-Contrast-Text': encodeURIComponent(params.foilPhrase),
+    },
+    body: params.wavBlob,
+    signal: AbortSignal.timeout(3400),
+  });
+  if (res.status === 401) {
+    return { blocked: false, authRequired: true, rawTranscript: '', focusVerdict: null };
+  }
+  if (!res.ok) {
+    return { blocked: false, rawTranscript: '', focusVerdict: null };
+  }
+  const data = (await res.json()) as {
+    rawTranscript?: string;
+    transcript?: string;
+    focusVerdict?: string | null;
+    prefixSpokenCount?: number;
+    foilPrefixSpokenCount?: number;
+  };
+  const fv =
+    data.focusVerdict === 'TARGET_HEARD' || data.focusVerdict === 'FOIL_HEARD'
+      ? data.focusVerdict
+      : null;
+  return {
+    blocked: false,
+    rawTranscript: (data.rawTranscript ?? data.transcript ?? '').trim(),
+    focusVerdict: fv,
+    prefixSpokenCount: data.prefixSpokenCount,
+    foilPrefixSpokenCount: data.foilPrefixSpokenCount,
+  };
+}
 
 export interface RunnerSessionTelemetry {
   readonly jumpsCleared: number;
@@ -207,6 +226,7 @@ interface ActiveChallenge {
   readonly modelAudio?: string | null;
   readonly thumbSrc: string;
   readonly totalLeadSec: number;
+  readonly exerciseId?: string;
 }
 
 const OBSTACLE_ROTATION: readonly RunnerObstacleVariant[] = [
@@ -243,26 +263,7 @@ function nightFactorAt(elapsedMs: number): number {
 }
 
 function resolveRunnerPhraseThumbnail(phrase: string, customImg?: string | null): string {
-  if (customImg && customImg.trim().length > 0) {
-    return customImg;
-  }
-  const norm = normalizeViSpeech(phrase);
-  if (norm.includes('nón')) return '/illustrations/ln-v1/ln-cai-non.svg';
-  if (norm.includes('lá')) return '/illustrations/ln-v1/ln-not-la.svg';
-  if (norm.includes('lúa') || norm.includes('nếp')) {
-    return '/illustrations/v37-diverse/v37-ln-rice-harvest.svg';
-  }
-  if (norm.includes('nồi') || norm.includes('nem') || norm.includes('nấu')) {
-    return '/illustrations/ln-v1/ln-cai-noi.svg';
-  }
-  if (norm.includes('nắng') || norm.includes('lung linh') || norm.includes('lấp lánh')) {
-    return '/illustrations/items/mat-troi.svg';
-  }
-  if (norm.includes('làng') || norm.includes('lầu')) return '/illustrations/ln-v1/ln-lang-que.svg';
-  if (norm.includes('lối')) return '/illustrations/ln-v1/ln-loi-mon.svg';
-  if (norm.includes('nóng') || norm.includes('nướng')) return '/illustrations/ln-v1/ln-ngon-lua.svg';
-  if (norm.includes('lên')) return '/illustrations/ln-v1/ln-bay-len.svg';
-  return '/illustrations/items/ngoi-sao.svg';
+  return resolveValidatedRunnerThumbnail(phrase, customImg);
 }
 
 export function formatRunnerStreakBadge(streak: number): string {
@@ -645,8 +646,16 @@ function renderColoredLnPhrase(phrase: string, spokenCount: number) {
 export function NonLaRunnerArcade({
   apiUrl = '',
   authToken,
+  childId,
+  consentActive,
+  initialGuestAdultMicConfirmed = false,
+  learnerProfile,
+  initialFocusGroup,
+  pairFocus,
+  focusPhonemePairs,
+  fetchImpl,
   items = [],
-  reducedMotion = false,
+  reducedMotion: reducedMotionProp = false,
   embeddedInChildHub = false,
   initialPace = 'warm',
   initialStreak = 0,
@@ -656,6 +665,14 @@ export function NonLaRunnerArcade({
 }: {
   apiUrl?: string;
   authToken?: string;
+  childId?: string;
+  consentActive?: boolean;
+  initialGuestAdultMicConfirmed?: boolean;
+  learnerProfile?: LearnerProfileType;
+  initialFocusGroup?: RunnerFocusGroup;
+  pairFocus?: string | null;
+  focusPhonemePairs?: readonly string[] | null;
+  fetchImpl?: typeof fetch;
   items?: readonly GameContentItemType[];
   reducedMotion?: boolean;
   embeddedInChildHub?: boolean;
@@ -665,6 +682,18 @@ export function NonLaRunnerArcade({
   onFinishSession?: (telemetry: RunnerSessionTelemetry) => void;
   onExit?: (telemetry: RunnerSessionTelemetry) => void;
 }) {
+  const systemReducedMotion = usePrefersReducedMotion();
+  const reducedMotion = Boolean(reducedMotionProp || systemReducedMotion);
+  const [guestAdultMicConfirmed, setGuestAdultMicConfirmed] = useState(
+    Boolean(initialGuestAdultMicConfirmed),
+  );
+  const resolvedDefaultGroup = resolveRunnerFocusGroup({
+    initialFocusGroup,
+    pairFocus,
+    focusPhonemePairs,
+    learnerProfile,
+  });
+  const [focusGroup, setFocusGroup] = useState<RunnerFocusGroup>(resolvedDefaultGroup);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [runnerState, setRunnerState] = useState<'ready' | 'countdown' | 'running' | 'paused' | 'crashed'>('ready');
   const [countdownNum, setCountdownNum] = useState<number | null>(null);
@@ -677,19 +706,29 @@ export function NonLaRunnerArcade({
   const [bestClears, setBestClears] = useState(0);
   const [streakCount, setStreakCount] = useState(() => Math.max(0, Math.trunc(initialStreak)));
   const [aiDemoActive, setAiDemoActive] = useState(false);
-  const [challenge, setChallenge] = useState<ActiveChallenge>(() => ({
-    id: 1,
-    kind: 'pole',
-    variant: 'coc_tre',
-    jumpPhrase: 'Nón lá',
-    duckPhrase: 'Lá non',
-    requiredAction: 'jump',
-    requiredPhrase: 'Nón lá',
-    foilPhrase: 'Lá non',
-    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-non-la.wav',
-    thumbSrc: '/illustrations/ln-v1/ln-cai-non.svg',
-    totalLeadSec: 2.8,
-  }));
+  const [challenge, setChallenge] = useState<ActiveChallenge>(() => {
+    const starter = getRunnerCuratedDeck(resolvedDefaultGroup)[0] ?? LN_RUNNER_CURATED_PHRASES[0]!;
+    const foil = deriveRunnerMinimalFoil(starter.text, resolvedDefaultGroup, starter.contrastPhrase);
+    const rawThumb = resolveRunnerPhraseThumbnail(starter.text, starter.promptImage);
+    const resolvedThumb =
+      apiUrl && rawThumb.startsWith('/')
+        ? resolveMediaHref(apiUrl, rawThumb) || rawThumb
+        : rawThumb;
+    return {
+      id: 1,
+      kind: 'pole',
+      variant: 'coc_tre',
+      jumpPhrase: starter.text,
+      duckPhrase: foil,
+      requiredAction: 'jump',
+      requiredPhrase: starter.text,
+      foilPhrase: foil,
+      modelAudio: starter.modelAudio ?? null,
+      thumbSrc: resolvedThumb,
+      totalLeadSec: 2.8,
+      exerciseId: starter.exerciseId,
+    };
+  });
   const timingTrackRef = useRef<HTMLDivElement | null>(null);
   const timingFillRef = useRef<HTMLSpanElement | null>(null);
   const micDotRef = useRef<HTMLSpanElement | null>(null);
@@ -702,14 +741,16 @@ export function NonLaRunnerArcade({
   const [micReady, setMicReady] = useState(false);
   const [authRequiredNotice, setAuthRequiredNotice] = useState(false);
   const [statusNotice, setStatusNotice] = useState(
-    'Bấm Bắt đầu Nói & Nhảy hoặc Thử Giọng Mẫu AI để Nón Lá băng qua phố làng!',
+    'Bấm Bắt đầu Nói & Nhảy, chạm Nhảy / Cúi hoặc Thử Giọng Mẫu AI để Nón Lá băng qua phố làng!',
   );
 
   const phrasePool = useMemo<LnRunnerPhraseEntry[]>(() => {
     const customEntries: LnRunnerPhraseEntry[] = [];
     const seen = new Set<string>();
     for (const item of items) {
-      if (!hasStandaloneLnInitial(item.targetText)) continue;
+      if (!itemMatchesRunnerFocusGroup(item.targetText, item.phonologicalPair, focusGroup)) {
+        continue;
+      }
       const key = normalizeViSpeech(item.targetText);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -723,9 +764,11 @@ export function NonLaRunnerArcade({
         contrastPhrase: item.minimalPairText ?? null,
         modelAudio: item.modelAudio,
         promptImage: item.promptImage,
+        focusGroup,
+        exerciseId: item.exerciseId,
       });
     }
-    for (const cur of LN_RUNNER_CURATED_PHRASES) {
+    for (const cur of getRunnerCuratedDeck(focusGroup)) {
       const key = normalizeViSpeech(cur.text);
       if (!seen.has(key)) {
         seen.add(key);
@@ -733,7 +776,7 @@ export function NonLaRunnerArcade({
       }
     }
     return customEntries;
-  }, [items]);
+  }, [focusGroup, items]);
 
   const physicsRef = useRef({
     state: 'ready' as 'ready' | 'countdown' | 'running' | 'paused' | 'crashed',
@@ -800,6 +843,18 @@ export function NonLaRunnerArcade({
   waveFilterRef.current = waveFilter;
   const arcadePaceRef = useRef<RunnerArcadePace>(arcadePace);
   arcadePaceRef.current = arcadePace;
+  const focusGroupRef = useRef<RunnerFocusGroup>(focusGroup);
+  focusGroupRef.current = focusGroup;
+  const childIdRef = useRef<string>(childId ?? '');
+  childIdRef.current = childId ?? '';
+  const consentActiveRef = useRef<boolean | undefined>(consentActive);
+  consentActiveRef.current = consentActive;
+  const guestAdultMicConfirmedRef = useRef<boolean>(guestAdultMicConfirmed);
+  guestAdultMicConfirmedRef.current = guestAdultMicConfirmed;
+  const learnerProfileRef = useRef<LearnerProfileType | undefined>(learnerProfile);
+  learnerProfileRef.current = learnerProfile;
+  const runNonceRef = useRef<string>(createGameRunNonce('run'));
+  const creditedChallengeIdsRef = useRef<Set<number>>(new Set());
 
   const rollingQueueRef = useRef<ZeroCloudRollingWaveQueue | null>(null);
   const scriptProcRef = useRef<ScriptProcessorNode | null>(null);
@@ -863,9 +918,11 @@ export function NonLaRunnerArcade({
       const kind: RunnerObstacleKind = isWire ? 'wire' : 'pole';
 
       const basePhrase = picked.text;
-      const inverted = picked.contrastPhrase?.trim() || invertLnInitials(basePhrase);
-      const safeInverted =
-        normalizeViSpeech(inverted) !== normalizeViSpeech(basePhrase) ? inverted : `Nón ${basePhrase}`;
+      const safeInverted = deriveRunnerMinimalFoil(
+        basePhrase,
+        focusGroupRef.current,
+        picked.contrastPhrase,
+      );
 
       const jumpPhrase = kind === 'pole' ? basePhrase : safeInverted;
       const duckPhrase = kind === 'pole' ? safeInverted : basePhrase;
@@ -913,6 +970,7 @@ export function NonLaRunnerArcade({
         modelAudio: picked.modelAudio ?? null,
         thumbSrc: resolvedThumb,
         totalLeadSec: Math.max(1.4, spawnDist / Math.max(160, p.speed)),
+        exerciseId: picked.exerciseId,
       };
       challengeRef.current = nextChal;
       setChallenge(nextChal);
@@ -930,7 +988,12 @@ export function NonLaRunnerArcade({
   );
 
   const triggerPhysicalAction = useCallback(
-    (action: 'jump' | 'duck', viaCorrectTarget: boolean, rawHeard?: string) => {
+    (
+      action: 'jump' | 'duck',
+      viaCorrectTarget: boolean,
+      rawHeard?: string,
+      viaLiveVoice = false,
+    ) => {
       const p = physicsRef.current;
       const chal = challengeRef.current;
       if (p.state !== 'running') return;
@@ -952,11 +1015,46 @@ export function NonLaRunnerArcade({
         }
       }
 
+      const creditVoiceDailyTurn = (verdict: 'CORRECT' | 'CONFUSED') => {
+        if (
+          !viaLiveVoice ||
+          p.aiDemoMode ||
+          !effectiveTokenRef.current.trim() ||
+          creditedChallengeIdsRef.current.has(chal.id) ||
+          !canRunnerAccessMicrophone({
+            authToken: effectiveTokenRef.current,
+            childId: childIdRef.current,
+            consentActive: consentActiveRef.current,
+            guestAdultMicConfirmed: guestAdultMicConfirmedRef.current,
+          })
+        ) {
+          return;
+        }
+        creditedChallengeIdsRef.current.add(chal.id);
+        void submitGameDailyTurn({
+          apiUrl,
+          token: effectiveTokenRef.current,
+          childId: childIdRef.current,
+          consentActive: true,
+          source: 'NON_LA_JUMP',
+          verdict,
+          targetText: chal.requiredPhrase,
+          exerciseId: chal.exerciseId,
+          phonemeGroup: focusGroupRef.current,
+          ...(verdict === 'CONFUSED' ? { confusedGroup: focusGroupRef.current } : {}),
+          xpEarned: verdict === 'CORRECT' ? 10 : 5,
+          durationSeconds: 8,
+          idempotencyKey: `nlj_${runNonceRef.current}_${chal.id}`,
+          fetchImpl,
+        });
+      };
+
       if (viaCorrectTarget) {
         if (p.actionLockedForChallengeId === chal.id) return;
         p.actionLockedForChallengeId = chal.id;
         p.aiDemoSpeaking = false;
         p.voicedHoldUntilMs = 0;
+        creditVoiceDailyTurn('CORRECT');
 
         if (!p.aiDemoMode) {
           telemetryRef.current.lnTargetHeardCount += 1;
@@ -1005,6 +1103,7 @@ export function NonLaRunnerArcade({
         p.foilAttemptedForChallengeId = chal.id;
         p.streak = 0;
         setStreakCount(0);
+        creditVoiceDailyTurn('CONFUSED');
         if (!p.aiDemoMode) {
           telemetryRef.current.lnFoilHeardCount += 1;
           if (firstIni === 'n') {
@@ -1017,13 +1116,13 @@ export function NonLaRunnerArcade({
         }
         setCueState('swapped');
         setStatusNotice(
-          `Nghe thành "${rawHeard || chal.foilPhrase}" (đảo nhịp L / N) nên Nón Lá ${
+          `Nghe thành "${rawHeard || chal.foilPhrase}" nên Nón Lá ${
             action === 'duck' ? 'cúi xuống' : 'nhảy lên'
-          } — mình nói lại rõ âm đầu nhé!`,
+          } — mình nghe gợi ý rồi nói lại rõ tiếng nhé!`,
         );
       }
     },
-    [reducedMotion],
+    [apiUrl, fetchImpl, reducedMotion],
   );
 
   const evaluateIncomingSpeech = useCallback(
@@ -1080,7 +1179,7 @@ export function NonLaRunnerArcade({
       if (p.actionLockedForChallengeId === chal.id) return;
 
       if (focusVerdict === 'TARGET_HEARD') {
-        triggerPhysicalAction(chal.requiredAction, true, heardText || chal.requiredPhrase);
+        triggerPhysicalAction(chal.requiredAction, true, heardText || chal.requiredPhrase, true);
         rollingQueueRef.current?.markNewTurn();
         return;
       }
@@ -1090,7 +1189,7 @@ export function NonLaRunnerArcade({
           jumpMatch.action === 'TARGET_MATCH' ||
           (jumpMatch.totalWordCount > 0 && nextJumpSpoken >= jumpMatch.totalWordCount)
         ) {
-          triggerPhysicalAction('jump', true, heardText || chal.requiredPhrase);
+          triggerPhysicalAction('jump', true, heardText || chal.requiredPhrase, true);
           rollingQueueRef.current?.markNewTurn();
           return;
         }
@@ -1098,7 +1197,7 @@ export function NonLaRunnerArcade({
           (focusVerdict === 'FOIL_HEARD' && isFinal) ||
           ((jumpMatch.action === 'FOIL_SWAP' || duckMatch.action === 'TARGET_MATCH') && isFinal)
         ) {
-          triggerPhysicalAction('duck', false, heardText);
+          triggerPhysicalAction('duck', false, heardText, true);
           if (isFinal) rollingQueueRef.current?.markNewTurn();
         }
       } else {
@@ -1106,7 +1205,7 @@ export function NonLaRunnerArcade({
           duckMatch.action === 'TARGET_MATCH' ||
           (duckMatch.totalWordCount > 0 && nextDuckSpoken >= duckMatch.totalWordCount)
         ) {
-          triggerPhysicalAction('duck', true, heardText || chal.requiredPhrase);
+          triggerPhysicalAction('duck', true, heardText || chal.requiredPhrase, true);
           rollingQueueRef.current?.markNewTurn();
           return;
         }
@@ -1114,7 +1213,7 @@ export function NonLaRunnerArcade({
           (focusVerdict === 'FOIL_HEARD' && isFinal) ||
           ((duckMatch.action === 'FOIL_SWAP' || jumpMatch.action === 'TARGET_MATCH') && isFinal)
         ) {
-          triggerPhysicalAction('jump', false, heardText);
+          triggerPhysicalAction('jump', false, heardText, true);
           if (isFinal) rollingQueueRef.current?.markNewTurn();
         }
       }
@@ -1127,72 +1226,61 @@ export function NonLaRunnerArcade({
       if (physicsRef.current.state !== 'running' || physicsRef.current.aiDemoMode) return;
       const chal = challengeRef.current;
       if (!chal || physicsRef.current.actionLockedForChallengeId === chal.id) return;
+      if (
+        !canRunnerAccessMicrophone({
+          authToken: effectiveTokenRef.current,
+          childId: childIdRef.current,
+          consentActive: consentActiveRef.current,
+          guestAdultMicConfirmed: guestAdultMicConfirmedRef.current,
+        })
+      ) {
+        return;
+      }
       const reqChallengeId = chal.id;
-
-      const voiceLabRoot = apiUrl.trim().replace(/\/+$/, '').replace(/\/v1$/, '');
-      const buildHeaders = (bearer: string): Record<string, string> => {
-        const h: Record<string, string> = {
-          'Content-Type': 'audio/wav',
-          'X-Adult-Voice-Consent': 'confirmed',
-          'X-Fast-Partial': isFinal ? '0' : '1',
-          'X-Target-Text': encodeURIComponent(chal.requiredPhrase),
-          'X-Contrast-Text': encodeURIComponent(chal.foilPhrase),
-        };
-        if (bearer) {
-          h.Authorization = `Bearer ${bearer}`;
-        }
-        return h;
-      };
 
       physicsRef.current.asrInFlightCount += 1;
       try {
-        const res = await fetch(`${voiceLabRoot}/voice-lab/transcribe`, {
-          method: 'POST',
-          headers: buildHeaders(effectiveTokenRef.current),
-          body: wavBlob,
-          signal: AbortSignal.timeout(3400),
+        const result = await scoreRunnerSpeechChunk({
+          apiUrl,
+          authToken: effectiveTokenRef.current,
+          childId: childIdRef.current,
+          consentActive: consentActiveRef.current,
+          guestAdultMicConfirmed: guestAdultMicConfirmedRef.current,
+          wavBlob,
+          isFinal,
+          requiredPhrase: chal.requiredPhrase,
+          foilPhrase: chal.foilPhrase,
+          fetchImpl,
         });
 
-        if (res.status === 401) {
+        if (result.blocked) return;
+        if (result.authRequired) {
           setAuthRequiredNotice(true);
           setStatusNotice(
-            'Vui lòng đăng nhập để chấm giọng trực tiếp trên máy chủ — bạn vẫn có thể bấm Thử Giọng Mẫu AI hoặc phím Cách!',
+            'Vui lòng đăng nhập hồ sơ bé đã bật đồng thuận thu âm — bé vẫn có thể chạm Nhảy / Cúi hoặc Thử Giọng Mẫu AI!',
           );
           return;
         }
-        if (!res.ok || challengeRef.current.id !== reqChallengeId) return;
-        const data = (await res.json()) as {
-          rawTranscript?: string;
-          transcript?: string;
-          focusVerdict?: string | null;
-          prefixSpokenCount?: number;
-          foilPrefixSpokenCount?: number;
-        };
         if (challengeRef.current.id !== reqChallengeId) return;
-        const txt = (data.rawTranscript ?? data.transcript ?? '').trim();
+        const txt = result.rawTranscript;
         const hasPrefixHit =
-          (typeof data.prefixSpokenCount === 'number' && data.prefixSpokenCount > 0) ||
-          (typeof data.foilPrefixSpokenCount === 'number' && data.foilPrefixSpokenCount > 0);
-        if (
-          txt ||
-          hasPrefixHit ||
-          data.focusVerdict === 'TARGET_HEARD' ||
-          data.focusVerdict === 'FOIL_HEARD'
-        ) {
+          (typeof result.prefixSpokenCount === 'number' && result.prefixSpokenCount > 0) ||
+          (typeof result.foilPrefixSpokenCount === 'number' && result.foilPrefixSpokenCount > 0);
+        if (txt || hasPrefixHit || result.focusVerdict !== null) {
           evaluateIncomingSpeech(
             txt,
             [],
             isFinal,
-            data.focusVerdict ?? null,
-            data.prefixSpokenCount,
-            data.foilPrefixSpokenCount,
+            result.focusVerdict,
+            result.prefixSpokenCount,
+            result.foilPrefixSpokenCount,
           );
         }
       } finally {
         physicsRef.current.asrInFlightCount = Math.max(0, physicsRef.current.asrInFlightCount - 1);
       }
     },
-    [apiUrl, evaluateIncomingSpeech],
+    [apiUrl, evaluateIncomingSpeech, fetchImpl],
   );
 
   const stopMicAndStream = useCallback(() => {
@@ -1245,6 +1333,9 @@ export function NonLaRunnerArcade({
         if (resolved) {
           sampleAudioRef.current?.pause();
           const aud = new Audio(resolved);
+          const sampleRate = resolveRunnerSamplePlaybackRate(learnerProfileRef.current);
+          aud.defaultPlaybackRate = sampleRate;
+          aud.playbackRate = sampleRate;
           sampleAudioRef.current = aud;
           void aud.play().catch(() => {});
         }
@@ -1324,7 +1415,69 @@ export function NonLaRunnerArcade({
     );
   }, [clearAiDemoTimers, spawnNextChallenge, stopMicAndStream]);
 
+  const startTouchMicOffRun = useCallback(() => {
+    const p = physicsRef.current;
+    clearAiDemoTimers();
+    stopMicAndStream();
+    p.aiDemoMode = false;
+    p.aiDemoSpeaking = false;
+    setAiDemoActive(false);
+
+    if (p.state === 'paused') {
+      p.state = 'running';
+      setRunnerState('running');
+      setStatusNotice('Chế độ chạm màn hình (không bật micro) — chạm nút Nhảy hoặc Cúi theo thẻ sáng!');
+      return;
+    }
+
+    p.worldX = 0;
+    const baseSpeed = 185 * RUNNER_PACE_MULTIPLIER[arcadePaceRef.current];
+    p.speed = baseSpeed;
+    p.targetSpeed = baseSpeed;
+    p.timeScale = 1;
+    p.voicedHoldUntilMs = 0;
+    p.asrInFlightCount = 0;
+    p.graceShieldUsedMs = 0;
+    p.hatY = 0;
+    p.hatVy = 0;
+    p.jumping = false;
+    p.ducking = false;
+    p.duckTimerMs = 0;
+    p.bounceInvulnMs = 0;
+    p.clears = 0;
+    p.streak = 0;
+    p.elapsedMs = 0;
+    p.windTrail = [];
+    p.particles = [];
+    p.startedAtWallMs = Date.now();
+    setScoreClears(0);
+    setStreakCount(0);
+    setCountdownNum(null);
+    setHeardTranscript('');
+    spawnNextChallenge(true);
+    p.state = 'running';
+    setRunnerState('running');
+    setStatusNotice('Chế độ chạm màn hình (không bật micro) — chạm nút Nhảy hoặc Cúi theo thẻ sáng!');
+  }, [clearAiDemoTimers, spawnNextChallenge, stopMicAndStream]);
+
   const openMicAndStartRun = useCallback(async () => {
+    const hasAuth = Boolean(effectiveTokenRef.current.trim());
+    const micPermitted = canRunnerAccessMicrophone({
+      authToken: effectiveTokenRef.current,
+      childId: childIdRef.current,
+      consentActive: consentActiveRef.current,
+      guestAdultMicConfirmed: guestAdultMicConfirmedRef.current,
+    });
+    if (!micPermitted) {
+      startTouchMicOffRun();
+      setStatusNotice(
+        hasAuth
+          ? 'Hồ sơ bé chưa bật đồng thuận thu âm micro — micro đang tắt, bé có thể chạm nút Nhảy / Cúi hoặc nhờ ba mẹ bật đồng thuận tại Góc Phụ huynh.'
+          : 'Đang chạy ở chế độ chạm màn hình (micro tắt) — người lớn có thể bấm nút đồng ý dùng micro phía trên để bật giọng nói!',
+      );
+      return;
+    }
+
     const p = physicsRef.current;
     clearAiDemoTimers();
     p.aiDemoMode = false;
@@ -1405,6 +1558,9 @@ export function NonLaRunnerArcade({
       return;
     }
 
+    runNonceRef.current = createGameRunNonce('run');
+    creditedChallengeIdsRef.current.clear();
+    p.challengeId = 0;
     p.worldX = 0;
     const liveBaseSpeed = 185 * RUNNER_PACE_MULTIPLIER[arcadePaceRef.current];
     p.speed = liveBaseSpeed;
@@ -1434,8 +1590,8 @@ export function NonLaRunnerArcade({
     p.state = 'countdown';
     setRunnerState('countdown');
     setCountdownNum(2);
-    setStatusNotice('Sẵn sàng cất giọng rõ L và N — Nón Lá tự hãm gió đón tiếng nói của bé!');
-  }, [clearAiDemoTimers, decodeRollingWavChunk, reducedMotion, spawnNextChallenge]);
+    setStatusNotice('Sẵn sàng cất giọng rõ từng tiếng — Nón Lá tự hãm gió đón tiếng nói của bé!');
+  }, [clearAiDemoTimers, decodeRollingWavChunk, reducedMotion, spawnNextChallenge, startTouchMicOffRun]);
 
   const pauseRun = useCallback(() => {
     const p = physicsRef.current;
@@ -2046,22 +2202,111 @@ export function NonLaRunnerArcade({
     );
   }, []);
 
+  useEffect(() => {
+    if (
+      !canRunnerAccessMicrophone({
+        authToken,
+        childId,
+        consentActive,
+        guestAdultMicConfirmed,
+      })
+    ) {
+      stopMicAndStream();
+    }
+  }, [authToken, childId, consentActive, guestAdultMicConfirmed, stopMicAndStream]);
+
+  const focusPairsKey = (focusPhonemePairs ?? []).join(',');
+  useEffect(() => {
+    const nextGroup = resolveRunnerFocusGroup({
+      initialFocusGroup,
+      pairFocus,
+      focusPhonemePairs,
+      learnerProfile,
+    });
+    setFocusGroup(nextGroup);
+    focusGroupRef.current = nextGroup;
+  }, [focusPairsKey, focusPhonemePairs, initialFocusGroup, learnerProfile, pairFocus]);
+
+  const handleSelectFocusGroup = useCallback(
+    (nextGroup: RunnerFocusGroup) => {
+      focusGroupRef.current = nextGroup;
+      setFocusGroup(nextGroup);
+      physicsRef.current.deckCursor = 0;
+      const starter = getRunnerCuratedDeck(nextGroup)[0] ?? LN_RUNNER_CURATED_PHRASES[0]!;
+      const foil = deriveRunnerMinimalFoil(starter.text, nextGroup, starter.contrastPhrase);
+      const rawThumb = resolveRunnerPhraseThumbnail(starter.text, starter.promptImage);
+      const resolvedThumb =
+        apiUrl && rawThumb.startsWith('/')
+          ? resolveMediaHref(apiUrl, rawThumb) || rawThumb
+          : rawThumb;
+      const nextChal: ActiveChallenge = {
+        id: physicsRef.current.challengeId + 1,
+        kind: 'pole',
+        variant: 'coc_tre',
+        jumpPhrase: starter.text,
+        duckPhrase: foil,
+        requiredAction: 'jump',
+        requiredPhrase: starter.text,
+        foilPhrase: foil,
+        modelAudio: starter.modelAudio ?? null,
+        thumbSrc: resolvedThumb,
+        totalLeadSec: 2.8,
+        exerciseId: starter.exerciseId,
+      };
+      physicsRef.current.challengeId = nextChal.id;
+      if (physicsRef.current.state === 'ready' || physicsRef.current.state === 'paused') {
+        physicsRef.current.obstacleKind = 'pole';
+        physicsRef.current.obstacleVariant = 'coc_tre';
+        challengeRef.current = nextChal;
+        setChallenge(nextChal);
+        setJumpSpokenCount(0);
+        setDuckSpokenCount(0);
+      }
+      const opt = RUNNER_FOCUS_GROUP_OPTIONS.find(o => o.id === nextGroup);
+      if (opt) {
+        setStatusNotice(`Đã chọn bộ từ ${opt.label} — ${opt.mouthTipVi}`);
+      }
+    },
+    [apiUrl],
+  );
+
+  const handleTouchAction = useCallback(
+    (action: 'jump' | 'duck') => {
+      if (physicsRef.current.state !== 'running') {
+        startTouchMicOffRun();
+        setTimeout(() => {
+          triggerPhysicalAction(action, challengeRef.current.requiredAction === action, undefined, false);
+        }, 20);
+        return;
+      }
+      triggerPhysicalAction(action, challengeRef.current.requiredAction === action, undefined, false);
+    },
+    [startTouchMicOffRun, triggerPhysicalAction],
+  );
+
   const handlePlaySample = useCallback(() => {
     const rawHref = challenge.modelAudio;
-    if (rawHref) {
+    if (rawHref && typeof Audio !== 'undefined') {
       const resolved = apiUrl ? resolveMediaHref(apiUrl, rawHref) : rawHref;
       if (resolved) {
         sampleAudioRef.current?.pause();
         const aud = new Audio(resolved);
+        const sampleRate = resolveRunnerSamplePlaybackRate(learnerProfileRef.current);
+        aud.defaultPlaybackRate = sampleRate;
+        aud.playbackRate = sampleRate;
         sampleAudioRef.current = aud;
         void aud.play().catch(() => {});
         return;
       }
     }
+    const groupMeta = RUNNER_FOCUS_GROUP_OPTIONS.find(g => g.id === focusGroup);
     setStatusNotice(
-      `Gợi ý khẩu hình "${challenge.requiredPhrase}": chữ L bật nhẹ đầu lưỡi ra miệng, chữ N chạm lợi rung nhẹ cánh mũi.`,
+      `Gợi ý khẩu hình "${challenge.requiredPhrase}": ${
+        groupMeta?.mouthTipVi ??
+        'chữ L bật nhẹ đầu lưỡi ra miệng, chữ N chạm lợi rung nhẹ cánh mũi.'
+      }`,
     );
-  }, [apiUrl, challenge.modelAudio, challenge.requiredPhrase]);
+  }, [apiUrl, challenge.modelAudio, challenge.requiredPhrase, focusGroup]);
 
   const cueBadgeLabel =
     cueState === 'speak'
@@ -2096,14 +2341,19 @@ export function NonLaRunnerArcade({
       data-pace={arcadePace}
       data-required={challenge.requiredAction}
       data-cue={cueState}
+      data-focus-group={focusGroup}
       data-reduced-motion={reducedMotion ? 'reduce' : 'no-preference'}
-      aria-label="Nón Lá Nói và Nhảy vượt chướng ngại vật cặp âm L và N"
+      aria-label="Nón Lá Nói và Nhảy vượt chướng ngại vật luyện phát âm tiếng Việt"
     >
       <div className="nlr-topbar">
         <div className="nlr-brand-group">
           <span className="nlr-eyebrow">
             <PopIcon name="rocket" size={14} />
-            <span>Nhịp làng L / N · Cất giọng vượt chướng ngại</span>
+            <span>
+              {RUNNER_FOCUS_GROUP_OPTIONS.find(g => g.id === focusGroup)?.pairLabelVi ??
+                'Nhịp làng L / N'}{' '}
+              · Cất giọng vượt chướng ngại
+            </span>
           </span>
           <h1 className="nlr-title">Nón Lá · Nói &amp; Nhảy Vượt Phố Làng</h1>
         </div>
@@ -2190,6 +2440,57 @@ export function NonLaRunnerArcade({
         </div>
       </div>
 
+      <div
+        className="nlr-focus-bar"
+        role="group"
+        aria-label="Chọn nhóm âm luyện nhảy vượt cọc"
+        data-testid="nonla-runner.focus-groups"
+      >
+        {RUNNER_FOCUS_GROUP_OPTIONS.map(opt => {
+          const active = focusGroup === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              className={active ? 'nlr-chip active' : 'nlr-chip'}
+              aria-pressed={active}
+              onClick={() => handleSelectFocusGroup(opt.id)}
+              data-testid={`nonla-runner.focus-${opt.id}`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {!(authToken && authToken.trim()) && consentActive !== false && !guestAdultMicConfirmed ? (
+        <div
+          className="nlr-consent-banner"
+          role="status"
+          data-testid="nonla-runner.guest-mic-consent"
+        >
+          <span>
+            Chế độ khách đang dùng nút chạm Nhảy / Cúi (micro tắt). Người lớn xác nhận một lần trong
+            phiên để mở micro thử giọng.
+          </span>
+          <button
+            type="button"
+            className="secondary nlr-mini-btn"
+            data-testid="nonla-runner.guest-mic-consent-btn"
+            onClick={() => {
+              guestAdultMicConfirmedRef.current = true;
+              setGuestAdultMicConfirmed(true);
+              setStatusNotice(
+                'Đã xác nhận người lớn đồng ý dùng micro trong phiên này — bấm Bắt đầu Nói & Nhảy để mở micro!',
+              );
+            }}
+          >
+            <PopIcon name="shield" size={16} />
+            <span>Tôi là người lớn và đồng ý cho bé dùng micro</span>
+          </button>
+        </div>
+      ) : null}
+
       {/* Collapsible Mode & Wave Controls (closed by default, saving 68px vertical height) */}
       <details className="nlr-settings-disclosure">
         <summary className="nlr-settings-summary">
@@ -2221,7 +2522,7 @@ export function NonLaRunnerArcade({
               [
                 ['auto', 'Tăng tốc tự động'],
                 ['easy', '2 tiếng (Lá non)'],
-                ['medium', '3 tiếng (Nồi nước lèo)'],
+                ['medium', '3 tiếng (Lúa nếp nương)'],
                 ['hard', '4 tiếng (Líu lưỡi)'],
               ] as const
             ).map(([val, lbl]) => (
@@ -2309,7 +2610,7 @@ export function NonLaRunnerArcade({
         <div className="nlr-prompt-grid">
           <div className={jumpCardClass} data-testid="nonla-runner.jump-card">
             <div className="nlr-card-top-row">
-              {challenge.requiredAction === 'jump' ? (
+              {challenge.requiredAction === 'jump' && challenge.thumbSrc ? (
                 <img
                   src={challenge.thumbSrc}
                   alt=""
@@ -2328,11 +2629,20 @@ export function NonLaRunnerArcade({
             <p className="nlr-phrase-text" data-testid="nonla-runner.jump-phrase">
               {renderColoredLnPhrase(challenge.jumpPhrase, jumpSpokenCount)}
             </p>
+            <button
+              type="button"
+              className="nlr-touch-btn nlr-touch-jump"
+              onClick={() => handleTouchAction('jump')}
+              data-testid="nonla-runner.touch-jump"
+            >
+              <PopIcon name="arrow-up" size={16} />
+              <span>Chạm Nhảy</span>
+            </button>
           </div>
 
           <div className={duckCardClass} data-testid="nonla-runner.duck-card">
             <div className="nlr-card-top-row">
-              {challenge.requiredAction === 'duck' ? (
+              {challenge.requiredAction === 'duck' && challenge.thumbSrc ? (
                 <img
                   src={challenge.thumbSrc}
                   alt=""
@@ -2351,6 +2661,15 @@ export function NonLaRunnerArcade({
             <p className="nlr-phrase-text" data-testid="nonla-runner.duck-phrase">
               {renderColoredLnPhrase(challenge.duckPhrase, duckSpokenCount)}
             </p>
+            <button
+              type="button"
+              className="nlr-touch-btn nlr-touch-duck"
+              onClick={() => handleTouchAction('duck')}
+              data-testid="nonla-runner.touch-duck"
+            >
+              <PopIcon name="chevron-down" size={16} />
+              <span>Chạm Cúi</span>
+            </button>
           </div>
         </div>
 

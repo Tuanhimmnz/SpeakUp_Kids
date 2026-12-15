@@ -28,7 +28,13 @@ import {
   type GamePairFocusValue,
   type GameTargetItem,
   type GameTypeValue,
+  type LearnerProfileType,
 } from '@speakup/contracts';
+import {
+  createGameRunNonce,
+  mapGameOutcomeToDailyVerdict,
+  submitGameDailyTurn,
+} from '../../_ui/game-daily-turn-bridge';
 import {
   isAutoplayGestureBlockedError,
   isPlaybackAbortError,
@@ -48,16 +54,46 @@ import {
   type VoiceTelemetryFrame,
 } from './voice-turn-recorder';
 
-const GAME_PAIR_FOCUS_OPTIONS: ReadonlyArray<{ value: GamePairFocusType; label: string }> = [
-  { value: 'ALL', label: 'Tất cả cặp âm' },
+export const CHILD_COMPACT_PAIR_FOCUS_OPTIONS: ReadonlyArray<{
+  value: GamePairFocusType;
+  label: string;
+}> = [
+  { value: 'ALL', label: 'Tất cả' },
   { value: 'l/n', label: 'Cặp L / N · Nón Lá' },
-  { value: 'tr/ch', label: 'Cặp TR / CH' },
-  { value: 's/x', label: 'Cặp S / X' },
+  { value: 's/x', label: 'S / X' },
+  { value: 'tr/ch', label: 'TR / CH' },
+  { value: 'final_coda', label: 'Âm cuối' },
+  { value: 'hỏi/ngã', label: 'Hỏi / Ngã' },
+];
+
+export const ADULT_DEEP_PAIR_FOCUS_OPTIONS: ReadonlyArray<{
+  value: GamePairFocusType;
+  label: string;
+}> = [
+  { value: 'n/ng', label: 'Âm cuối -N / -NG' },
+  { value: 't/c', label: 'Âm cuối -T / -C' },
+  { value: 'm/p', label: 'Âm cuối -M / -P' },
+  { value: 'tone', label: 'Thanh Hỏi / Ngã (Mở rộng)' },
   { value: 'r/d/gi', label: 'Cặp R / D / GI' },
-  { value: 'hỏi/ngã', label: 'Thanh Hỏi / Ngã' },
   { value: 'ng/ngh', label: 'Cặp NG / NGH' },
   { value: 'c/k/q', label: 'Cặp C / K / QU' },
 ];
+
+export const GAME_PAIR_FOCUS_OPTIONS: ReadonlyArray<{ value: GamePairFocusType; label: string }> = [
+  ...CHILD_COMPACT_PAIR_FOCUS_OPTIONS,
+  ...ADULT_DEEP_PAIR_FOCUS_OPTIONS,
+];
+
+export function resolveHubPromptPlaybackRate(params: {
+  readonly learnerProfile?: LearnerProfileType | null;
+  readonly mode: GameModeValue;
+  readonly currentTargetIndex: number;
+}): number {
+  if (params.learnerProfile === 'ETHNIC_MINORITY') {
+    return 0.8;
+  }
+  return 1.0;
+}
 
 const G1_LN_TIER_OPTIONS: ReadonlyArray<{
   value: GameLnTierValue;
@@ -161,6 +197,9 @@ export interface SpeechGamesHubProps {
   childId: string;
   childNickname?: string;
   childAgeBand?: string;
+  learnerProfile?: LearnerProfileType;
+  consentActive?: boolean;
+  focusPhonemePairs?: readonly string[] | null;
   initialStage?: string;
   initialPairFocus?: GamePairFocusValue;
   initialExerciseIds?: string[];
@@ -173,6 +212,9 @@ export function SpeechGamesHub({
   childId,
   childNickname,
   childAgeBand,
+  learnerProfile,
+  consentActive = true,
+  focusPhonemePairs,
   initialStage,
   initialPairFocus,
   initialExerciseIds,
@@ -183,9 +225,14 @@ export function SpeechGamesHub({
   const [selectedStage, setSelectedStage] = useState<StageFilterValue>(() =>
     normalizeInitialStage(initialStage)
   );
-  const [pairFocus, setPairFocus] = useState<GamePairFocusType>(() =>
-    normalizeInitialPair(initialPairFocus)
-  );
+  const [pairFocus, setPairFocus] = useState<GamePairFocusType>(() => {
+    if (initialPairFocus) return normalizeInitialPair(initialPairFocus);
+    for (const candidate of focusPhonemePairs ?? []) {
+      const parsed = GamePairFocus.safeParse(candidate.trim().toLocaleLowerCase('vi-VN'));
+      if (parsed.success) return parsed.data;
+    }
+    return 'l/n';
+  });
   const [lnTier, setLnTier] = useState<GameLnTierValue>('L0_DISCRIMINATION');
   const [pinnedExerciseIds, setPinnedExerciseIds] = useState<string[]>(() =>
     Array.isArray(initialExerciseIds) ? initialExerciseIds.filter(Boolean).slice(0, 12) : []
@@ -237,8 +284,16 @@ export function SpeechGamesHub({
   activeGameRef.current = activeGame;
   const lnTierRef = useRef<GameLnTierValue>(lnTier);
   lnTierRef.current = lnTier;
+  const pairFocusRef = useRef<GamePairFocusType>(pairFocus);
+  pairFocusRef.current = pairFocus;
+  const consentActiveRef = useRef<boolean>(consentActive);
+  consentActiveRef.current = consentActive;
+  const learnerProfileRef = useRef<LearnerProfileType | undefined>(learnerProfile);
+  learnerProfileRef.current = learnerProfile;
 
   const clientSessionKeyRef = useRef<string>('');
+  const hubRunNonceRef = useRef<string>(createGameRunNonce('sg'));
+  const hubVoiceTurnSeqRef = useRef<number>(0);
   const activeSessionChildIdRef = useRef<string>(childId);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const childReplayAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -524,6 +579,33 @@ export function SpeechGamesHub({
           }
 
           setAwaitingParentUnsure(false);
+          if (result.focusVerdict !== 'NO_SPEECH') {
+            const dailyVerdict = mapGameOutcomeToDailyVerdict(
+              result.outcome,
+              result.focusVerdict,
+            );
+            const activePair =
+              pairFocusRef.current !== 'ALL'
+                ? pairFocusRef.current
+                : (result.detectedConfusionPair ?? 'l/n');
+            void submitGameDailyTurn({
+              apiUrl,
+              token,
+              childId: activeSessionChildIdRef.current,
+              consentActive: consentActiveRef.current,
+              source: 'SPEECH_GAME',
+              verdict: dailyVerdict,
+              targetText: target.targetText,
+              exerciseId: target.exerciseId,
+              phonemeGroup: activePair,
+              ...(dailyVerdict === 'CONFUSED'
+                ? { confusedGroup: result.detectedConfusionPair ?? activePair }
+                : {}),
+              xpEarned: dailyVerdict === 'CORRECT' ? 10 : 5,
+              durationSeconds: 10,
+              idempotencyKey: `sg_${clientSessionKeyRef.current || hubRunNonceRef.current}_${target.exerciseId}_${++hubVoiceTurnSeqRef.current}`,
+            });
+          }
           const capTriesAtTwo =
             activeGameRef.current === 'G1' ||
             targetInitial !== null ||
@@ -779,9 +861,10 @@ export function SpeechGamesHub({
     clientSessionKeyRef.current = crypto.randomUUID();
     setActiveGame('G1');
     setRunnerArcadeItems([]);
+    const runnerPair = pairFocus === 'ALL' ? 'l/n' : pairFocus;
     try {
       const res = await fetch(
-        `${apiUrl}/children/${childId}/game-content?game=G1&pair=l/n&lnTier=L3_PHRASE`,
+        `${apiUrl}/children/${childId}/game-content?game=G1&pair=${encodeURIComponent(runnerPair)}&lnTier=L3_PHRASE`,
         {
           headers: { Authorization: `Bearer ${token}` },
           signal: AbortSignal.timeout(6000),
@@ -794,9 +877,9 @@ export function SpeechGamesHub({
         }
       }
     } catch {
-      // Curated built-in 38 L/N phrases still run immediately with 0 delay!
+      // Curated built-in focus phrases still run immediately with 0 delay!
     }
-  }, [apiUrl, childId, disposeVoiceRecorder, stopAudioAndMetering, token]);
+  }, [apiUrl, childId, disposeVoiceRecorder, pairFocus, stopAudioAndMetering, token]);
 
   const submitGameSession = useCallback(
     async (finalState: ReturnType<typeof createGameTurnMachine>, explicitSessionKey?: string) => {
@@ -1061,9 +1144,13 @@ export function SpeechGamesHub({
       }
     }
     audio.src = resolvedAudioUrl;
-    if (machineState.mode === 'VOICE_AI_LIVE' && machineState.currentTargetIndex > 0) {
-      audio.playbackRate = 1.18;
-    }
+    const promptRate = resolveHubPromptPlaybackRate({
+      learnerProfile: learnerProfileRef.current,
+      mode: machineState.mode,
+      currentTargetIndex: machineState.currentTargetIndex,
+    });
+    audio.defaultPlaybackRate = promptRate;
+    audio.playbackRate = promptRate;
     audioRef.current = audio;
 
     const finishPrompt = () => {
@@ -1743,10 +1830,11 @@ export function SpeechGamesHub({
 
                 <div
                   className="sg-pair-focus-chips"
+                  data-testid="game-child-pair-chips"
                   role="group"
                   aria-label="Ưu tiên cặp âm tiếng Việt cho trò chơi"
                 >
-                  {GAME_PAIR_FOCUS_OPTIONS.map(option => (
+                  {CHILD_COMPACT_PAIR_FOCUS_OPTIONS.map(option => (
                     <button
                       key={option.value}
                       type="button"
@@ -1763,6 +1851,37 @@ export function SpeechGamesHub({
                     </button>
                   ))}
                 </div>
+
+                <details className="sg-adult-diagnostics" data-testid="game-adult-deep-pairs">
+                  <summary className="sg-adult-diagnostics-summary">
+                    <PopIcon name="sliders" size={14} />
+                    <span>Nhóm âm chuyên sâu (dành cho phụ huynh)</span>
+                  </summary>
+                  <div className="sg-adult-diagnostics-body">
+                    <div
+                      className="sg-pair-focus-chips"
+                      role="group"
+                      aria-label="Nhóm âm chuyên sâu dành cho phụ huynh"
+                    >
+                      {ADULT_DEEP_PAIR_FOCUS_OPTIONS.map(option => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={pairFocus === option.value}
+                          data-testid={`game-pair-chip-${option.value}`}
+                          className={
+                            pairFocus === option.value
+                              ? 'sg-pair-chip sg-pair-chip-active'
+                              : 'sg-pair-chip'
+                          }
+                          onClick={() => setPairFocus(option.value)}
+                        >
+                          <span>{option.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </details>
               </div>
             </details>
           </div>
@@ -1973,11 +2092,11 @@ export function SpeechGamesHub({
             <div className="sg-game-card-body">
               <span className="sg-game-tag-g2 sg-arcade-sticker">
                 <PopIcon name="sparkles" size={14} />
-                <span>TRÒ CHƠI 4 · MƯA CHỮ 60FPS · CHẤM ÂM VỊ ONNX</span>
+                <span>TRÒ CHƠI 4 · MƯA CHỮ RƠI · ĐỌC ĐÚNG NỞ SAO</span>
               </span>
               <h3 className="sg-game-card-title">
                 <PopIcon name="sparkles" size={22} />
-                <span>Mưa Chữ Tiếng Việt 60fps</span>
+                <span>Mưa Chữ Tiếng Việt</span>
               </h3>
               <p>
                 Các đám mây từ vựng rơi nhẹ theo 3 mức tốc độ — bé đọc đúng âm đầu, vần cuối và thanh
@@ -1990,7 +2109,7 @@ export function SpeechGamesHub({
               className="sg-start-btn-g2"
             >
               <PopIcon name="play" size={20} />
-              <span>Chơi Mưa Chữ 60fps</span>
+              <span>Chơi Mưa Chữ</span>
             </Link>
           </div>
 
@@ -2065,6 +2184,11 @@ export function SpeechGamesHub({
         <NonLaRunnerArcade
           apiUrl={apiUrl}
           authToken={token}
+          childId={childId}
+          consentActive={consentActive}
+          learnerProfile={learnerProfile}
+          pairFocus={pairFocus}
+          focusPhonemePairs={focusPhonemePairs}
           items={runnerArcadeItems}
           reducedMotion={reducedMotion}
           embeddedInChildHub

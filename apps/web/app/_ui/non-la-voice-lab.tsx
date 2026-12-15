@@ -1376,7 +1376,14 @@ function resolvePronUnitObserved(unit: VoiceLabPronunciationUnitScore): string {
   return raw.trim();
 }
 
-interface VoiceLabTranscribeResult {
+export interface VoiceLabSyllableAlignmentChip {
+  index: number;
+  targetSyllable: string;
+  observedSyllable?: string | null;
+  status: SyllableAlignmentStatus;
+}
+
+export interface VoiceLabTranscribeResult {
   rawTranscript: string;
   normalizedTranscript: string;
   speechDetected: boolean;
@@ -1387,6 +1394,7 @@ interface VoiceLabTranscribeResult {
   calibrated: boolean;
   pronunciationScore?: VoiceLabPronunciationScore | null;
   pronunciationModel?: string | null;
+  syllableAlignment?: readonly VoiceLabSyllableAlignmentChip[] | null;
   targetText?: string | null;
   contrastText?: string | null;
   matchedSide?: 'PRIMARY' | 'CONTRAST' | 'NEITHER' | 'NO_SPEECH';
@@ -1477,12 +1485,14 @@ export function NonLaVoiceLab({
   autoProbe = true,
   initialAsrReady,
   initialRecordedAudioUrl = null,
+  initialResult = null,
 }: {
   apiUrl?: string;
   compact?: boolean;
   autoProbe?: boolean;
   initialAsrReady?: VoiceLabReadyState;
   initialRecordedAudioUrl?: string | null;
+  initialResult?: VoiceLabTranscribeResult | null;
 }) {
   const [activeGroupKey, setActiveGroupKey] = useState<VoiceLabContrastGroupKey>('l/n');
   const [selectedCardId, setSelectedCardId] = useState<string>(NON_LA_MINIMAL_PAIR_DECK[0]!.id);
@@ -1511,7 +1521,7 @@ export function NonLaVoiceLab({
   const [bundledSampleNote, setBundledSampleNote] = useState<string>('');
   const [lastAudioSource, setLastAudioSource] = useState<VoiceLabAudioSource | null>(null);
   const [activeProofId, setActiveProofId] = useState<string | null>(null);
-  const [result, setResult] = useState<VoiceLabTranscribeResult | null>(null);
+  const [result, setResult] = useState<VoiceLabTranscribeResult | null>(initialResult);
 
   const [authToken, setAuthToken] = useState<string | null>(() => getAppSession().token);
   const [labAuthRequired, setLabAuthRequired] = useState<boolean>(false);
@@ -2996,8 +3006,7 @@ export function NonLaVoiceLab({
               </strong>
               <p className="muted">
                 {describeAcousticLevel(result.rms, result.speechDetected)} · Thời lượng:{' '}
-                <code>{result.durationSeconds.toFixed(1)}s</code> · Phản hồi:{' '}
-                <code>{Math.round(result.latencyMs)}ms</code>
+                <code>{result.durationSeconds.toFixed(1)}s</code>
               </p>
             </div>
 
@@ -3146,16 +3155,12 @@ export function NonLaVoiceLab({
             <div
               className="voice-lab-alignment-box"
               role="region"
-              aria-label="Chấm âm vị 3 thành phần ONNX"
+              aria-label="Phân tích phát âm từng tiếng"
               data-testid="voice-lab.onnx-syllables"
             >
               <div className="voice-lab-card-top">
                 <span className="eyebrow">
-                  CHẤM ÂM VỊ 3 THÀNH PHẦN ONNX (ÂM ĐẦU · VẦN &amp; ÂM CUỐI · THANH ĐIỆU)
-                </span>
-                <span className="badge badge-info">
-                  {result.pronunciationModel || result.pronunciationScore.modelId} ·{' '}
-                  {Math.round(result.pronunciationScore.latencyMs)}ms
+                  PHÂN TÍCH PHÁT ÂM TỪNG TIẾNG (ÂM ĐẦU · VẦN &amp; ÂM CUỐI · THANH ĐIỆU)
                 </span>
               </div>
 
@@ -3249,36 +3254,39 @@ export function NonLaVoiceLab({
 
           {utteranceAlignment && (
             <div className="voice-lab-alignment-row">
-              <div
-                className="voice-lab-alignment-box"
-                data-testid="voice-lab.syllable-alignment"
-              >
-                <span className="eyebrow">
-                  ĐỐI CHIẾU TỪNG ÂM TIẾT ({utteranceAlignment.matchedSyllableCount}/
-                  {utteranceAlignment.totalSyllableCount} TIẾNG KHỚP TRỌN)
-                </span>
-                <div className="voice-lab-syllable-chips" role="list">
-                  {utteranceAlignment.syllables.map(syl => (
-                    <span
-                      key={`${syl.index}-${syl.targetSyllable}`}
-                      role="listitem"
-                      className={
-                        syl.status === 'EXACT'
-                          ? 'voice-lab-syllable-chip syllable-exact'
-                          : syl.status === 'MISSED'
-                            ? 'voice-lab-syllable-chip syllable-retry'
-                            : 'voice-lab-syllable-chip syllable-near'
-                      }
-                    >
-                      <strong>{syl.targetSyllable}</strong>
-                      <small>
-                        {syl.observedSyllable ? `→ “${syl.observedSyllable}” · ` : ''}
-                        {formatSyllableAlignmentLabelVi(syl.status)}
-                      </small>
+              {!result.pronunciationScore &&
+                (result.syllableAlignment ?? utteranceAlignment.syllables).length > 0 && (
+                  <div
+                    className="voice-lab-alignment-box"
+                    data-testid="voice-lab.syllable-alignment"
+                  >
+                    <span className="eyebrow">
+                      ĐỐI CHIẾU TỪNG ÂM TIẾT ({utteranceAlignment.matchedSyllableCount}/
+                      {utteranceAlignment.totalSyllableCount} TIẾNG KHỚP TRỌN)
                     </span>
-                  ))}
-                </div>
-              </div>
+                    <div className="voice-lab-syllable-chips" role="list">
+                      {(result.syllableAlignment ?? utteranceAlignment.syllables).map(syl => (
+                        <span
+                          key={`${syl.index}-${syl.targetSyllable}`}
+                          role="listitem"
+                          className={
+                            syl.status === 'EXACT'
+                              ? 'voice-lab-syllable-chip syllable-exact'
+                              : syl.status === 'MISSED'
+                                ? 'voice-lab-syllable-chip syllable-retry'
+                                : 'voice-lab-syllable-chip syllable-near'
+                          }
+                        >
+                          <strong>{syl.targetSyllable}</strong>
+                          <small>
+                            {syl.observedSyllable ? `→ “${syl.observedSyllable}” · ` : ''}
+                            {formatSyllableAlignmentLabelVi(syl.status)}
+                          </small>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
               <div className="voice-lab-mouth-coach" data-testid="voice-lab.mouth-model">
                 <img

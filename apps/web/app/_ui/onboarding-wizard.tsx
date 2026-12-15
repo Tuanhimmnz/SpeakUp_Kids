@@ -459,7 +459,7 @@ export function OnboardingWizard({
           </div>
           <ul className="consent-list">
             <li>
-              Dữ liệu giọng nói của bé được bảo vệ ở mức dữ liệu cá nhân nhạy cảm của trẻ em (tham chiếu Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Nghị định 356/2025/NĐ-CP và Luật Trẻ em 102/2016/QH13), chỉ nhận dạng nội bộ, không gửi lên dịch vụ quảng cáo hay đám mây bên thứ ba.
+              Giọng nói của bé chỉ xử lý khép kín nội bộ để hỗ trợ luyện tập tại nhà, tuyệt đối không gửi cho dịch vụ quảng cáo hay bên thứ ba.
             </li>
             <li>
               Sự cố thu âm hoặc tạp âm môi trường được tách riêng, không bao giờ tính vào lượt luyện của bé.
@@ -470,7 +470,7 @@ export function OnboardingWizard({
           </ul>
           {child.ageBand === '7-8' && (
             <p className="field-hint mt-10" data-testid="onboarding.child-assent-note">
-              Nhóm 7–8 tuổi (từ đủ 7 tuổi theo Điều 24 Luật 91/2025/QH15): người lớn cùng hỏi ý kiến bé «Con có muốn luyện nói cùng Chích không?» trước khi bắt đầu thu âm.
+              Với bé 7–8 tuổi: bố mẹ cùng hỏi ý kiến bé «Con có muốn luyện nói cùng Chích không?» trước khi bắt đầu thu âm.
             </p>
           )}
           {unconfirmedRevocations.has(child.id) ? (
@@ -553,9 +553,10 @@ export function OnboardingWizard({
         </button>
       </div>
 
-      <p className="notice">
-        Công cụ giáo dục đồng hành luyện nói tiếng Việt tại nhà cùng phụ huynh và chuyên viên.
-      </p>
+      <small className="muted notice">
+        Công cụ giáo dục đồng hành tại nhà · Tham chiếu Luật BVDLCN 91/2025/QH15, Nghị định
+        356/2025/NĐ-CP và Luật Trẻ em 102/2016/QH13.
+      </small>
     </aside>
   );
 }

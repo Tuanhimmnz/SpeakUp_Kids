@@ -307,21 +307,21 @@ export function AdultGameSummaryPanel({
               <ul>
                 <li>
                   <span>
-                    Phi Đội Nón Lá (G1): {summary.byGame.G1.sessions} phiên ·{' '}
+                    Phi Đội Nón Lá: {summary.byGame.G1.sessions} phiên ·{' '}
                     {summary.byGame.G1.targetsCompleted} thử thách · {summary.byGame.G1.starsEarned}{' '}
                     sao
                   </span>
                 </li>
                 <li>
                   <span>
-                    Vườn Pha Lê Sáu Thanh (G2): {summary.byGame.G2.sessions} phiên ·{' '}
+                    Vườn Pha Lê Sáu Thanh: {summary.byGame.G2.sessions} phiên ·{' '}
                     {summary.byGame.G2.targetsCompleted} thử thách · {summary.byGame.G2.starsEarned}{' '}
                     sao
                   </span>
                 </li>
                 <li>
                   <span>
-                    Truyện Kể Làng Quê (G3): {summary.byGame.G3?.sessions ?? 0} phiên ·{' '}
+                    Truyện Kể Làng Quê: {summary.byGame.G3?.sessions ?? 0} phiên ·{' '}
                     {summary.byGame.G3?.targetsCompleted ?? 0} thử thách ·{' '}
                     {summary.byGame.G3?.starsEarned ?? 0} sao
                   </span>

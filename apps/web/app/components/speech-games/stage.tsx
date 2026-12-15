@@ -51,6 +51,81 @@ export interface LatestVoiceTurnSnapshot {
   response: GameVoiceTurnResponseType;
 }
 
+export function describeParentPitchLabelVi(pitchHz: number): string {
+  if (!Number.isFinite(pitchHz) || pitchHz <= 0) {
+    return 'Cao độ giọng bé: Đang lắng nghe';
+  }
+  if (pitchHz >= 290) {
+    return 'Cao độ giọng bé: Thanh sáng rõ';
+  }
+  if (pitchHz >= 190) {
+    return 'Cao độ giọng bé: Ấm vừa phải';
+  }
+  return 'Cao độ giọng bé: Trầm êm';
+}
+
+export function describeParentContrastLabelVi(contrastMargin: number): string {
+  if (!Number.isFinite(contrastMargin)) {
+    return 'Độ tách biệt âm đích: Đang đối chiếu';
+  }
+  if (contrastMargin >= 0.5) {
+    return 'Độ tách biệt âm đích: Rõ ràng, tách bạch tốt';
+  }
+  if (contrastMargin >= 0) {
+    return 'Độ tách biệt âm đích: Khá gần âm mẫu';
+  }
+  return 'Độ tách biệt âm đích: Còn nghiêng về từ đối âm';
+}
+
+export interface ChildThreePartRetryHints {
+  readonly initialOk: boolean;
+  readonly initialCue: string;
+  readonly rimeOk: boolean;
+  readonly rimeCue: string;
+  readonly toneOk: boolean;
+  readonly toneCue: string;
+}
+
+export function buildChildThreePartRetryHints(
+  response: GameVoiceTurnResponseType,
+): ChildThreePartRetryHints {
+  const pronSyls = response.pronunciationScore?.syllables ?? [];
+  const syls = response.syllables ?? [];
+  const hasPronSyls = pronSyls.length > 0;
+  const hasSyls = syls.length > 0;
+
+  const initialShift = hasPronSyls
+    ? pronSyls.some(s => !s.initial.ok)
+    : hasSyls
+      ? syls.some(s => s.status === 'INITIAL_SHIFT' || s.status === 'MISSED')
+      : response.focusVerdict === 'FOIL_HEARD';
+
+  const rimeShift = hasPronSyls
+    ? pronSyls.some(s => !s.rime.ok)
+    : hasSyls
+      ? syls.some(s => s.status === 'RHYME_NEAR' || s.status === 'MISSED')
+      : false;
+
+  const toneShift = hasPronSyls
+    ? pronSyls.some(s => !s.tone.ok)
+    : hasSyls
+      ? syls.some(s => s.status === 'TONE_SHIFT')
+      : false;
+
+  const initialOk = !initialShift;
+  const rimeOk = !rimeShift;
+  const toneOk = !toneShift;
+
+  return {
+    initialOk,
+    initialCue: initialOk ? 'Rõ nét' : 'Chỉnh nhẹ môi lưỡi',
+    rimeOk,
+    rimeCue: rimeOk ? 'Khép gọn' : 'Giữ trọn cuối tiếng',
+    toneOk,
+    toneCue: toneOk ? 'Êm nhịp' : 'Lượn mềm theo mẫu',
+  };
+}
+
 export function SpeechGameStage({
   activeGame,
   machineState,
@@ -1082,6 +1157,52 @@ export function SpeechGameStage({
                       )}
                     </div>
 
+                      {recentVoiceResponse &&
+                        (recentVoiceResponse.outcome === 'EFFORT_RETRY' ||
+                          recentVoiceResponse.outcome === 'CLOSE_HIT' ||
+                          recentVoiceResponse.focusVerdict === 'FOIL_HEARD') && (() => {
+                          const threePart = buildChildThreePartRetryHints(recentVoiceResponse);
+                          return (
+                            <div
+                              className="sg-three-part-hint-strip"
+                              role="status"
+                              aria-label="Gợi ý ba phần Âm đầu, Vần và Thanh"
+                              data-testid="sg-three-part-hint-strip"
+                            >
+                              <span
+                                className={
+                                  threePart.initialOk
+                                    ? 'sg-three-part-chip sg-three-part-ok'
+                                    : 'sg-three-part-chip sg-three-part-warm'
+                                }
+                                data-testid="sg-three-part.initial"
+                              >
+                                <strong>Âm đầu:</strong> {threePart.initialCue}
+                              </span>
+                              <span
+                                className={
+                                  threePart.rimeOk
+                                    ? 'sg-three-part-chip sg-three-part-ok'
+                                    : 'sg-three-part-chip sg-three-part-warm'
+                                }
+                                data-testid="sg-three-part.rime"
+                              >
+                                <strong>Vần:</strong> {threePart.rimeCue}
+                              </span>
+                              <span
+                                className={
+                                  threePart.toneOk
+                                    ? 'sg-three-part-chip sg-three-part-ok'
+                                    : 'sg-three-part-chip sg-three-part-warm'
+                                }
+                                data-testid="sg-three-part.tone"
+                              >
+                                <strong>Thanh:</strong> {threePart.toneCue}
+                              </span>
+                            </div>
+                          );
+                        })()}
+
                     {needsParentUnsureConfirm && (
                       <div
                         data-testid="unsure-parent-confirm-callout"
@@ -1125,7 +1246,7 @@ export function SpeechGameStage({
                               className="sg-voice-pitch-readout"
                               data-testid="voice-ai-pitch-hz"
                             >
-                              Cao độ ước lượng: {Math.round(livePitchHz)} Hz
+                              {describeParentPitchLabelVi(livePitchHz)}
                             </span>
                           )}
                         </div>
@@ -1195,8 +1316,9 @@ export function SpeechGameStage({
                                   <span className="sg-voice-score-pill">
                                     <PopIcon name="sliders" size={14} />
                                     <span>
-                                      Độ tách biệt âm đích / đối âm:{' '}
-                                      {recentVoiceResponse.contrastMargin.toFixed(2)}
+                                      {describeParentContrastLabelVi(
+                                        recentVoiceResponse.contrastMargin,
+                                      )}
                                     </span>
                                   </span>
                                 )}

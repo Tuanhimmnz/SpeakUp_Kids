@@ -1199,8 +1199,7 @@ export function VoiceLibraryShowcase({
               Kho Giọng Mẫu Tiếng Việt <HandHighlight tone="mint">30 Chủ Đề</HandHighlight>
             </h1>
             <p className="muted">
-              Nghe giọng mẫu phát âm rõ từng âm và dấu thanh qua 5 Bậc ngôn ngữ, các cặp âm dễ
-              nhầm và 30 chủ đề gần gũi với bé.
+              Nghe giọng mẫu phát âm rõ từng âm, giọng Bắc – Nam theo 5 Bậc và 30 chủ đề gần gũi với bé.
             </p>
             <div className="voice-lab-cta-inline">
               <Link
@@ -1218,14 +1217,6 @@ export function VoiceLibraryShowcase({
               >
                 <PopIcon name="rocket" size={16} />
                 <span>Trò chơi Nón Lá · Nói &amp; Nhảy</span>
-              </Link>
-              <Link
-                href="/voice-lab"
-                className="secondary button-link"
-                data-testid="library.open-voice-lab"
-              >
-                <PopIcon name="mic" size={16} />
-                <span>Phòng Thử Giọng Nón Lá</span>
               </Link>
             </div>
           </div>
@@ -1266,42 +1257,8 @@ export function VoiceLibraryShowcase({
               </button>
             </div>
             <div className="library-hero-controls-row">
-              <div className="library-speed-box" role="group" aria-label="Tốc độ phát giọng mẫu">
-                <span className="library-filter-caption">Tốc độ nghe</span>
-                <div className="library-pill-row">
-                  <button
-                    type="button"
-                    className={
-                      playbackRate === 0.8
-                        ? 'chip-btn filter-pill active'
-                        : 'chip-btn filter-pill'
-                    }
-                    aria-pressed={playbackRate === 0.8}
-                    onClick={() => handleRateChange(0.8)}
-                    data-testid="library.speed.slow"
-                  >
-                    <PopIcon name="clock" size={15} />
-                    <span>0.8x Rõ âm</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={
-                      playbackRate === 1
-                        ? 'chip-btn filter-pill active'
-                        : 'chip-btn filter-pill'
-                    }
-                    aria-pressed={playbackRate === 1}
-                    onClick={() => handleRateChange(1)}
-                    data-testid="library.speed.normal"
-                  >
-                    <PopIcon name="play" size={15} />
-                    <span>1.0x Tự nhiên</span>
-                  </button>
-                </div>
-              </div>
-
               <div className="library-speed-box" role="group" aria-label="Bộ lọc 5 bậc khoa học">
-                <span className="library-filter-caption">Lộ trình 5 Bậc khoa học</span>
+                <span className="library-filter-caption">Lộ trình 5 Bậc</span>
                 <div className="library-pill-row" data-testid="library.stage-filters">
                   {CURRICULUM_STAGE_FILTERS.map(([stKey, stLabel, stSlug]) => (
                     <button
@@ -1703,6 +1660,30 @@ export function VoiceLibraryShowcase({
                 <option value="topic">Theo 30 chủ đề</option>
                 <option value="alphabetical">Bảng chữ cái A–Z</option>
               </select>
+              <div className="library-pill-row" role="group" aria-label="Tốc độ phát giọng mẫu">
+                <button
+                  type="button"
+                  className={
+                    playbackRate === 0.8 ? 'chip-btn filter-pill active' : 'chip-btn filter-pill'
+                  }
+                  aria-pressed={playbackRate === 0.8}
+                  onClick={() => handleRateChange(0.8)}
+                  data-testid="library.speed.slow"
+                >
+                  <span>0.8x</span>
+                </button>
+                <button
+                  type="button"
+                  className={
+                    playbackRate === 1 ? 'chip-btn filter-pill active' : 'chip-btn filter-pill'
+                  }
+                  aria-pressed={playbackRate === 1}
+                  onClick={() => handleRateChange(1)}
+                  data-testid="library.speed.normal"
+                >
+                  <span>1.0x</span>
+                </button>
+              </div>
               <button
                 type="button"
                 className="secondary library-shuffle-btn"
@@ -1712,10 +1693,6 @@ export function VoiceLibraryShowcase({
                 <PopIcon name="shuffle" size={15} />
                 <span>{studyDeckSeed > 0 ? 'Xáo lại 8 thẻ' : 'Bộ 8 thẻ cân bằng'}</span>
               </button>
-              <span className="muted">
-                Trang {safePage} / {totalPages} · {visibleExercises.length} / {filteredExercises.length}{' '}
-                mục
-              </span>
             </div>
           </div>
 
@@ -1840,13 +1817,10 @@ export function VoiceLibraryShowcase({
                   const topicMeta = getExerciseTopicMeta(item);
                   const isSelected = activeItem?.id === item.id;
                   const isPlaying = playingId === item.id;
-                  const foilAudio = resolveExerciseFoilAudio(item);
-                  const isPlayingFoil = playingId === `${item.id}:foil`;
                   const southAudio = resolveExerciseSouthAudio(item);
                   const isPlayingSouth = playingId === `${item.id}:south`;
                   const hideAnswer =
                     item.interactionMode === 'PICTURE_NAMING' && !revealPictureAnswers;
-                  const canPlayFoil = Boolean(foilAudio && item.minimalPairText && !hideAnswer);
                   const canPlaySouth = Boolean(southAudio && !hideAnswer);
                   const resolvedCardImg = resolveMediaHref(apiUrl, item.promptImage);
                   const linkedPracticeId = item.practiceExerciseId !== undefined ? item.practiceExerciseId : item.id;
@@ -2021,25 +1995,6 @@ export function VoiceLibraryShowcase({
                             <span>{isPlayingSouth ? 'Dừng Nam' : 'Giọng Nam'}</span>
                           </button>
                         ) : null}
-                        {canPlayFoil && foilAudio ? (
-                          <button
-                            type="button"
-                            className={
-                              isPlayingFoil
-                                ? 'library-play-btn library-foil-btn playing'
-                                : 'secondary library-play-btn library-foil-btn'
-                            }
-                            aria-pressed={isPlayingFoil}
-                            onClick={event => {
-                              event.stopPropagation();
-                              handlePlayFoilSample(item, foilAudio);
-                            }}
-                            data-testid={`library.play-foil.${item.id}`}
-                          >
-                            <PopIcon name={isPlayingFoil ? 'stop' : 'volume'} size={14} />
-                            <span>{isPlayingFoil ? 'Dừng đối' : `Đối: ${item.minimalPairText}`}</span>
-                          </button>
-                        ) : null}
                         {linkedPracticeId ? (
                           <>
                             <Link
@@ -2049,7 +2004,7 @@ export function VoiceLibraryShowcase({
                               data-testid={`library.practice.${item.id}`}
                             >
                               <PopIcon name="mic" size={15} />
-                              <span>Luyện từ này</span>
+                              <span>Luyện</span>
                             </Link>
                             {!hideAnswer ? (
                               <Link
@@ -2059,7 +2014,7 @@ export function VoiceLibraryShowcase({
                                 data-testid={`library.practice-hoc.${item.id}`}
                               >
                                 <PopIcon name="target" size={14} />
-                                <span>Chấm 3 âm vị</span>
+                                <span>Tập âm</span>
                               </Link>
                             ) : null}
                           </>
@@ -2450,6 +2405,31 @@ export function VoiceLibraryShowcase({
                         {playingId === `${activeItem.id}:south`
                           ? 'Dừng Giọng Nam'
                           : 'Nghe Giọng Nam'}
+                      </span>
+                    </button>
+                  )}
+                  {resolveExerciseFoilAudio(activeItem) && activeItem.minimalPairText && (
+                    <button
+                      type="button"
+                      className={
+                        playingId === activeItem.id + ':foil'
+                          ? 'library-play-btn library-foil-btn playing'
+                          : 'secondary library-play-btn library-foil-btn'
+                      }
+                      aria-pressed={playingId === activeItem.id + ':foil'}
+                      onClick={() =>
+                        handlePlayFoilSample(activeItem, resolveExerciseFoilAudio(activeItem)!)
+                      }
+                      data-testid={`library.play-foil.${activeItem.id}`}
+                    >
+                      <PopIcon
+                        name={playingId === `${activeItem.id}:foil` ? 'stop' : 'volume'}
+                        size={16}
+                      />
+                      <span>
+                        {playingId === `${activeItem.id}:foil`
+                          ? 'Dừng đối'
+                          : `Nghe đối: ${activeItem.minimalPairText}`}
                       </span>
                     </button>
                   )}

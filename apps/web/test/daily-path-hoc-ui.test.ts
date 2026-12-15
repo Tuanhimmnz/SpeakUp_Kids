@@ -191,6 +191,7 @@ test('HOC-03: DailyLessonPlayer supports ETHNIC_MINORITY Listen-Select Step 1 at
   assert.equal(listenSelectHtml.includes('data-testid="hoc.listen-select.option-foil"'), true);
   assert.match(listenSelectHtml, /class="hoc-speed-btn hoc-speed-active"[^>]*aria-pressed="true"[^>]*data-testid="hoc\.speed\.slow"/);
   assert.equal(listenSelectHtml.includes('data-testid="hoc.lesson.a11y-complete-turn"'), true);
+  assert.equal(listenSelectHtml.includes('Qua lượt (không dùng micro)'), true);
   assertCleanChildHtml(listenSelectHtml, 'DailyLessonPlayer LISTEN_SELECT');
 
   // Verify PICTURE_NAMING hides targetText until scored
@@ -233,6 +234,7 @@ test('HOC-03: DailyLessonPlayer supports ETHNIC_MINORITY Listen-Select Step 1 at
   assert.equal(celebrationHtml.includes('data-testid="hoc.celebration.xp"'), true);
   assert.equal(celebrationHtml.includes('data-testid="hoc.celebration.streak"'), true);
   assert.equal(celebrationHtml.includes('data-testid="hoc.celebration.sticker"'), true);
+  assert.equal(celebrationHtml.includes('data-testid="hoc.celebration.first-try-mastery"'), true);
   assertCleanChildHtml(celebrationHtml, 'DailyLessonPlayer Celebration');
 
   const previewScore = buildSyntheticPronunciationScore('bản làng', 'CONFUSED', 'ETHNIC_MINORITY');
@@ -300,10 +302,11 @@ test('HOC-04: AppShell links to /hoc, /mua-chu, /library, /voice-lab, /phu-huynh
     const src = fs.readFileSync(filePath, 'utf8');
     const lineCount = src.split(/\r?\n/).length;
     const rel = path.relative(APP_DIR, filePath);
-    assert.ok(lineCount < 375, `Expected ${rel} < 375 lines, got ${lineCount}`);
+    assert.ok(lineCount < 360, `Expected ${rel} < 360 lines, got ${lineCount}`);
     assert.equal(EMOJI_RX.test(src), false, `Found raw Unicode emoji in ${rel}`);
     assert.equal(src.includes('%'), false, `Found '%' symbol in ${rel}`);
     assert.equal(storageRx.test(src), false, `Found forbidden browser storage reference in ${rel}`);
+    assert.equal(src.includes('localhost:4000'), false, `Found hardcoded localhost:4000 in ${rel}`);
   }
 
   const playerSrc = fs.readFileSync(path.join(hocDir, 'daily-lesson-player.tsx'), 'utf8');
@@ -315,11 +318,17 @@ test('HOC-04: AppShell links to /hoc, /mua-chu, /library, /voice-lab, /phu-huynh
   assert.equal(playerSrc.includes('/pronunciation-score?targetText='), true);
   assert.equal(playerSrc.includes('/daily-turn'), true);
   assert.equal(playerSrc.includes('__SPEAKUP_TEST_DAILY_LESSON__'), true);
+  assert.equal(
+    playerSrc.includes("completeTurnDeterministic('UNCLEAR', true)"),
+    true,
+    'a11y skip button must record UNCLEAR rather than CORRECT',
+  );
 
   // Verify hoc.css <-> hoc/*.tsx bidirectional CSS class parity and >= 48px touch controls
   const hocCss = fs.readFileSync(path.join(hocDir, 'hoc.css'), 'utf8');
   assert.equal(hocCss.includes('!important'), false);
   assert.equal(/:root\s*\{/.test(hocCss), false);
+  assert.equal(/display\s*:\s*none/i.test(hocCss), false);
   const definedHocClasses = new Set<string>();
   for (const m of hocCss.matchAll(/\.([a-zA-Z_][a-zA-Z0-9_-]*)/g)) {
     if (m[1]) definedHocClasses.add(m[1]);
@@ -355,6 +364,8 @@ test('HOC-05: 3 Daily Micro-Quests, 0 Leitner jargon, locked-unit trail collapse
   assert.equal(mapHtml.includes('data-testid="hoc.quest.daily-lesson"'), true);
   assert.equal(mapHtml.includes('data-testid="hoc.quest.review-basket"'), true);
   assert.equal(mapHtml.includes('data-testid="hoc.quest.word-rain"'), true);
+  assert.equal(mapHtml.includes('data-testid="hoc.quest.nonla-jump"'), true);
+  assert.equal(mapHtml.includes('data-testid="hoc.quest.focus-badge"'), true);
   assert.equal(mapHtml.includes('Giỏ thẻ nhớ lâu'), true);
   assert.equal(mapHtml.includes('Ôn lại từ quen'), true);
   assert.equal(/leitner/i.test(mapHtml), false, 'DailyPathMap must contain 0 Leitner jargon');
@@ -441,6 +452,8 @@ test('HOC-05: 3 Daily Micro-Quests, 0 Leitner jargon, locked-unit trail collapse
         const tip = resolveEthnicRegionalTip(preset.id, pair);
         assert.equal(tip.includes('%'), false);
         assert.equal(EMOJI_RX.test(tip), false);
+        assert.equal(tip.includes('hai bên má'), false);
+        assert.equal(tip.includes('lợi trước'), false);
         assert.deepEqual(scanChildSurfaceTextForForbiddenTerms(tip), []);
         assert.deepEqual(scanTextForForbiddenUiTerms(tip), []);
       }

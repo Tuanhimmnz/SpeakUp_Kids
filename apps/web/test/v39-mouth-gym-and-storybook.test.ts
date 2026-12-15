@@ -534,7 +534,7 @@ test('V39-03: StoryQuestStage (G3) renders interactive 2-branch story choices, m
     true,
   );
   assert.match(runnerDefaultHtml, /data-testid="nonla-runner\.jump-phrase"[\s\S]*?N<\/strong>ón[\s\S]*?l<\/strong>á/);
-  assert.match(runnerDefaultHtml, /data-testid="nonla-runner\.duck-phrase"[\s\S]*?L<\/strong>á[\s\S]*?n<\/strong>on/);
+  assert.match(runnerDefaultHtml, /data-testid="nonla-runner\.duck-phrase"[\s\S]*?L<\/strong>ón[\s\S]*?l<\/strong>á/);
 
   const g3Plain = stripHtmlTags(g3Html);
   assert.equal(g3Plain.includes('%'), false);

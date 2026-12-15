@@ -17,11 +17,14 @@ import {
 } from './guardian-api';
 import {
   buildPhonemeRows, buildSevenDayPracticeBars, deriveEthnicMinoritySplit,
-  extractUnclearReviewItems, type GuardianChildProfile, type GuardianProgressReport,
+  extractUnclearReviewItems, getTodayHoChiMinhIso,
+  type GuardianChildProfile, type GuardianProgressReport,
 } from './guardian-overview-helpers';
 import { GuardianProfileCard } from './guardian-profile-card';
 import { GuardianProgressSections } from './guardian-progress-sections';
 import { GuardianReviewPrintSection } from './guardian-review-print-section';
+import { GuardianTonightCard } from './guardian-tonight-card';
+import { buildGuardianTonightPlan } from './guardian-tonight-plan';
 
 const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
@@ -86,11 +89,9 @@ export function GuardianOverviewView({
     });
   }, [initialToken]);
 
-  useEffect(() => {
-    return () => {
-      for (const url of createdBlobUrlsRef.current) URL.revokeObjectURL(url);
-      createdBlobUrlsRef.current = [];
-    };
+  useEffect(() => () => {
+    for (const url of createdBlobUrlsRef.current) URL.revokeObjectURL(url);
+    createdBlobUrlsRef.current = [];
   }, []);
 
   const activeFocusKey = (activeChild?.focusPhonemePairs ?? []).join('|');
@@ -101,44 +102,30 @@ export function GuardianOverviewView({
     setPinnedPairs(Array.from(new Set((activeChild.focusPhonemePairs ?? []).map(p => p.trim()).filter(Boolean))).slice(0, 3));
   }, [activeChild?.id, activeChild?.learnerProfile, activeChild?.dailyGoalMinutes, activeFocusKey]);
 
-  const loadChildProgress = useCallback(
-    async (targetChildId: string, authToken: string) => {
-      if (!targetChildId || !authToken) return;
-      const reqGen = ++progressReqGenRef.current;
-      const res = await fetchGuardianChildProgress(apiBaseUrl, authToken, targetChildId);
-      if (progressReqGenRef.current !== reqGen) return;
-      if (res.dailyPath) setDailyPath(res.dailyPath);
-      if (res.report) setReport(res.report);
-    },
-    [apiBaseUrl],
-  );
+  const loadChildProgress = useCallback(async (targetChildId: string, authToken: string) => {
+    if (!targetChildId || !authToken) return;
+    const reqGen = ++progressReqGenRef.current;
+    const res = await fetchGuardianChildProgress(apiBaseUrl, authToken, targetChildId);
+    if (progressReqGenRef.current !== reqGen) return;
+    if (res.dailyPath) setDailyPath(res.dailyPath);
+    if (res.report) setReport(res.report);
+  }, [apiBaseUrl]);
 
-  const loadChildrenAndData = useCallback(
-    async (authToken: string, preferredChildId?: string) => {
-      if (!authToken) return;
-      setBusy(true);
-      setError('');
-      try {
-        const boot = await fetchGuardianBootstrap(apiBaseUrl, authToken);
-        if (boot.user) {
-          setUser(boot.user);
-          setAppSession(authToken, boot.user, true);
-        }
-        setChildrenList(boot.children);
-        const wantedId = preferredChildId || getActiveChildId();
-        const nextId =
-          (wantedId && boot.children.some(k => k.id === wantedId) ? wantedId : boot.children[0]?.id) ?? '';
-        setChildId(nextId);
-        if (nextId) setActiveChildId(nextId);
-        if (nextId) await loadChildProgress(nextId, authToken);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Không thể kết nối máy chủ.');
-      } finally {
-        setBusy(false);
-      }
-    },
-    [apiBaseUrl, loadChildProgress],
-  );
+  const loadChildrenAndData = useCallback(async (authToken: string, preferredChildId?: string) => {
+    if (!authToken) return;
+    setBusy(true); setError('');
+    try {
+      const boot = await fetchGuardianBootstrap(apiBaseUrl, authToken);
+      if (boot.user) { setUser(boot.user); setAppSession(authToken, boot.user, true); }
+      setChildrenList(boot.children);
+      const wantedId = preferredChildId || getActiveChildId();
+      const nextId = (wantedId && boot.children.some(k => k.id === wantedId) ? wantedId : boot.children[0]?.id) ?? '';
+      setChildId(nextId);
+      if (nextId) { setActiveChildId(nextId); await loadChildProgress(nextId, authToken); }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể kết nối máy chủ.');
+    } finally { setBusy(false); }
+  }, [apiBaseUrl, loadChildProgress]);
 
   useEffect(() => {
     if (!autoFetch || !token || hasSeededData) return;
@@ -160,9 +147,7 @@ export function GuardianOverviewView({
       setNotice('Đã lưu chế độ học và mục tiêu mỗi ngày cho con.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa lưu được cài đặt.');
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
   async function handleTogglePinPair(group: string) {
@@ -172,8 +157,7 @@ export function GuardianOverviewView({
       setNotice('Cần giữ ít nhất 1 nhóm âm trọng tâm cho lộ trình của con.');
       return;
     }
-    setPinnedPairs(nextPairs);
-    setPinBusyGroup(group); setNotice(''); setError('');
+    setPinnedPairs(nextPairs); setPinBusyGroup(group); setNotice(''); setError('');
     try {
       const updated = await saveGuardianChildSettings({
         apiBaseUrl, authToken: token, childId: activeChild.id,
@@ -184,9 +168,7 @@ export function GuardianOverviewView({
       setNotice(`Đã ghim nhóm âm trọng tâm (${nextPairs.join(', ')}) cho lộ trình của con.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa cập nhật được nhóm âm trọng tâm.');
-    } finally {
-      setPinBusyGroup(null);
-    }
+    } finally { setPinBusyGroup(null); }
   }
 
   async function handleToggleActiveChildConsent(nextGranted: boolean) {
@@ -194,21 +176,17 @@ export function GuardianOverviewView({
     setBusy(true); setNotice(''); setError('');
     try {
       await updateGuardianChildConsent({
-        apiBaseUrl, authToken: token, childId: activeChild.id,
-        granted: nextGranted, ageBand: activeChild.ageBand,
+        apiBaseUrl, authToken: token, childId: activeChild.id, granted: nextGranted, ageBand: activeChild.ageBand,
       });
       setChildrenList(prev => prev.map(c => (c.id === activeChild.id ? {
-        ...c,
-        consentActive: nextGranted,
+        ...c, consentActive: nextGranted,
         ...(nextGranted && activeChild.ageBand === '7-8' ? { assentGrantedAt: new Date().toISOString() } : !nextGranted ? { assentGrantedAt: null } : {}),
       } : c)));
       if (nextGranted) await loadChildProgress(activeChild.id, token);
       setNotice(nextGranted ? `Đã cấp đồng thuận thu âm micro cho ${activeChild.nickname}.` : `Đã thu hồi đồng thuận thu âm micro của ${activeChild.nickname}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa cập nhật được đồng thuận.');
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
   async function handleCreateChild(event: React.FormEvent) {
@@ -219,19 +197,14 @@ export function GuardianOverviewView({
     try {
       const created = await createGuardianChildWithConsent({
         apiBaseUrl, authToken: token, nickname: cleanName, ageBand: newAgeBand,
-        learnerProfile: draftLearnerProfile, dailyGoalMinutes: draftGoalMinutes,
-        grantConsent: createConsentChecked,
+        learnerProfile: draftLearnerProfile, dailyGoalMinutes: draftGoalMinutes, grantConsent: createConsentChecked,
       });
-      setNewNickname('');
-      setCreateConsentChecked(false);
-      setActiveChildId(created.id);
+      setNewNickname(''); setCreateConsentChecked(false); setActiveChildId(created.id);
       setNotice(`Đã tạo hồ sơ "${created.nickname}" với mục tiêu ${draftGoalMinutes} phút mỗi ngày.`);
       await loadChildrenAndData(token, created.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa tạo được hồ sơ.');
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
   async function handleLoadAttemptAudio(attemptId: string) {
@@ -247,9 +220,7 @@ export function GuardianOverviewView({
       setAttemptAudioUrls(prev => ({ ...prev, [attemptId]: url }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không phát được bản thu.');
-    } finally {
-      setLoadingAudioId(null);
-    }
+    } finally { setLoadingAudioId(null); }
   }
 
   async function handleConfirmAttempt(attemptId: string, effectiveRevision: number, decision: 'TARGET_MATCHED' | 'NOT_MATCHED') {
@@ -262,12 +233,14 @@ export function GuardianOverviewView({
       if (activeChild) await loadChildProgress(activeChild.id, token);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa lưu được xác nhận.');
-    } finally {
-      setConfirmingAttemptId(null);
-    }
+    } finally { setConfirmingAttemptId(null); }
   }
 
   const handlePrintA4 = () => {
+    if (typeof document !== 'undefined') {
+      const a4El = document.querySelector<HTMLDetailsElement>('[data-testid="phu-huynh.a4-disclosure"]');
+      if (a4El) a4El.open = true;
+    }
     if (typeof window !== 'undefined' && typeof window.print === 'function') window.print();
   };
 
@@ -279,12 +252,23 @@ export function GuardianOverviewView({
   const goalMet = dailyPath?.goalMet ?? report?.dailyStreakSummary?.goalMetToday ?? todayMinutes >= dailyGoalMinutes;
 
   const sevenDayBars = useMemo(
-    () => buildSevenDayPracticeBars({ reportDaily: report?.daily, anchorDayIso: dailyPath?.day ?? report?.daily.at(-1)?.date, todayMinutes }),
-    [report?.daily, dailyPath?.day, todayMinutes],
+    () => buildSevenDayPracticeBars({
+      reportDaily: report?.daily, report,
+      anchorDayIso: dailyPath?.day ?? getTodayHoChiMinhIso(),
+      todayMinutes,
+    }),
+    [report, dailyPath?.day, todayMinutes],
   );
   const phonemeRows = useMemo(() => buildPhonemeRows(report, dailyPath), [dailyPath, report]);
   const ethnicBreakdown = useMemo(() => deriveEthnicMinoritySplit(dailyPath, report), [dailyPath, report]);
   const unclearItems = useMemo(() => extractUnclearReviewItems(report, resolvedAttemptIds), [report, resolvedAttemptIds]);
+  const tonightPlan = useMemo(
+    () => buildGuardianTonightPlan({
+      ageBand: activeChild?.ageBand ?? '4-6', learnerProfile: draftLearnerProfile,
+      pinnedPairs, phonemeRows,
+    }),
+    [activeChild?.ageBand, draftLearnerProfile, pinnedPairs, phonemeRows],
+  );
   const showEthnicSplit = draftLearnerProfile === 'ETHNIC_MINORITY' || showEthnicCardManual;
   const isStudioRole = user?.role === 'ADMIN' || user?.role === 'CONTENT_EDITOR';
 
@@ -338,6 +322,7 @@ export function GuardianOverviewView({
               onChangeNewNickname={setNewNickname} onChangeNewAgeBand={setNewAgeBand}
               onChangeCreateConsent={setCreateConsentChecked} onCreateChild={e => void handleCreateChild(e)}
             />
+            <GuardianTonightCard plan={tonightPlan} />
             <GuardianProgressSections
               todayMinutes={todayMinutes} dailyGoalMinutes={dailyGoalMinutes} goalMet={goalMet}
               streakDays={streakDays} streakFreezes={streakFreezes} dueReviewCount={dueReviewCount}
@@ -352,7 +337,7 @@ export function GuardianOverviewView({
               dailyGoalMinutes={dailyGoalMinutes} todayMinutes={todayMinutes}
               streakDays={streakDays} streakFreezes={streakFreezes} dueReviewCount={dueReviewCount}
               sevenDayBars={sevenDayBars} phonemeRows={phonemeRows} ethnicBreakdown={ethnicBreakdown}
-              showEthnicSplit={showEthnicSplit} unclearItems={unclearItems}
+              showEthnicSplit={showEthnicSplit} tonightPlan={tonightPlan} unclearItems={unclearItems}
               attemptAudioUrls={attemptAudioUrls} loadingAudioId={loadingAudioId}
               confirmingAttemptId={confirmingAttemptId}
               onLoadAttemptAudio={id => void handleLoadAttemptAudio(id)}

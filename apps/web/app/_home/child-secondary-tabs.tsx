@@ -1,28 +1,27 @@
 'use client';
 
 import React from 'react';
-import type { CurriculumStageType, ExerciseSnapshot } from '@speakup/contracts';
+import type {
+  CurriculumStageType,
+  ExerciseSnapshot,
+  GamePairFocusValue,
+} from '@speakup/contracts';
 import { PracticePlanPanel } from '../PracticePlanPanel';
 import { SpeechGamesHub } from '../components/speech-games';
 import { ParentGateModal, StickerAlbumSection } from '../components/ui-kit';
 import { AdventureMapView } from '../_ui/adventure-map-view';
 import { PopIcon } from '../_ui/icons';
+import {
+  normalizeRawPairToGamePairFocus,
+  resolvePrimaryGamePairFocus,
+} from '../_ui/use-active-child-profile';
 import type {
   ChildExperienceTab,
   GameLaunchContext,
   HomeChild,
 } from './home-types';
 
-type HubPairFocus =
-  | 'ALL'
-  | 'l/n'
-  | 'tr/ch'
-  | 's/x'
-  | 'r/d/gi'
-  | 'ng/ngh'
-  | 'c/k/q'
-  | 'hỏi/ngã'
-  | undefined;
+type HubPairFocus = GamePairFocusValue | undefined;
 
 export function ChildSecondaryTabs({
   apiUrl,
@@ -72,10 +71,13 @@ export function ChildSecondaryTabs({
   readonly onGateCancel: () => void;
 }) {
   const initialPairFocus: HubPairFocus =
-    (gameLaunchContext.pairFocus as HubPairFocus) ??
-    (child?.focusPhonemePairs?.includes('l/n')
-      ? 'l/n'
-      : (child?.focusPhonemePairs?.[0] as HubPairFocus));
+    normalizeRawPairToGamePairFocus(gameLaunchContext.pairFocus) ??
+    (child
+      ? resolvePrimaryGamePairFocus({
+          learnerProfile: child.learnerProfile ?? 'NORTH_STANDARD',
+          focusPhonemePairs: child.focusPhonemePairs ?? [],
+        })
+      : undefined);
 
   return (
     <>
@@ -151,6 +153,9 @@ export function ChildSecondaryTabs({
               childId={child.id}
               childNickname={child.nickname}
               childAgeBand={child.ageBand}
+              learnerProfile={child.learnerProfile}
+              consentActive={child.consentActive}
+              focusPhonemePairs={child.focusPhonemePairs}
               initialStage={gameLaunchContext.stage ?? child.currentStage ?? undefined}
               initialPairFocus={initialPairFocus}
               initialExerciseIds={gameLaunchContext.exerciseIds}

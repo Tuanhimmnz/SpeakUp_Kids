@@ -79,7 +79,7 @@ export function VoiceSampleRecorderPanel({
       >
         <div className="tm-section-head">
           <div>
-            <p className="tm-eyebrow">BƯỚC 1 · ĐẠO ĐỨC NGHIÊN CỨU &amp; ẨN DANH HÓA</p>
+            <p className="tm-eyebrow">BƯỚC 1 · ĐỒNG THUẬN THU MẪU &amp; ẨN DANH HÓA</p>
             <h1 id="tm-step1-heading" className="tm-title">
               Phiếu đồng ý &amp; Mã người đọc ẩn danh
             </h1>
@@ -113,8 +113,8 @@ export function VoiceSampleRecorderPanel({
               data-testid="thu-mau.consent-checkbox"
             />
             <span>
-              Người đọc (hoặc phụ huynh của trẻ) đã đọc quy trình và đồng ý ghi âm mẫu phục vụ
-              nghiên cứu học thuật
+              Người đọc (hoặc phụ huynh của trẻ) đã đọc quy trình và đồng ý ghi âm mẫu vào kho
+              giọng đọc ẩn danh
             </span>
           </label>
         </div>

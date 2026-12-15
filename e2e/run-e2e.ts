@@ -808,6 +808,7 @@ async function main(): Promise<void> {
         '/',
         '/hoc',
         '/mua-chu',
+        '/non-la-jump',
         '/phu-huynh',
         '/quan-tri/thu-mau',
         '/library',
@@ -815,7 +816,7 @@ async function main(): Promise<void> {
         '/workspace',
       ] as const;
 
-      console.log('[e2e:a11y] Auditing 8 routes across Desktop (1440x900) and Mobile (390x844)...');
+      console.log('[e2e:a11y] Auditing 9 routes across Desktop (1440x900) and Mobile (390x844)...');
       for (const vp of [
         { label: 'desktop-1440x900', width: 1440, height: 900 },
         { label: 'mobile-390x844', width: 390, height: 844 },
@@ -1132,6 +1133,14 @@ async function main(): Promise<void> {
       }
       await page.getByTestId('hoc.guide.tone-curve').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.guide.final-consonant').waitFor({ state: 'visible' });
+      const feedbackPanel = page.getByTestId('hoc.syllable-feedback');
+      await feedbackPanel.getByTestId('hoc.mirror.panel').waitFor({ state: 'visible' });
+      const mirrorPrivacyText = await feedbackPanel.getByTestId('hoc.mirror.privacy-note').innerText();
+      assert.ok(
+        mirrorPrivacyText.includes('Gương khẩu hình tại máy'),
+        `Expected local privacy mirror note on /hoc, got: ${mirrorPrivacyText}`,
+      );
+      await feedbackPanel.getByTestId('hoc.articulation.contrast-toggle').waitFor({ state: 'visible' });
 
       // Screenshot #2: /hoc lesson turn showing 3-part color-coded syllable feedback + tone curve + final-consonant mouth guide
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -1150,6 +1159,8 @@ async function main(): Promise<void> {
       await page.getByTestId('hoc.lesson.celebration').waitFor({ state: 'visible', timeout: 15_000 });
       const celebrationStreakText = await page.getByTestId('hoc.celebration.streak').innerText();
       assert.match(celebrationStreakText, /[1-9]\d*\s+ngày liên tiếp/);
+      await page.getByTestId('hoc.celebration.mistake-repair-card').waitFor({ state: 'visible' });
+      await page.getByTestId('hoc.celebration.start-repair-btn').waitFor({ state: 'visible' });
 
       // Return to /hoc map and verify goalMet === true & streakDays >= 1 in UI and PostgreSQL API
       await page.getByTestId('hoc.celebration.back-to-map').click();
@@ -1463,6 +1474,27 @@ async function main(): Promise<void> {
 
       await page.getByTestId('phu-huynh.tone-progress-card').waitFor({ state: 'visible' });
       await page.getByTestId('phu-huynh.final-consonant-progress-card').waitFor({ state: 'visible' });
+      await page.getByTestId('phu-huynh.tonight-card').waitFor({ state: 'visible' });
+      const a4Disclosure = page.getByTestId('phu-huynh.a4-disclosure');
+      await a4Disclosure.waitFor({ state: 'visible' });
+      assert.equal(
+        await a4Disclosure.evaluate(el => (el as HTMLDetailsElement).open),
+        false,
+        'Expected phu-huynh.a4-disclosure to be collapsed on screen by default',
+      );
+      const a4RawText = await page
+        .getByTestId('phu-huynh.a4-print-sheet')
+        .evaluate(el => el.textContent ?? '');
+      assert.equal(
+        a4RawText.includes(ethnicChild.nickname),
+        false,
+        'A4 printable sheet must contain 0 child nickname PII',
+      );
+      assert.equal(
+        a4RawText.toLocaleLowerCase('vi-VN').includes('dân tộc'),
+        false,
+        'A4 printable sheet must contain 0 sensitive ethnic-origin labels',
+      );
 
       const masterySectionText = await page.getByTestId('phu-huynh.phoneme-mastery-section').innerText();
       for (const requiredLabel of ['Chưa luyện', 'Đang luyện', 'Cần ôn', 'Đã vững']) {
@@ -1598,8 +1630,10 @@ async function main(): Promise<void> {
       await page.getByTestId('voice-lab.onnx-syllables').waitFor({ state: 'visible', timeout: 10_000 });
       const onnxText = await page.getByTestId('voice-lab.onnx-syllables').innerText();
       assert.ok(
-        onnxText.includes('wav2vec2-vi-north-pron-v2') && onnxText.includes('Âm đầu'),
-        `Expected wav2vec2-vi-north-pron-v2 3-part breakdown in /voice-lab, got: ${onnxText}`,
+        onnxText.includes('Âm đầu') &&
+          onnxText.includes('Thanh') &&
+          !onnxText.includes('wav2vec2-vi-north-pron-v2'),
+        `Expected clean Vietnamese 3-part breakdown without raw model ID in /voice-lab, got: ${onnxText}`,
       );
       await page.getByTestId('voice-lab.replay-slow').waitFor({ state: 'visible', timeout: 5_000 });
       await page.getByTestId('voice-lab.replay-slow').click();

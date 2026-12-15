@@ -1,17 +1,16 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import type {
-  DailyPathResponseType,
   DailyPathTurnType,
   DailyTurnSourceBucketType,
 } from '@speakup/contracts';
 import { PopIcon } from '../_ui/icons';
-import { MascotChichSvg } from '../_ui/mascot-chich-svg';
 import { resolveMediaHref } from '../_ui/media-url';
-import { Sticker } from '../_ui/pop-primitives';
+import { ArticulationMirrorPanel } from './articulation-mirror-panel';
 import { sanitizeChildFeedbackText } from './hoc-preview-data';
+
+export { LessonCelebrationCard, type LessonCelebrationCardProps } from './lesson-celebration-card';
 
 const BUCKET_LABELS_VI: Readonly<Record<DailyTurnSourceBucketType, string>> = {
   NEW: 'Bài mới hôm nay',
@@ -36,7 +35,12 @@ export function LessonPlayerHeader({
 }) {
   return (
     <header className="hoc-player-header">
-      <button type="button" className="hoc-btn hoc-btn-secondary" onClick={onExitToMap} data-testid="hoc.lesson.back-btn">
+      <button
+        type="button"
+        className="hoc-btn hoc-btn-secondary"
+        onClick={onExitToMap}
+        data-testid="hoc.lesson.back-btn"
+      >
         <PopIcon name="arrow-left" size={18} />
         <span>Bản đồ</span>
       </button>
@@ -48,16 +52,39 @@ export function LessonPlayerHeader({
           {turns.map((t, idx) => (
             <span
               key={t.turnIndex}
-              className={idx < turnIdx ? 'hoc-turn-seg hoc-turn-seg-done' : idx === turnIdx ? 'hoc-turn-seg hoc-turn-seg-active' : 'hoc-turn-seg'}
+              className={
+                idx < turnIdx
+                  ? 'hoc-turn-seg hoc-turn-seg-done'
+                  : idx === turnIdx
+                    ? 'hoc-turn-seg hoc-turn-seg-active'
+                    : 'hoc-turn-seg'
+              }
             />
           ))}
         </div>
       </div>
-      <div className="hoc-speed-toggle" role="group" aria-label="Tốc độ giọng mẫu Bắc Bộ" data-testid="hoc.lesson.speed-toggle">
-        <button type="button" className={playbackRate === 1 ? 'hoc-speed-btn hoc-speed-active' : 'hoc-speed-btn'} aria-pressed={playbackRate === 1} onClick={() => onChangeRate(1)} data-testid="hoc.speed.normal">
+      <div
+        className="hoc-speed-toggle"
+        role="group"
+        aria-label="Tốc độ giọng mẫu Bắc Bộ"
+        data-testid="hoc.lesson.speed-toggle"
+      >
+        <button
+          type="button"
+          className={playbackRate === 1 ? 'hoc-speed-btn hoc-speed-active' : 'hoc-speed-btn'}
+          aria-pressed={playbackRate === 1}
+          onClick={() => onChangeRate(1)}
+          data-testid="hoc.speed.normal"
+        >
           1,0×
         </button>
-        <button type="button" className={playbackRate === 0.8 ? 'hoc-speed-btn hoc-speed-active' : 'hoc-speed-btn'} aria-pressed={playbackRate === 0.8} onClick={() => onChangeRate(0.8)} data-testid="hoc.speed.slow">
+        <button
+          type="button"
+          className={playbackRate === 0.8 ? 'hoc-speed-btn hoc-speed-active' : 'hoc-speed-btn'}
+          aria-pressed={playbackRate === 0.8}
+          onClick={() => onChangeRate(0.8)}
+          data-testid="hoc.speed.slow"
+        >
           Chậm 0,8×
         </button>
       </div>
@@ -155,6 +182,21 @@ export function SpeakingTurnStage({
           </span>
         </button>
       </div>
+
+      <details
+        className="hoc-secondary-guide-disclosure"
+        data-testid="hoc.speak.mirror-disclosure"
+      >
+        <summary className="hoc-secondary-guide-summary">
+          Mở gương soi khẩu hình &amp; sơ đồ môi lưỡi
+        </summary>
+        <ArticulationMirrorPanel
+          phonologicalPair={turn.exercise.phonologicalPair}
+          targetText={hideTargetText ? '' : turn.exercise.targetText}
+          learnerProfile={isEthnic ? 'ETHNIC_MINORITY' : 'NORTH_STANDARD'}
+          resetKey={`speak:${turn.turnIndex}:${turn.exercise.id}`}
+        />
+      </details>
     </div>
   );
 }
@@ -251,80 +293,5 @@ export function ListenSelectTurnStage({
         </p>
       )}
     </div>
-  );
-}
-
-export function LessonCelebrationCard({
-  dailyPath,
-  totalTurns,
-  correctTurns,
-  earnedXp,
-  liveStreakDays,
-  onExitToMap,
-}: {
-  readonly dailyPath: DailyPathResponseType;
-  readonly totalTurns: number;
-  readonly correctTurns: number;
-  readonly earnedXp: number;
-  readonly liveStreakDays: number;
-  readonly onExitToMap: () => void;
-}) {
-  const safeTotal = Math.max(1, totalTurns);
-  const starsEarned =
-    correctTurns * 3 >= safeTotal * 2 ? 3 : correctTurns * 3 >= safeTotal ? 2 : 1;
-
-  return (
-    <section className="hoc-celebration-card" data-testid="hoc.lesson.celebration">
-      <MascotChichSvg state="happy" size={76} />
-      <h2>Hoan hô bé đã hoàn thành bài học hôm nay!</h2>
-      <div
-        className="hoc-stars-row"
-        data-testid="hoc.celebration.stars"
-        aria-label={`Đạt ${starsEarned} trên 3 ngôi sao`}
-      >
-        {[1, 2, 3].map(starIdx => (
-          <span
-            key={starIdx}
-            className={starIdx <= starsEarned ? 'hoc-star-orb hoc-star-lit' : 'hoc-star-orb'}
-          >
-            <PopIcon name="star" size={28} />
-          </span>
-        ))}
-      </div>
-      <div className="hoc-celebration-stats">
-        <div className="hoc-stat-pill" data-testid="hoc.celebration.xp">
-          <PopIcon name="sparkles" size={18} />
-          <strong>+{Math.max(15, earnedXp)} XP</strong>
-        </div>
-        <div className="hoc-stat-pill" data-testid="hoc.celebration.streak">
-          <PopIcon name="sun" size={18} />
-          <strong>Chuỗi ngày: {liveStreakDays} ngày liên tiếp</strong>
-        </div>
-      </div>
-      <div className="hoc-sticker-reward" data-testid="hoc.celebration.sticker">
-        <Sticker seedKey={dailyPath.todayLesson.unitId} tone="sun">
-          Nhãn dán Chặng: {dailyPath.todayLesson.lessonTitle}
-        </Sticker>
-      </div>
-      <div className="hoc-celebration-actions">
-        <button
-          type="button"
-          className="hoc-btn hoc-btn-primary"
-          onClick={onExitToMap}
-          data-testid="hoc.celebration.back-to-map"
-        >
-          <PopIcon name="map" size={18} />
-          <span>Về lộ trình ngày</span>
-        </button>
-        <Link
-          href="/mua-chu"
-          className="hoc-btn hoc-btn-accent"
-          data-testid="hoc.celebration.play-word-rain"
-        >
-          <PopIcon name="gamepad" size={18} />
-          <span>Chơi Mưa chữ</span>
-        </Link>
-      </div>
-    </section>
   );
 }

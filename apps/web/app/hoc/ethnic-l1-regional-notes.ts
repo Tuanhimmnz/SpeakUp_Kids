@@ -26,13 +26,13 @@ export const ETHNIC_L1_REGIONAL_PRESETS: readonly EthnicRegionalNotePreset[] = [
     id: 'tay_nung',
     labelVi: 'Nhóm Tày – Nùng',
     defaultTipVi:
-      'Gợi ý Tày – Nùng: tách đầu lưỡi L thoát hơi hai bên má, phân biệt N ngân mũi và đưa tay phân biệt thanh hỏi với thanh ngã.',
+      'Gợi ý Tày – Nùng: tách đầu lưỡi L cho hơi thoát qua hai bên lưỡi, phân biệt N ngân mũi và đưa tay phân biệt thanh hỏi với thanh ngã.',
     toneTipVi:
-      'Gợi ý Tày – Nùng: đưa tay vẽ đường lượn xuống cho thanh hỏi và nhấn nhịp giữa rồi vươn cao cho thanh ngã.',
+      'Gợi ý Tày – Nùng: đưa tay vẽ đường lượn xuống rồi vuốt nhẹ lên cho thanh hỏi và nhấn nhịp giữa rồi vươn cao cho thanh ngã.',
     codaTipVi:
       'Gợi ý Tày – Nùng: giữ khẩu hình cuối tiếng rõ nét, phân biệt đầu lưỡi chạm lợi (-n/-t) với gốc lưỡi (-ng/-c).',
     initialTipVi:
-      'Gợi ý Tày – Nùng: với âm L hãy mở hai bên má cho hơi thoát ra miệng; với âm N giữ đầu lưỡi áp lợi trên để ngân mũi.',
+      'Gợi ý Tày – Nùng: với âm L hãy chạm nhẹ đầu lưỡi vào lợi trên để hơi thoát hai bên lưỡi ra miệng; với âm N giữ đầu lưỡi áp lợi trên để ngân mũi.',
   },
   {
     id: 'thai_muong',
@@ -44,7 +44,7 @@ export const ETHNIC_L1_REGIONAL_PRESETS: readonly EthnicRegionalNotePreset[] = [
     codaTipVi:
       'Gợi ý Thái – Mường: giữ khẩu hình khép dứt khoát âm cuối (-p, -t, -c, -n, -ng) thêm một nhịp ngắn trước khi nghỉ.',
     initialTipVi:
-      'Gợi ý Thái – Mường: uốn nhẹ đầu lưỡi lên vòm cứng cho TR và S; hạ mặt lưỡi êm phía trước cho CH và X.',
+      'Gợi ý Thái – Mường: uốn nhẹ đầu lưỡi lên vòm cứng cho TR và S; nâng mặt lưỡi chạm ngạc cứng cho CH và đặt đầu lưỡi sau răng cửa dưới cho X.',
   },
   {
     id: 'hmong_dao',

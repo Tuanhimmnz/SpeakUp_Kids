@@ -1988,7 +1988,7 @@ export function AdminConsole({
                     {availableBatches.length.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
                   </strong>
                   <span>
-                    {`${approvedBatchesCount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} lô đã duyệt · Đối chiếu âm thanh 16 kHz`}
+                    {`${approvedBatchesCount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} lô đã duyệt · Đối chiếu âm thanh giọng mẫu`}
                   </span>
                 </div>
 
@@ -3247,7 +3247,7 @@ export function AdminConsole({
                       </strong>
                       <p className="muted">
                         {selectedChild360.activePlan
-                          ? `Đang áp dụng Revision #${selectedChild360.activePlan.revision} (${selectedChild360.activePlan.exerciseIds.length} bài · mục tiêu ${selectedChild360.activePlan.targetSessionsPerWeek ?? 5} buổi/tuần).`
+                          ? `Đang áp dụng lần cập nhật #${selectedChild360.activePlan.revision} (${selectedChild360.activePlan.exerciseIds.length} bài · mục tiêu ${selectedChild360.activePlan.targetSessionsPerWeek ?? 5} buổi/tuần).`
                           : 'Chưa có lộ trình riêng — hệ thống đang gợi ý tự động. Hãy chọn 1–12 bài bên dưới để giao lộ trình riêng cho bé.'}
                       </p>
                     </div>
@@ -4983,8 +4983,7 @@ export function AdminConsole({
                     <div>
                       <span className="badge badge-info">{aiDraftResult.aiBadge}</span>{' '}
                       <small className="muted">
-                        {aiDraftResult.disclaimer} · Nguồn: {aiDraftResult.provenance.modelId} ·{' '}
-                        {aiDraftResult.provenance.validatorResult} · Hiển thị{' '}
+                        {aiDraftResult.disclaimer} · Đã qua bước kiểm tra nội dung · Hiển thị{' '}
                         {Math.min(5, aiDraftResult.items.length)}/{aiDraftResult.totalItems} gợi ý
                       </small>
                     </div>

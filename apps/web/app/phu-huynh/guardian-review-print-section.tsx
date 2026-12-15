@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { EthnicMinorityBreakdownType, LearnerProfileType } from '@speakup/contracts';
 import { PopIcon } from '../_ui/icons';
 import {
@@ -14,6 +14,7 @@ import {
   type SevenDayPracticeBar,
   type UnclearAttemptItem,
 } from './guardian-overview-helpers';
+import type { GuardianTonightPlan } from './guardian-tonight-plan';
 
 function renderBadgeClass(key: CanonicalGuardianMasteryKey): string {
   if (key === 'STEADY') return 'ph-badge ph-badge-steady';
@@ -52,41 +53,35 @@ export interface GuardianReviewPrintSectionProps {
   phonemeRows: PhonemeMasteryRowView[];
   ethnicBreakdown: EthnicMinorityBreakdownType;
   showEthnicSplit: boolean;
+  tonightPlan: GuardianTonightPlan;
   unclearItems: UnclearAttemptItem[];
   attemptAudioUrls: Record<string, string>;
   loadingAudioId: string | null;
   confirmingAttemptId: string | null;
   onLoadAttemptAudio: (attemptId: string) => void;
-  onConfirmAttempt: (
-    attemptId: string,
-    effectiveRevision: number,
-    decision: 'TARGET_MATCHED' | 'NOT_MATCHED',
-  ) => void;
+  onConfirmAttempt: (attemptId: string, effectiveRevision: number, decision: 'TARGET_MATCHED' | 'NOT_MATCHED') => void;
   onPrintSheet: () => void;
 }
 
 export function GuardianReviewPrintSection({
-  activeChild,
-  learnerProfile,
-  dailyGoalMinutes,
-  todayMinutes,
-  streakDays,
-  streakFreezes,
-  dueReviewCount,
-  sevenDayBars,
-  phonemeRows,
-  ethnicBreakdown,
-  showEthnicSplit,
-  unclearItems,
-  attemptAudioUrls,
-  loadingAudioId,
-  confirmingAttemptId,
-  onLoadAttemptAudio,
-  onConfirmAttempt,
-  onPrintSheet,
+  activeChild, learnerProfile, dailyGoalMinutes, todayMinutes, streakDays, streakFreezes,
+  dueReviewCount, sevenDayBars, phonemeRows, ethnicBreakdown, showEthnicSplit, tonightPlan,
+  unclearItems, attemptAudioUrls, loadingAudioId, confirmingAttemptId,
+  onLoadAttemptAudio, onConfirmAttempt, onPrintSheet,
 }: GuardianReviewPrintSectionProps) {
   const [slowByAttempt, setSlowByAttempt] = useState<Record<string, boolean>>({});
   const audioElsRef = useRef<Record<string, HTMLAudioElement | null>>({});
+  const a4DetailsRef = useRef<HTMLDetailsElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const openForPrint = () => {
+      if (a4DetailsRef.current) a4DetailsRef.current.open = true;
+    };
+    window.addEventListener('beforeprint', openForPrint);
+    return () => window.removeEventListener('beforeprint', openForPrint);
+  }, []);
+
   const profileMeta =
     LEARNER_PROFILE_OPTIONS.find(opt => opt.value === learnerProfile) ?? LEARNER_PROFILE_OPTIONS[0]!;
   const totalWeekMinutes = sevenDayBars.reduce((acc, item) => acc + item.minutes, 0);
@@ -96,6 +91,11 @@ export function GuardianReviewPrintSection({
       : '7 ngày gần nhất';
   const toneKey = normalizeMasteryKey(ethnicBreakdown.toneMastery);
   const codaKey = normalizeMasteryKey(ethnicBreakdown.finalConsonantMastery);
+
+  const handleTriggerPrint = () => {
+    if (a4DetailsRef.current) a4DetailsRef.current.open = true;
+    onPrintSheet();
+  };
 
   return (
     <>
@@ -217,108 +217,123 @@ export function GuardianReviewPrintSection({
         )}
       </section>
 
-      <section
-        className="ph-a4-sheet"
-        aria-labelledby="ph-a4-heading"
-        data-testid="phu-huynh.a4-print-sheet"
+      <details
+        ref={a4DetailsRef}
+        className="ph-a4-disclosure"
+        data-testid="phu-huynh.a4-disclosure"
       >
-        <header className="ph-a4-header">
-          <div>
-            <p className="ph-eyebrow">PHIẾU THEO DÕI TUẦN KHỔ A4 · KHÔNG CHỨA DỮ LIỆU ĐỊNH DANH</p>
-            <h2 id="ph-a4-heading" className="ph-title">
-              Phiếu đồng hành luyện nói: {activeChild?.nickname ?? 'Bé yêu'} (
-              {activeChild?.ageBand ?? '4-6'} tuổi)
-            </h2>
-            <p className="ph-subtitle">
-              Chế độ: {profileMeta.shortLabel} · Khoảng ngày: {weekRangeText}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="ph-btn ph-btn-secondary ph-no-print"
-            onClick={onPrintSheet}
-            data-testid="phu-huynh.print-a4-sheet-btn"
-          >
-            <PopIcon name="clipboard" size={16} />
-            <span>In phiếu theo dõi tuần (A4)</span>
-          </button>
-        </header>
+        <summary className="ph-a4-summary ph-no-print">
+          <PopIcon name="clipboard" size={18} />
+          <span>Xem bản in phiếu theo dõi tuần (A4)</span>
+        </summary>
 
-        <div className="ph-a4-meta-grid">
-          <div className="ph-stat-box">
-            <strong className="ph-stat-value">
-              {todayMinutes} / {dailyGoalMinutes} phút
-            </strong>
-            <span className="ph-stat-label">Mục tiêu hôm nay</span>
-          </div>
-          <div className="ph-stat-box">
-            <strong className="ph-stat-value">{totalWeekMinutes} phút</strong>
-            <span className="ph-stat-label">Tổng thời lượng 7 ngày</span>
-          </div>
-          <div className="ph-stat-box">
-            <strong className="ph-stat-value">
-              {streakDays} ngày · {streakFreezes} lá chắn
-            </strong>
-            <span className="ph-stat-label">Chuỗi ngày đều đặn</span>
-          </div>
-          <div className="ph-stat-box">
-            <strong className="ph-stat-value">{dueReviewCount} thẻ</strong>
-            <span className="ph-stat-label">Thẻ đến lịch cần ôn</span>
-          </div>
-        </div>
-
-        {showEthnicSplit && (
-          <div className="ph-ethnic-split-grid">
-            <div className="ph-ethnic-col">
-              <strong>Thanh điệu (6 thanh giọng Bắc)</strong>
-              <span className={renderBadgeClass(toneKey)}>
-                {formatGuardianMasteryLabel(toneKey)}
-              </span>
+        <section
+          className="ph-a4-sheet"
+          aria-labelledby="ph-a4-heading"
+          data-testid="phu-huynh.a4-print-sheet"
+        >
+          <header className="ph-a4-header">
+            <div>
+              <p className="ph-eyebrow">PHIẾU THEO DÕI TUẦN KHỔ A4 · KHÔNG CHỨA DỮ LIỆU ĐỊNH DANH</p>
+              <h2 id="ph-a4-heading" className="ph-title">
+                Phiếu đồng hành luyện nói · Bé ({activeChild?.ageBand ?? '4-6'} tuổi)
+              </h2>
+              <p className="ph-subtitle">
+                {profileMeta.printLabel} · Khoảng ngày: {weekRangeText}
+              </p>
             </div>
-            <div className="ph-ethnic-col">
-              <strong>Âm cuối (-p, -t, -c, -ng, -nh)</strong>
-              <span className={renderBadgeClass(codaKey)}>
-                {formatGuardianMasteryLabel(codaKey)}
-              </span>
+            <button
+              type="button"
+              className="ph-btn ph-btn-secondary ph-no-print"
+              onClick={handleTriggerPrint}
+              data-testid="phu-huynh.print-a4-sheet-btn"
+            >
+              <PopIcon name="clipboard" size={16} />
+              <span>In phiếu theo dõi tuần (A4)</span>
+            </button>
+          </header>
+
+          <div className="ph-a4-meta-grid">
+            <div className="ph-stat-box">
+              <strong className="ph-stat-value">{todayMinutes} / {dailyGoalMinutes} phút</strong>
+              <span className="ph-stat-label">Mục tiêu hôm nay</span>
+            </div>
+            <div className="ph-stat-box">
+              <strong className="ph-stat-value">{totalWeekMinutes} phút</strong>
+              <span className="ph-stat-label">Tổng thời lượng 7 ngày</span>
+            </div>
+            <div className="ph-stat-box">
+              <strong className="ph-stat-value">{streakDays} ngày · {streakFreezes} lá chắn</strong>
+              <span className="ph-stat-label">Chuỗi ngày đều đặn</span>
+            </div>
+            <div className="ph-stat-box">
+              <strong className="ph-stat-value">{dueReviewCount} thẻ</strong>
+              <span className="ph-stat-label">Thẻ đến lịch cần ôn</span>
             </div>
           </div>
-        )}
 
-        <div className="ph-table-wrap">
-          <table className="ph-a4-table">
-            <thead>
-              <tr>
-                <th>Nhóm âm tiếng Việt</th>
-                <th>Mức độ hiện tại</th>
-                <th>Lượt quan sát rõ</th>
-                <th>Gợi ý trò chuyện tại nhà</th>
-              </tr>
-            </thead>
-            <tbody>
-              {phonemeRows.map(row => (
-                <tr key={`a4-${row.group}`}>
-                  <td>
-                    <strong>{row.labelVi}</strong>
-                  </td>
-                  <td>
-                    <span className={renderBadgeClass(row.masteryKey)}>{row.masteryLabel}</span>
-                  </td>
-                  <td>
-                    {row.evaluatedTurns > 0
-                      ? `${row.matchedTurns} / ${row.evaluatedTurns} lượt`
-                      : row.trackedViaDailyPath
-                        ? row.turnNoteVi
-                        : 'Chưa mở bài'}
-                  </td>
-                  <td>{row.homeTipVi}</td>
-                </tr>
+          <div className="ph-a4-tonight" data-testid="phu-huynh.a4-tonight-plan">
+            <strong>
+              Gợi ý 5 phút tối nay ({tonightPlan.labelVi} · {tonightPlan.sampleWords[0]} / {tonightPlan.sampleWords[1]})
+            </strong>
+            <ol className="ph-a4-tonight-list">
+              {tonightPlan.steps.map(step => (
+                <li key={`a4-step-${step.stepNumber}`}>
+                  <strong>Bước {step.stepNumber} ({step.minutes} phút - {step.title}):</strong> {step.instruction}
+                </li>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </ol>
+          </div>
 
-        <footer className="ph-a4-footer">{GUARDIAN_HOME_ETHICS_NOTE}</footer>
-      </section>
+          {showEthnicSplit && (
+            <div className="ph-ethnic-split-grid">
+              <div className="ph-ethnic-col">
+                <strong>Thanh điệu (6 thanh giọng Bắc)</strong>
+                <span className={renderBadgeClass(toneKey)}>{formatGuardianMasteryLabel(toneKey)}</span>
+              </div>
+              <div className="ph-ethnic-col">
+                <strong>Âm cuối (-p, -t, -c, -ng, -nh)</strong>
+                <span className={renderBadgeClass(codaKey)}>{formatGuardianMasteryLabel(codaKey)}</span>
+              </div>
+            </div>
+          )}
+
+          <div className="ph-table-wrap">
+            <table className="ph-a4-table">
+              <thead>
+                <tr>
+                  <th>Nhóm âm tiếng Việt</th>
+                  <th>Mức độ hiện tại</th>
+                  <th>Lượt quan sát rõ</th>
+                  <th>Gợi ý trò chuyện tại nhà</th>
+                </tr>
+              </thead>
+              <tbody>
+                {phonemeRows.map(row => (
+                  <tr key={`a4-${row.group}`}>
+                    <td>
+                      <strong>{row.labelVi}</strong>
+                    </td>
+                    <td>
+                      <span className={renderBadgeClass(row.masteryKey)}>{row.masteryLabel}</span>
+                    </td>
+                    <td>
+                      {row.evaluatedTurns > 0
+                        ? `${row.matchedTurns} / ${row.evaluatedTurns} lượt`
+                        : row.trackedViaDailyPath
+                          ? row.turnNoteVi
+                          : 'Chưa mở bài'}
+                    </td>
+                    <td>{row.homeTipVi}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <footer className="ph-a4-footer">{GUARDIAN_HOME_ETHICS_NOTE}</footer>
+        </section>
+      </details>
     </>
   );
 }

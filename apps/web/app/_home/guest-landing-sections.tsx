@@ -269,6 +269,7 @@ export function GuestLandingSections({
 
       <div className="guest-ai-loop-panel guest-catalog-preview">
         <LandingSegmentedShowcase
+          initialTab="tones"
           exercises={exercises}
           exerciseId={exerciseId}
           exercise={exercise}
