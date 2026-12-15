@@ -186,6 +186,21 @@ export interface EmailDeliveryLogFilter {
 }
 
 export const MAX_CONSUMED_MFA_TOKENS = 10_000;
+export const AUTH_COMPACTION_MIN_INTERVAL_MS = 15 * 60_000;
+export const AUTH_COMPACTION_BATCH_LIMIT = 500;
+export const OTP_CHALLENGE_RETENTION_DAYS = 7;
+export const REFRESH_SESSION_RETENTION_DAYS = 30;
+export const EMAIL_DELIVERY_LOG_RETENTION_DAYS = 90;
+
+const DAY_MS = 24 * 60 * 60_000;
+
+export interface AuthCompactionResult {
+  skippedByThrottle: boolean;
+  prunedOtpChallenges: number;
+  prunedRefreshSessions: number;
+  prunedEmailDeliveryLogs: number;
+  checkedAt: string;
+}
 
 export interface OtpAuthServiceOptions {
   db: PrismaClient;
@@ -223,6 +238,8 @@ export class OtpAuthService {
   private readonly ipBuckets = new Map<string, number[]>();
   private readonly consumedMfaTokens = new Map<string, number>();
   private readonly mfaUserLocks = new Map<string, Promise<void>>();
+  private lastCompactionAtMs: number | null = null;
+  private activeCompactionPromise: Promise<AuthCompactionResult> | null = null;
 
   constructor(options: OtpAuthServiceOptions) {
     this.db = options.db;
@@ -273,6 +290,115 @@ export class OtpAuthService {
 
   getConsumedMfaTokenCount(): number {
     return this.consumedMfaTokens.size;
+  }
+
+  async pruneExpiredAuthArtifacts(options?: {
+    force?: boolean;
+    now?: Date;
+    batchLimit?: number;
+    minIntervalMs?: number;
+  }): Promise<AuthCompactionResult> {
+    if (this.activeCompactionPromise) {
+      return this.activeCompactionPromise;
+    }
+
+    const effectiveNow = options?.now ?? this.nowFn();
+    const nowMs = effectiveNow.getTime();
+    const minIntervalMs = Math.max(
+      0,
+      Math.trunc(options?.minIntervalMs ?? AUTH_COMPACTION_MIN_INTERVAL_MS),
+    );
+
+    if (
+      !options?.force &&
+      this.lastCompactionAtMs !== null &&
+      nowMs - this.lastCompactionAtMs < minIntervalMs
+    ) {
+      return {
+        skippedByThrottle: true,
+        prunedOtpChallenges: 0,
+        prunedRefreshSessions: 0,
+        prunedEmailDeliveryLogs: 0,
+        checkedAt: effectiveNow.toISOString(),
+      };
+    }
+
+    this.lastCompactionAtMs = nowMs;
+    const cap = Math.min(
+      AUTH_COMPACTION_BATCH_LIMIT,
+      Math.max(1, Math.trunc(options?.batchLimit ?? AUTH_COMPACTION_BATCH_LIMIT)),
+    );
+    this.sweepExpiredConsumedMfaTokens(Math.floor(nowMs / 1000));
+
+    const otpCutoff = new Date(nowMs - OTP_CHALLENGE_RETENTION_DAYS * DAY_MS);
+    const sessionCutoff = new Date(nowMs - REFRESH_SESSION_RETENTION_DAYS * DAY_MS);
+    const emailLogCutoff = new Date(nowMs - EMAIL_DELIVERY_LOG_RETENTION_DAYS * DAY_MS);
+
+    const deleteBoundedBatch = async (
+      delegate: unknown,
+      where: Record<string, unknown>,
+    ): Promise<number> => {
+      if (!delegate || typeof delegate !== 'object') return 0;
+      const model = delegate as {
+        findMany?: (args: Record<string, unknown>) => Promise<Array<{ id?: unknown }>>;
+        deleteMany?: (args: Record<string, unknown>) => Promise<{ count?: number }>;
+      };
+      if (typeof model.deleteMany !== 'function') return 0;
+      if (typeof model.findMany === 'function') {
+        const candidates = await model.findMany({
+          where,
+          orderBy: { createdAt: 'asc' },
+          take: cap,
+          select: { id: true },
+        });
+        const ids = candidates
+          .map(row => (typeof row?.id === 'string' ? row.id : ''))
+          .filter(Boolean);
+        if (ids.length === 0) return 0;
+        const deleted = await model.deleteMany({
+          where: { id: { in: ids } },
+        });
+        return Number(deleted?.count ?? ids.length);
+      }
+      const deleted = await model.deleteMany({ where });
+      return Number(deleted?.count ?? 0);
+    };
+
+    const run = (async (): Promise<AuthCompactionResult> => {
+      const dbAny = this.db as unknown as Record<string, unknown> | null | undefined;
+      const prunedOtpChallenges = await deleteBoundedBatch(dbAny?.otpChallenge, {
+        OR: [
+          { expiresAt: { lte: otpCutoff } },
+          { consumedAt: { not: null, lte: otpCutoff } },
+          { supersededAt: { not: null, lte: otpCutoff } },
+        ],
+      });
+      const prunedRefreshSessions = await deleteBoundedBatch(dbAny?.refreshSession, {
+        OR: [
+          { expiresAt: { lte: sessionCutoff } },
+          { revokedAt: { not: null, lte: sessionCutoff } },
+        ],
+      });
+      const prunedEmailDeliveryLogs = await deleteBoundedBatch(dbAny?.emailDeliveryLog, {
+        createdAt: { lte: emailLogCutoff },
+      });
+      return {
+        skippedByThrottle: false,
+        prunedOtpChallenges,
+        prunedRefreshSessions,
+        prunedEmailDeliveryLogs,
+        checkedAt: effectiveNow.toISOString(),
+      };
+    })();
+
+    this.activeCompactionPromise = run;
+    try {
+      return await run;
+    } finally {
+      if (this.activeCompactionPromise === run) {
+        this.activeCompactionPromise = null;
+      }
+    }
   }
 
   private sweepExpiredConsumedMfaTokens(nowSec: number): void {
@@ -2134,14 +2260,62 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
   const refreshSessions = new Map<string, RefreshSessionRecord>();
   const auditEvents = new Map<string, SystemAuditEventRecord>();
 
-  function matchesDateFilter(val: Date, filter: Record<string, unknown> | undefined): boolean {
+  function matchesDateFilter(val: Date | null, filter: Record<string, unknown> | undefined): boolean {
     if (!filter) return true;
+    if ('not' in filter && filter.not === null && val === null) return false;
+    if (val === null) {
+      if (
+        filter.gt instanceof Date ||
+        filter.gte instanceof Date ||
+        filter.lt instanceof Date ||
+        filter.lte instanceof Date
+      ) {
+        return false;
+      }
+      return true;
+    }
     const t = val.getTime();
     if (filter.gt instanceof Date && !(t > filter.gt.getTime())) return false;
     if (filter.gte instanceof Date && !(t >= filter.gte.getTime())) return false;
     if (filter.lt instanceof Date && !(t < filter.lt.getTime())) return false;
     if (filter.lte instanceof Date && !(t <= filter.lte.getTime())) return false;
     return true;
+  }
+
+  function matchesIdFilter(id: string, whereId: unknown): boolean {
+    if (whereId === undefined) return true;
+    if (typeof whereId === 'string') return id === whereId;
+    if (whereId && typeof whereId === 'object') {
+      if ('not' in whereId && id === (whereId as { not: string }).not) return false;
+      if ('in' in whereId && Array.isArray((whereId as { in: string[] }).in)) {
+        if (!(whereId as { in: string[] }).in.includes(id)) return false;
+      }
+    }
+    return true;
+  }
+
+  function sortByCreatedAtOrder<T extends { createdAt: Date; id: string }>(
+    rows: T[],
+    orderBy: unknown,
+    defaultDirection: 'asc' | 'desc',
+  ): T[] {
+    let dir: 'asc' | 'desc' = defaultDirection;
+    if (orderBy && typeof orderBy === 'object' && 'createdAt' in orderBy) {
+      const rawDir = (orderBy as { createdAt?: string }).createdAt;
+      if (rawDir === 'asc' || rawDir === 'desc') dir = rawDir;
+    }
+    rows.sort((a, b) => {
+      const diff =
+        dir === 'asc'
+          ? a.createdAt.getTime() - b.createdAt.getTime()
+          : b.createdAt.getTime() - a.createdAt.getTime();
+      return diff !== 0
+        ? diff
+        : dir === 'asc'
+          ? a.id.localeCompare(b.id)
+          : b.id.localeCompare(a.id);
+    });
+    return rows;
   }
 
   function applyUserUpdate(target: UserRecord, data: Record<string, unknown>): UserRecord {
@@ -2160,31 +2334,60 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
 
   function matchOtpWhere(item: OtpChallengeRecord, where?: Record<string, unknown>): boolean {
     if (!where) return true;
-    if (where.id !== undefined && item.id !== where.id) return false;
+    if (!matchesIdFilter(item.id, where.id)) return false;
     if (where.emailHash !== undefined && item.emailHash !== where.emailHash) return false;
     if (where.purpose !== undefined && item.purpose !== where.purpose) return false;
     if (where.userId !== undefined && item.userId !== where.userId) return false;
     if (where.attempts !== undefined && item.attempts !== where.attempts) return false;
     if (where.consumedAt === null && item.consumedAt !== null) return false;
+    if (
+      where.consumedAt &&
+      typeof where.consumedAt === 'object' &&
+      !matchesDateFilter(item.consumedAt, where.consumedAt as Record<string, unknown>)
+    ) {
+      return false;
+    }
     if (where.supersededAt === null && item.supersededAt !== null) return false;
+    if (
+      where.supersededAt &&
+      typeof where.supersededAt === 'object' &&
+      !matchesDateFilter(item.supersededAt, where.supersededAt as Record<string, unknown>)
+    ) {
+      return false;
+    }
+    if (where.expiresAt && !matchesDateFilter(item.expiresAt, where.expiresAt as Record<string, unknown>)) {
+      return false;
+    }
     if (where.createdAt && !matchesDateFilter(item.createdAt, where.createdAt as Record<string, unknown>)) {
       return false;
+    }
+    if (Array.isArray(where.OR)) {
+      const anyMatch = (where.OR as Array<Record<string, unknown>>).some(sub => matchOtpWhere(item, sub));
+      if (!anyMatch) return false;
     }
     return true;
   }
 
   function matchRefreshWhere(item: RefreshSessionRecord, where?: Record<string, unknown>): boolean {
     if (!where) return true;
-    if (where.id !== undefined) {
-      if (typeof where.id === 'string' && item.id !== where.id) return false;
-      if (where.id && typeof where.id === 'object' && 'not' in where.id) {
-        if (item.id === (where.id as { not: string }).not) return false;
-      }
-    }
+    if (!matchesIdFilter(item.id, where.id)) return false;
     if (where.userId !== undefined && item.userId !== where.userId) return false;
     if (where.tokenHash !== undefined && item.tokenHash !== where.tokenHash) return false;
     if (where.deviceLabel !== undefined && item.deviceLabel !== where.deviceLabel) return false;
     if (where.revokedAt === null && item.revokedAt !== null) return false;
+    if (
+      where.revokedAt &&
+      typeof where.revokedAt === 'object' &&
+      !matchesDateFilter(item.revokedAt, where.revokedAt as Record<string, unknown>)
+    ) {
+      return false;
+    }
+    if (where.expiresAt && !matchesDateFilter(item.expiresAt, where.expiresAt as Record<string, unknown>)) {
+      return false;
+    }
+    if (where.createdAt && !matchesDateFilter(item.createdAt, where.createdAt as Record<string, unknown>)) {
+      return false;
+    }
     if (Array.isArray(where.OR)) {
       const anyMatch = (where.OR as Array<Record<string, unknown>>).some(sub => matchRefreshWhere(item, sub));
       if (!anyMatch) return false;
@@ -2194,12 +2397,16 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
 
   function matchEmailLogWhere(item: EmailDeliveryLogRecord, where?: Record<string, unknown>): boolean {
     if (!where) return true;
-    if (where.id !== undefined && item.id !== where.id) return false;
+    if (!matchesIdFilter(item.id, where.id)) return false;
     if (where.status !== undefined && item.status !== where.status) return false;
     if (where.purpose !== undefined && item.purpose !== where.purpose) return false;
     if (where.recipientHash !== undefined && item.recipientHash !== where.recipientHash) return false;
     if (where.createdAt && !matchesDateFilter(item.createdAt, where.createdAt as Record<string, unknown>)) {
       return false;
+    }
+    if (Array.isArray(where.OR)) {
+      const anyMatch = (where.OR as Array<Record<string, unknown>>).some(sub => matchEmailLogWhere(item, sub));
+      if (!anyMatch) return false;
     }
     return true;
   }
@@ -2346,9 +2553,21 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
         matches.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
         return matches[0] ? { ...matches[0] } : null;
       },
-      findMany: async ({ where }: { where?: Record<string, unknown> } = {}) => {
-        const matches = [...otpChallenges.values()].filter(item => matchOtpWhere(item, where));
-        matches.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      findMany: async ({
+        where,
+        orderBy,
+        take,
+      }: {
+        where?: Record<string, unknown>;
+        orderBy?: unknown;
+        take?: number;
+        select?: unknown;
+      } = {}) => {
+        let matches = [...otpChallenges.values()].filter(item => matchOtpWhere(item, where));
+        sortByCreatedAtOrder(matches, orderBy, 'desc');
+        if (take !== undefined) {
+          matches = matches.slice(0, take);
+        }
         return matches.map(m => ({ ...m }));
       },
       count: async ({ where }: { where?: Record<string, unknown> } = {}) => {
@@ -2366,6 +2585,16 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
         for (const item of otpChallenges.values()) {
           if (matchOtpWhere(item, where)) {
             otpChallenges.set(item.id, { ...item, ...data } as OtpChallengeRecord);
+            count += 1;
+          }
+        }
+        return { count };
+      },
+      deleteMany: async ({ where }: { where?: Record<string, unknown> } = {}) => {
+        let count = 0;
+        for (const item of [...otpChallenges.values()]) {
+          if (matchOtpWhere(item, where)) {
+            otpChallenges.delete(item.id);
             count += 1;
           }
         }
@@ -2409,6 +2638,7 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
       },
       findMany: async ({
         where,
+        orderBy,
         cursor,
         skip,
         take,
@@ -2418,12 +2648,10 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
         cursor?: { id: string };
         skip?: number;
         take?: number;
+        select?: unknown;
       } = {}) => {
         let rows = [...emailLogs.values()].filter(item => matchEmailLogWhere(item, where));
-        rows.sort((a, b) => {
-          const diff = b.createdAt.getTime() - a.createdAt.getTime();
-          return diff !== 0 ? diff : b.id.localeCompare(a.id);
-        });
+        sortByCreatedAtOrder(rows, orderBy, 'desc');
         if (cursor?.id) {
           const idx = rows.findIndex(r => r.id === cursor.id);
           if (idx >= 0) {
@@ -2436,6 +2664,16 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
           rows = rows.slice(0, take);
         }
         return rows.map(r => ({ ...r }));
+      },
+      deleteMany: async ({ where }: { where?: Record<string, unknown> } = {}) => {
+        let count = 0;
+        for (const item of [...emailLogs.values()]) {
+          if (matchEmailLogWhere(item, where)) {
+            emailLogs.delete(item.id);
+            count += 1;
+          }
+        }
+        return { count };
       },
     },
     refreshSession: {
@@ -2460,8 +2698,22 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
         }
         return null;
       },
-      findMany: async ({ where }: { where?: Record<string, unknown> } = {}) => {
-        return [...refreshSessions.values()].filter(s => matchRefreshWhere(s, where)).map(s => ({ ...s }));
+      findMany: async ({
+        where,
+        orderBy,
+        take,
+      }: {
+        where?: Record<string, unknown>;
+        orderBy?: unknown;
+        take?: number;
+        select?: unknown;
+      } = {}) => {
+        let matches = [...refreshSessions.values()].filter(s => matchRefreshWhere(s, where));
+        sortByCreatedAtOrder(matches, orderBy, 'desc');
+        if (take !== undefined) {
+          matches = matches.slice(0, take);
+        }
+        return matches.map(s => ({ ...s }));
       },
       count: async ({ where }: { where?: Record<string, unknown> } = {}) => {
         return [...refreshSessions.values()].filter(s => matchRefreshWhere(s, where)).length;
@@ -2471,6 +2723,16 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
         for (const s of refreshSessions.values()) {
           if (matchRefreshWhere(s, where)) {
             refreshSessions.set(s.id, { ...s, ...data } as RefreshSessionRecord);
+            count += 1;
+          }
+        }
+        return { count };
+      },
+      deleteMany: async ({ where }: { where?: Record<string, unknown> } = {}) => {
+        let count = 0;
+        for (const s of [...refreshSessions.values()]) {
+          if (matchRefreshWhere(s, where)) {
+            refreshSessions.delete(s.id);
             count += 1;
           }
         }

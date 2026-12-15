@@ -354,6 +354,12 @@ export function configureHttpSurface(
     response.setHeader('X-Correlation-ID', request.correlationId);
     response.setHeader('Cache-Control', 'no-store');
     applyDefensiveResponseHeaders(response);
+    if (
+      request.url?.startsWith('/v1/') &&
+      typeof resolvedPlatform?.otpAuth?.pruneExpiredAuthArtifacts === 'function'
+    ) {
+      void resolvedPlatform.otpAuth.pruneExpiredAuthArtifacts().catch(() => undefined);
+    }
     next();
   });
 
