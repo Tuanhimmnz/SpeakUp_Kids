@@ -703,6 +703,16 @@ export async function storeVoiceSampleAudio(params: {
   }
 }
 
+function hasUploadedVoiceSampleAudio(row: VoiceSampleRowLike): boolean {
+  return Boolean(
+    row.objectKey &&
+      typeof row.byteSize === 'number' &&
+      row.byteSize > 0 &&
+      typeof row.durationSeconds === 'number' &&
+      row.durationSeconds > 0,
+  );
+}
+
 export function buildVoiceSampleListResponse(
   rows: readonly VoiceSampleRowLike[],
   options?: {
@@ -717,17 +727,42 @@ export function buildVoiceSampleListResponse(
   let uploadedAudioCount = 0;
 
   const maxItems = options?.maxItems;
-  const items: VoiceSampleResponseType[] = [];
+  const seenCoverageKeys = new Set<string>();
+  const selectedIndices = new Set<number>();
 
   for (let i = 0; i < rows.length; i += 1) {
-    const formatted = formatVoiceSampleResponse(rows[i]!);
-    bySpeaker[formatted.speakerId] = (bySpeaker[formatted.speakerId] ?? 0) + 1;
-    byPairGroup[formatted.pairGroup] = (byPairGroup[formatted.pairGroup] ?? 0) + 1;
-    byKind[formatted.kind] = (byKind[formatted.kind] ?? 0) + 1;
-    if (formatted.hasAudio) uploadedAudioCount += 1;
-    if (maxItems === undefined || items.length < maxItems) {
-      items.push(formatted);
+    const row = rows[i]!;
+    bySpeaker[row.speakerId] = (bySpeaker[row.speakerId] ?? 0) + 1;
+    byPairGroup[row.pairGroup] = (byPairGroup[row.pairGroup] ?? 0) + 1;
+    byKind[row.kind] = (byKind[row.kind] ?? 0) + 1;
+    const hasAudio = hasUploadedVoiceSampleAudio(row);
+    if (hasAudio) {
+      uploadedAudioCount += 1;
+      if (maxItems !== undefined && maxItems > 0 && rows.length > maxItems && selectedIndices.size < maxItems) {
+        const cleanWord = row.word.normalize('NFC').trim().toLocaleLowerCase('vi-VN');
+        if (cleanWord) {
+          const coverageKey = `${row.pairGroup.trim().toLowerCase()}::${cleanWord}`;
+          if (!seenCoverageKeys.has(coverageKey)) {
+            seenCoverageKeys.add(coverageKey);
+            selectedIndices.add(i);
+          }
+        }
+      }
     }
+  }
+
+  let items: VoiceSampleResponseType[];
+  if (maxItems === undefined || rows.length <= maxItems) {
+    items = rows.map(row => formatVoiceSampleResponse(row));
+  } else if (maxItems <= 0) {
+    items = [];
+  } else {
+    for (let i = 0; i < rows.length && selectedIndices.size < maxItems; i += 1) {
+      selectedIndices.add(i);
+    }
+    items = [...selectedIndices]
+      .sort((a, b) => a - b)
+      .map(idx => formatVoiceSampleResponse(rows[idx]!));
   }
 
   return VoiceSampleListResponse.parse({

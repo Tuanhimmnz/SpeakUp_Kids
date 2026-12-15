@@ -470,11 +470,90 @@ export async function reconcileTombstoneLedgerEntries(
   return { reconciledChildren, reconciledUsers };
 }
 
+const DAILY_ELIGIBLE_CATALOG_TTL_MS = 30_000;
+const DAILY_ELIGIBLE_CATALOG_MAX_ENTRIES = 2_000;
+
+interface ProjectedEligibleCatalogRow {
+  readonly id: string;
+  readonly slug?: string | null;
+  readonly title: string;
+  readonly targetText: string;
+  readonly acceptedAnswers: unknown;
+  readonly contentUnit: string;
+  readonly interactionMode: string;
+  readonly modelAudio: string | null;
+  readonly promptImage: string | null;
+  readonly ageBands: string[];
+  readonly approved: boolean;
+  readonly enabled: boolean;
+  readonly status?: string | null;
+  readonly approvalTier?: string | null;
+  readonly mediaSource?: string | null;
+  readonly phonologicalPair?: string | null;
+  readonly minimalPairText?: string | null;
+  readonly minimalPairAudio?: string | null;
+  readonly minimalPairImage?: string | null;
+  readonly tones?: string[] | null;
+  readonly articulatoryCue?: unknown;
+}
+
+interface ProjectedEligibleCatalogSnapshot {
+  readonly rows: ReadonlyArray<ProjectedEligibleCatalogRow>;
+  readonly wordToExerciseId: ReadonlyMap<string, string>;
+  readonly expiresAtMs: number;
+}
+
+interface CanonicalWordIndexSnapshot {
+  readonly wordToExerciseId: ReadonlyMap<string, string>;
+  readonly expiresAtMs: number;
+}
+
+function buildCanonicalExerciseWordIndex(
+  rows: ReadonlyArray<{ id: string; targetText?: unknown; title?: unknown }>,
+): Map<string, string> {
+  const map = new Map<string, string>();
+  const addEntry = (rawText: unknown, exerciseId: string) => {
+    if (typeof rawText !== 'string') return;
+    const norm = normalizeVietnameseText(rawText).trim().toLocaleLowerCase('vi-VN');
+    if (!norm) return;
+    if (!map.has(norm)) {
+      map.set(norm, exerciseId);
+    }
+    const canonical = canonicalizeVietnameseTextOrthography(norm);
+    if (canonical && !map.has(canonical)) {
+      map.set(canonical, exerciseId);
+    }
+  };
+  for (const row of rows) {
+    addEntry(row.targetText, row.id);
+  }
+  for (const row of rows) {
+    addEntry(row.title, row.id);
+  }
+  return map;
+}
+
+function lookupCanonicalExerciseWord(
+  map: ReadonlyMap<string, string>,
+  cleanWord: string,
+): string | null {
+  const targetCandidate = cleanWord.toLocaleLowerCase('vi-VN');
+  if (!targetCandidate) return null;
+  const direct = map.get(targetCandidate);
+  if (direct) return direct;
+  const canonical = canonicalizeVietnameseTextOrthography(targetCandidate);
+  return canonical ? (map.get(canonical) ?? null) : null;
+}
+
 export class Platform {
   readonly db = new PrismaClient();
   private publicAssetExistsCache?: Map<string, { exists: boolean; expiresAt: number }>;
   private baseCatalogCache?: Map<string, { sorted: Array<z.infer<typeof Exercise>>; expiresAt: number }>;
   private catalogInFlight?: Map<string, Promise<Array<z.infer<typeof Exercise>>>>;
+  private projectedEligibleCatalogCache?: ProjectedEligibleCatalogSnapshot;
+  private projectedEligibleCatalogInFlight?: Promise<ProjectedEligibleCatalogSnapshot>;
+  private canonicalWordIndexCache?: CanonicalWordIndexSnapshot;
+  private canonicalWordIndexInFlight?: Promise<CanonicalWordIndexSnapshot>;
   private lastAutoRetentionAtMs?: number;
   readonly jwtSecret = required('JWT_SECRET');
   readonly dummyPasswordHash = hashPassword('dummy-password-not-for-any-user');
@@ -482,14 +561,27 @@ export class Platform {
   readonly retentionDays = parsePositiveDays(process.env.AUDIO_RETENTION_DAYS, 30);
   readonly auditRetentionDays = parsePositiveDays(process.env.AUDIT_RETENTION_DAYS, 90);
   readonly loginRateLimiter = new LoginRateLimiter(5, 15 * 60_000, 15 * 60_000);
+  readonly loginLimiter: LoginRateLimiter = this.loginRateLimiter;
   readonly otpAuth = new OtpAuthService({ db: this.db, jwtSecret: this.jwtSecret });
   readonly webPublicDir = PUBLIC_ROOT;
   readonly storage = new S3Client({ region: 'us-east-1', endpoint: required('S3_ENDPOINT'), forcePathStyle: true, credentials: { accessKeyId: required('S3_ACCESS_KEY'), secretAccessKey: required('S3_SECRET_KEY') }, maxAttempts: 2 });
   readonly queue = new Queue<SpeechJobPayload>('speech.evaluate.v1', { connection: redisConnection() });
 
-  private invalidateCatalogCache(): void {
+  invalidateCatalogCache(): void {
     this.baseCatalogCache?.clear();
     this.catalogInFlight?.clear();
+    this.projectedEligibleCatalogCache = undefined;
+    this.projectedEligibleCatalogInFlight = undefined;
+    this.canonicalWordIndexCache = undefined;
+    this.canonicalWordIndexInFlight = undefined;
+    this.publicAssetExistsCache?.clear();
+  }
+
+  private consumeActorQuota(bucket: string, actorUserId: string, maxPerMinute: number): void {
+    const limiter = this.loginLimiter ?? this.loginRateLimiter;
+    if (limiter && typeof limiter.consumeQuota === 'function') {
+      limiter.consumeQuota(bucket, actorUserId, maxPerMinute, 60_000, this.now().getTime());
+    }
   }
 
   private assertChildAssentIfRequired(child: { ageBand: string; assentGrantedAt?: Date | string | null }): void {
@@ -7377,31 +7469,189 @@ export class Platform {
   // Milestones 4 & 6: Daily Path, 5-Box Leitner, Pronunciation Proxy & Voice Samples
   // ==========================================================================
 
-  async dailyPath(childId: string, userId: string, nowOverride?: Date, unitId?: string) {
-    const now = nowOverride ?? new Date();
+  private async getProjectedEligibleCatalogSnapshot(): Promise<ProjectedEligibleCatalogSnapshot | null> {
     const hasTopLevelExerciseFindMany =
       typeof (this.db as unknown as { exercise?: { findMany?: unknown } })?.exercise?.findMany ===
       'function';
-    const preloadedWhere = buildChildEligibleExerciseWhere({
-      modelAudio: { not: null },
-    });
-    const preloadedRows = hasTopLevelExerciseFindMany
-      ? (
-          await this.db.exercise.findMany({
-            where: preloadedWhere,
-            take: 1500,
-            orderBy: [{ approvalTier: 'asc' }, { difficulty: 'asc' }, { id: 'asc' }],
-          })
-        ).filter(row => {
-          if (row.status && row.status !== 'APPROVED') return false;
-          if (row.mediaSource === 'SYNTHETIC_TTS') return false;
-          if (!row.modelAudio || !this.hasPublicAsset(row.modelAudio)) return false;
+    if (!hasTopLevelExerciseFindMany) {
+      return null;
+    }
+    const nowMs = this.now().getTime();
+    const cached = this.projectedEligibleCatalogCache;
+    if (cached && cached.expiresAtMs > nowMs) {
+      return cached;
+    }
+    let pending = this.projectedEligibleCatalogInFlight;
+    if (!pending) {
+      pending = (async () => {
+        const rawRows = await this.db.exercise.findMany({
+          where: buildChildEligibleExerciseWhere({
+            modelAudio: { not: null },
+          }),
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            targetText: true,
+            acceptedAnswers: true,
+            contentUnit: true,
+            interactionMode: true,
+            modelAudio: true,
+            promptImage: true,
+            ageBands: true,
+            approved: true,
+            enabled: true,
+            status: true,
+            approvalTier: true,
+            mediaSource: true,
+            phonologicalPair: true,
+            minimalPairText: true,
+            minimalPairAudio: true,
+            minimalPairImage: true,
+            tones: true,
+            articulatoryCue: true,
+          },
+          take: DAILY_ELIGIBLE_CATALOG_MAX_ENTRIES,
+          orderBy: [{ approvalTier: 'asc' }, { difficulty: 'asc' }, { id: 'asc' }],
+        });
+        const projected: ProjectedEligibleCatalogRow[] = [];
+        for (const row of rawRows) {
+          if (row.status && row.status !== 'APPROVED') continue;
+          if (row.mediaSource === 'SYNTHETIC_TTS') continue;
+          if (!row.modelAudio || !this.hasPublicAsset(row.modelAudio)) continue;
           if (row.promptImage) this.hasPublicAsset(row.promptImage);
           if (row.minimalPairAudio) this.hasPublicAsset(row.minimalPairAudio);
           if (row.minimalPairImage) this.hasPublicAsset(row.minimalPairImage);
-          return true;
-        })
-      : null;
+          projected.push({
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            targetText: row.targetText,
+            acceptedAnswers: row.acceptedAnswers,
+            contentUnit: row.contentUnit,
+            interactionMode: row.interactionMode,
+            modelAudio: row.modelAudio,
+            promptImage: row.promptImage,
+            ageBands: Array.isArray(row.ageBands) ? [...row.ageBands] : [],
+            approved: Boolean(row.approved),
+            enabled: Boolean(row.enabled),
+            status: row.status,
+            approvalTier: row.approvalTier,
+            mediaSource: row.mediaSource,
+            phonologicalPair: row.phonologicalPair,
+            minimalPairText: row.minimalPairText,
+            minimalPairAudio: row.minimalPairAudio,
+            minimalPairImage: row.minimalPairImage,
+            tones: row.tones,
+            articulatoryCue: row.articulatoryCue,
+          });
+        }
+        const snapshot: ProjectedEligibleCatalogSnapshot = {
+          rows: projected,
+          wordToExerciseId: buildCanonicalExerciseWordIndex(projected),
+          expiresAtMs: this.now().getTime() + DAILY_ELIGIBLE_CATALOG_TTL_MS,
+        };
+        this.projectedEligibleCatalogCache = snapshot;
+        return snapshot;
+      })().finally(() => {
+        this.projectedEligibleCatalogInFlight = undefined;
+      });
+      this.projectedEligibleCatalogInFlight = pending;
+    }
+    return pending;
+  }
+
+  private async resolveCanonicalGameExerciseId(
+    cleanWord: string,
+  ): Promise<{ searched: boolean; exerciseId: string | null }> {
+    if (!cleanWord) {
+      return { searched: true, exerciseId: null };
+    }
+    const targetCandidate = cleanWord.toLocaleLowerCase('vi-VN');
+    const canonicalCandidate = targetCandidate
+      ? canonicalizeVietnameseTextOrthography(targetCandidate)
+      : '';
+    const topLevelExercise = (
+      this.db as unknown as {
+        exercise?: {
+          findFirst?: (args: Record<string, unknown>) => Promise<{
+            id: string;
+            targetText?: unknown;
+            title?: unknown;
+          } | null>;
+          findMany?: unknown;
+        };
+      }
+    )?.exercise;
+
+    if (typeof topLevelExercise?.findFirst === 'function') {
+      const lookupVariants = Array.from(
+        new Set([cleanWord, canonicalCandidate].filter(Boolean)),
+      );
+      const firstRow = await topLevelExercise.findFirst({
+        where: {
+          approved: true,
+          enabled: true,
+          OR: lookupVariants.flatMap(variant => [
+            { targetText: { equals: variant, mode: 'insensitive' as const } },
+            { title: { equals: variant, mode: 'insensitive' as const } },
+          ]),
+        },
+        orderBy: { id: 'asc' },
+      });
+      if (firstRow) {
+        const singleMap = buildCanonicalExerciseWordIndex([firstRow]);
+        if (lookupCanonicalExerciseWord(singleMap, cleanWord) === firstRow.id) {
+          return { searched: true, exerciseId: firstRow.id };
+        }
+      }
+    }
+
+    const nowMs = this.now().getTime();
+    const warmEligible = this.projectedEligibleCatalogCache;
+    if (warmEligible && warmEligible.expiresAtMs > nowMs) {
+      const fromEligible = lookupCanonicalExerciseWord(warmEligible.wordToExerciseId, cleanWord);
+      if (fromEligible) {
+        return { searched: true, exerciseId: fromEligible };
+      }
+    }
+    if (typeof topLevelExercise?.findMany !== 'function') {
+      return { searched: false, exerciseId: null };
+    }
+    let indexSnapshot = this.canonicalWordIndexCache;
+    if (!indexSnapshot || indexSnapshot.expiresAtMs <= nowMs) {
+      let pending = this.canonicalWordIndexInFlight;
+      if (!pending) {
+        pending = (async () => {
+          const rows = await this.db.exercise.findMany({
+            where: { approved: true, enabled: true },
+            select: { id: true, targetText: true, title: true },
+            take: DAILY_ELIGIBLE_CATALOG_MAX_ENTRIES,
+            orderBy: { id: 'asc' },
+          });
+          const built: CanonicalWordIndexSnapshot = {
+            wordToExerciseId: buildCanonicalExerciseWordIndex(rows),
+            expiresAtMs: this.now().getTime() + DAILY_ELIGIBLE_CATALOG_TTL_MS,
+          };
+          this.canonicalWordIndexCache = built;
+          return built;
+        })().finally(() => {
+          this.canonicalWordIndexInFlight = undefined;
+        });
+        this.canonicalWordIndexInFlight = pending;
+      }
+      indexSnapshot = await pending;
+    }
+    return {
+      searched: true,
+      exerciseId: lookupCanonicalExerciseWord(indexSnapshot.wordToExerciseId, cleanWord),
+    };
+  }
+
+  async dailyPath(childId: string, userId: string, nowOverride?: Date, unitId?: string) {
+    const now = nowOverride ?? this.now();
+    const cachedSnapshot = await this.getProjectedEligibleCatalogSnapshot();
+    const preloadedRows = cachedSnapshot?.rows ?? null;
 
     const txSnapshot = await this.db.$transaction(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
@@ -7539,7 +7789,7 @@ export class Platform {
     rawInput: unknown,
     nowOverride?: Date,
   ) {
-    const now = nowOverride ?? new Date();
+    const now = nowOverride ?? this.now();
     const rawRec =
       rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)
         ? (rawInput as Record<string, unknown>)
@@ -7548,6 +7798,23 @@ export class Platform {
       typeof rawRec?.idempotencyKey === 'string' && rawRec.idempotencyKey.trim().length > 0
         ? z.string().trim().min(1).max(128).parse(rawRec.idempotencyKey)
         : null;
+
+    const preParsedGameWord = (() => {
+      if (!rawRec || rawRec.exerciseId) return null;
+      const src = rawRec.source;
+      if (src !== 'WORD_RAIN' && src !== 'SPEECH_GAME' && src !== 'NON_LA_JUMP') return null;
+      const rawText =
+        typeof rawRec.targetText === 'string'
+          ? rawRec.targetText
+          : typeof rawRec.word === 'string'
+            ? rawRec.word
+            : '';
+      return normalizeVietnameseText(rawText).trim();
+    })();
+    const preResolvedGameLookup =
+      preParsedGameWord !== null
+        ? await this.resolveCanonicalGameExerciseId(preParsedGameWord)
+        : { searched: false, exerciseId: null };
 
     return withSerializedChildDailyTurn(
       (this.db as unknown as object) ?? this,
@@ -7673,8 +7940,13 @@ export class Platform {
               );
             };
 
-            let matchedExercise: { id: string } | null = null;
+            let matchedExercise: { id: string } | null = preResolvedGameLookup.searched
+              ? preResolvedGameLookup.exerciseId
+                ? { id: preResolvedGameLookup.exerciseId }
+                : null
+              : null;
             if (
+              !preResolvedGameLookup.searched &&
               cleanWord.length > 0 &&
               typeof (transaction.exercise as { findFirst?: unknown })?.findFirst === 'function'
             ) {
@@ -7698,6 +7970,7 @@ export class Platform {
             }
 
             if (
+              !preResolvedGameLookup.searched &&
               !matchedExercise &&
               cleanWord.length > 0 &&
               typeof (transaction.exercise as { findMany?: unknown })?.findMany === 'function'
@@ -7846,6 +8119,7 @@ export class Platform {
     correlationId?: string,
   ) {
     const cleanMime = this.assertRawAudioRequest(audioBytes, mimeType);
+    this.consumeActorQuota('pronunciation-score', userId, 60);
     const parsedQuery = z
       .object({
         targetText: z.string().max(160).optional(),
@@ -7916,6 +8190,7 @@ export class Platform {
     correlationId?: string,
   ) {
     const cleanMime = this.assertRawAudioRequest(audioBytes, mimeType);
+    this.consumeActorQuota('pronunciation-quick', userId, 90);
     const parsedQuery = z
       .object({
         candidates: z.union([z.string().max(2048), z.array(z.string().max(160))]).optional(),
@@ -8020,6 +8295,7 @@ export class Platform {
     await this.db.$transaction(async transaction => {
       await this.requireVoiceSampleStudioActor(transaction, userId);
     });
+    this.consumeActorQuota('admin-voice-sample-upload', userId, 60);
     const delegate = (this.db as unknown as { voiceSample?: VoiceSampleDbDelegate }).voiceSample;
     const customDir =
       (this as unknown as { voiceSamplesDir?: string }).voiceSamplesDir ??
@@ -8083,7 +8359,7 @@ export class Platform {
         typeof delegate?.findMany === 'function'
           ? delegate.findMany({
               orderBy: { createdAt: 'desc' },
-              take: 500,
+              take: 5000,
             })
           : Promise.resolve([]),
         typeof delegate?.count === 'function'
@@ -8110,6 +8386,7 @@ export class Platform {
   async adminExportVoiceSamplesManifest(userId: string) {
     return this.db.$transaction(async transaction => {
       await this.requireVoiceSampleStudioActor(transaction, userId);
+      this.consumeActorQuota('admin-voice-sample-export', userId, 20);
       const delegate = (transaction as unknown as { voiceSample?: VoiceSampleDbDelegate })
         .voiceSample;
       const rows =
