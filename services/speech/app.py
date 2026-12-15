@@ -24,7 +24,13 @@ from engine import (
     SpeechPolicy,
     validate_contrast_candidates,
 )
-from pron.g2p_north import LEARNER_PROFILES, TONE_NAMES, g2p_phrase, normalize_vietnamese_text
+from pron.g2p_north import (
+    LEARNER_PROFILES,
+    TONE_NAMES,
+    canonicalize_vietnamese_orthography,
+    g2p_phrase,
+    normalize_vietnamese_text,
+)
 from pron.scorer import DEFAULT_PRON_MODEL_ID, PronunciationScorer, SyllableScore, UnitScore
 
 MULTIPART_OVERHEAD_BYTES = 65536
@@ -531,6 +537,7 @@ def _parse_quick_candidates(raw_candidates: Optional[str]) -> Optional[list[str]
     if not isinstance(parsed, list) or len(parsed) < 1 or len(parsed) > 12:
         raise ValueError("INVALID_REQUEST")
     cleaned: list[str] = []
+    seen_canonical: set[str] = set()
     for item in parsed:
         if not isinstance(item, str):
             raise ValueError("INVALID_REQUEST")
@@ -538,7 +545,9 @@ def _parse_quick_candidates(raw_candidates: Optional[str]) -> Optional[list[str]
         if not norm or len(norm) > 120:
             raise ValueError("INVALID_REQUEST")
         g2p_phrase(norm)
-        if norm not in cleaned:
+        canon = canonicalize_vietnamese_orthography(norm)
+        if canon not in seen_canonical:
+            seen_canonical.add(canon)
             cleaned.append(norm)
     if not cleaned:
         raise ValueError("INVALID_REQUEST")

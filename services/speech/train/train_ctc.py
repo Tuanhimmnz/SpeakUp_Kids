@@ -28,7 +28,7 @@ import threading
 import time
 import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import numpy as np
 
@@ -1202,20 +1202,69 @@ def _legacy_calibrate_thresholds_on_val(
     return calib_payload
 
 
-def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, Any]:
-    """Re-fit only the tiny 356 KB ``tone_classifier.onnx`` on frozen ``int8`` ``tone_hidden`` +
-    recovered full-vowel ``compute_rime_span`` + 1D-Viterbi F0 features from ``train.jsonl``.
+def _macro_f1_6class(preds: Sequence[int], golds: Sequence[int]) -> float:
+    f1s: list[float] = []
+    for c in range(6):
+        tp = sum(1 for p, g in zip(preds, golds) if p == c and g == c)
+        fp = sum(1 for p, g in zip(preds, golds) if p == c and g != c)
+        fn = sum(1 for p, g in zip(preds, golds) if p != c and g == c)
+        denom = 2 * tp + fp + fn
+        f1s.append((2.0 * tp / float(denom)) if denom > 0 else 0.0)
+    return float(sum(f1s) / 6.0)
 
-    Validates solely on ``val.jsonl`` + ``val_eval.jsonl`` (strictly zero access to ``test.jsonl``
-    or ``test_eval.jsonl``!), then re-calibrates ``calibration.json`` on ``val_eval.jsonl``.
+
+def _add_colored_room_noise_16k(samples: np.ndarray, snr_db: float, rng: np.random.Generator) -> np.ndarray:
+    x = samples.astype(np.float32, copy=True)
+    if x.size == 0:
+        return x
+    sig_rms = float(np.sqrt(np.mean(x * x)) + 1e-7)
+    noise_rms = sig_rms / (10.0 ** (snr_db / 20.0))
+    white = rng.standard_normal(x.size).astype(np.float32)
+    colored = 0.55 * white
+    if x.size > 2:
+        colored[1:] += 0.30 * white[:-1]
+        colored[2:] += 0.15 * white[:-2]
+    c_rms = float(np.sqrt(np.mean(colored * colored)) + 1e-7)
+    return (x + colored * (noise_rms / c_rms)).astype(np.float32, copy=False)
+
+
+def refit_tone_classifier_only(
+    export_dir: Path,
+    epochs: int = 12,
+    *,
+    output_onnx_path: Path | None = None,
+    cache_npz_path: Path | None = None,
+    la_tau: float = 0.25,
+    non_north_mass_ratio: float = 1.10,
+    timbre_dropout: float = 0.15,
+    l2_anchor: float = 0.50,
+    lr: float = 8.0e-5,
+    warm_start_onnx: Path | None = None,
+    recalibrate: bool = False,
+) -> dict[str, Any]:
+    """Re-fit ``ToneSpanClassifier`` on frozen ``int8`` ``tone_hidden`` + recovered full-vowel
+    ``compute_rime_span`` + 1D-Viterbi F0 features strictly on ``train.jsonl``.
+
+    Design invariants:
+      - Keeps ``NORTH_STANDARD`` ``{4, 5}`` pure (never trains on Southern-merged ``HUMAN_CC0`` / ``MULTI_REGION_HUMAN`` ``{4, 5}``).
+      - Retains ONLY ``(4, 5, 6)`` spans from Child-VTLN and colored room-noise augmentation passes.
+      - Balances non-North ``{1, 2, 3, 6}`` weight mass to ``<= 1.2x`` of North ``{1, 2, 3, 6}`` mass.
+      - Applies timbre dropout on ``pooled_hidden[:, :256]`` and Logit-Adjusted Cross-Entropy
+        (``LA-CE``, ``gamma = 0``, zero Focal Loss).
+      - Validates solely on ``val.jsonl`` (3,169 spans incl. ``HUMAN_CC0``) + ``val_eval.jsonl``
+        with locked ``calibration.json`` by default (``recalibrate=False``).
     """
     from concurrent.futures import ThreadPoolExecutor
     import onnx
     from onnx import numpy_helper
+    from pron.g2p_north import CHECKED_CODAS, CONSONANT_CODAS
+    from pron.f0_contour import extract_syllable_tone_cues
+    from pron.scorer import _apply_northern_tone_cues_fusion
 
+    non_north_mass_ratio = min(1.20, max(0.20, float(non_north_mass_ratio)))
     set_seed(2026)
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    print(f"[refit_tone] Extracting recovered-rime tone features with quantized ONNX (MLP device: {device}) ...", flush=True)
+    target_onnx_path = output_onnx_path if output_onnx_path is not None else (export_dir / "tone_classifier.onnx")
 
     train_rows = load_jsonl(MANIFEST_DIR / "train.jsonl")
     val_rows = load_jsonl(MANIFEST_DIR / "val.jsonl")
@@ -1234,8 +1283,12 @@ def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, 
         samples: np.ndarray,
         syls: list[Any],
         tones: list[int],
-        is_north: bool,
-    ) -> list[tuple[np.ndarray, np.ndarray, int, float]]:
+        *,
+        skip_45: bool,
+        only_tones: set[int] | None = None,
+        is_north_flag: int = 1,
+        include_cues: bool = False,
+    ) -> list[tuple[Any, ...]]:
         trimmed, _ = trim_silence_16k(samples, SAMPLE_RATE)
         if trimmed.size < 640:
             return []
@@ -1249,14 +1302,17 @@ def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, 
         f0_track = resample_f0_track(raw_f0, T)
         syl_spans, per_toks = ctc_viterbi_forced_align(ctc_lp, syls)
         n_s = len(syls)
-        out_items: list[tuple[np.ndarray, np.ndarray, int, float]] = []
+        out_items: list[tuple[Any, ...]] = []
         for s_idx, (syl, t_gold) in enumerate(zip(syls, tones)):
             tg = int(t_gold)
-            if not is_north and tg in (4, 5):
+            if skip_45 and tg in (4, 5):
+                continue
+            if only_tones is not None and tg not in only_tones:
                 continue
             sf, ef = syl_spans[s_idx]
             toks = per_toks[s_idx]
             next_sf = per_toks[s_idx + 1][0].start_frame if (s_idx + 1 < n_s) else None
+            next_zero = (s_idx + 1 < n_s) and (syls[s_idx + 1].initial == "∅")
             r_sf, r_ef = compute_rime_span(
                 syl,
                 sf,
@@ -1265,39 +1321,146 @@ def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, 
                 ctc_log_probs=ctc_lp,
                 f0_track=f0_track,
                 next_syl_start_frame=next_sf,
+                next_syl_zero_onset=next_zero,
             )
             p_vec = pool_tone_span_numpy(tone_h, r_sf, r_ef)
             f_vec = extract_syllable_f0_features(f0_track, r_sf, r_ef)
-            w = 2.40 if is_north else 0.35
-            out_items.append((p_vec, f_vec, tg - 1, w))
+            if include_cues:
+                cues = extract_syllable_tone_cues(f0_track, r_sf, r_ef)
+                out_items.append(
+                    (
+                        p_vec,
+                        f_vec,
+                        tg - 1,
+                        is_north_flag,
+                        cues,
+                        syl.coda in CHECKED_CODAS,
+                        syl.coda in CONSONANT_CODAS,
+                    )
+                )
+            else:
+                out_items.append((p_vec, f_vec, tg - 1, is_north_flag))
         return out_items
 
-    def _process_row(row: dict[str, Any], include_vtln_aug: bool) -> list[tuple[np.ndarray, np.ndarray, int, float]]:
-        ap = REPO_ROOT / row["audioPath"]
-        if not ap.is_file():
-            return []
-        try:
-            samples, _ = read_wav_mono16k(ap)
-            syls = g2p_phrase(row["text"])
-        except Exception:
-            return []
-        tones = [int(t) for t in row["tones"]]
-        if len(syls) != len(tones):
-            return []
-        is_north = row.get("dialectTag") == "NORTH_STANDARD"
-        res = _extract_spans_from_wav(samples, syls, tones, is_north=is_north)
-        if include_vtln_aug and is_north and any(t in (4, 5, 6) for t in tones):
-            warped = warp_child_vtln(samples, alpha=0.86, sr=SAMPLE_RATE)
-            res.extend(_extract_spans_from_wav(warped, syls, tones, is_north=True))
-        return res
+    if cache_npz_path is not None and cache_npz_path.is_file():
+        cached = np.load(str(cache_npz_path), allow_pickle=False)
+        tr_p_np = cached["tr_p"]
+        tr_f_np = cached["tr_f"]
+        tr_y_np = cached["tr_y"]
+        tr_north_np = cached["tr_north"]
+        va_p_np = cached["va_p"]
+        va_f_np = cached["va_f"]
+        va_y_np = cached["va_y"]
+    else:
+        print(f"[refit_tone] Extracting recovered-rime tone features with quantized ONNX (MLP device: {device}) ...", flush=True)
 
-    t0 = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        train_nested = list(pool.map(lambda r: _process_row(r, True), train_rows))
-        val_nested = list(pool.map(lambda r: _process_row(r, False), val_rows))
+        def _process_train_row(idx_row: tuple[int, dict[str, Any]]) -> list[tuple[Any, ...]]:
+            r_idx, row = idx_row
+            ap = REPO_ROOT / row["audioPath"]
+            if not ap.is_file():
+                return []
+            try:
+                samples, _ = read_wav_mono16k(ap)
+                syls = g2p_phrase(row["text"])
+            except Exception:
+                return []
+            tones = [int(t) for t in row["tones"]]
+            if len(syls) != len(tones):
+                return []
+            is_north = row.get("dialectTag") == "NORTH_STANDARD"
+            # Keep NORTH_STANDARD {4, 5} pure: skip {4, 5} for MULTI_REGION_HUMAN and HUMAN_CC0 in training
+            res = _extract_spans_from_wav(
+                samples,
+                syls,
+                tones,
+                skip_45=(not is_north),
+                only_tones=None,
+                is_north_flag=(1 if is_north else 0),
+                include_cues=False,
+            )
+            if is_north and any(t in (4, 5, 6) for t in tones):
+                warped = warp_child_vtln(samples, alpha=0.86, sr=SAMPLE_RATE)
+                res.extend(
+                    _extract_spans_from_wav(
+                        warped,
+                        syls,
+                        tones,
+                        skip_45=False,
+                        only_tones={4, 5, 6},
+                        is_north_flag=2,  # augmented North (4, 5, 6)
+                        include_cues=False,
+                    )
+                )
+                local_rng = np.random.default_rng(202600 + r_idx)
+                noisy = _add_colored_room_noise_16k(samples, snr_db=float(local_rng.uniform(23.0, 30.0)), rng=local_rng)
+                res.extend(
+                    _extract_spans_from_wav(
+                        noisy,
+                        syls,
+                        tones,
+                        skip_45=False,
+                        only_tones={4, 5, 6},
+                        is_north_flag=2,
+                        include_cues=False,
+                    )
+                )
+            return res
 
-    train_samples = [item for sub in train_nested for item in sub]
-    val_samples = [item for sub in val_nested for item in sub]
+        def _process_val_row(row: dict[str, Any]) -> list[tuple[Any, ...]]:
+            ap = REPO_ROOT / row["audioPath"]
+            if not ap.is_file():
+                return []
+            try:
+                samples, _ = read_wav_mono16k(ap)
+                syls = g2p_phrase(row["text"])
+            except Exception:
+                return []
+            tones = [int(t) for t in row["tones"]]
+            if len(syls) != len(tones):
+                return []
+            # Match evaluate.py on val.jsonl (3,169 spans incl. HUMAN_CC0)
+            is_multi_region = row.get("dialectTag") == "MULTI_REGION_HUMAN"
+            return _extract_spans_from_wav(
+                samples,
+                syls,
+                tones,
+                skip_45=is_multi_region,
+                only_tones=None,
+                is_north_flag=1,
+                include_cues=False,
+            )
+
+        t0 = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            train_nested = list(pool.map(_process_train_row, list(enumerate(train_rows))))
+            val_nested = list(pool.map(_process_val_row, val_rows))
+
+        train_samples = [item for sub in train_nested for item in sub]
+        val_samples = [item for sub in val_nested for item in sub]
+        print(
+            f"[refit_tone] Extracted {len(train_samples)} train spans + {len(val_samples)} val spans "
+            f"in {time.perf_counter() - t0:.1f}s",
+            flush=True,
+        )
+        tr_p_np = np.stack([x[0] for x in train_samples], axis=0).astype(np.float32)
+        tr_f_np = np.stack([x[1] for x in train_samples], axis=0).astype(np.float32)
+        tr_y_np = np.array([x[2] for x in train_samples], dtype=np.int64)
+        tr_north_np = np.array([x[3] for x in train_samples], dtype=np.int32)
+        va_p_np = np.stack([x[0] for x in val_samples], axis=0).astype(np.float32)
+        va_f_np = np.stack([x[1] for x in val_samples], axis=0).astype(np.float32)
+        va_y_np = np.array([x[2] for x in val_samples], dtype=np.int64)
+        if cache_npz_path is not None:
+            cache_npz_path.parent.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(
+                str(cache_npz_path),
+                tr_p=tr_p_np,
+                tr_f=tr_f_np,
+                tr_y=tr_y_np,
+                tr_north=tr_north_np,
+                va_p=va_p_np,
+                va_f=va_f_np,
+                va_y=va_y_np,
+            )
 
     val_tone_trials: list[tuple[np.ndarray, np.ndarray, int, int, str]] = []
     for tr_row in val_eval_rows:
@@ -1306,45 +1469,81 @@ def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, 
         ap = REPO_ROOT / tr_row["audioPath"]
         samples, _ = read_wav_mono16k(ap)
         syls = g2p_phrase(tr_row["targetText"])
-        items = _extract_spans_from_wav(samples, syls, [s.tone for s in syls], is_north=True)
+        items = _extract_spans_from_wav(
+            samples,
+            syls,
+            [s.tone for s in syls],
+            skip_45=False,
+            only_tones=None,
+            is_north_flag=1,
+            include_cues=False,
+        )
         if items:
             foil_tone_id = next((k for k, v in TONE_NAMES.items() if v == tr_row["foilUnit"]), 1) - 1
             val_tone_trials.append((items[0][0], items[0][1], syls[0].tone - 1, foil_tone_id, tr_row["expectedVerdict"]))
 
-    print(
-        f"[refit_tone] Extracted {len(train_samples)} train spans + {len(val_samples)} val spans "
-        f"+ {len(val_tone_trials)} val_eval tone trials in {time.perf_counter() - t0:.1f}s",
-        flush=True,
-    )
+    # Balance non-North {1, 2, 3, 6} weight mass <= 1.2x of North {1, 2, 3, 6} weight mass
+    in_1236 = np.isin(tr_y_np, [0, 1, 2, 5])
+    north_base_1236 = float(np.sum((tr_north_np == 1) & in_1236))
+    non_north_1236 = float(np.sum((tr_north_np == 0) & in_1236))
+    w_non_north = min(1.0, (non_north_mass_ratio * max(1.0, north_base_1236)) / max(1.0, non_north_1236))
+    tr_w_np = np.where(tr_north_np == 0, w_non_north, np.where(tr_north_np == 2, 0.75, 1.0)).astype(np.float32)
 
-    tr_p = torch.from_numpy(np.stack([x[0] for x in train_samples], axis=0)).to(device)
-    tr_f = torch.from_numpy(np.stack([x[1] for x in train_samples], axis=0)).to(device)
-    tr_y = torch.tensor([x[2] for x in train_samples], dtype=torch.long, device=device)
-    tr_w = torch.tensor([x[3] for x in train_samples], dtype=torch.float32, device=device)
+    tr_p = torch.from_numpy(tr_p_np).to(device)
+    tr_f = torch.from_numpy(tr_f_np).to(device)
+    tr_y = torch.from_numpy(tr_y_np).to(device)
+    tr_w = torch.from_numpy(tr_w_np).to(device)
 
-    va_p = torch.from_numpy(np.stack([x[0] for x in val_samples], axis=0)).to(device)
-    va_f = torch.from_numpy(np.stack([x[1] for x in val_samples], axis=0)).to(device)
-    va_y = torch.tensor([x[2] for x in val_samples], dtype=torch.long, device=device)
+    va_p = torch.from_numpy(va_p_np).to(device)
+    va_f = torch.from_numpy(va_f_np).to(device)
+    va_y = torch.from_numpy(va_y_np).to(device)
 
+    # Effective class prior pi_c for Logit-Adjusted Cross-Entropy (LA-CE, gamma = 0, no Focal Loss)
     eff_counts = torch.zeros(6, dtype=torch.float32, device=device)
     for c in range(6):
         eff_counts[c] = tr_w[tr_y == c].sum().clamp(min=1.0)
-    class_weights = (eff_counts.mean() / eff_counts).pow(0.35).clamp(min=0.72, max=1.65)
-    print("[refit_tone] Effective class weights:", [round(float(x), 3) for x in class_weights.cpu().tolist()], flush=True)
-
-    # Fresh speaker-invariant initialization: prevent memorizing static speaker timbre in pooled_hidden[:256]
-    # so the head relies on F0 contour [mean, slope, curvature, min_pos, glottal_drop] + trajectory delta [256:512]!
-    classifier = ToneSpanClassifier(dropout=0.18).to(device)
-    tone_onnx_path = export_dir / "tone_classifier.onnx"
-
-    optimizer = torch.optim.AdamW(
-        [
-            {"params": list(classifier.f0_proj.parameters()), "lr": 2.2e-3, "weight_decay": 1.0e-3},
-            {"params": list(classifier.mlp.parameters()), "lr": 1.2e-3, "weight_decay": 3.5e-2},
-        ]
+    class_priors = eff_counts / eff_counts.sum().clamp(min=1.0)
+    log_priors = torch.log(class_priors.clamp(min=1e-6))
+    print(
+        f"[refit_tone] w_non_north={w_non_north:.4f} (mass_ratio<={non_north_mass_ratio:.2f}), "
+        f"priors={[round(float(x), 4) for x in class_priors.cpu().tolist()]}, la_tau={la_tau:.3f}",
+        flush=True,
     )
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1.0e-4)
-    criterion = nn.CrossEntropyLoss(weight=class_weights, reduction="none", label_smoothing=0.03)
+
+    classifier = ToneSpanClassifier(dropout=0.12 if warm_start_onnx is not None else 0.15).to(device)
+    if warm_start_onnx is not None and warm_start_onnx.is_file():
+        m_onnx = onnx.load(str(warm_start_onnx))
+        inits = {init.name: numpy_helper.to_array(init).copy() for init in m_onnx.graph.initializer}
+        sd = classifier.state_dict()
+        loaded_keys = 0
+        for k in list(sd.keys()):
+            for cn in (k, f"classifier.{k}"):
+                if cn in inits:
+                    arr = inits[cn]
+                    if tuple(arr.shape) == tuple(sd[k].shape):
+                        sd[k] = torch.from_numpy(arr).to(sd[k].dtype)
+                        loaded_keys += 1
+                        break
+                    if arr.ndim == 2 and tuple(arr.T.shape) == tuple(sd[k].shape):
+                        sd[k] = torch.from_numpy(arr.T.copy()).to(sd[k].dtype)
+                        loaded_keys += 1
+                        break
+        if loaded_keys == len(sd):
+            classifier.load_state_dict(sd)
+            classifier.to(device)
+            print(f"[refit_tone] Warm-started all {loaded_keys} tensors from {warm_start_onnx.name}", flush=True)
+
+    init_params = {n: p.detach().clone() for n, p in classifier.named_parameters()}
+    eff_wd = 1.0e-4 if warm_start_onnx is not None else 1.5e-2
+    optimizer = torch.optim.AdamW(classifier.parameters(), lr=float(lr), weight_decay=eff_wd)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=float(lr) * 0.1)
+
+    # Read locked tone_margin_min from export_dir/calibration.json for Stage-1 val_eval compatibility
+    calib_file = export_dir / "calibration.json"
+    locked_tone_margin_min = 0.93
+    if calib_file.is_file():
+        calib_obj = json.loads(calib_file.read_text(encoding="utf-8"))
+        locked_tone_margin_min = float(calib_obj.get("thresholds", {}).get("tone_margin_min", 0.93))
 
     best_sel = -1e9
     best_state = {k: v.detach().cpu().clone() for k, v in classifier.state_dict().items()}
@@ -1358,17 +1557,21 @@ def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, 
         for start in range(0, N, batch_size):
             idx = perm[start : start + batch_size]
             raw_bp = tr_p[idx]
-            # Heavy dropout + jitter on static mean_all [:256] blocks speaker-ID shortcut while preserving
-            # within-syllable delta [256:512] and 5-D speaker-normalized F0 contour!
-            bp_mean = F.dropout(raw_bp[:, :256] + 0.06 * torch.randn_like(raw_bp[:, :256]), p=0.55, training=True)
-            bp_delta = F.dropout(raw_bp[:, 256:] + 0.025 * torch.randn_like(raw_bp[:, 256:]), p=0.20, training=True)
-            bp = torch.cat([bp_mean, bp_delta], dim=-1)
-            bf = tr_f[idx] + 0.012 * torch.randn_like(tr_f[idx])
+            # Timbre dropout on pooled_hidden[:, :256] blocks static speaker-ID shortcut
+            bp_mean = F.dropout(raw_bp[:, :256], p=timbre_dropout, training=True)
+            bp = torch.cat([bp_mean, raw_bp[:, 256:]], dim=-1)
+            bf = tr_f[idx]
             by = tr_y[idx]
             bw = tr_w[idx]
             optimizer.zero_grad(set_to_none=True)
             logits = classifier(bp, bf)
-            loss = (criterion(logits, by) * bw).mean()
+            # Logit-Adjusted Cross-Entropy (LA-CE, gamma = 0, no Focal Loss, zero label-smoothing compression)
+            adj_logits = logits + float(la_tau) * log_priors
+            ce = F.cross_entropy(adj_logits, by, reduction="none")
+            loss = (ce * bw).sum() / bw.sum().clamp(min=1.0)
+            if warm_start_onnx is not None and l2_anchor > 0.0:
+                anc_pen = sum(((p - init_params[n]) ** 2).sum() for n, p in classifier.named_parameters())
+                loss = loss + float(l2_anchor) * anc_pen
             loss.backward()
             optimizer.step()
         scheduler.step()
@@ -1376,7 +1579,10 @@ def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, 
         classifier.eval()
         with torch.no_grad():
             val_logits = classifier(va_p, va_f)
-            val_acc = float((val_logits.argmax(dim=-1) == va_y).float().mean().item())
+            val_preds = val_logits.argmax(dim=-1).cpu().tolist()
+            val_golds = va_y.cpu().tolist()
+            val_acc = float(sum(1 for p, g in zip(val_preds, val_golds) if p == g)) / float(max(1, len(val_golds)))
+            val_macro_f1 = _macro_f1_6class(val_preds, val_golds)
 
             ve_hits = 0
             ve_margin_gap = 0.0
@@ -1387,22 +1593,23 @@ def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, 
                 for row_i, (_, _, exp_c, foil_c, gold_v) in enumerate(val_tone_trials):
                     diff = float(ve_lp[row_i, exp_c] - ve_lp[row_i, foil_c])
                     if gold_v == "CORRECT":
-                        ve_margin_gap += min(2.5, diff)
-                        if diff >= 0.35:
+                        ve_margin_gap += min(2.5, diff - locked_tone_margin_min)
+                        if diff >= locked_tone_margin_min:
                             ve_hits += 1
                     else:
-                        ve_margin_gap += min(2.5, -diff)
-                        if diff < 0.35:
+                        ve_margin_gap += min(2.5, locked_tone_margin_min - diff)
+                        if diff < locked_tone_margin_min:
                             ve_hits += 1
             ve_acc = ve_hits / float(max(1, len(val_tone_trials)))
             ve_gap = ve_margin_gap / float(max(1, len(val_tone_trials)))
-            sel = 0.45 * val_acc + 0.40 * ve_acc + 0.08 * ve_gap
+            sel = 0.55 * val_acc + 0.45 * val_macro_f1
             if sel > best_sel:
                 best_sel = sel
                 best_state = {k: v.detach().cpu().clone() for k, v in classifier.state_dict().items()}
                 best_info = {
                     "epoch": ep,
                     "valToneAcc": round(val_acc, 4),
+                    "valMacroF1": round(val_macro_f1, 4),
                     "valEvalToneAcc": round(ve_acc, 4),
                     "valEvalMeanMarginGap": round(ve_gap, 4),
                 }
@@ -1411,6 +1618,7 @@ def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, 
     classifier.load_state_dict(best_state)
     cpu_cls_wrapper = OnnxToneClassifierWrapper(classifier.cpu().eval()).eval()
 
+    target_onnx_path.parent.mkdir(parents=True, exist_ok=True)
     dummy_pooled = torch.randn(2, 512, dtype=torch.float32)
     dummy_f0 = torch.randn(2, 5, dtype=torch.float32)
     cls_kwargs: dict[str, Any] = {
@@ -1427,14 +1635,17 @@ def refit_tone_classifier_only(export_dir: Path, epochs: int = 45) -> dict[str, 
     if "dynamo" in inspect.signature(torch.onnx.export).parameters:
         cls_kwargs["dynamo"] = False
 
-    torch.onnx.export(cpu_cls_wrapper, (dummy_pooled, dummy_f0), str(tone_onnx_path), **cls_kwargs)
-    onnx.checker.check_model(str(tone_onnx_path))
-    tone_sha = sha256_file(tone_onnx_path)
-    print(f"[refit_tone] Exported {tone_onnx_path.name} ({tone_onnx_path.stat().st_size} bytes, sha256={tone_sha})", flush=True)
+    torch.onnx.export(cpu_cls_wrapper, (dummy_pooled, dummy_f0), str(target_onnx_path), **cls_kwargs)
+    onnx.checker.check_model(str(target_onnx_path))
+    tone_sha = sha256_file(target_onnx_path)
+    print(f"[refit_tone] Exported {target_onnx_path} ({target_onnx_path.stat().st_size} bytes, sha256={tone_sha})", flush=True)
 
-    calib = calibrate_thresholds_on_val(export_dir, val_eval_rows)
-    print("[refit_tone] Updated val_eval calibration:", json.dumps(calib["validationMetrics"], indent=2), flush=True)
-    return {"bestToneHead": best_info, "toneClassifierSha256": tone_sha, "calibration": calib}
+    result: dict[str, Any] = {"bestToneHead": best_info, "toneClassifierSha256": tone_sha, "onnxPath": str(target_onnx_path)}
+    if recalibrate and target_onnx_path == (export_dir / "tone_classifier.onnx"):
+        calib = calibrate_thresholds_on_val(export_dir, val_eval_rows)
+        print("[refit_tone] Updated val_eval calibration:", json.dumps(calib["validationMetrics"], indent=2), flush=True)
+        result["calibration"] = calib
+    return result
 
 
 def resolve_pretrained_checkpoint() -> str:

@@ -45,7 +45,15 @@ if str(SPEECH_DIR) not in sys.path:
 
 from engine import PINNED_MODELS, SpeechEngine, SpeechPolicy
 from pron.f0_contour import extract_syllable_f0_features, extract_syllable_tone_cues, resample_f0_track, track_utterance_f0
-from pron.g2p_north import CHECKED_CODAS, CONSONANT_CODAS, PHONEME_VOCAB, TONE_NAMES, g2p_phrase, normalize_vietnamese_text
+from pron.g2p_north import (
+    CHECKED_CODAS,
+    CONSONANT_CODAS,
+    PHONEME_VOCAB,
+    TONE_NAMES,
+    canonicalize_vietnamese_orthography,
+    g2p_phrase,
+    normalize_vietnamese_text,
+)
 from pron.scorer import (
     DEFAULT_PRON_MODEL_ID,
     PronunciationScorer,
@@ -359,7 +367,7 @@ def evaluate_mispronunciation_trials(
             heard_norm = normalize_vietnamese_text(w_res.get("transcript") or "")
             if not heard_norm:
                 w_verdict = "UNCLEAR"
-            elif heard_norm == normalize_vietnamese_text(target_text):
+            elif canonicalize_vietnamese_orthography(heard_norm) == canonicalize_vietnamese_orthography(target_text):
                 w_verdict = "CORRECT"
             else:
                 w_verdict = "CONFUSED"

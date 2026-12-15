@@ -14,11 +14,13 @@ if str(SPEECH_DIR) not in sys.path:
 from pron.g2p_north import (
     PHONEME_TO_ID,
     PHONEME_VOCAB,
+    canonicalize_vietnamese_orthography,
     g2p_phrase,
     g2p_syllable,
     get_confusion_competitors,
     phrase_to_ctc_Ids,
     phrase_to_ctc_tokens,
+    render_syllable_text,
 )
 
 
@@ -376,6 +378,83 @@ class NorthernG2PTests(unittest.TestCase):
         self.assertEqual(hoc_t_ethnic.competitor, "sắc")
         self.assertEqual(hoc_t_ethnic.syllable.text, "hóc")
         self.assertGreater(hoc_t_ethnic.prior_weight, hoc_t_north.prior_weight)
+
+    def test_ua_medial_w_and_gi_homophone_palatal_alignment(self):
+        for word, exp_ini, exp_coda in (
+            ("khuắt", "kh", "t"),
+            ("khuăn", "kh", "n"),
+            ("huăn", "h", "n"),
+            ("huắt", "h", "t"),
+        ):
+            syl = g2p_syllable(word)
+            self.assertEqual((syl.initial, syl.medial, syl.nucleus, syl.coda), (exp_ini, "w", "ă", exp_coda))
+            self.assertEqual(syl.ctc_tokens, (exp_ini, "w", "ă", f"-{exp_coda}"))
+
+        gieu = g2p_syllable("giễu")
+        dieu = g2p_syllable("diễu")
+        self.assertEqual((gieu.initial, gieu.nucleus, gieu.coda, gieu.tone), ("z", "iê", "w", 5))
+        self.assertEqual(gieu.ctc_tokens, ("z", "iê", "-w"))
+        self.assertEqual(gieu.ctc_tokens, dieu.ctc_tokens)
+
+        gienh = g2p_syllable("giềnh")
+        giech = g2p_syllable("giếch")
+        self.assertEqual((gienh.initial, gienh.nucleus, gienh.coda, gienh.tone), ("z", "ê", "nh", 2))
+        self.assertEqual((giech.initial, giech.nucleus, giech.coda, giech.tone), ("z", "ê", "ch", 3))
+
+    def test_open_uya_rendering_multi_tone_rejection_and_competitor_round_trips(self):
+        self.assertEqual(render_syllable_text("kh", "w", "iê", "", 2), "khuỳa")
+        self.assertEqual(render_syllable_text("kh", "w", "iê", "", 4), "khuỷa")
+        khuya_comps = get_confusion_competitors(g2p_syllable("khuya"), "NORTH_STANDARD")
+        self.assertTrue(any(c.syllable.text == "khuỳa" for c in khuya_comps))
+        self.assertFalse(any(c.syllable.text == "khuyà" for c in khuya_comps))
+
+        for bad_multi_tone in ("hòà", "khỏẻ", "nóǹ", "a\u0301\u0300", "á\u0300"):
+            with self.subTest(bad=bad_multi_tone):
+                with self.assertRaises(ValueError):
+                    g2p_syllable(bad_multi_tone)
+
+        for comp in khuya_comps:
+            parsed_khuya = g2p_syllable(comp.syllable.text)
+            self.assertEqual(parsed_khuya.ctc_tokens, comp.syllable.ctc_tokens)
+            self.assertEqual(parsed_khuya.tone, comp.syllable.tone)
+
+        extra_words = ("khuắt", "khuăn", "huăn", "huắt", "giễu", "diễu", "giềnh", "giếch", "khuya", "khuỷa")
+        for word in tuple(c[0] for c in CANONICAL_G2P_CASES) + extra_words:
+            syl = g2p_syllable(word)
+            for profile in ("NORTH_STANDARD", "ETHNIC_MINORITY"):
+                for comp in get_confusion_competitors(syl, profile):
+                    parsed = g2p_syllable(comp.syllable.text)
+                    self.assertEqual(parsed.initial, comp.syllable.initial)
+                    self.assertEqual(parsed.coda, comp.syllable.coda)
+                    self.assertEqual(parsed.tone, comp.syllable.tone)
+
+    def test_canonicalize_vietnamese_orthography_pairs_and_gi_non_collapse(self):
+        ortho_pairs = (
+            ("hòa", "hoà"),
+            ("hòa bình", "hoà bình"),
+            ("khỏe", "khoẻ"),
+            ("thủy", "thuỷ"),
+            ("thúy", "thuý"),
+            ("tụy", "tuỵ"),
+            ("òa", "oà"),
+            ("óe", "oé"),
+            ("ủy", "uỷ"),
+            ("quý", "qúy"),
+            ("quả", "qủa"),
+            ("giá", "gía"),
+            ("xoài", "xòai"),
+            ("khuỷu", "khủyu"),
+        )
+        for old_form, new_form in ortho_pairs:
+            with self.subTest(pair=(old_form, new_form)):
+                self.assertEqual(
+                    canonicalize_vietnamese_orthography(old_form),
+                    canonicalize_vietnamese_orthography(new_form),
+                )
+        self.assertNotEqual(
+            canonicalize_vietnamese_orthography("gì"),
+            canonicalize_vietnamese_orthography("gi"),
+        )
 
 
 if __name__ == "__main__":

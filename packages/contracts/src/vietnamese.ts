@@ -482,7 +482,13 @@ export function validateContentItem(
     const normalizedAnswers = item.acceptedAnswers.map(a =>
       typeof a === 'string' ? a.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim() : '',
     );
-    if (!normalizedAnswers.includes(targetNorm)) {
+    const targetCanonical = canonicalizeVietnameseTextOrthography(targetNorm);
+    const hasCanonicalTargetAnswer = normalizedAnswers.some(
+      a =>
+        a === targetNorm ||
+        (Boolean(targetCanonical) && canonicalizeVietnameseTextOrthography(a) === targetCanonical),
+    );
+    if (!hasCanonicalTargetAnswer) {
       errors.push('RULE_3_TARGET_MISSING_IN_ACCEPTED_ANSWERS');
     }
     for (const ansNorm of normalizedAnswers) {
@@ -917,7 +923,7 @@ export function findLnFocusSyllableIndices(targetText: string): number[] {
 export function isTrueVietnameseMinimalPair(
   textA: string,
   textB: string,
-  pair: 'l/n' = 'l/n',
+  pair: 'l/n' | 'tone' = 'l/n',
 ): boolean {
   const tokensA = tokenizeCleanVietnamese(textA);
   const tokensB = tokenizeCleanVietnamese(textB);
@@ -930,8 +936,22 @@ export function isTrueVietnameseMinimalPair(
     const a = analyzeVietnameseSyllable(tokensA[i]!);
     const b = analyzeVietnameseSyllable(tokensB[i]!);
     if (!a.valid || !b.valid) return false;
-    if (a.normalized === b.normalized) continue;
     if (
+      a.normalized === b.normalized ||
+      canonicalizeVietnameseSyllableOrthography(tokensA[i]!) ===
+        canonicalizeVietnameseSyllableOrthography(tokensB[i]!)
+    ) {
+      continue;
+    }
+    if (
+      pair === 'tone' &&
+      a.initial === b.initial &&
+      a.rhyme === b.rhyme &&
+      a.tone !== b.tone
+    ) {
+      diffCount += 1;
+    } else if (
+      pair === 'l/n' &&
       pairSet.has(a.initial) &&
       pairSet.has(b.initial) &&
       a.initial !== b.initial &&
@@ -985,13 +1005,18 @@ export function deriveLnMinimalFoil(
     if (isTrueVietnameseMinimalPair(targetText, explicitFoil, 'l/n')) {
       for (let i = 0; i < targetTokens.length; i += 1) {
         const a = analyzeVietnameseSyllable(targetTokens[i]!);
-        const b = analyzeVietnameseSyllable(foilTokens[i]!);
-        if (a.normalized !== b.normalized && (a.initial === 'l' || a.initial === 'n')) {
+        const aCanon = canonicalizeVietnameseSyllableOrthography(targetTokens[i]!);
+        const bCanon = canonicalizeVietnameseSyllableOrthography(foilTokens[i]!);
+        if (aCanon !== bCanon && (a.initial === 'l' || a.initial === 'n')) {
           const targetInitial = a.initial;
           const foilInitial: 'l' | 'n' = targetInitial === 'l' ? 'n' : 'l';
+          const isMeaningfulLnToken = (t: string) =>
+            MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(t) ||
+            MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(canonicalizeVietnameseSyllableOrthography(t)) ||
+            !['l', 'n'].includes(analyzeVietnameseSyllable(t).initial);
           const bothMeaningful =
-            targetTokens.every(t => MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(t) || !['l', 'n'].includes(analyzeVietnameseSyllable(t).initial)) &&
-            foilTokens.every(t => MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(t) || !['l', 'n'].includes(analyzeVietnameseSyllable(t).initial));
+            targetTokens.every(isMeaningfulLnToken) &&
+            foilTokens.every(isMeaningfulLnToken);
           return {
             foilText: foilTokens.join(' '),
             focusIndex: i,
@@ -1011,8 +1036,14 @@ export function deriveLnMinimalFoil(
       const foilTokens = [...targetTokens];
       foilTokens[i] = swapped.swapped;
       const bothMeaningful =
-        MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(targetTokens[i]!) &&
-        MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(swapped.swapped);
+        (MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(targetTokens[i]!) ||
+          MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(
+            canonicalizeVietnameseSyllableOrthography(targetTokens[i]!),
+          )) &&
+        (MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(swapped.swapped) ||
+          MEANINGFUL_VIETNAMESE_LN_SYLLABLES.has(
+            canonicalizeVietnameseSyllableOrthography(swapped.swapped),
+          ));
       return {
         foilText: foilTokens.join(' '),
         focusIndex: i,
@@ -1075,16 +1106,30 @@ const LEADING_CLASSIFIER_TOKENS: ReadonlySet<string> = new Set([
   'cặp',
 ]);
 
-function applyToneToClosedVowelCluster(vowelCluster: string, tone: VietnameseTone): string {
+function applyCanonicalToneToVowelCluster(
+  vowelCluster: string,
+  coda: string,
+  tone: VietnameseTone,
+): string {
   const chars = Array.from(vowelCluster);
   if (chars.length === 0 || tone === 'ngang') {
     return vowelCluster;
   }
-  let targetIdx = chars.length - 1;
+  let modifiedIdx = -1;
   for (let i = 0; i < chars.length; i += 1) {
     if ('ăâêôơư'.includes(chars[i]!)) {
-      targetIdx = i;
+      modifiedIdx = i;
     }
+  }
+  let targetIdx: number;
+  if (modifiedIdx >= 0) {
+    targetIdx = modifiedIdx;
+  } else if (chars.length === 3) {
+    targetIdx = 1;
+  } else if (coda !== '') {
+    targetIdx = chars.length - 1;
+  } else {
+    targetIdx = 0;
   }
   const baseChar = chars[targetIdx]!;
   const mapped = BASE_VOWEL_TO_TONED[baseChar]?.[tone];
@@ -1093,6 +1138,44 @@ function applyToneToClosedVowelCluster(vowelCluster: string, tone: VietnameseTon
   }
   chars[targetIdx] = mapped;
   return chars.join('').normalize('NFC');
+}
+
+export function canonicalizeVietnameseSyllableOrthography(rawSyllable: string): string {
+  if (typeof rawSyllable !== 'string') return '';
+  const cleaned = stripUnicodeFormatChars(rawSyllable)
+    .normalize('NFC')
+    .toLocaleLowerCase('vi-VN')
+    .trim();
+  if (!cleaned || /\s/.test(cleaned)) {
+    return cleaned;
+  }
+  const parsed = analyzeVietnameseSyllable(cleaned);
+  if (!parsed.valid) {
+    return cleaned;
+  }
+  const match = RHYME_PATTERN.exec(parsed.rhyme);
+  if (!match) {
+    return parsed.normalized;
+  }
+  const [, vowelCluster, coda] = match;
+  if (!vowelCluster) {
+    return parsed.normalized;
+  }
+  const onsetPrefix =
+    parsed.initial === 'gi' && vowelCluster.startsWith('i') ? 'g' : parsed.initial;
+  const tonedCluster = applyCanonicalToneToVowelCluster(vowelCluster, coda ?? '', parsed.tone);
+  return `${onsetPrefix}${tonedCluster}${coda ?? ''}`.normalize('NFC');
+}
+
+export function canonicalizeVietnameseTextOrthography(rawText: string): string {
+  if (typeof rawText !== 'string') return '';
+  const tokens = tokenizeCleanVietnamese(rawText);
+  if (tokens.length === 0) return '';
+  return tokens.map(tok => canonicalizeVietnameseSyllableOrthography(tok)).join(' ');
+}
+
+function applyToneToClosedVowelCluster(vowelCluster: string, tone: VietnameseTone): string {
+  return applyCanonicalToneToVowelCluster(vowelCluster, 'n', tone);
 }
 
 function swapSingleSyllableCoda(rawSyllable: string): {
@@ -1409,10 +1492,17 @@ export function analyzeVietnameseUtteranceAlignment(
     };
   }
 
-  // Check if any accepted answer is an exact full match
+  // Check if any accepted answer is an exact full match (including old/new diacritic placement & kì/kỳ equivalence)
+  const obsCanonicalJoined = obsTokens.map(canonicalizeVietnameseSyllableOrthography).join(' ');
   for (const cand of candidates) {
     const cTokens = cleanTokens(cand);
-    if (cTokens.length > 0 && cTokens.join(' ') === obsTokens.join(' ')) {
+    const isCanonicalExactMatch =
+      cTokens.length > 0 &&
+      cTokens.length === obsTokens.length &&
+      (cTokens.join(' ') === obsTokens.join(' ') ||
+        cTokens.map(canonicalizeVietnameseSyllableOrthography).join(' ') === obsCanonicalJoined ||
+        cTokens.every((tok, idx) => classifySyllablePair(tok, obsTokens[idx]!, idx).cost === 0));
+    if (isCanonicalExactMatch) {
       const directional = hasLnFocus ? buildLnParentDirectionalTip(null, firstLnInitial) : null;
       const cue = DEFAULT_ARTICULATORY_CUES_BY_PAIR.other!;
       return {
@@ -1427,7 +1517,9 @@ export function analyzeVietnameseUtteranceAlignment(
         errorDirection: null,
         articulatoryTip: 'Tuyệt vời! Bé phát âm tròn vành rõ chữ cả câu!',
         mouthAsset4d: directional ? directional.mouthAsset4d : cue.mouthAsset4d,
-        syllables: cTokens.map((tok, idx) => classifySyllablePair(tok, tok, idx).item),
+        syllables: cTokens.map((tok, idx) =>
+          classifySyllablePair(tok, obsTokens[idx] ?? tok, idx).item,
+        ),
       };
     }
   }

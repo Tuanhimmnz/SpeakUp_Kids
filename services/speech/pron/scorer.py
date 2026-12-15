@@ -48,6 +48,7 @@ from .g2p_north import (
     TONE_NAMES,
     ConfusionCompetitor,
     SyllablePhones,
+    canonicalize_vietnamese_orthography,
     g2p_phrase,
     get_confusion_competitors,
     normalize_vietnamese_text,
@@ -379,11 +380,112 @@ class PronunciationThresholds:
         return asdict(self)
 
 
+def _measure_browser_mic_guard_metrics_16k(
+    x0: np.ndarray,
+    sr: int = SAMPLE_RATE,
+) -> tuple[float, float, float, float]:
+    """Measure ``(lf_ratio, hum_f0, p95_rms, floor_rms)`` on DC-removed mono PCM ``x0``."""
+    win = int(0.015 * sr)
+    hop = int(0.010 * sr)
+    if x0.size <= win or sr <= 0:
+        val = float(np.sqrt(np.mean(x0 * x0))) if x0.size else 0.0
+        return 0.0, 0.0, val, val
+
+    frames = np.lib.stride_tricks.sliding_window_view(x0, win)[::hop]
+    rms = np.sqrt(np.mean(frames * frames, axis=1))
+    if rms.size == 0:
+        return 0.0, 0.0, 0.0, 0.0
+    raw_p95 = float(np.percentile(rms, 95))
+    p99_rms = float(np.percentile(rms, 99))
+    p05_rms = float(np.percentile(rms, 5))
+    lead_med = float(np.median(rms[:4]))
+    tail_med = float(np.median(rms[-4:]))
+    floor_rms = min(p05_rms, min(lead_med, tail_med))
+    # Guard ultra-short single words inside >= 2s silent buffers where <5% of frames carry speech
+    p95_rms = max(raw_p95, 0.55 * p99_rms)
+
+    lf_ratio = 0.0
+    hum_f0 = 0.0
+    if x0.size >= 512:
+        n_fft = _next_fast_fft_len(max(4096, x0.size))
+        spec = np.fft.rfft(x0, n=n_fft)
+        psd = spec.real.astype(np.float64) ** 2 + spec.imag.astype(np.float64) ** 2
+        e_total = float(np.sum(psd[1:]))
+        if e_total > 1e-18:
+            freqs = np.fft.rfftfreq(n_fft, 1.0 / float(sr))
+            lf_ratio = float(np.sum(psd[(freqs > 0.0) & (freqs < 62.0)])) / e_total
+            best_prominence = 0.0
+            for f_mains in (50.0, 60.0):
+                pk_mask = (freqs >= f_mains - 2.0) & (freqs <= f_mains + 2.0)
+                nb_mask = ((freqs >= f_mains - 16.0) & (freqs < f_mains - 3.0)) | (
+                    (freqs > f_mains + 3.0) & (freqs <= f_mains + 16.0)
+                )
+                if not np.any(pk_mask) or not np.any(nb_mask):
+                    continue
+                peak_val = float(np.max(psd[pk_mask]))
+                med_nb = float(np.median(psd[nb_mask])) + 1e-18
+                if peak_val > 35.0 * med_nb and (peak_val / e_total) >= 0.015:
+                    prom = peak_val / med_nb
+                    if prom > best_prominence:
+                        best_prominence = prom
+                        hum_f0 = f_mains
+    return lf_ratio, hum_f0, p95_rms, floor_rms
+
+
+def _apply_zero_phase_hpf_and_hum_notch_16k(
+    x0: np.ndarray,
+    sr: int = SAMPLE_RATE,
+    hum_f0: float = 0.0,
+) -> np.ndarray:
+    """Zero-phase 4th-order Butterworth HPF at ``fc = 62 Hz`` + narrow ``f_mains, 2*f_mains`` notches."""
+    n = int(x0.size)
+    if n == 0 or sr <= 0:
+        return x0
+    n_fft = _next_fast_fft_len(max(4096, n + int(0.25 * sr)))
+    spec = np.fft.rfft(x0, n=n_fft)
+    freqs = np.fft.rfftfreq(n_fft, 1.0 / float(sr))
+
+    h = np.zeros_like(freqs, dtype=np.float64)
+    pos = freqs > 0.0
+    h[pos] = 1.0 / np.sqrt(1.0 + (62.0 / freqs[pos]) ** 8)
+    if hum_f0 > 0.0:
+        for harmonic in (1, 2):
+            f_center = float(hum_f0) * float(harmonic)
+            half_bw = 0.5 * (2.2 * float(harmonic))
+            dist = np.abs(freqs - f_center)
+            h *= np.sqrt(1.0 - np.exp(-0.6931471805599453 * ((dist / half_bw) ** 4)))
+
+    y = np.fft.irfft(spec * h, n=n_fft)[:n]
+    return y.astype(np.float32, copy=False)
+
+
+def _apply_quiet_child_gain_16k(trimmed: np.ndarray, sr: int = SAMPLE_RATE) -> np.ndarray:
+    """Apply clean linear gain ``min(6.0, 0.12 / trimmed_p95_rms, 0.92 / peak)`` on quiet trimmed speech."""
+    if trimmed.size == 0 or sr <= 0:
+        return trimmed
+    win = int(0.015 * sr)
+    hop = int(0.010 * sr)
+    if trimmed.size > win:
+        tr_frames = np.lib.stride_tricks.sliding_window_view(trimmed, win)[::hop]
+        tr_rms = np.sqrt(np.mean(tr_frames * tr_frames, axis=1))
+        trimmed_p95_rms = float(np.percentile(tr_rms, 95)) if tr_rms.size else 0.0
+    else:
+        trimmed_p95_rms = float(np.sqrt(np.mean(trimmed * trimmed)))
+    if 0.002 <= trimmed_p95_rms < 0.042:
+        peak = float(np.max(np.abs(trimmed)))
+        gain = min(6.0, 0.12 / trimmed_p95_rms, 0.92 / max(peak, 1e-6))
+        if gain > 1.0:
+            return (trimmed * np.float32(gain)).astype(np.float32, copy=False)
+    return trimmed
+
+
 def trim_silence_16k(
     samples: np.ndarray,
     sr: int = SAMPLE_RATE,
     pre_pad_ms: float = 130.0,
     post_pad_ms: float = 105.0,
+    *,
+    adaptive_noise_floor: bool = False,
 ) -> tuple[np.ndarray, int]:
     """Trim leading/trailing silence while removing DC offset, ignoring clicks, and protecting s-/x- onsets & codas."""
     x = np.asarray(samples, dtype=np.float32).reshape(-1)
@@ -401,10 +503,22 @@ def trim_silence_16k(
     frames = np.lib.stride_tricks.sliding_window_view(x, win)[::hop]
     rms = np.sqrt(np.mean(frames * frames, axis=1))
     p95_rms = float(np.percentile(rms, 95)) if rms.size else 0.0
-    if p95_rms < 0.002:
-        return x, 0
-
-    thr = max(0.006, 0.085 * p95_rms)
+    if not adaptive_noise_floor:
+        if p95_rms < 0.002:
+            return x, 0
+        thr = max(0.006, 0.085 * p95_rms)
+    else:
+        p05_rms = float(np.percentile(rms, 5)) if rms.size else 0.0
+        p99_rms = float(np.percentile(rms, 99)) if rms.size else 0.0
+        floor_rms = min(p05_rms, min(float(np.median(rms[:4])), float(np.median(rms[-4:])))) if rms.size else 0.0
+        eff_p95 = max(p95_rms, 0.55 * p99_rms)
+        if eff_p95 < 0.0015:
+            return x, 0
+        thr = max(
+            0.0018 if eff_p95 < 0.042 else 0.006,
+            1.95 * floor_rms if floor_rms >= 0.0045 else 0.0,
+            floor_rms + 0.085 * max(0.0, eff_p95 - floor_rms),
+        )
     active_mask = rms >= thr
     # Require >= 3 contiguous active frames (>= 35 ms) so transient button/mic clicks don't blind trimming
     if active_mask.size >= 3:
@@ -438,6 +552,59 @@ def trim_silence_16k(
         if e_idx - s_idx < min_len:
             s_idx = max(0, e_idx - min_len)
     return x[s_idx:e_idx], s_idx
+
+
+def condition_browser_mic_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> np.ndarray:
+    """Zero-distortion conditional browser mic DSP guard (strict bit-exact bypass on clean audio).
+
+    Operates *after* ``decode_audio`` so ``DecodedAudio`` raw ``rms`` / ``clipping_ratio`` / ``code``
+    stay 100% invariant (ADR 0002). Returns ``samples`` bit-for-bit untouched when
+    ``lf_ratio < 0.10``, no ``50/60 Hz`` mains hum spike, ``p95_rms >= 0.042``, and
+    ``floor_rms < 0.0045``. When triggered, applies zero-phase 4th-order Butterworth HPF
+    (``fc = 62 Hz``), narrow ``50/100`` or ``60/120 Hz`` notches, and clean linear gain recovery
+    on quiet speech without clipping.
+    """
+    x = np.asarray(samples, dtype=np.float32).reshape(-1)
+    if x.size < int(0.20 * sr) or sr <= 0:
+        return x
+    x0 = (x - float(np.mean(x, dtype=np.float64))).astype(np.float32, copy=False)
+    lf_ratio, hum_f0, p95_rms, floor_rms = _measure_browser_mic_guard_metrics_16k(x0, sr)
+    if lf_ratio < 0.10 and hum_f0 == 0.0 and p95_rms >= 0.042 and floor_rms < 0.0045:
+        return x
+
+    filtered = _apply_zero_phase_hpf_and_hum_notch_16k(x0, sr, hum_f0=hum_f0)
+    trimmed_view, _ = trim_silence_16k(filtered, sr, adaptive_noise_floor=True)
+    if trimmed_view.size > 0:
+        win = int(0.015 * sr)
+        hop = int(0.010 * sr)
+        if trimmed_view.size > win:
+            tr_frames = np.lib.stride_tricks.sliding_window_view(trimmed_view, win)[::hop]
+            tr_rms = np.sqrt(np.mean(tr_frames * tr_frames, axis=1))
+            trimmed_p95_rms = float(np.percentile(tr_rms, 95)) if tr_rms.size else 0.0
+        else:
+            trimmed_p95_rms = float(np.sqrt(np.mean(trimmed_view * trimmed_view)))
+        if 0.002 <= trimmed_p95_rms < 0.042:
+            peak = float(np.max(np.abs(trimmed_view)))
+            gain = min(6.0, 0.12 / trimmed_p95_rms, 0.92 / max(peak, 1e-6))
+            if gain > 1.0:
+                return np.clip(filtered * np.float32(gain), -0.98, 0.98).astype(np.float32, copy=False)
+    return filtered
+
+
+def _condition_and_trim_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[np.ndarray, int]:
+    """Run bit-exact ``trim_silence_16k`` on clean audio, or conditional HPF/notch + adaptive trim + linear gain."""
+    x = np.asarray(samples, dtype=np.float32).reshape(-1)
+    if x.size < int(0.20 * sr) or sr <= 0:
+        return trim_silence_16k(x, sr)
+    x0 = (x - float(np.mean(x, dtype=np.float64))).astype(np.float32, copy=False)
+    lf_ratio, hum_f0, p95_rms, floor_rms = _measure_browser_mic_guard_metrics_16k(x0, sr)
+    if lf_ratio < 0.10 and hum_f0 == 0.0 and p95_rms >= 0.042 and floor_rms < 0.0045:
+        return trim_silence_16k(samples, sr)
+
+    filtered = _apply_zero_phase_hpf_and_hum_notch_16k(x0, sr, hum_f0=hum_f0)
+    trimmed, trim_offset = trim_silence_16k(filtered, sr, adaptive_noise_floor=True)
+    trimmed = _apply_quiet_child_gain_16k(trimmed, sr)
+    return trimmed, trim_offset
 
 
 def _logsumexp2(a: float, b: float) -> float:
@@ -1677,7 +1844,7 @@ class PronunciationScorer:
         self._tone_fn(pooled, f0_dummy)
 
     def _extract_features(self, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray, UtteranceF0Track, int]:
-        trimmed, trim_offset = trim_silence_16k(samples, SAMPLE_RATE)
+        trimmed, trim_offset = _condition_and_trim_16k(samples, SAMPLE_RATE)
         # 1. Track unwarped F0 contour BEFORE Wav2Vec2 so true speaker F0 & tones are preserved
         raw_f0_track = track_utterance_f0(trimmed, num_frames=None, sr=SAMPLE_RATE)
         # 2. Target-blind Child-VTLN normalization when ref_f0_hz >= 255 Hz
@@ -2454,15 +2621,20 @@ class PronunciationScorer:
         }
 
         cand_list: list[str] = []
+        seen_canonical: set[str] = set()
+        if target_text:
+            nt = normalize_vietnamese_text(target_text)
+            if nt:
+                seen_canonical.add(canonicalize_vietnamese_orthography(nt))
+                cand_list.append(nt)
         if candidates:
             for c in candidates:
                 nc = normalize_vietnamese_text(c)
-                if nc and nc not in cand_list:
-                    cand_list.append(nc)
-        if target_text:
-            nt = normalize_vietnamese_text(target_text)
-            if nt and nt not in cand_list:
-                cand_list.insert(0, nt)
+                if nc:
+                    canon_c = canonicalize_vietnamese_orthography(nc)
+                    if canon_c not in seen_canonical:
+                        seen_canonical.add(canon_c)
+                        cand_list.append(nc)
         if not cand_list:
             raise ValueError("EMPTY_TARGET_TEXT")
 

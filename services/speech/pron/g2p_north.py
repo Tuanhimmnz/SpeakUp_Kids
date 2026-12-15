@@ -311,6 +311,7 @@ def _strip_tone(syllable_nfc: str) -> tuple[str, int]:
     """Return (toneless_lowercase_letters, tone_id_1_to_6)."""
     # First check NFD combining tone marks in case unusual combinations occur
     tone = 1
+    tone_count = 0
     out_chars: list[str] = []
     # Work primarily on NFC characters
     nfc = unicodedata.normalize("NFC", syllable_nfc.strip().lower())
@@ -319,8 +320,10 @@ def _strip_tone(syllable_nfc: str) -> tuple[str, int]:
             base, ch_tone = _CHAR_TO_BASE_TONE[ch]
             out_chars.append(base)
             if ch_tone != 1:
+                tone_count += 1
                 tone = ch_tone
         elif ch in _COMBINING_TONE_MAP:
+            tone_count += 1
             tone = _COMBINING_TONE_MAP[ch]
         else:
             # Handle partially-decomposed character (e.g. 'ă' + combining acute)
@@ -329,6 +332,7 @@ def _strip_tone(syllable_nfc: str) -> tuple[str, int]:
             stripped_nfd: list[str] = []
             for sub in nfd:
                 if sub in _COMBINING_TONE_MAP:
+                    tone_count += 1
                     tone = _COMBINING_TONE_MAP[sub]
                     found_comb = True
                 else:
@@ -339,6 +343,8 @@ def _strip_tone(syllable_nfc: str) -> tuple[str, int]:
                 out_chars.append(base)
             else:
                 out_chars.append(ch)
+    if tone_count > 1:
+        raise ValueError(f"Syllable carries multiple tone marks ({tone_count}): {syllable_nfc!r}")
     return "".join(out_chars), tone
 
 
@@ -385,8 +391,8 @@ def _parse_rime(rime_base: str, preset_medial: str = "") -> tuple[str, str, str]
             # tuy, thuỷ, tuyết, khuya, khuỷu, huỳnh, huỵch, tuýt, tuýp, tuyn
             medial = "w"
             s = s[1:]
-        elif s.startswith("uê") or s.startswith("uâ") or s.startswith("uơ"):
-            # thuê, huệ, huênh, huếch, xuân, tuần, luật, huơ, thuở
+        elif s.startswith("uê") or s.startswith("uâ") or s.startswith("uơ") or s.startswith("uă"):
+            # thuê, huệ, huênh, huếch, xuân, tuần, luật, huơ, thuở, khuắt, khuăn, huăn, huắt
             medial = "w"
             s = s[1:]
 
@@ -496,8 +502,11 @@ def g2p_syllable(raw_syllable: str) -> SyllablePhones:
         elif after_gi[0] not in _VOWEL_BASES:
             # "gìn", "gịt" -> 'i' is the nucleus followed by consonant coda
             rime_part = "i" + after_gi
-        elif after_gi.startswith("ê") and len(after_gi) > 1 and after_gi[1:] in _CODA_RULES:
-            # "giếng", "giết", "giềng", "giêng" -> gi + iê + coda collapses double 'i'
+        elif after_gi.startswith("ê") and len(after_gi) > 1 and (
+            after_gi[1:] == "u" or (after_gi[1:] in _CODA_RULES and after_gi[1:] not in ("nh", "ch"))
+        ):
+            # "giếng", "giết", "giềng", "giêng", "giễu" -> gi + iê + coda/u collapses double 'i'
+            # while "giềnh", "giếch" preserve monophthong 'ê' + palatal coda
             rime_part = "i" + after_gi
         else:
             # "gia", "già", "gió", "giờ", "giỗ", "giữ", "giữa", "giường", "giúp", "gieo", "giàu", "giấy"...
@@ -561,6 +570,88 @@ def _apply_tone_char(base_vowel: str, tone: int) -> str:
     return _BASE_TONE_TO_CHAR.get((base_vowel, tone), base_vowel)
 
 
+_ORTHO_RHYME_RE = re.compile(r"^([aăâeêioôơuưy]{1,3})(ch|ng|nh|c|m|n|p|t|)$")
+_MODIFIED_VOWELS: frozenset[str] = frozenset({"ă", "â", "ê", "ô", "ơ", "ư"})
+
+
+def _apply_canonical_tone_to_vowel_cluster(vowel_cluster: str, coda: str, tone: int) -> str:
+    if not vowel_cluster or tone == 1:
+        return vowel_cluster
+    chars = list(vowel_cluster)
+    modified_idx = -1
+    for idx, ch in enumerate(chars):
+        if ch in _MODIFIED_VOWELS:
+            modified_idx = idx
+    if modified_idx >= 0:
+        target_idx = modified_idx
+    elif len(chars) == 3:
+        target_idx = 1
+    elif coda != "":
+        target_idx = len(chars) - 1
+    else:
+        target_idx = 0
+    chars[target_idx] = _apply_tone_char(chars[target_idx], tone)
+    return unicodedata.normalize("NFC", "".join(chars))
+
+
+@functools.lru_cache(maxsize=4096)
+def _canonicalize_syllable_orthography(raw_token: str) -> str:
+    tok = unicodedata.normalize("NFC", raw_token.strip().lower())
+    if not tok or " " in tok:
+        return tok
+    try:
+        toneless, tone = _strip_tone(tok)
+    except ValueError:
+        return tok
+    if tone == 1 or not toneless or not all(ch.isalpha() for ch in toneless):
+        return tok
+
+    initial = ""
+    rhyme = toneless
+    if toneless.startswith("qu") and len(toneless) > 2 and toneless[2] in _VOWEL_BASES:
+        initial = "qu"
+        rhyme = toneless[2:]
+    elif toneless.startswith("gi"):
+        initial = "gi"
+        rest = toneless[2:]
+        if not rest or rest[0] not in _VOWEL_BASES:
+            rhyme = "i" + rest
+        elif rest.startswith("ê") and len(rest) > 1 and (
+            rest[1:] == "u" or (rest[1:] in _CODA_RULES and rest[1:] not in ("nh", "ch"))
+        ):
+            rhyme = "i" + rest
+        else:
+            rhyme = rest
+    else:
+        for ortho, _phon in _ONSET_RULES:
+            if toneless.startswith(ortho) and len(toneless) > len(ortho) and toneless[len(ortho)] in _VOWEL_BASES:
+                initial = ortho
+                rhyme = toneless[len(ortho) :]
+                break
+
+    m = _ORTHO_RHYME_RE.match(rhyme)
+    if m is None:
+        return tok
+    vowel_cluster, coda = m.group(1), m.group(2)
+    onset_prefix = "g" if (initial == "gi" and vowel_cluster.startswith("i")) else initial
+    toned_cluster = _apply_canonical_tone_to_vowel_cluster(vowel_cluster, coda, tone)
+    cand = unicodedata.normalize("NFC", f"{onset_prefix}{toned_cluster}{coda}")
+    try:
+        g2p_syllable(cand)
+    except ValueError:
+        return tok
+    return cand
+
+
+@functools.lru_cache(maxsize=4096)
+def canonicalize_vietnamese_orthography(text: str) -> str:
+    """Normalize Vietnamese text and canonicalize old-vs-new tone diacritic placement."""
+    norm = normalize_vietnamese_text(text)
+    if not norm:
+        return ""
+    return " ".join(_canonicalize_syllable_orthography(tok) for tok in norm.split())
+
+
 def render_syllable_text(
     initial: str,
     medial: str,
@@ -615,7 +706,7 @@ def render_syllable_text(
     if ortho_ini == "q" and medial == "w":
         med_str = "u"
     elif medial == "w":
-        if nucleus in ("a", "ă", "e") and coda not in ("nh", "ch") or (nucleus in ("a", "ă", "e")):
+        if nucleus in ("a", "ă", "e"):
             med_str = "o"
         else:
             med_str = "u"
@@ -626,9 +717,8 @@ def render_syllable_text(
     if nucleus == "iê":
         if coda == "":
             if med_str == "u":
-                rime_str = "y" + _apply_tone_char("a", eff_tone) if ortho_ini == "q" else _apply_tone_char("u", 1)
-                # e.g. khuya / khuyên
-                return unicodedata.normalize("NFC", f"{ortho_ini}uy{_apply_tone_char('a', eff_tone)}" if ortho_ini != "q" else f"quy{_apply_tone_char('a', eff_tone)}")
+                # e.g. khuya -> khuỳa / khuỷa, quya -> quỳa / quỷa
+                return unicodedata.normalize("NFC", f"{ortho_ini}u{_apply_tone_char('y', eff_tone)}a")
             if ortho_ini == "gi":
                 return unicodedata.normalize("NFC", f"gi{_apply_tone_char('a', eff_tone)}")
             return unicodedata.normalize("NFC", f"{ortho_ini}{_apply_tone_char('i', eff_tone)}a")
@@ -647,8 +737,10 @@ def render_syllable_text(
 
     if nucleus == "uô":
         if ortho_ini == "q" and medial == "w" and coda == "c":
-            return unicodedata.normalize("NFC", f"qu{_apply_tone_char('ố' if eff_tone == 3 else 'ô', 1) if False else _apply_tone_char('ô', eff_tone)}c")
+            return unicodedata.normalize("NFC", f"qu{_apply_tone_char('ô', eff_tone)}c")
         if coda == "":
+            if ortho_ini == "q" and medial == "w":
+                return unicodedata.normalize("NFC", f"qu{_apply_tone_char('a', eff_tone)}")
             return unicodedata.normalize("NFC", f"{ortho_ini}{_apply_tone_char('u', eff_tone)}a")
         coda_str = "i" if coda == "j" else coda
         return unicodedata.normalize("NFC", f"{ortho_ini}u{_apply_tone_char('ô', eff_tone)}{coda_str}")

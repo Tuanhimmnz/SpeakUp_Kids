@@ -1,5 +1,6 @@
 import {
   analyzeVietnameseText,
+  canonicalizeVietnameseTextOrthography,
   normalizeVietnameseText,
   type VietnameseTone,
 } from './vietnamese.ts';
@@ -310,11 +311,19 @@ export function buildVietnamesePhonologicalCompanionHint(
   const observedComparable = observedRaw
     ? stripPunctuationForAnalysis(observedRaw).toLocaleLowerCase('vi-VN')
     : '';
+  const observedCanonical = observedComparable
+    ? canonicalizeVietnameseTextOrthography(observedComparable)
+    : '';
   const isAcceptedVariantMatch = Boolean(
     observedComparable &&
-      normalizedAccepted.some(
-        ans => stripPunctuationForAnalysis(ans).toLocaleLowerCase('vi-VN') === observedComparable,
-      ),
+      normalizedAccepted.some(ans => {
+        const cleanAns = stripPunctuationForAnalysis(ans).toLocaleLowerCase('vi-VN');
+        return (
+          cleanAns === observedComparable ||
+          (observedCanonical.length > 0 &&
+            canonicalizeVietnameseTextOrthography(cleanAns) === observedCanonical)
+        );
+      }),
   );
   const observedAnalysis =
     observedRaw && !isAcceptedVariantMatch

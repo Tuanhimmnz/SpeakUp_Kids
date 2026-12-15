@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { normalizeVietnameseText, stripUnicodeFormatChars } from './vietnamese.ts';
+import {
+  canonicalizeVietnameseTextOrthography,
+  normalizeVietnameseText,
+  stripUnicodeFormatChars,
+} from './vietnamese.ts';
 import { ExerciseSortMode } from './curriculum-10k.ts';
 import { CANONICAL_PUBLIC_ASSET_PATH } from './ui-guardrails.ts';
 import {
@@ -197,7 +201,15 @@ export const AdminExerciseInput = z.object({
   dialoguePrompt: z.string().trim().max(240).nullable().optional(),
   dialoguePromptAudio: z.string().trim().max(260).nullable().optional(),
 }).strict().refine(
-  input => /\p{L}/u.test(input.targetText) && input.acceptedAnswers.every(answer => /\p{L}/u.test(answer)) && input.acceptedAnswers.includes(input.targetText),
+  input =>
+    /\p{L}/u.test(input.targetText) &&
+    input.acceptedAnswers.every(answer => /\p{L}/u.test(answer)) &&
+    input.acceptedAnswers.some(
+      answer =>
+        answer === input.targetText ||
+        canonicalizeVietnameseTextOrthography(answer) ===
+          canonicalizeVietnameseTextOrthography(input.targetText),
+    ),
   { message: 'acceptedAnswers must contain Vietnamese letters and include targetText in NFC form' },
 ).refine(
   input => (input.interactionMode === 'PICTURE_NAMING' || input.interactionMode === 'CHOICE_SPEAK') ? Boolean(input.promptImage) : Boolean(input.modelAudio),
@@ -420,11 +432,20 @@ export function evaluateTranscript(input: { transcript: string; acceptedAnswers:
       .trim()
       .normalize('NFC');
   const normalizedTranscript = normalize(input.transcript);
+  const canonicalTranscript =
+    normalizedTranscript.length > 0
+      ? canonicalizeVietnameseTextOrthography(normalizedTranscript)
+      : '';
   const matched =
     normalizedTranscript.length > 0 &&
     input.acceptedAnswers.some(answer => {
       const normAns = normalize(answer);
-      return normAns.length > 0 && normAns === normalizedTranscript;
+      return (
+        normAns.length > 0 &&
+        (normAns === normalizedTranscript ||
+          (canonicalTranscript.length > 0 &&
+            canonicalizeVietnameseTextOrthography(normAns) === canonicalTranscript))
+      );
     });
   return Evaluation.parse({ ruleVersion: 'transcript-exact-v1', calibrated: false, transcript: input.transcript, normalizedTranscript, recognitionConfidence: input.recognitionConfidence, feedbackCode: matched ? 'TARGET_MATCHED' : 'NEEDS_REVIEW', eligible: matched });
 }

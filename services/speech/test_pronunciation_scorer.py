@@ -28,9 +28,11 @@ from pron.scorer import (
     UnitScore,
     _apply_northern_tone_cues_fusion,
     _compute_coda_dsp_cues,
+    _condition_and_trim_16k,
     _count_detected_vowel_clusters,
     _estimate_vocal_tract_f_scale,
     compute_rime_span,
+    condition_browser_mic_16k,
     ctc_forward_log_likelihood,
     ctc_viterbi_forced_align,
     normalize_child_vtln_16k,
@@ -134,7 +136,11 @@ def make_synthetic_scorer_for_spoken_phrase(
 
 class PronunciationScorerUnitTests(unittest.TestCase):
     def test_zero_torch_dependency_in_runtime(self):
-        self.assertNotIn("torch", sys.modules)
+        import importlib
+
+        for mod_name in ("app", "audio", "engine", "pron.scorer", "pron.g2p_north", "pron.f0_contour"):
+            importlib.import_module(mod_name)
+        self.assertIsNone(sys.modules.get("torch"))
 
     def test_f0_contour_features_shape_and_finiteness(self):
         rising = make_harmonic_speech_like(0.8, f0_start=170.0, f0_end=260.0)
@@ -673,6 +679,131 @@ class PronunciationScorerUnitTests(unittest.TestCase):
         ).astype(np.float32)
         cues_nhan = _compute_coda_dsp_cues(wav_nhan, 1.0, g2p_syllable("nhạn"), 2, 26, 20, track_utterance_f0(wav_nhan), 26)
         self.assertLess(abs(cues_nhan["delta_cent"]), 120.0)
+
+    def test_quick_canonical_orthography_candidate_deduplication(self):
+        from fastapi.testclient import TestClient
+        import app as service
+
+        parsed = service._parse_quick_candidates(json.dumps(["hoà bình", "hòa bình", "nòa bình", "gì", "gi"]))
+        self.assertEqual(parsed, ["hoà bình", "nòa bình", "gì", "gi"])
+
+        wav_payload = make_wav16k_bytes(make_harmonic_speech_like(0.85))
+        base_sc = make_synthetic_scorer_for_spoken_phrase("hòa bình")
+        align_calls: list[str] = []
+        orig_prep = base_sc._prepare_candidate_alignment
+
+        def spy_prep(ctc_lp, tone_h, f0_track, syllables):
+            align_calls.append(" ".join(s.text for s in syllables))
+            return orig_prep(ctc_lp, tone_h, f0_track, syllables)
+
+        base_sc._prepare_candidate_alignment = spy_prep
+        res = base_sc.score_quick_payload(
+            wav_payload,
+            target_text="hòa bình",
+            candidates=["hoà bình", "nòa bình"],
+        )
+        self.assertEqual(res["verdict"], "CORRECT")
+        self.assertEqual(res["matchedText"], "hòa bình")
+        self.assertEqual(res["matchedIndex"], 0)
+        self.assertEqual([c["text"] for c in res["candidateScores"]], ["hòa bình", "nòa bình"])
+        self.assertEqual(align_calls, ["hòa bình", "nòa bình"])
+
+        client = TestClient(service.app)
+        prev_scorer = getattr(service.app.state, "pron_scorer", None)
+        try:
+            service.app.state.pron_scorer = make_synthetic_scorer_for_spoken_phrase("hoà bình")
+            r_http = client.post(
+                "/pronunciation/quick",
+                data={
+                    "target_text": "hòa bình",
+                    "candidates": json.dumps(["hoà bình", "nòa bình"]),
+                },
+                files={"file": ("clip.wav", wav_payload, "audio/wav")},
+            )
+            self.assertEqual(r_http.status_code, 200)
+            body = r_http.json()
+            self.assertEqual(body["matchedText"], "hòa bình")
+            self.assertEqual(body["matchedIndex"], 0)
+            self.assertEqual([c["text"] for c in body["candidateScores"]], ["hòa bình", "nòa bình"])
+        finally:
+            service.app.state.pron_scorer = prev_scorer
+
+    def test_condition_browser_mic_16k_clean_bypass_hum_thump_quiet_recovery_and_adr0002(self):
+        # 1. Bit-exact clean bypass on clean studio / human speech
+        clean = make_harmonic_speech_like(0.85, f0_start=185.0, f0_end=235.0)
+        cond_clean = condition_browser_mic_16k(clean, RATE)
+        self.assertTrue(np.array_equal(cond_clean, clean))
+        tr_cond, off_cond = _condition_and_trim_16k(clean, RATE)
+        tr_orig, off_orig = trim_silence_16k(clean, RATE)
+        self.assertEqual(off_cond, off_orig)
+        self.assertTrue(np.array_equal(tr_cond, tr_orig))
+
+        # 2. 50/100 Hz mains hum + 42 Hz plosive thump attenuation while preserving >= 85 Hz baritone voice (< 0.05 dB)
+        n = int(0.95 * RATE)
+        t = np.arange(n, dtype=np.float64) / RATE
+        baritone_voice = (
+            0.14 * np.sin(2.0 * np.pi * 88.0 * t)
+            + 0.12 * np.sin(2.0 * np.pi * 176.0 * t)
+            + 0.09 * np.sin(2.0 * np.pi * 264.0 * t)
+            + 0.06 * np.sin(2.0 * np.pi * 352.0 * t)
+        ).astype(np.float32)
+        hum_50_100 = (0.075 * np.sin(2.0 * np.pi * 50.0 * t) + 0.040 * np.sin(2.0 * np.pi * 100.0 * t)).astype(np.float32)
+        plosive_42 = (0.26 * np.sin(2.0 * np.pi * 42.0 * t) * np.exp(-(((t - 0.12) / 0.04) ** 2))).astype(np.float32)
+        noisy = (baritone_voice + hum_50_100 + plosive_42).astype(np.float32)
+
+        cleaned = condition_browser_mic_16k(noisy, RATE)
+        spec_before = np.abs(np.fft.rfft(noisy))
+        spec_after = np.abs(np.fft.rfft(cleaned))
+        freqs = np.fft.rfftfreq(n, 1.0 / RATE)
+
+        def _band_energy(sp: np.ndarray, lo: float, hi: float) -> float:
+            m = (freqs >= lo) & (freqs <= hi)
+            return float(np.sum(sp[m].astype(np.float64) ** 2))
+
+        hum50_atten_db = 10.0 * np.log10((_band_energy(spec_after, 48.5, 51.5) + 1e-18) / _band_energy(spec_before, 48.5, 51.5))
+        hum100_atten_db = 10.0 * np.log10((_band_energy(spec_after, 98.0, 102.0) + 1e-18) / _band_energy(spec_before, 98.0, 102.0))
+        thump42_atten_db = 10.0 * np.log10((_band_energy(spec_after, 36.0, 45.0) + 1e-18) / _band_energy(spec_before, 36.0, 45.0))
+        self.assertLess(hum50_atten_db, -18.0)
+        self.assertLess(hum100_atten_db, -14.0)
+        self.assertLess(thump42_atten_db, -11.0)
+
+        # Verify >= 85 Hz baritone harmonic speech energy & zero phase shift
+        spec_voice_ref = np.fft.rfft(baritone_voice)
+        spec_voice_out = np.fft.rfft(cleaned)
+        for f_harm in (176.0, 264.0, 352.0):
+            b_idx = int(np.argmin(np.abs(freqs - f_harm)))
+            gain_db = 20.0 * np.log10(abs(spec_voice_out[b_idx]) / max(abs(spec_voice_ref[b_idx]), 1e-12))
+            phase_diff = abs(float(np.angle(spec_voice_out[b_idx] * np.conj(spec_voice_ref[b_idx]))))
+            self.assertLess(abs(gain_db), 0.05)
+            self.assertLess(phase_diff, 0.03)
+
+        # 3. Quiet child speech (RMS = 0.012) with hỏi dipping trough recovers voiced F0 without clipping + ADR 0002 invariance
+        u_grid = np.linspace(-1.0, 1.0, n)
+        f0_child = 215.0 + 75.0 * (u_grid ** 2)
+        env_trough = 0.32 + 0.68 * (u_grid ** 2)  # pitch trough also dips in amplitude like real child hỏi
+        ph_c = 2.0 * np.pi * np.cumsum(f0_child) / RATE
+        raw_child = (env_trough * (0.65 * np.sin(ph_c) + 0.25 * np.sin(2.0 * ph_c) + 0.10 * np.sin(3.0 * ph_c))).astype(np.float32)
+        raw_child_rms = float(np.sqrt(np.mean(raw_child.astype(np.float64) ** 2)))
+        quiet_child = (raw_child * np.float32(0.012 / raw_child_rms)).astype(np.float32)
+
+        quiet_wav = make_wav16k_bytes(quiet_child)
+        dec_quiet = decode_audio(quiet_wav)
+        self.assertAlmostEqual(dec_quiet.rms, 0.012, delta=0.0005)
+        self.assertEqual(dec_quiet.clipping_ratio, 0.0)
+        self.assertEqual(dec_quiet.code, "OK")
+
+        uncond_f0 = track_utterance_f0(quiet_child)
+        cond_child = condition_browser_mic_16k(quiet_child, RATE)
+        cond_f0 = track_utterance_f0(cond_child)
+        self.assertLessEqual(float(np.max(np.abs(cond_child))), 0.925)
+        self.assertGreater(int(np.count_nonzero(cond_f0.voiced)), int(np.count_nonzero(uncond_f0.voiced)) + 8)
+
+        sc = make_synthetic_scorer_for_spoken_phrase("mả")
+        scored = sc.score_payload(quiet_wav, "mả", "NORTH_STANDARD")
+        # ADR 0002: reported audioQuality reflects raw DecodedAudio metrics before DSP gain!
+        self.assertAlmostEqual(scored["audioQuality"]["rms"], round(dec_quiet.rms, 6), places=6)
+        self.assertEqual(scored["audioQuality"]["clippingRatio"], 0.0)
+        self.assertEqual(scored["qualityCode"], "OK")
 
 
 if __name__ == "__main__":

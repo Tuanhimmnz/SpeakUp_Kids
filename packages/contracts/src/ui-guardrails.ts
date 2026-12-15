@@ -7,7 +7,11 @@
  * and docs/plan/feature-expansion-proposal.md (B1, B3).
  */
 
-import { normalizeVietnameseText, stripUnicodeFormatChars } from './vietnamese.ts';
+import {
+  canonicalizeVietnameseSyllableOrthography,
+  normalizeVietnameseText,
+  stripUnicodeFormatChars,
+} from './vietnamese.ts';
 
 export const BRAND_TOKENS = {
   'brand-sky': '205 85% 55%',
@@ -1545,12 +1549,17 @@ function stripViDiacriticsForScore(input: string): string {
 }
 
 function normalizeViTonesForScore(input: string): string {
-  return stripUnicodeFormatChars(input)
+  const cleaned = stripUnicodeFormatChars(input)
     .normalize('NFC')
     .toLocaleLowerCase('vi-VN')
     .replace(/[.,!?;:"'“”‘’()[\]—–\-…]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  if (!cleaned) return '';
+  return cleaned
+    .split(' ')
+    .map(tok => canonicalizeVietnameseSyllableOrthography(tok))
+    .join(' ');
 }
 
 function computeCharEditRatio(a: string, b: string): number {
