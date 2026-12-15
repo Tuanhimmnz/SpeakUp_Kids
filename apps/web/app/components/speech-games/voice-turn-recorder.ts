@@ -22,7 +22,35 @@ export const PITCH_MAX_HZ = 520;
 export const PITCH_RMS_GATE = 0.012;
 export const MPM_CLARITY_THRESHOLD = 0.54;
 export const MPM_PEAK_THRESHOLD_RATIO = 0.88;
+export const MPM_DECIMATION_MIN_SAMPLE_RATE = 40000;
 export const PRE_ROLL_MS = 350;
+
+const MAX_MPM_WINDOW = 1536;
+const MAX_MPM_KEY_MAXIMA = 256;
+const SCRATCH_MPM_CENTERED = new Float32Array(MAX_MPM_WINDOW);
+const SCRATCH_MPM_PREFIX_SQ = new Float64Array(MAX_MPM_WINDOW + 1);
+const SCRATCH_MPM_NSDF = new Float32Array(MAX_MPM_WINDOW);
+const SCRATCH_MPM_KEY_LAG = new Int32Array(MAX_MPM_KEY_MAXIMA);
+const SCRATCH_MPM_KEY_VAL = new Float32Array(MAX_MPM_KEY_MAXIMA);
+
+export function countMpmNsdfMultiplyAdds(
+  bufferLength: number,
+  sampleRate: number,
+  allowDecimation = true,
+): number {
+  if (bufferLength < 256 || !Number.isFinite(sampleRate) || sampleRate < 8000) return 0;
+  const decimate2x = allowDecimation && sampleRate >= MPM_DECIMATION_MIN_SAMPLE_RATE && bufferLength >= 512;
+  const effRate = decimate2x ? sampleRate * 0.5 : sampleRate;
+  const win = decimate2x
+    ? Math.min(MAX_MPM_WINDOW >> 1, Math.floor((bufferLength - 1) / 2))
+    : Math.min(MAX_MPM_WINDOW, bufferLength);
+  const margin = decimate2x ? 16 : 32;
+  const minLag = Math.max(8, Math.floor(effRate / PITCH_MAX_HZ));
+  const maxLag = Math.min(win - margin, Math.ceil(effRate / PITCH_MIN_HZ));
+  if (maxLag <= minLag) return 0;
+  const maxEvalLag = Math.min(win - 1, maxLag + 1);
+  return maxEvalLag * win - ((maxEvalLag * (maxEvalLag + 1)) / 2);
+}
 
 export type VoiceRecorderPhase =
   | 'IDLE'
@@ -132,6 +160,7 @@ export function estimatePitchMpmFromTimeDomain(
   options?: {
     clarityThreshold?: number;
     peakThresholdRatio?: number;
+    disableDecimation?: boolean;
   }
 ): MpmPitchEstimate {
   const len = buffer.length;
@@ -158,26 +187,53 @@ export function estimatePitchMpmFromTimeDomain(
     return { rms: Number.isFinite(rms) ? rms : 0, pitchHz: null, clarity: 0 };
   }
 
-  const windowSize = Math.min(1536, len);
-  const minLag = Math.max(8, Math.floor(sampleRate / PITCH_MAX_HZ));
-  const maxLag = Math.min(windowSize - 32, Math.ceil(sampleRate / PITCH_MIN_HZ));
+  const decimate2x =
+    !options?.disableDecimation &&
+    sampleRate >= MPM_DECIMATION_MIN_SAMPLE_RATE &&
+    len >= 512;
+  const effectiveSampleRate = decimate2x ? sampleRate * 0.5 : sampleRate;
+  const windowSize = decimate2x
+    ? Math.min(MAX_MPM_WINDOW >> 1, Math.floor((len - 1) / 2))
+    : Math.min(MAX_MPM_WINDOW, len);
+  const lagMargin = decimate2x ? 16 : 32;
+  const minLag = Math.max(8, Math.floor(effectiveSampleRate / PITCH_MAX_HZ));
+  const maxLag = Math.min(windowSize - lagMargin, Math.ceil(effectiveSampleRate / PITCH_MIN_HZ));
   if (maxLag <= minLag) {
     return { rms, pitchHz: null, clarity: 0 };
   }
 
-  const centered = new Float32Array(windowSize);
-  const prefixSq = new Float64Array(windowSize + 1);
-  const startOffset = len - windowSize;
-  for (let j = 0; j < windowSize; j++) {
-    const raw = buffer[startOffset + j] ?? 0;
-    const safeSample = Number.isFinite(raw) ? raw : 0;
-    const val = safeSample - mean;
-    centered[j] = val;
-    prefixSq[j + 1] = prefixSq[j]! + val * val;
+  const centered = SCRATCH_MPM_CENTERED;
+  const prefixSq = SCRATCH_MPM_PREFIX_SQ;
+  prefixSq[0] = 0;
+
+  if (decimate2x) {
+    // Zero-allocation [0.25, 0.5, 0.25] zero-phase binomial anti-aliasing + 2:1 decimation (~4.0x fewer NSDF MACs)
+    const baseOffset = len - windowSize * 2;
+    for (let j = 0; j < windowSize; j++) {
+      const idx = baseOffset + j * 2;
+      const rawPrev = buffer[idx > 0 ? idx - 1 : 0] ?? 0;
+      const rawMid = buffer[idx] ?? 0;
+      const rawNext = buffer[idx + 1 < len ? idx + 1 : len - 1] ?? 0;
+      const sPrev = (Number.isFinite(rawPrev) ? rawPrev : 0) - mean;
+      const sMid = (Number.isFinite(rawMid) ? rawMid : 0) - mean;
+      const sNext = (Number.isFinite(rawNext) ? rawNext : 0) - mean;
+      const val = 0.25 * sPrev + 0.5 * sMid + 0.25 * sNext;
+      centered[j] = val;
+      prefixSq[j + 1] = prefixSq[j]! + val * val;
+    }
+  } else {
+    const startOffset = len - windowSize;
+    for (let j = 0; j < windowSize; j++) {
+      const raw = buffer[startOffset + j] ?? 0;
+      const safeSample = Number.isFinite(raw) ? raw : 0;
+      const val = safeSample - mean;
+      centered[j] = val;
+      prefixSq[j + 1] = prefixSq[j]! + val * val;
+    }
   }
 
   const maxEvalLag = Math.min(windowSize - 1, maxLag + 1);
-  const nsdf = new Float32Array(maxEvalLag + 1);
+  const nsdf = SCRATCH_MPM_NSDF;
   nsdf[0] = 1;
 
   for (let tau = 1; tau <= maxEvalLag; tau++) {
@@ -196,7 +252,7 @@ export function estimatePitchMpmFromTimeDomain(
     tau += 1;
   }
 
-  const keyMaxima: Array<{ lag: number; val: number }> = [];
+  let keyCount = 0;
   let lobePeakLag = -1;
   let lobePeakVal = 0;
 
@@ -208,7 +264,11 @@ export function estimatePitchMpmFromTimeDomain(
         lobePeakLag = tau;
       }
     } else if (lobePeakLag > 0) {
-      keyMaxima.push({ lag: lobePeakLag, val: lobePeakVal });
+      if (keyCount < MAX_MPM_KEY_MAXIMA) {
+        SCRATCH_MPM_KEY_LAG[keyCount] = lobePeakLag;
+        SCRATCH_MPM_KEY_VAL[keyCount] = lobePeakVal;
+        keyCount += 1;
+      }
       lobePeakLag = -1;
       lobePeakVal = 0;
     }
@@ -216,22 +276,28 @@ export function estimatePitchMpmFromTimeDomain(
 
   if (
     lobePeakLag > 0 &&
+    keyCount < MAX_MPM_KEY_MAXIMA &&
     nsdf[lobePeakLag]! >= (nsdf[lobePeakLag - 1] ?? 0) &&
     nsdf[lobePeakLag]! >= (nsdf[Math.min(maxEvalLag, lobePeakLag + 1)] ?? 0)
   ) {
-    keyMaxima.push({ lag: lobePeakLag, val: lobePeakVal });
-  }
-
-  const inBandMaxima = keyMaxima.filter(m => m.lag >= minLag && m.lag <= maxLag);
-  if (inBandMaxima.length === 0) {
-    return { rms, pitchHz: null, clarity: 0 };
+    SCRATCH_MPM_KEY_LAG[keyCount] = lobePeakLag;
+    SCRATCH_MPM_KEY_VAL[keyCount] = lobePeakVal;
+    keyCount += 1;
   }
 
   let maxPeak = 0;
-  for (const m of inBandMaxima) {
-    if (m.val > maxPeak) {
-      maxPeak = m.val;
+  let firstInBandIdx = -1;
+  for (let k = 0; k < keyCount; k++) {
+    const lag = SCRATCH_MPM_KEY_LAG[k]!;
+    if (lag >= minLag && lag <= maxLag) {
+      if (firstInBandIdx < 0) firstInBandIdx = k;
+      const val = SCRATCH_MPM_KEY_VAL[k]!;
+      if (val > maxPeak) maxPeak = val;
     }
+  }
+
+  if (firstInBandIdx < 0) {
+    return { rms, pitchHz: null, clarity: 0 };
   }
 
   const clarityThreshold =
@@ -247,13 +313,21 @@ export function estimatePitchMpmFromTimeDomain(
   }
 
   const cutoff = peakThresholdRatio * maxPeak;
-  const chosen = inBandMaxima.find(m => m.val >= cutoff) ?? inBandMaxima[0]!;
-  const bestLag = chosen.lag;
+  let chosenIdx = firstInBandIdx;
+  for (let k = firstInBandIdx; k < keyCount; k++) {
+    const lag = SCRATCH_MPM_KEY_LAG[k]!;
+    if (lag >= minLag && lag <= maxLag && SCRATCH_MPM_KEY_VAL[k]! >= cutoff) {
+      chosenIdx = k;
+      break;
+    }
+  }
+  const bestLag = SCRATCH_MPM_KEY_LAG[chosenIdx]!;
+  const chosenVal = SCRATCH_MPM_KEY_VAL[chosenIdx]!;
 
   // 3-point parabolic interpolation around bestLag
-  const yPrev = nsdf[bestLag - 1] ?? chosen.val;
-  const yMid = chosen.val;
-  const yNext = nsdf[Math.min(maxEvalLag, bestLag + 1)] ?? chosen.val;
+  const yPrev = nsdf[bestLag - 1] ?? chosenVal;
+  const yMid = chosenVal;
+  const yNext = nsdf[Math.min(maxEvalLag, bestLag + 1)] ?? chosenVal;
   const denom = 2 * (2 * yMid - yPrev - yNext);
   const delta =
     Math.abs(denom) > 1e-6 ? Math.max(-0.5, Math.min(0.5, (yNext - yPrev) / denom)) : 0;
@@ -264,14 +338,15 @@ export function estimatePitchMpmFromTimeDomain(
   }
 
   const refinedLag = bestLag + delta;
-  const rawHz = sampleRate / refinedLag;
-  if (!Number.isFinite(rawHz) || rawHz < PITCH_MIN_HZ || rawHz > PITCH_MAX_HZ) {
+  const rawHz = effectiveSampleRate / refinedLag;
+  const roundedHz = Math.round(rawHz * 10) / 10;
+  if (!Number.isFinite(roundedHz) || roundedHz < PITCH_MIN_HZ || roundedHz > PITCH_MAX_HZ) {
     return { rms, pitchHz: null, clarity: Math.round(refinedClarity * 1000) / 1000 };
   }
 
   return {
     rms,
-    pitchHz: Math.round(rawHz * 10) / 10,
+    pitchHz: roundedHz,
     clarity: Math.round(refinedClarity * 1000) / 1000,
   };
 }

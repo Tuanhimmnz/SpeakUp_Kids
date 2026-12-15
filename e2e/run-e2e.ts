@@ -809,6 +809,51 @@ async function main(): Promise<void> {
           float48Json.prosody.syllableContourShapes.every(tag => validContourShapes.has(tag)),
         'Expected 48 kHz 32-bit IEEE float WAV fast-path to emit valid prosody.syllableContourShapes',
       );
+
+      // v2.8.0: Verify bounded rolling pronunciation telemetry ring on :8001 GET /ready after ONNX scoring
+      const readyRes = await fetch(`${SPEECH_BASE}/ready`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(readyRes.status, 200, `Expected HTTP 200 on ${SPEECH_BASE}/ready, got ${readyRes.status}`);
+      const readyJson = (await readyRes.json()) as {
+        status?: string;
+        pronReady?: boolean;
+        pronTelemetry?: {
+          scoredCount?: unknown;
+          modelBusyCount?: unknown;
+          windowSize?: unknown;
+          windowMax?: unknown;
+          latencyP50Ms?: unknown;
+          latencyP95Ms?: unknown;
+        };
+      };
+      assert.equal(readyJson.status, 'ready');
+      assert.equal(readyJson.pronReady, true);
+      const pt = readyJson.pronTelemetry;
+      assert.ok(pt && typeof pt === 'object', 'Expected pronTelemetry object on :8001 /ready');
+      assert.ok(
+        typeof pt.scoredCount === 'number' && Number.isInteger(pt.scoredCount) && pt.scoredCount >= 1,
+        `Expected pronTelemetry.scoredCount >= 1 after ONNX scoring, got ${String(pt.scoredCount)}`,
+      );
+      assert.ok(
+        typeof pt.modelBusyCount === 'number' && Number.isInteger(pt.modelBusyCount) && pt.modelBusyCount >= 0,
+        `Expected pronTelemetry.modelBusyCount >= 0, got ${String(pt.modelBusyCount)}`,
+      );
+      assert.equal(pt.windowMax, 128, `Expected pronTelemetry.windowMax === 128, got ${String(pt.windowMax)}`);
+      assert.ok(
+        typeof pt.windowSize === 'number' && pt.windowSize >= 1 && pt.windowSize <= 128,
+        `Expected 1 <= pronTelemetry.windowSize <= 128, got ${String(pt.windowSize)}`,
+      );
+      assert.ok(
+        typeof pt.latencyP50Ms === 'number' && Number.isFinite(pt.latencyP50Ms) && pt.latencyP50Ms >= 0,
+        `Expected numeric finite pronTelemetry.latencyP50Ms >= 0, got ${String(pt.latencyP50Ms)}`,
+      );
+      assert.ok(
+        typeof pt.latencyP95Ms === 'number' &&
+          Number.isFinite(pt.latencyP95Ms) &&
+          pt.latencyP95Ms >= (pt.latencyP50Ms as number),
+        `Expected numeric finite pronTelemetry.latencyP95Ms >= latencyP50Ms, got P50=${String(pt.latencyP50Ms)}, P95=${String(pt.latencyP95Ms)}`,
+      );
     }
 
     // 5. Start NestJS API (:4000)
@@ -989,6 +1034,60 @@ async function main(): Promise<void> {
             [],
             `Unlabeled icon-only buttons on ${route} (${vp.label}): ${report.unlabeledButtons.join(', ')}`,
           );
+
+          // v2.8.0: Verify 1-tap 0,8× Guest Quick-Try slow-listen toggle on guest /
+          if (route === '/') {
+            const guestSlowToggle = auditPage.getByTestId('guest.quick-try.slow-toggle');
+            await guestSlowToggle.waitFor({ state: 'visible', timeout: 10_000 });
+            const initialPressed = await guestSlowToggle.getAttribute('aria-pressed');
+            assert.equal(
+              initialPressed,
+              'false',
+              `Expected guest.quick-try.slow-toggle initial aria-pressed="false" on / (${vp.label}), got ${initialPressed}`,
+            );
+            const initialLabel = await guestSlowToggle.innerText();
+            assert.equal(initialLabel.includes('%'), false, 'guest.quick-try.slow-toggle must contain 0 "%"');
+            assert.equal(
+              /\p{Extended_Pictographic}/u.test(initialLabel),
+              false,
+              'guest.quick-try.slow-toggle must contain 0 emojis',
+            );
+            assert.equal(
+              initialLabel.toLocaleLowerCase('vi-VN').includes('dân tộc'),
+              false,
+              'guest.quick-try.slow-toggle must contain 0 "dân tộc"',
+            );
+
+            await guestSlowToggle.click();
+            assert.equal(
+              await guestSlowToggle.getAttribute('aria-pressed'),
+              'true',
+              `Expected guest.quick-try.slow-toggle aria-pressed="true" after click on / (${vp.label})`,
+            );
+            const slowLabel = await guestSlowToggle.innerText();
+            assert.ok(
+              slowLabel.includes('0,8×'),
+              `Expected guest.quick-try.slow-toggle active label to include "0,8×", got "${slowLabel}"`,
+            );
+            assert.equal(slowLabel.includes('%'), false, 'guest.quick-try.slow-toggle active label must contain 0 "%"');
+            assert.equal(
+              /\p{Extended_Pictographic}/u.test(slowLabel),
+              false,
+              'guest.quick-try.slow-toggle active label must contain 0 emojis',
+            );
+            assert.equal(
+              slowLabel.toLocaleLowerCase('vi-VN').includes('dân tộc'),
+              false,
+              'guest.quick-try.slow-toggle active label must contain 0 "dân tộc"',
+            );
+
+            await guestSlowToggle.click();
+            assert.equal(
+              await guestSlowToggle.getAttribute('aria-pressed'),
+              'false',
+              `Expected guest.quick-try.slow-toggle aria-pressed="false" after second click on / (${vp.label})`,
+            );
+          }
 
           // v2.4.0: Verify 1-tap 0,8x Northern warm-up preview button on /non-la-jump
           if (route === '/non-la-jump') {
@@ -2369,6 +2468,24 @@ async function main(): Promise<void> {
         `[e2e:flow5] PASS — Recorded & uploaded 5 16kHz WAV samples across 3 anonymized speakers; 60/20/20 export verified (train=${exportManifest.countsBySplit.train}, val=${exportManifest.countsBySplit.val}, test=${exportManifest.countsBySplit.test}, speakerDisjointVerified=true).`,
       );
 
+      // v2.8.0: Re-verify :8001/ready pronTelemetry after all browser ONNX pronunciation flows complete
+      const finalReadyRes = await fetch(`${SPEECH_BASE}/ready`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(finalReadyRes.status, 200);
+      const finalReadyJson = (await finalReadyRes.json()) as {
+        pronTelemetry?: {
+          scoredCount: number;
+          modelBusyCount: number;
+          windowSize: number;
+          windowMax: number;
+          latencyP50Ms: number;
+          latencyP95Ms: number;
+        };
+      };
+      assert.ok(finalReadyJson.pronTelemetry && finalReadyJson.pronTelemetry.scoredCount >= 5);
+      assert.equal(finalReadyJson.pronTelemetry.windowMax, 128);
+
       // =======================================================================
       // Final Zero-Error Gate: 0 console.error & 0 uncaught pageerror
       // =======================================================================
@@ -2397,6 +2514,7 @@ async function main(): Promise<void> {
         ],
         demoAccountsRemainingInPostgres: 0,
         pronunciationModelId: 'wav2vec2-vi-north-pron-v2',
+        speechPronTelemetry: finalReadyJson.pronTelemetry,
         flows: {
           flow1_parentOtpAndChildProfiles: 'PASS',
           flow2_hocEthnicDailyLessonAndStreak: 'PASS',

@@ -1958,6 +1958,8 @@ export function GuardianDashboard({
               <GuardianPhonemeAnalytics
                 childNickname={activeChild?.nickname ?? 'Bé'}
                 focusPhonemePairs={draftFocusPairs}
+                dialectLabel={activeDialectLabel}
+                stageLabel={CURRICULUM_STAGE_META[draftStage].shortLabel}
                 report={report}
                 gameSummary={gameSummary}
               />
@@ -2611,10 +2613,17 @@ export function GuardianDashboard({
             <strong>
               {`Phiếu tóm tắt tuần 10 nhóm âm — ${activeChild.nickname.replace(/\s*\(Mẫu Demo\)\s*/giu, '').trim() || activeChild.nickname}`}
             </strong>
-            <span>
+            <span data-testid="guardian.print-context-header">
               {report ? describeParentWindow(report.window) : '14 ngày gần nhất'} ·{' '}
-              {`${effectiveCompletedSessions} buổi luyện · ${weeklyPracticeMinutes} phút`} · Nhóm
-              âm đang ghim: {draftFocusPairs.join(', ')}
+              {`${effectiveCompletedSessions} buổi luyện · ${weeklyPracticeMinutes} phút`} ·{' '}
+              {CURRICULUM_STAGE_META[draftStage].shortLabel} · Phương ngữ: {activeDialectLabel} ·
+              Nhóm âm đang ghim:{' '}
+              {draftFocusPairs
+                .map(
+                  pair =>
+                    phonemeMastery10.find(item => item.group === pair)?.labelVi ?? pair,
+                )
+                .join(', ')}
             </span>
           </div>
           <div className="guardian-print-matrix-grid">

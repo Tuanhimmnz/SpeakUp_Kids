@@ -24,6 +24,20 @@ export type ChildExperienceTab =
   | 'stickers';
 
 export type GuestQuickTryGroupId = 'ln' | 'sx' | 'trch' | 'hoinga' | 'nng';
+export type GuestSamplePlaybackRate = 0.8 | 1;
+
+export const GUEST_SLOW_PLAYBACK_RATE: GuestSamplePlaybackRate = 0.8;
+export const GUEST_NORMAL_PLAYBACK_RATE: GuestSamplePlaybackRate = 1;
+
+export function toggleGuestSamplePlaybackRate(currentRate: number): GuestSamplePlaybackRate {
+  return currentRate === GUEST_SLOW_PLAYBACK_RATE
+    ? GUEST_NORMAL_PLAYBACK_RATE
+    : GUEST_SLOW_PLAYBACK_RATE;
+}
+
+export function formatGuestSlowToggleLabelVi(rate: number): string {
+  return rate === GUEST_SLOW_PLAYBACK_RATE ? 'Nghe chậm 0,8×' : 'Chuẩn 1,0×';
+}
 
 export type PendingGateAction =
   | 'NAVIGATE'

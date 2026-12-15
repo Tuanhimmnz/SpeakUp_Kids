@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
 import {
   deriveCodaMinimalFoil,
   matchesPhonologicalPairGroup,
@@ -34,15 +34,24 @@ const PHONEME_GROUPS: ReadonlyArray<{
 export function GuardianPhonemeAnalytics({
   childNickname,
   focusPhonemePairs,
+  dialectLabel,
+  stageLabel,
   report,
   gameSummary,
 }: {
   childNickname: string;
   focusPhonemePairs?: readonly string[];
+  dialectLabel?: string;
+  stageLabel?: string;
   report: ReportData;
   gameSummary?: GameSummaryResponseType | null;
 }) {
   const cleanName = childNickname.replace(/\s*\(Mẫu Demo\)\s*/giu, '').trim() || 'Bé';
+  const chartUid = useId();
+  const dailyTitleId = `${chartUid}-daily-title`;
+  const dailyDescId = `${chartUid}-daily-desc`;
+  const phonemeTitleId = `${chartUid}-phoneme-title`;
+  const phonemeDescId = `${chartUid}-phoneme-desc`;
 
   const dailyBars = useMemo(() => {
     const slice = report.daily.slice(-14);
@@ -111,6 +120,15 @@ export function GuardianPhonemeAnalytics({
     });
   }, [focusPhonemePairs, gameSummary?.lnSummary, report.phonemeGroupMastery, report.targets]);
 
+  const practicedGroupsCount = useMemo(
+    () => phonemeRows.filter(row => row.total > 0).length,
+    [phonemeRows],
+  );
+  const focusLabels = useMemo(
+    () => phonemeRows.filter(row => row.isFocus).map(row => row.label),
+    [phonemeRows],
+  );
+
   return (
     <section
       className="panel guardian-analytics-panel"
@@ -121,6 +139,12 @@ export function GuardianPhonemeAnalytics({
         <div>
           <p className="eyebrow">NHỊP LUYỆN 14 NGÀY &amp; BẢN ĐỒ 10 NHÓM ÂM TIẾNG VIỆT</p>
           <h2>{`Biểu đồ nhịp luyện 14 ngày & 10 nhóm âm vị của ${cleanName}`}</h2>
+          <p className="muted" data-testid="guardian.analytics-print-context">
+            {`Khung ${report.window.days} ngày (${report.window.from} đến ${report.window.to})`}
+            {stageLabel ? ` · ${stageLabel}` : ''}
+            {dialectLabel ? ` · Phương ngữ gia đình: ${dialectLabel}` : ''}
+            {focusLabels.length > 0 ? ` · Trọng tâm: ${focusLabels.join(', ')}` : ''}
+          </p>
         </div>
         <button
           type="button"
@@ -147,8 +171,12 @@ export function GuardianPhonemeAnalytics({
             viewBox="0 0 460 156"
             className="guardian-daily-svg"
             role="img"
-            aria-label="Biểu đồ cột số lượt luyện hợp lệ và lượt khớp trong 14 ngày"
+            aria-labelledby={`${dailyTitleId} ${dailyDescId}`}
           >
+            <title id={dailyTitleId}>{`Biểu đồ cột số lượt luyện hợp lệ và lượt khớp trong 14 ngày của ${cleanName}`}</title>
+            <desc id={dailyDescId}>
+              {`Tổng hợp ${dailyBars.length} ngày ghi nhận trong cửa sổ báo cáo, đối chiếu số lượt khớp rõ màu xanh và số lượt cần tập thêm màu vàng.`}
+            </desc>
             <line x1="20" y1="126" x2="448" y2="126" stroke="#cbd5e1" strokeWidth="1.5" />
             {dailyBars.map((bar, idx) => {
               const slotW = 424 / Math.max(1, dailyBars.length);
@@ -227,8 +255,14 @@ export function GuardianPhonemeAnalytics({
             viewBox="0 0 460 182"
             className="guardian-phoneme-svg"
             role="img"
-            aria-label="Biểu đồ ngang tỷ số lượt khớp trên 10 nhóm âm vị tiếng Việt"
+            aria-labelledby={`${phonemeTitleId} ${phonemeDescId}`}
           >
+            <title id={phonemeTitleId}>{`Biểu đồ ngang số lượt khớp trên 10 nhóm âm vị tiếng Việt của ${cleanName}`}</title>
+            <desc id={phonemeDescId}>
+              {`Ghi nhận hoạt động ở ${practicedGroupsCount} trên 10 nhóm âm vị tiếng Việt${
+                focusLabels.length > 0 ? `, nhóm âm đang ưu tiên gồm ${focusLabels.join(', ')}` : ''
+              }.`}
+            </desc>
             {phonemeRows.map((row, idx) => {
               const y = 6 + idx * 17.5;
               return (

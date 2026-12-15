@@ -8,6 +8,7 @@ import {
   type ExerciseSnapshot,
 } from '@speakup/contracts';
 import { resolveApiBaseUrl } from './api-url';
+import { preloadAudioUrls } from './audio-preloader';
 import { PopIcon, type PopIconName } from './icons';
 import { configureCrossOriginSampleAudio } from './kinetic-primitives';
 import { resolveMediaHref } from './media-url';
@@ -776,6 +777,23 @@ const SEGMENT_TABS: ReadonlyArray<{
   },
 ];
 
+export function collectLandingShowcasePreloadAudioUrls(
+  apiUrl: string,
+  cards: readonly ExerciseSnapshot[],
+): string[] {
+  const seen = new Set<string>();
+  const push = (rawPath: string | null | undefined) => {
+    const resolved = resolveMediaHref(apiUrl, rawPath);
+    if (resolved) seen.add(resolved);
+  };
+  for (const card of cards) {
+    if (card.interactionMode === 'PICTURE_NAMING') continue;
+    push(card.modelAudio);
+    push(card.southernModelAudio);
+  }
+  return Array.from(seen);
+}
+
 export interface LandingSegmentedShowcaseProps {
   exercises?: ExerciseSnapshot[];
   exerciseId?: string;
@@ -784,9 +802,11 @@ export interface LandingSegmentedShowcaseProps {
   playingModelAudio?: boolean;
   playingPreviewId?: string | null;
   playbackRate?: number;
+  showSlowToggle?: boolean;
   apiUrl?: string;
   initialTab?: LandingShowcaseTabId;
   defaultTab?: LandingShowcaseTabId;
+  onChangePlaybackRate?: (rate: 0.8 | 1) => void;
   onSelectExercise?: (exerciseId: string) => void;
   onPlayExercise?: (exercise: ExerciseSnapshot) => void;
   onPlaySample?: (exercise: ExerciseSnapshot) => void;
@@ -801,9 +821,11 @@ export function LandingSegmentedShowcase({
   playingModelAudio,
   playingPreviewId,
   playbackRate = 1,
+  showSlowToggle = true,
   apiUrl = DEFAULT_API_URL,
   initialTab,
   defaultTab = 'catalog',
+  onChangePlaybackRate,
   onSelectExercise,
   onPlayExercise,
   onPlaySample,
@@ -811,6 +833,9 @@ export function LandingSegmentedShowcase({
 }: LandingSegmentedShowcaseProps) {
   const [activeSegment, setActiveSegment] = useState<NormalizedSegmentId>(() =>
     normalizeSegmentTab(initialTab ?? defaultTab),
+  );
+  const [localPlaybackRate, setLocalPlaybackRate] = useState<0.8 | 1>(() =>
+    playbackRate === 0.8 ? 0.8 : 1,
   );
   const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
   const [localSelectedId, setLocalSelectedId] = useState<string>(
@@ -867,19 +892,37 @@ export function LandingSegmentedShowcase({
   }, [exerciseId, selectedExerciseId]);
 
   useEffect(() => {
+    setLocalPlaybackRate(playbackRate === 0.8 ? 0.8 : 1);
+  }, [playbackRate]);
+
+  const effectivePlaybackRate: 0.8 | 1 = onChangePlaybackRate
+    ? playbackRate === 0.8
+      ? 0.8
+      : 1
+    : localPlaybackRate;
+
+  useEffect(() => {
     if (audioRef.current) {
       try {
-        audioRef.current.playbackRate = playbackRate;
+        audioRef.current.playbackRate = effectivePlaybackRate;
       } catch {
         // Ignore live playbackRate updates on unsupported media runtimes.
       }
     }
-  }, [playbackRate]);
+  }, [effectivePlaybackRate]);
 
   const previewDeck = useMemo(() => {
     const sourcePool = exercises.length > 0 ? exercises : DEFAULT_GUEST_SHOWCASE_DECK;
     return selectDiverseShowcaseCards(sourcePool, 4);
   }, [exercises]);
+
+  useEffect(() => {
+    if (activeSegment !== 'child') return;
+    const urls = collectLandingShowcasePreloadAudioUrls(apiUrl, previewDeck);
+    if (urls.length > 0) {
+      preloadAudioUrls(urls);
+    }
+  }, [activeSegment, apiUrl, previewDeck]);
 
   const effectiveSelectedId =
     selectedExerciseId ?? exerciseId ?? (localSelectedId || previewDeck[0]?.id || '');
@@ -940,7 +983,7 @@ export function LandingSegmentedShowcase({
       itemKey,
       audio: player,
       src: mediaHref,
-      playbackRate,
+      playbackRate: effectivePlaybackRate,
       configureAudio: targetAudio => {
         configureCrossOriginSampleAudio(targetAudio, mediaHref);
       },
@@ -950,6 +993,11 @@ export function LandingSegmentedShowcase({
   function handlePlayExerciseItem(targetItem: ExerciseSnapshot) {
     handleSelectCard(targetItem.id);
     if (!targetItem.modelAudio || targetItem.interactionMode === 'PICTURE_NAMING') return;
+
+    if (!onChangePlaybackRate && effectivePlaybackRate === 0.8) {
+      playInternalAudio(targetItem.id, targetItem.modelAudio);
+      return;
+    }
 
     if (onPlayExercise || onPlaySample || onPlayModelPrompt) {
       samplePlaybackRef.current?.invalidate();
@@ -1037,6 +1085,26 @@ export function LandingSegmentedShowcase({
               );
             })}
           </div>
+          {activeSegment === 'child' && showSlowToggle && (
+            <button
+              type="button"
+              className={
+                effectivePlaybackRate === 0.8
+                  ? 'secondary tone-card-play-btn active'
+                  : 'secondary tone-card-play-btn'
+              }
+              aria-pressed={effectivePlaybackRate === 0.8}
+              onClick={() => {
+                const nextRate: 0.8 | 1 = effectivePlaybackRate === 0.8 ? 1 : 0.8;
+                setLocalPlaybackRate(nextRate);
+                onChangePlaybackRate?.(nextRate);
+              }}
+              data-testid="landing.showcase.slow-toggle"
+            >
+              <PopIcon name="turtle" size={15} />
+              <span>{effectivePlaybackRate === 0.8 ? 'Nghe chậm 0,8×' : 'Chuẩn 1,0×'}</span>
+            </button>
+          )}
         </div>
 
         {playbackNotice && (
