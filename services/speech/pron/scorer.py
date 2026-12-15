@@ -38,6 +38,7 @@ from .f0_contour import (
     resample_f0_track,
     track_utterance_f0,
 )
+from .prosody import compute_utterance_prosody
 from .g2p_north import (
     CHECKED_CODAS,
     CODA_TO_CTC,
@@ -3436,6 +3437,7 @@ class PronunciationScorer:
                 "syllables": [s.to_dict() for s in unclear_syls],
                 "syllableObjects": unclear_syls,
                 "acousticScore": -25.0,
+                "prosody": compute_utterance_prosody(unclear_syls, None, duration),
                 "calibrated": bool(self.thresholds.calibrated),
                 "modelId": self.model_id,
                 "durationSeconds": round(duration, 3),
@@ -3482,6 +3484,7 @@ class PronunciationScorer:
             "syllables": [s.to_dict() for s in syl_scores],
             "syllableObjects": syl_scores,
             "acousticScore": round(float(phrase_ll), 4),
+            "prosody": compute_utterance_prosody(syl_scores, f0_track, duration),
             "calibrated": bool(self.thresholds.calibrated),
             "modelId": self.model_id,
             "durationSeconds": round(duration, 3),
@@ -3570,6 +3573,7 @@ class PronunciationScorer:
                 "targetText": primary,
                 "syllables": res["syllables"],
                 "coachingHint": res["coachingHint"],
+                "prosody": res["prosody"],
                 "candidateScores": [{"text": c, "acousticScore": -25.0, "verdict": "UNCLEAR"} for c in cand_list],
                 "calibrated": bool(self.thresholds.calibrated),
                 "modelId": self.model_id,
@@ -3752,6 +3756,7 @@ class PronunciationScorer:
             "targetText": chosen["text"],
             "syllables": chosen["syllables"],
             "coachingHint": chosen["hint"],
+            "prosody": compute_utterance_prosody(chosen["syllables"], f0_track, float(decoded.duration)),
             "candidateScores": [
                 {
                     "text": it["text"],

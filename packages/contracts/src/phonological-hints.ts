@@ -20,13 +20,24 @@ export type ConsonantFocusPair =
   | 'r / d / gi'
   | 'ng / ngh'
   | 'c / k / q';
-export type ToneFocusPair = 'thanh hỏi / thanh ngã';
+export type CodaFocusPair = '-n / -ng' | '-t / -c' | '-m / -p' | '-nh / -ch';
+export type ConsonantCoda = 'n' | 'ng' | 't' | 'c' | 'm' | 'p' | 'nh' | 'ch';
+export type CheckedStopCoda = 'p' | 't' | 'c' | 'ch';
+export type ToneFocusPair = 'thanh hỏi / thanh ngã' | 'thanh sắc / thanh nặng';
+export type CompanionDialectMode =
+  | 'STANDARD_SCHOOL'
+  | 'NORTH_HOME'
+  | 'CENTRAL_HOME'
+  | 'SOUTH_HOME';
+export type CompanionLearnerProfile = 'NORTH_STANDARD' | 'ETHNIC_MINORITY';
 
 export interface BuildPhonologicalHintInput {
   targetText: string;
   acceptedAnswers?: readonly string[];
   observedTranscript?: string | null;
   audience?: PhonologicalHintAudience | string;
+  dialectMode?: CompanionDialectMode | string | null;
+  learnerProfile?: CompanionLearnerProfile | string | null;
 }
 
 export interface PhonologicalSyllableBreakdown {
@@ -47,11 +58,21 @@ export interface ConsonantFocusHint {
   tip: string;
 }
 
+export interface CodaFocusHint {
+  pair: CodaFocusPair;
+  index: number;
+  syllable: string;
+  coda: ConsonantCoda;
+  observedCoda?: string;
+  tip: string;
+}
+
 export interface ToneFocusHint {
   pair: ToneFocusPair;
   index: number;
   syllable: string;
-  tone: 'hỏi' | 'ngã';
+  tone: 'hỏi' | 'ngã' | 'sắc' | 'nặng';
+  coda?: CheckedStopCoda;
   observedTone?: VietnameseTone;
   tip: string;
 }
@@ -71,8 +92,13 @@ export interface VietnamesePhonologicalCompanionHint {
   targetText: string;
   acceptedAnswers: string[];
   observedTranscript: string | null;
+  dialectMode: string | null;
+  learnerProfile: string | null;
+  dialectGuidance: string | null;
+  learnerProfileGuidance: string | null;
   syllables: PhonologicalSyllableBreakdown[];
   consonantFocuses: ConsonantFocusHint[];
+  codaFocuses: CodaFocusHint[];
   toneFocuses: ToneFocusHint[];
   regionalDialectNotes: RegionalDialectHint[];
   coachingTips: string[];
@@ -141,6 +167,89 @@ const TONE_FOCUS_TIPS: Readonly<Record<'hỏi' | 'ngã', string>> = {
   hỏi: "Thanh hỏi hạ nhẹ cao độ xuống rồi nhấc nhẹ ở cuối tiếng; thử nghe mẫu 0.8x và vẽ nhịp tay vòng cung nhẹ cùng bé.",
   ngã: "Thanh ngã đi lên cao kèm nhịp ngắt nhẹ giữa tiếng; ở một số vùng miền thanh hỏi và thanh ngã nghe gần nhau, người lớn cứ làm mẫu thoải mái.",
 };
+
+const CHECKED_TONE_FOCUS_TIPS: Readonly<Record<'sắc' | 'nặng', string>> = {
+  sắc: "Ở tiếng khép âm cuối '-p / -t / -c / -ch', thanh sắc đi lên cao gọn và khép miệng dứt khoát ngay cuối tiếng; người lớn có thể nghe mẫu 0.8x rồi vỗ nhịp tay nhẹ lên cao cùng bé.",
+  nặng: "Ở tiếng khép âm cuối '-p / -t / -c / -ch', thanh nặng hạ trầm ngắn và khép gọn âm cuối ngay sau nguyên âm; người lớn làm mẫu chậm rãi để bé cảm nhận độ trầm ấm.",
+};
+
+const RHYME_NUCLEUS_CODA_RE = /^([aăâeêioôơuưy]{1,3})(ch|ng|nh|c|m|n|p|t|)$/u;
+const BACK_ROUNDED_NUCLEI: ReadonlySet<string> = new Set(['o', 'ô', 'u', 'uô', 'oo']);
+const CHECKED_STOP_CODA_SET: ReadonlySet<string> = new Set(['p', 't', 'c', 'ch']);
+
+interface CodaPairRule {
+  pair: CodaFocusPair;
+  codas: ReadonlySet<ConsonantCoda>;
+  tipsByCoda: Readonly<Record<string, string>>;
+  backRoundedTipsByCoda?: Readonly<Record<string, string>>;
+}
+
+const CODA_FOCUS_RULES: readonly CodaPairRule[] = [
+  {
+    pair: '-n / -ng',
+    codas: new Set<ConsonantCoda>(['n', 'ng']),
+    tipsByCoda: {
+      n: "Âm cuối '-n' khép nhẹ đầu lưỡi chạm vòm lợi trên và ngân êm qua mũi ở cuối tiếng; người lớn có thể nghe mẫu 0.8x rồi giữ nhịp cuối chậm cùng bé.",
+      ng: "Âm cuối '-ng' nâng nhẹ cuống lưỡi về phía vòm mềm trong khi đầu lưỡi hạ thư giãn dưới răng dưới, để tiếng ngân vang nhẹ qua mũi.",
+    },
+    backRoundedTipsByCoda: {
+      n: "Với vần '-on / -ôn / -un', cuối tiếng đưa đầu lưỡi chạm nhẹ vòm lợi trên và giữ môi mở tự nhiên, không khép tròn phồng hai má như '-ong / -ông / -ung'.",
+      ng: "Với vần lưng tròn môi '-ong / -ông / -ung', cuối tiếng nâng cuống lưỡi chạm vòm mềm đồng thời hai môi khép tròn nhẹ (phồng nhẹ má), không chạm đầu lưỡi lên lợi như '-on / -ôn / -un'.",
+    },
+  },
+  {
+    pair: '-t / -c',
+    codas: new Set<ConsonantCoda>(['t', 'c']),
+    tipsByCoda: {
+      t: "Âm cuối '-t' đưa đầu lưỡi chạm gọn lên vòm lợi trên rồi dứt hơi dứt khoát, không bật hơi gió ra ngoài sau khi khép.",
+      c: "Âm cuối '-c' nâng gọn cuống lưỡi chạm vòm mềm rồi dứt hơi nhẹ nhàng, đầu lưỡi giữ thấp tự nhiên; thử nghe mẫu 0.8x cùng bé.",
+    },
+    backRoundedTipsByCoda: {
+      t: "Với vần '-ot / -ôt / -ut', cuối tiếng chạm gọn đầu lưỡi lên vòm lợi trên rồi dứt hơi nhanh, giữ môi thư giãn không khép tròn phồng má như '-oc / -ôc / -uc'.",
+      c: "Với vần khép tròn môi '-oc / -ôc / -uc', cuối tiếng nâng cuống lưỡi khép gọn ở vòm mềm kèm hai môi khép tròn nhẹ, dứt hơi gọn không bật gió.",
+    },
+  },
+  {
+    pair: '-m / -p',
+    codas: new Set<ConsonantCoda>(['m', 'p']),
+    tipsByCoda: {
+      m: "Âm cuối '-m' khép hai môi chạm nhẹ vào nhau và ngân êm qua mũi một nhịp ngắn ở cuối tiếng; bé có thể nhìn môi người lớn làm mẫu chậm.",
+      p: "Âm cuối '-p' khép gọn hai môi chạm nhau và giữ hơi lại ngay cuối tiếng, không bật hơi mở môi ra sau khi khép.",
+    },
+  },
+  {
+    pair: '-nh / -ch',
+    codas: new Set<ConsonantCoda>(['nh', 'ch']),
+    tipsByCoda: {
+      nh: "Âm cuối '-nh' nâng mặt lưỡi chạm nhẹ vòm cứng (ngạc giữa) và ngân êm qua mũi, khóe miệng hơi mở ngang tự nhiên.",
+      ch: "Âm cuối '-ch' nâng mặt lưỡi áp gọn lên vòm cứng rồi dứt hơi nhẹ ngay cuối tiếng; người lớn cho bé nghe mẫu 0.8x để cảm nhận nhịp khép nhanh.",
+    },
+  },
+];
+
+const DIALECT_MODE_GUIDANCE: Readonly<Record<CompanionDialectMode, string>> = {
+  STANDARD_SCHOOL:
+    "Đồng hành theo chế độ nghe mẫu trường học: người lớn ưu tiên mở mẫu chậm 0.8x một đến hai lượt rồi cùng bé đọc nối nhịp nhẹ nhàng, luôn tôn trọng giọng nói tự nhiên trong gia đình.",
+  NORTH_HOME:
+    "Gia đình sinh hoạt giọng miền Bắc: người lớn trò chuyện tự nhiên theo nhịp quen thuộc và dùng mẫu chậm 0.8x như trò chơi lắng nghe khi phân biệt các cặp âm gần nhau như 'l / n' hay 's / x'.",
+  CENTRAL_HOME:
+    "Gia đình sinh hoạt giọng miền Trung: trong giao tiếp hằng ngày thanh hỏi và thanh ngã hoặc một số âm cuối nghe gần nhau là nét tự nhiên của phương ngữ; người lớn cứ khích lệ bé thoải mái và nghe mẫu 0.8x khi làm quen chính tả trên lớp.",
+  SOUTH_HOME:
+    "Gia đình sinh hoạt giọng miền Nam: thói quen đọc nhẹ thanh hỏi gần thanh ngã hoặc các âm cuối '-n / -ng', '-t / -c' là nét tự nhiên phương ngữ Nam Bộ; phụ huynh đồng hành vui vẻ, dùng mẫu 0.8x như trò chơi tai nghe để bé nhận diện mặt chữ trường học.",
+};
+
+const LEARNER_PROFILE_GUIDANCE: Readonly<Record<string, string>> = {
+  ETHNIC_MINORITY:
+    "Đồng hành cùng bé tăng cường tiếng Việt: nhiều tiếng mẹ đẻ quen với âm tiết mở nên bé có thể lướt nhẹ âm cuối '-m / -n / -ng / -p / -t / -c' hoặc đường nét sáu thanh; người lớn mở mẫu 0.8x, giữ nhẹ nhịp khép môi hay đầu lưỡi ở cuối tiếng và khen ngợi sự tự tin của bé.",
+};
+
+function extractNucleusAndCoda(rhyme: string): { nucleus: string; coda: string } {
+  const m = RHYME_NUCLEUS_CODA_RE.exec(rhyme);
+  if (!m) {
+    return { nucleus: rhyme, coda: '' };
+  }
+  return { nucleus: m[1] ?? '', coda: m[2] ?? '' };
+}
 
 interface RegionalDialectEntry {
   pair: string;
@@ -223,6 +332,7 @@ const REGIONAL_DIALECT_ENTRIES: readonly RegionalDialectEntry[] = [
   {
     pair: 'hạt lạc / đậu phộng',
     terms: ['hạt lạc', 'củ lạc', 'đậu phộng'],
+    displayVariants: ['hạt lạc', 'củ lạc', 'đậu phộng'],
     tip: "Tôn trọng cách gọi vùng miền gia đình: 'hạt lạc' hay 'củ lạc' (miền Bắc) và 'đậu phộng' (phổ biến miền Nam) đều cùng chỉ một loại hạt quen thuộc.",
   },
   {
@@ -248,6 +358,36 @@ const REGIONAL_DIALECT_ENTRIES: readonly RegionalDialectEntry[] = [
     terms: ['quả na', 'trái mãng cầu', 'mãng cầu'],
     displayVariants: ['quả na', 'trái mãng cầu'],
     tip: "Tôn trọng cách gọi vùng miền gia đình: 'quả na' (phổ biến miền Bắc) và 'trái mãng cầu' (phổ biến miền Nam) cùng chỉ một loại trái cây quen thuộc.",
+  },
+  {
+    pair: 'cái chăn / cái mền',
+    terms: ['cái chăn', 'cái mền', 'chăn ấm', 'mền ấm'],
+    displayVariants: ['cái chăn', 'cái mền'],
+    tip: "Tôn trọng cách gọi vùng miền gia đình: 'cái chăn' (phổ biến miền Bắc) và 'cái mền' (phổ biến miền Nam) cùng chỉ đồ đắp giữ ấm quen thuộc của bé.",
+  },
+  {
+    pair: 'đôi tất / đôi vớ',
+    terms: ['đôi tất', 'đôi vớ', 'chiếc tất', 'chiếc vớ'],
+    displayVariants: ['đôi tất', 'đôi vớ'],
+    tip: "Tôn trọng cách gọi vùng miền gia đình: 'đôi tất' (phổ biến miền Bắc) và 'đôi vớ' (phổ biến miền Nam) đều là cách gọi tự nhiên cho cùng một vật dụng hằng ngày.",
+  },
+  {
+    pair: 'rau mùi / ngò rí',
+    terms: ['rau mùi', 'ngò rí', 'cây rau mùi'],
+    displayVariants: ['rau mùi', 'ngò rí'],
+    tip: "Tôn trọng cách gọi vùng miền gia đình: 'rau mùi' (miền Bắc) và 'ngò rí' (miền Nam) cùng chỉ một loại rau thơm quen thuộc trong bữa cơm.",
+  },
+  {
+    pair: 'cái phích / bình thủy',
+    terms: ['cái phích', 'phích nước', 'bình thủy', 'bình thuỷ'],
+    displayVariants: ['cái phích', 'bình thủy'],
+    tip: "Tôn trọng cách gọi vùng miền gia đình: 'cái phích' (miền Bắc) và 'bình thủy' (miền Nam) cùng chỉ bình giữ nước ấm trong sinh hoạt gia đình.",
+  },
+  {
+    pair: 'quả ổi / trái ổi',
+    terms: ['quả ổi', 'trái ổi'],
+    displayVariants: ['quả ổi', 'trái ổi'],
+    tip: "Tôn trọng cách gọi vùng miền gia đình: 'quả ổi' (phổ biến miền Bắc) và 'trái ổi' (phổ biến miền Nam) đều tự nhiên và gần gũi với trẻ nhỏ.",
   },
 ];
 
@@ -339,11 +479,33 @@ export function buildVietnamesePhonologicalCompanionHint(
     tone: syl.tone,
   }));
 
+  const normalizedDialectMode =
+    typeof input.dialectMode === 'string' && input.dialectMode.trim().length > 0
+      ? input.dialectMode.trim().toUpperCase()
+      : null;
+  const normalizedLearnerProfile =
+    typeof input.learnerProfile === 'string' && input.learnerProfile.trim().length > 0
+      ? input.learnerProfile.trim().toUpperCase()
+      : null;
+  const rawDialectTip =
+    normalizedDialectMode && normalizedDialectMode in DIALECT_MODE_GUIDANCE
+      ? DIALECT_MODE_GUIDANCE[normalizedDialectMode as CompanionDialectMode]
+      : null;
+  const dialectGuidance = rawDialectTip ? assertCompanionTextSafe(rawDialectTip) : null;
+  const rawLearnerTip =
+    normalizedLearnerProfile && normalizedLearnerProfile in LEARNER_PROFILE_GUIDANCE
+      ? LEARNER_PROFILE_GUIDANCE[normalizedLearnerProfile]
+      : null;
+  const learnerProfileGuidance = rawLearnerTip ? assertCompanionTextSafe(rawLearnerTip) : null;
+
   const consonantFocuses: ConsonantFocusHint[] = [];
+  const codaFocuses: CodaFocusHint[] = [];
   const toneFocuses: ToneFocusHint[] = [];
 
   for (const syl of syllables) {
     const observedSyl = observedAnalysis?.syllables[syl.index];
+    const { nucleus, coda } = extractNucleusAndCoda(syl.rhyme);
+    const obsExtracted = observedSyl ? extractNucleusAndCoda(observedSyl.rhyme) : null;
 
     for (const rule of CONSONANT_FOCUS_RULES) {
       if (rule.initials.has(syl.initial)) {
@@ -360,6 +522,27 @@ export function buildVietnamesePhonologicalCompanionHint(
       }
     }
 
+    if (coda) {
+      const isBackRounded = BACK_ROUNDED_NUCLEI.has(nucleus);
+      for (const codaRule of CODA_FOCUS_RULES) {
+        if (codaRule.codas.has(coda as ConsonantCoda)) {
+          const rawCodaTip =
+            (isBackRounded ? codaRule.backRoundedTipsByCoda?.[coda] : undefined) ??
+            codaRule.tipsByCoda[coda];
+          codaFocuses.push({
+            pair: codaRule.pair,
+            index: syl.index,
+            syllable: syl.syllable,
+            coda: coda as ConsonantCoda,
+            ...(obsExtracted && obsExtracted.coda !== coda
+              ? { observedCoda: obsExtracted.coda }
+              : {}),
+            tip: assertCompanionTextSafe(rawCodaTip),
+          });
+        }
+      }
+    }
+
     if (syl.tone === 'hỏi' || syl.tone === 'ngã') {
       toneFocuses.push({
         pair: 'thanh hỏi / thanh ngã',
@@ -370,6 +553,21 @@ export function buildVietnamesePhonologicalCompanionHint(
           ? { observedTone: observedSyl.tone }
           : {}),
         tip: assertCompanionTextSafe(TONE_FOCUS_TIPS[syl.tone]),
+      });
+    } else if (
+      CHECKED_STOP_CODA_SET.has(coda) &&
+      (syl.tone === 'sắc' || syl.tone === 'nặng')
+    ) {
+      toneFocuses.push({
+        pair: 'thanh sắc / thanh nặng',
+        index: syl.index,
+        syllable: syl.syllable,
+        tone: syl.tone,
+        coda: coda as CheckedStopCoda,
+        ...(observedSyl && observedSyl.tone !== syl.tone
+          ? { observedTone: observedSyl.tone }
+          : {}),
+        tip: assertCompanionTextSafe(CHECKED_TONE_FOCUS_TIPS[syl.tone]),
       });
     }
   }
@@ -422,8 +620,17 @@ export function buildVietnamesePhonologicalCompanionHint(
   for (const cf of consonantFocuses) {
     addTip(cf.tip);
   }
+  for (const cd of codaFocuses) {
+    addTip(cd.tip);
+  }
   for (const tf of toneFocuses) {
     addTip(tf.tip);
+  }
+  if (learnerProfileGuidance) {
+    addTip(learnerProfileGuidance);
+  }
+  if (dialectGuidance) {
+    addTip(dialectGuidance);
   }
   for (const reg of regionalDialectNotes) {
     addTip(reg.tip);
@@ -465,8 +672,13 @@ export function buildVietnamesePhonologicalCompanionHint(
     targetText,
     acceptedAnswers: normalizedAccepted,
     observedTranscript: observedRaw,
+    dialectMode: normalizedDialectMode,
+    learnerProfile: normalizedLearnerProfile,
+    dialectGuidance,
+    learnerProfileGuidance,
     syllables,
     consonantFocuses,
+    codaFocuses,
     toneFocuses,
     regionalDialectNotes,
     coachingTips,
