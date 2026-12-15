@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "v2.4.0",
-  "generatedAt": "2026-12-15T21:06:21Z",
+  "version": "v2.5.0",
+  "generatedAt": "2026-12-15T21:50:49Z",
   "outputPath": "docs/thesis-report/Slide_Bao_Ve_Do_An_SpeakUp_Kids_V32_15_Slides.pptx",
   "slideCount": 15,
   "embeddedPngCount": 13,
-  "sizeBytes": 7328092,
-  "sha256": "4afc58aa2b86d911bcad61b6fc571e0879ec25e1a187a84afaa5a749ee1a5da5"
+  "sizeBytes": 7327976,
+  "sha256": "7f39f880e2b70265340abdd8022bef232abbcd1c89cc04a88b435e980dcc2238"
 }

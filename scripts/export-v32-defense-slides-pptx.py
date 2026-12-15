@@ -460,7 +460,7 @@ def build_15_slides() -> list[SlideBuilder]:
         7.35,
         2.50,
         [
-            ("SPEAKUP KIDS v2.4.0", 30, "FACC15", True, "l"),
+            ("SPEAKUP KIDS v2.5.0", 30, "FACC15", True, "l"),
             ("Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ", 16.5, "F8FAFC", True, "l"),
             ("SV: Dương Trọng Tuấn (MSV 1771020715 · Lớp CNTT 17-08) · GVHD: ThS. Lê Tuấn Anh · 98 OpenAPI Ops · 27 Prisma Models", 11.2, "94A3B8", False, "l"),
         ],
@@ -506,13 +506,13 @@ def build_15_slides() -> list[SlideBuilder]:
         4.55,
         2.30,
         1.92,
-        badge_text="CHỈ SỐ v2.4.0",
+        badge_text="CHỈ SỐ v2.5.0",
         title="Quy mô Hệ thống",
         bullets=[
             "2.606 bài 5 Bậc · 320 Bắc–Nam",
             "ONNX Pron F1=0.8986 (+19.05pp)",
             "CPU P50: 29.87ms · Lô CTC 3.4–3.9×",
-            "98 Ops · 350+88+140 Tests · 19/19",
+            "98 Ops · 364+100+146 Tests · 19/19",
         ],
         accent_hex="0EA5E9",
         fill_hex="1E293B",
@@ -553,11 +553,11 @@ def build_15_slides() -> list[SlideBuilder]:
         1.12,
         4.00,
         5.48,
-        badge_text="GIẢI PHÁP SPEAKUP KIDS v2.4.0",
+        badge_text="GIẢI PHÁP SPEAKUP KIDS v2.5.0",
         title="Lộ trình /hoc & Tách biệt Bề mặt Trẻ – Cha mẹ",
         bullets=[
-            "/hoc: nạp trước âm thanh, đối chiếu cặp âm 1 chạm, hàng đợi RAM HocPendingDailyTurnQueue & Ôn từ chưa tròn (+5 XP).",
-            "Hội tụ nhãn âm vị học đường (∅→âm mở, d_→đ, f→ph, aj→ai) trên /hoc, /voice-lab & Mobile + ghi chú L1 Zero-PII.",
+            "/hoc & /library: nạp trước âm thanh, nghe đối âm 1 chạm, hàng đợi RAM HocPendingDailyTurnQueue & Ôn từ chưa tròn (+5 XP).",
+            "10/10 mặt cắt thanh đạo (gồm c/k/q) + gợi ý đồng hành 10 nhóm/âm cuối/phương ngữ & nhãn âm vị học đường.",
             "Huấn luyện viên tô màu 3 phần (Âm đầu · Vần & Âm cuối · Thanh điệu) + gióng hàng câu Needleman–Wunsch.",
             "/phu-huynh (0 %): nhịp 7 ngày & giỏ thẻ, Thẻ 5 phút tối nay (nghe mẫu Bắc 16kHz + 0.8×) & phiếu tuần A4 0 PII.",
         ],
@@ -626,9 +626,9 @@ def build_15_slides() -> list[SlideBuilder]:
     # SLIDE 4: Overall 4-Tier Architecture, 98 OpenAPI Operations & 27 Prisma Models
     s4 = SlideBuilder(4)
     s4.add_header_and_footer(
-        "Phần 3 · Kiến trúc Hệ thống Sản xuất v2.4.0",
+        "Phần 3 · Kiến trúc Hệ thống Sản xuất v2.5.0",
         "Kiến trúc 4 Tầng Zero-Demo · 98 Thao tác OpenAPI & 27 Mô hình Prisma PostgreSQL",
-        "Tách biệt hoàn toàn NestJS (:4000, 98 OpenAPI ops, bộ đệm danh mục O(1) TTL 30s, thu hồi xô O(1), rào đọc 30 ngày) với Python Speech (:8001, ONNX phi khóa 1.59×).",
+        "Tách biệt hoàn toàn NestJS (:4000, 98 OpenAPI ops, hạn mức theo tài khoản, Range/ETag, báo cáo O(N)) với Python Speech (:8001, ONNX phi khóa 1.59×).",
         accent_hex="2563EB",
     )
     s4.add_card(
@@ -654,8 +654,8 @@ def build_15_slides() -> list[SlideBuilder]:
         badge_text="TẦNG 2 · LÕI NGHIỆP VỤ (NESTJS :4000)",
         title="98 OpenAPI Ops & BullMQ Worker",
         bullets=[
-            "98 thao tác OpenAPI (0 demo); bộ đệm danh mục O(1) TTL 30s + hạn ngạch thu hồi O(1) (maxKeys=10k) & khóa 423.",
-            "RBAC, FOR UPDATE + dataEpoch, hàng rào đọc 30 ngày, telemetry bộ nhớ worker 0 PII & giới hạn phản hồi 512 KiB.",
+            "98 thao tác OpenAPI (0 demo); hạn mức công bằng theo tài khoản + Range/ETag giới hạn bộ nhớ & báo cáo O(N).",
+            "RBAC, FOR UPDATE + dataEpoch, hàng rào đọc 30 ngày, trần MFA 10k, xuất CSV an toàn & giới hạn luồng 512 KiB.",
             "Kiểm định nhị phân RIFF/WAV nghiêm ngặt & truy vấn gộp O(1) SQL Window cho Admin CMS 360°.",
         ],
         accent_hex="4F46E5",
@@ -799,10 +799,10 @@ def build_15_slides() -> list[SlideBuilder]:
         4.82,
         6.58,
         1.78,
-        badge_text="CỔNG A/B TẬP MÙ · CHỐNG NHIỄU & KHỬ VANG LỚP HỌC V2.4.0",
+        badge_text="CỔNG A/B TẬP MÙ · KHỬ VANG & NHỊP ĐIỆU CÂU NÓI V2.5.0",
         title="Khóa calibration.json 30e483c2… · 0/94 Lệch Mẫu Sạch",
         bullets=[
-            "Khử xung <8ms + hài 50/60Hz + Wiener <4.2kHz + khử vang RT60>=240ms: cứu vang 350ms F1 0.7788→0.8491, quạt 0.8317, hum/xung 0.8687.",
+            "Khử xung <8ms + hài 50/60Hz + Wiener <4.2kHz + khử vang RT60>=240ms + nhịp điệu prosody <0.15ms (vang 350ms F1=0.8491).",
             "Vùng nháp F0 luồng giảm -78.9% cấp phát đỉnh NumPy (0.0000 Hz lệch); khóa calibration.json & nhãn âm vị học đường.",
         ],
         accent_hex="4F46E5",
@@ -815,7 +815,7 @@ def build_15_slides() -> list[SlideBuilder]:
     s7.add_header_and_footer(
         "Phần 4 · Tối ưu Độ trễ CPU ONNX & Nhánh Dự phòng PhoWhisper",
         f"ONNX CPU 29.87 ms / 46.43 ms · Zero-PyAV 0.341 ms & PhoWhisper ({asr['pinned_count']} Mô hình)",
-        "Chạy thuần onnxruntime CPU int8 phi khóa 1.59× (0 PyTorch, 140/140 speech tests + 47/47 script tests) đạt P50 = 29.87 ms (/score) & 46.43 ms (/quick).",
+        "Chạy thuần onnxruntime CPU int8 phi khóa 1.59× (0 PyTorch, 146/146 speech tests + 47/47 script tests) đạt P50 = 29.87 ms (/score) & 46.43 ms (/quick).",
         accent_hex="D97706",
     )
     s7.add_card(
@@ -884,7 +884,7 @@ def build_15_slides() -> list[SlideBuilder]:
         badge_text="ADAPTIVE WORDRAIN 2.0 & DSP TRÊN TRÌNH DUYỆT",
         title="60fps Canvas · Hợp nhất 5 Game ONNX",
         bullets=[
-            "/mua-chu (WordRain 2.0) & /non-la-jump: nghe khởi động 0.8× 1 chạm + nạp trước âm mẫu, bắt chữ <=1.5s (46.43 ms).",
+            "G1..G3 nghe chậm 0.78× + gợi mở PEER G3; /mua-chu & /non-la-jump nghe khởi động 0.8× + bắt chữ <=1.5s (46.43 ms).",
             "Trần chống cày điểm máy chủ (<=150 XP & <=20 phút/ngày/nguồn + 60/phút) & Lossless 16 kHz PCM FIR (+5.67 dB dải 4.0–7.6 kHz).",
             "Mở thu tức thì 0 ms sau getUserMedia(), 0 Hz React churn khi nghỉ + biến đổi DOM/SVG qua ref 60fps.",
             "VAD tự dừng theo số âm tiết (350 / 560 / 840 ms) + PcmPreRoll 350 ms không mất phụ âm đầu câu.",
@@ -992,7 +992,7 @@ def build_15_slides() -> list[SlideBuilder]:
         title="Thu Mẫu 60/20/20 & Quản trị Truy vấn O(1)",
         bullets=[
             "/quan-tri/thu-mau: Auto-QC 16kHz + tổng hợp 5.000 mẫu + tự chuyển cặp + lọc người đọc + kiểm lô ONNX phiên thu 1 chạm + xuất 60/20/20.",
-            "Zero Demo Mode: khởi tạo ADMIN qua CLI npm run admin:create kèm OTP/TOTP 2FA; tinh gọn 3 vai trò thực tế.",
+            "/workspace: lọc bài thiếu tranh/âm thanh 1 chạm + xuất CSV nhật ký đã che PII chống chèn công thức an toàn.",
             "Hồ sơ 360° Các Bé trên /workspace/admin: tiến độ 5 Bậc, lịch sử Game và nghe lại bản thu (no-store + AuditEvent).",
             "Loại bỏ N+1 query bằng 3 truy vấn SQL Window ($queryRaw) lọc nghiêm ngặt theo c.dataEpoch hiện hành.",
             "Hỗ trợ đầy đủ giao diện Sáng & Tối (adult-dark) đạt chuẩn tương phản WCAG 2.2 AA.",
@@ -1035,7 +1035,7 @@ def build_15_slides() -> list[SlideBuilder]:
     s11.add_header_and_footer(
         "Phần 8 · Đa nền tảng Thiết bị Di động",
         "Ứng dụng Di động Expo / React Native Đồng bộ Đầy đủ (TS 6.0) & Quy trình iOS CI",
-        "Đồng bộ trọn vẹn 5 Game sang Mobile: Lộ trình hôm nay (0.8×, Ôn từ chưa tròn, WordRain, Nhảy Nón Lá) & duyệt lượt chưa rõ 0.8× (88/88 test PASS).",
+        "Đồng bộ trọn vẹn 5 Game sang Mobile (>= 48dp, bộ đệm công khai Zero-PII, 0.78×/0.8×, WordRain, Nhảy Nón Lá — 100/100 test PASS).",
         accent_hex="0284C7",
     )
     s11.add_card(
@@ -1043,14 +1043,14 @@ def build_15_slides() -> list[SlideBuilder]:
         1.12,
         4.30,
         5.48,
-        badge_text="BẢO MẬT THIẾT BỊ & ĐỒNG BỘ 88/88 TEST",
+        badge_text="BẢO MẬT THIẾT BỊ & ĐỒNG BỘ 100/100 TEST",
         title="Kiến trúc Mobile Privacy-First",
         bullets=[
-            "Plugin withLocalPrivacy.cjs tắt sao lưu đám mây (allowBackup=false), giữ accessToken & hàng đợi lượt học chỉ trên RAM.",
-            "MobileTonightPlanCard (mẫu Bắc 16kHz + 0.8×); MobileDailyPathPanel đủ LESSON, WORD_RAIN & game thứ 5 NON_LA_JUMP.",
-            "Khay Phụ huynh Mobile phát lại lượt UNCLEAR trực tuyến trên RAM (0 tệp tạm) kèm nút nghe chậm 0.8×/1.0× & xác nhận 1 chạm.",
+            "Mọi vùng chạm >= 48dp (hitSlop 4dp); bộ đệm danh mục công khai Zero-PII (TTL 24h, 0 childId/token/bản thu).",
+            "PracticePanel nghe chậm 0.8× + gợi ý âm vị đồng hành; G1..G3 nghe chậm 0.78× & nhịp 0.90× cho trẻ 4–6 tuổi.",
+            "MobileDailyPathPanel đủ LESSON, WORD_RAIN & NON_LA_JUMP; khay Phụ huynh nghe chậm 0.8× lượt UNCLEAR trên RAM.",
             "Nút Phụ huynh 1 chạm mobile-toggle-ai-grade ẩn mặc định khi bé luyện, đồng nhất thang 10/10 · 5/5 Sao.",
-            "APK Android 0.4.0 chạy thật trên AOSP API 36; 88/88 bài kiểm thử Mobile PASS (TS 5.9 & 6.0), 0 cảnh báo expo lint.",
+            "APK Android 0.4.0 chạy thật trên AOSP API 36; 100/100 bài kiểm thử Mobile PASS (TS 5.9 & 6.0), 0 cảnh báo expo lint.",
         ],
         accent_hex="0284C7",
         bullet_pt=10.4,
@@ -1155,9 +1155,9 @@ def build_15_slides() -> list[SlideBuilder]:
         7.55,
         1.84,
         badge_text="TỔNG HỢP CỔNG CHẤT LƯỢNG & TRIỂN KHAI HTTPS SẢN XUẤT",
-        title="19/19 Preflight · 350+88+140 Tests · 18/18 E2E Viewports",
+        title="19/19 Preflight · 364+100+146 Tests · 18/18 E2E Viewports",
         bullets=[
-            "19/19 defense-preflight.ts (PF-19 ONNX SHA-256) · 350/350 Monorepo · 88/88 Mobile · 140/140 Python (+47) · 2.606/2.606 bài.",
+            "19/19 defense-preflight.ts (PF-19 ONNX SHA-256) · 364/364 Monorepo · 100/100 Mobile · 146/146 Python (+47) · 2.606/2.606 bài.",
             "18/18 E2E viewports (9 tuyến, LCP 32.6–528 ms, 0 lỗi console) · Live HTTPS: speakup.160-250-133-168.sslip.io.",
         ],
         accent_hex="2563EB",
@@ -1220,8 +1220,8 @@ def build_15_slides() -> list[SlideBuilder]:
     s15 = SlideBuilder(15, dark_mode=True)
     s15.add_header_and_footer(
         "Phần 12 · Kết luận Đóng góp & Hướng Phát triển",
-        "Tổng kết Đóng góp v2.4.0, Giới hạn Trung thực & Lộ trình Thử nghiệm IRB",
-        "Hoàn thành nền tảng sản xuất v2.4.0 (98 OpenAPI / 27 Models, ONNX F1 = 0.8986, Dereverb v2.4.0, 350+88+140 tests), sẵn sàng chuyển giao IRB.",
+        "Tổng kết Đóng góp v2.5.0, Giới hạn Trung thực & Lộ trình Thử nghiệm IRB",
+        "Hoàn thành nền tảng sản xuất v2.5.0 (98 OpenAPI / 27 Models, ONNX F1 = 0.8986, Prosody & 10/10 Sagittal v2.5.0, 364+100+146 tests), sẵn sàng IRB.",
         accent_hex="F59E0B",
     )
     s15.add_card(
@@ -1326,7 +1326,7 @@ def write_pptx(slides: list[SlideBuilder], out_path: Path) -> dict[str, object]:
         'xmlns:dcterms="http://purl.org/dc/terms/" '
         'xmlns:dcmitype="http://purl.org/dc/dcmitype/" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-        '<dc:title>Slide Bảo vệ Đồ án Tốt nghiệp — SpeakUp Kids v2.4.0 (15 Slides · Dương Trọng Tuấn 1771020715)</dc:title>'
+        '<dc:title>Slide Bảo vệ Đồ án Tốt nghiệp — SpeakUp Kids v2.5.0 (15 Slides · Dương Trọng Tuấn 1771020715)</dc:title>'
         '<dc:creator>SpeakUp Kids Engineering</dc:creator>'
         '<cp:lastModifiedBy>SpeakUp Kids Engineering</cp:lastModifiedBy>'
         f'<dcterms:created xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:created>'
@@ -1542,7 +1542,7 @@ def write_pptx(slides: list[SlideBuilder], out_path: Path) -> dict[str, object]:
     sha256_hex = hashlib.sha256(raw_pptx).hexdigest()
     return {
         "schemaVersion": 1,
-        "version": "v2.4.0",
+        "version": "v2.5.0",
         "generatedAt": now_iso,
         "outputPath": str(out_path.relative_to(ROOT)).replace("\\", "/"),
         "slideCount": len(slides),
