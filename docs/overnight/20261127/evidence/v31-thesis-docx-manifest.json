@@ -1,53 +1,53 @@
 {
   "schemaVersion": 1,
-  "version": "v2.3.0",
-  "generatedAt": "2026-12-15T19:52:09.296666+00:00",
+  "version": "v2.4.0",
+  "generatedAt": "2026-12-15T21:06:21.206178+00:00",
   "outputDocx": "docs/thesis-report/Do_An_Tot_Nghiep_SpeakUp_Kids_V31_Full_6_Chuong.docx",
-  "docxSha256": "3680d972bf6a34bed15fb52be081509428c4015fd371ed625fc379de65d914dc",
-  "docxSizeBytes": 14080231,
+  "docxSha256": "59dba9cd04a9d6fb9faa3e43bc75b9a7540db22ec535fb3ba0a1f29f9a6af572",
+  "docxSizeBytes": 14085241,
   "originalProposalDocxUnchanged": true,
   "originalProposalDocxSha256": "eefb4685fcab28f3f0d6862e01d9c5d03d6d3a0ed3a5fdc1df7adb3449f8d39b",
   "chapters": [
     {
       "file": "docs/thesis-report/CHUONG-1-TONG-QUAN-DE-TAI.md",
-      "sha256": "43ae70e4d12b8374ce18c38e650d4a35afc2d103cb5fbff2dceedb5f8edae11f",
-      "bytes": 44984,
+      "sha256": "54a945154808c5f6e90fc4fd33f122550ac3ff0561ce89b1839cb338423f9750",
+      "bytes": 45758,
       "blocks": 76
     },
     {
       "file": "docs/thesis-report/CHUONG-2-CO-SO-LY-THUYET-NGU-AM-VA-PHOWHISPER.md",
-      "sha256": "65fd5676a994b3fa42e650be58a453f0ec0cc107c3277e10f738259af26b93b9",
-      "bytes": 57190,
+      "sha256": "350af0eaa5efe71988669585f6a668ff166437b4e516fb7c17acfb1c4d229a8b",
+      "bytes": 57725,
       "blocks": 111
     },
     {
       "file": "docs/thesis-report/CHUONG-3-PHAN-TICH-THIET-KE-HE-THONG-VA-GAME-4D.md",
-      "sha256": "389aef05d71b0ee026e0e064372b76ae810f4ef1b592391950321c526d1dd819",
-      "bytes": 49571,
+      "sha256": "8680aef4db04a5154103cccdf338cb6ec5f081928ac495c8f6a6d8f08832791c",
+      "bytes": 50269,
       "blocks": 78
     },
     {
       "file": "docs/thesis-report/CHUONG-4-HIEN-THUC-HOA-SAN-PHAM-VA-ADMIN-CMS.md",
-      "sha256": "0787e6b787c027fb661a1b633396e0a36e86e7d03adb6a2a04a78c2cb1d82c01",
-      "bytes": 38552,
+      "sha256": "f15c1fed4408fbce997e543da3258e9f0799863634f6bcf999aa5515d5d7c3a7",
+      "bytes": 40100,
       "blocks": 64
     },
     {
       "file": "docs/thesis-report/CHUONG-5-THUC-NGHIEM-KIEM-THU-VA-DANH-GIA.md",
-      "sha256": "16fb1deb6b04b385fa4940c717d1d69afd477a2d8a81bd1ced333f006a587a32",
-      "bytes": 56076,
+      "sha256": "36d3a35b83ebb33906df09481d6a5369b795cd19f05e681d57f0922ca443767d",
+      "bytes": 56768,
       "blocks": 70
     },
     {
       "file": "docs/thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md",
-      "sha256": "7e188b0a339fc85a6172f20bab454bf94f030a2969086a26ef6ab5893678fc9c",
-      "bytes": 39818,
+      "sha256": "684c8a4a05935a50cf1471b1f5173cf88516a21334629c5cb8f0186f9e9c8158",
+      "bytes": 40689,
       "blocks": 58
     },
     {
       "file": "docs/thesis-report/00-TIEN-DO-THUC-HIEN-DU-AN.md",
-      "sha256": "e46a2beca06e7fda1a68abc412b90d928a2e5d3b206b65cb1a04cee61211fedb",
-      "bytes": 42887,
+      "sha256": "a3b3cd4bd396e0d72732ef1c3cc11ac4a80ad4ac9274a795e1cd685610b61fbd",
+      "bytes": 43892,
       "blocks": 81
     }
   ],
