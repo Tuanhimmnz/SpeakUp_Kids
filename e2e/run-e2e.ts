@@ -1116,8 +1116,18 @@ async function main(): Promise<void> {
       assert.ok(listenPlayBox && listenPlayBox.height >= 44, 'hoc.listen-select.play-btn height must be >= 44px');
       tapTargetHeights['hoc.listen-select.play-btn'] = Math.round(listenPlayBox.height);
 
+      const turn0HasMinimalAudio = Boolean(
+        initialEthnicPath.todayLesson.turns[0]?.exercise.minimalPairAudio,
+      );
       await page.getByTestId('hoc.listen-select.option-target').click();
       await page.getByTestId('hoc.lesson.next-turn-btn').waitFor({ state: 'visible' });
+      // v2.3.0: Verify 1-tap minimal-pair ear-training button when minimalPairAudio is available
+      if (turn0HasMinimalAudio) {
+        const comparePairBtn = page.getByTestId('hoc.listen-select.compare-pair');
+        await comparePairBtn.waitFor({ state: 'visible' });
+        const cmpBox = await comparePairBtn.boundingBox();
+        assert.ok(cmpBox && cmpBox.height >= 44, 'hoc.listen-select.compare-pair height must be >= 44px');
+      }
       await page.getByTestId('hoc.lesson.next-turn-btn').click();
 
       // Turn 2: Speaking turn with Ethnic Step 2 banner -> trigger syllable feedback + SVG guides
@@ -1134,6 +1144,18 @@ async function main(): Promise<void> {
       await page.getByTestId('hoc.syllable.0.initial').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.syllable.0.rime').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.syllable.0.tone').waitFor({ state: 'visible' });
+      // v2.3.0: Verify school-orthography G2P display (0 raw "∅" or "d_" G2P code leaks on /hoc)
+      const syllableFeedbackText = await page.getByTestId('hoc.syllable-feedback').innerText();
+      assert.equal(
+        syllableFeedbackText.includes('∅') || syllableFeedbackText.includes('d_'),
+        false,
+        `Expected 0 raw G2P codes ("∅" / "d_") on /hoc syllable feedback, got: ${syllableFeedbackText}`,
+      );
+      assert.equal(
+        syllableFeedbackText.includes('%'),
+        false,
+        'Child /hoc syllable feedback must contain 0 "%" characters',
+      );
       await page.getByTestId('hoc.ethnic.l1-select').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.ethnic.l1-select').selectOption('hmong_dao');
       await page.getByTestId('hoc.ethnic.l1-tip').waitFor({ state: 'visible' });
@@ -1591,6 +1613,26 @@ async function main(): Promise<void> {
       const barCount = await page.locator('[data-testid="phu-huynh.weekly-bar-chart"] rect.ph-chart-bar').count();
       assert.equal(barCount, 7, 'Expected 7 daily bars in /phu-huynh weekly chart');
 
+      // v2.3.0: Verify qualitative 7-day habit & memory basket summary card (0 "%", 0 "dân tộc")
+      const weeklyHabitSummary = page.getByTestId('phu-huynh.weekly-habit-summary');
+      await weeklyHabitSummary.waitFor({ state: 'visible' });
+      const weeklyHabitText = await weeklyHabitSummary.innerText();
+      assert.ok(
+        weeklyHabitText.includes('Nhịp đồng hành 7 ngày') &&
+          weeklyHabitText.includes('Giỏ thẻ nhớ lâu'),
+        `Expected qualitative 7-day habit & memory basket summary on /phu-huynh, got: ${weeklyHabitText}`,
+      );
+      assert.equal(
+        weeklyHabitText.includes('%'),
+        false,
+        'phu-huynh.weekly-habit-summary must contain 0 "%" characters',
+      );
+      assert.equal(
+        weeklyHabitText.toLocaleLowerCase('vi-VN').includes('dân tộc'),
+        false,
+        'phu-huynh.weekly-habit-summary must contain 0 "dân tộc" labels',
+      );
+
       await page.getByTestId('phu-huynh.tone-progress-card').waitFor({ state: 'visible' });
       await page.getByTestId('phu-huynh.final-consonant-progress-card').waitFor({ state: 'visible' });
       await page.getByTestId('phu-huynh.tonight-card').waitFor({ state: 'visible' });
@@ -1971,6 +2013,31 @@ async function main(): Promise<void> {
       );
       await unrecBtn.click();
       assert.equal(await unrecBtn.getAttribute('aria-pressed'), 'false');
+
+      // v2.3.0: Verify auto-advance toggle (defaults unchecked) & Step 3 speaker filter
+      const autoAdvanceToggle = adminPage.getByTestId('thu-mau.auto-advance-toggle');
+      await autoAdvanceToggle.waitFor({ state: 'visible' });
+      assert.equal(await autoAdvanceToggle.isChecked(), false);
+      await autoAdvanceToggle.check();
+      assert.equal(await autoAdvanceToggle.isChecked(), true);
+      await autoAdvanceToggle.uncheck();
+      assert.equal(await autoAdvanceToggle.isChecked(), false);
+
+      const speakerFilter = adminPage.getByTestId('thu-mau.speaker-filter');
+      await speakerFilter.waitFor({ state: 'visible' });
+      assert.equal(await speakerFilter.inputValue(), 'ALL');
+      await speakerFilter.selectOption('nguoimau_bac_01');
+      assert.equal(await speakerFilter.inputValue(), 'nguoimau_bac_01');
+      const filteredRowCount = await adminPage
+        .locator('[data-testid="thu-mau.samples-table"] tbody tr')
+        .count();
+      assert.equal(
+        filteredRowCount,
+        3,
+        `Expected 3 table rows for speaker nguoimau_bac_01, got ${filteredRowCount}`,
+      );
+      await speakerFilter.selectOption('ALL');
+      assert.equal(await speakerFilter.inputValue(), 'ALL');
 
       // Trigger 60/20/20 speaker-disjoint export from UI button AND verify GET /v1/admin/voice-samples/export
       await adminPage.getByTestId('thu-mau.export-btn').click();

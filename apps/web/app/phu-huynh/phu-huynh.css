@@ -77,6 +77,8 @@
 .ph-badge-review { background: var(--surface-tech); color: var(--state-tech); }
 .ph-badge-steady { background: var(--surface-done); color: var(--state-done); }
 
+.ph-habit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.ph-habit-col { padding: 14px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border); background: var(--surface-raised); display: flex; flex-direction: column; gap: 6px; }
 .ph-ethnic-split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .ph-ethnic-col { padding: 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border-mint); background: var(--surface-raised); display: flex; flex-direction: column; gap: 10px; }
 .ph-ethnic-col h3 { margin: 0; font-size: 1.02rem; }

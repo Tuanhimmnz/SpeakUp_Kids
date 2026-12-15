@@ -1,18 +1,12 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import type {
-  VoiceSampleExportManifestResponseType,
-  VoiceSampleListResponseType,
-} from '@speakup/contracts';
+import React, { useMemo, useState } from 'react';
+import type { VoiceSampleExportManifestResponseType, VoiceSampleListResponseType } from '@speakup/contracts';
 import { PopIcon } from '../../_ui/icons';
 import {
-  NORTHERN_WORD_PAIRS_100,
-  STUDIO_CATEGORY_6_META,
-  formatStudioPairGroupVi,
-  formatStudioReadingKindVi,
-  type StudioCategory6Key,
-  type StudioWordPairItem,
+  NORTHERN_WORD_PAIRS_100, STUDIO_CATEGORY_6_META,
+  formatStudioPairGroupVi, formatStudioReadingKindVi,
+  type StudioCategory6Key, type StudioTopGroupKey, type StudioWordPairItem,
 } from './word-pairs-catalog';
 
 export interface StudioPairCoverageSummary {
@@ -38,8 +32,7 @@ export function computeStudio100PairCoverage(
     if (!item.hasAudio) continue;
     const cleanWord = item.word.normalize('NFC').trim().toLocaleLowerCase('vi-VN');
     if (!cleanWord) continue;
-    const rawGroup = item.pairGroup.trim().toLowerCase();
-    recordedExactKeys.add(`${rawGroup}::${cleanWord}`);
+    recordedExactKeys.add(`${item.pairGroup.trim().toLowerCase()}::${cleanWord}`);
     recordedLabelKeys.add(`${formatStudioPairGroupVi(item.pairGroup)}::${cleanWord}`);
   }
 
@@ -63,22 +56,15 @@ export function computeStudio100PairCoverage(
     }
   }
 
-  const byCategory6 = STUDIO_CATEGORY_6_META.map(cat => {
-    const catCovered = NORTHERN_WORD_PAIRS_100.filter(
-      p => p.category6 === cat.key && coveredPairIds.has(p.id),
-    ).length;
-    return {
-      key: cat.key,
-      label: cat.label,
-      coveredCount: catCovered,
-      expectedCount: cat.expectedCount,
-    };
-  });
+  const byCategory6 = STUDIO_CATEGORY_6_META.map(cat => ({
+    key: cat.key,
+    label: cat.label,
+    coveredCount: NORTHERN_WORD_PAIRS_100.filter(p => p.category6 === cat.key && coveredPairIds.has(p.id)).length,
+    expectedCount: cat.expectedCount,
+  }));
 
   const total = NORTHERN_WORD_PAIRS_100.length;
-  const currentIdx = currentPairId
-    ? NORTHERN_WORD_PAIRS_100.findIndex(p => p.id === currentPairId)
-    : -1;
+  const currentIdx = currentPairId ? NORTHERN_WORD_PAIRS_100.findIndex(p => p.id === currentPairId) : -1;
   const startOffset = currentIdx >= 0 ? currentIdx + 1 : 0;
   let nextUnrecordedPair: StudioWordPairItem | null = null;
   for (let step = 0; step < total; step += 1) {
@@ -91,54 +77,95 @@ export function computeStudio100PairCoverage(
     }
   }
 
-  return {
-    coveredCount: coveredPairIds.size,
-    totalPairs: total,
-    coveredPairIds,
-    byCategory6,
-    nextUnrecordedPair,
-  };
+  return { coveredCount: coveredPairIds.size, totalPairs: total, coveredPairIds, byCategory6, nextUnrecordedPair };
+}
+
+export function resolveNextAutoAdvancePairId(params: {
+  items: VoiceSampleListResponseType['items'] | undefined;
+  currentPairId: string;
+  groupFilter?: 'all' | StudioTopGroupKey;
+}): string | null {
+  const cov = computeStudio100PairCoverage(params.items, params.currentPairId);
+  if (params.groupFilter && params.groupFilter !== 'all') {
+    const groupPool = NORTHERN_WORD_PAIRS_100.filter(p => p.group === params.groupFilter);
+    if (groupPool.length > 0) {
+      const curIdx = groupPool.findIndex(p => p.id === params.currentPairId);
+      const start = curIdx >= 0 ? curIdx + 1 : 0;
+      for (let step = 0; step < groupPool.length; step += 1) {
+        const rawIdx = start + step;
+        const idx = rawIdx >= groupPool.length ? rawIdx - groupPool.length : rawIdx;
+        const candidate = groupPool[idx]!;
+        if (!cov.coveredPairIds.has(candidate.id)) return candidate.id;
+      }
+    }
+  }
+  return cov.nextUnrecordedPair?.id ?? null;
+}
+
+export function filterVoiceSampleItemsBySpeaker(
+  items: VoiceSampleListResponseType['items'] | undefined,
+  speakerFilter: string,
+): VoiceSampleListResponseType['items'] {
+  const all = items ?? [];
+  if (!speakerFilter || speakerFilter === 'ALL') return all;
+  return all.filter(item => item.speakerId === speakerFilter);
 }
 
 export interface VoiceSampleDatasetPanelProps {
   sampleList: VoiceSampleListResponseType | null;
   exportManifest: VoiceSampleExportManifestResponseType | null;
   selectedPairId?: string;
+  speakerFilter?: string;
   exportBusy: boolean;
   refreshBusy: boolean;
+  onChangeSpeakerFilter?: (speakerId: string) => void;
   onRefreshList: () => void;
   onExportManifest: () => void;
   onJumpToPair?: (pairId: string) => void;
 }
 
 export function VoiceSampleDatasetPanel({
-  sampleList,
-  exportManifest,
-  selectedPairId,
-  exportBusy,
-  refreshBusy,
-  onRefreshList,
-  onExportManifest,
-  onJumpToPair,
+  sampleList, exportManifest, selectedPairId,
+  speakerFilter: controlledSpeakerFilter,
+  exportBusy, refreshBusy,
+  onChangeSpeakerFilter, onRefreshList, onExportManifest, onJumpToPair,
 }: VoiceSampleDatasetPanelProps) {
+  const [internalSpeakerFilter, setInternalSpeakerFilter] = useState('ALL');
+  const rawSpeakerFilter = controlledSpeakerFilter ?? internalSpeakerFilter;
+
   const totalCount = sampleList?.totalCount ?? 0;
   const uploadedCount = sampleList?.uploadedAudioCount ?? 0;
   const speakerCount = sampleList?.speakerCount ?? 0;
-  const speakerEntries = Object.entries(sampleList?.bySpeaker ?? {});
+  const speakerEntries = useMemo(() => {
+    const map = new Map<string, number>(Object.entries(sampleList?.bySpeaker ?? {}));
+    for (const item of sampleList?.items ?? []) {
+      if (!map.has(item.speakerId)) map.set(item.speakerId, 1);
+    }
+    return [...map.entries()];
+  }, [sampleList?.bySpeaker, sampleList?.items]);
   const groupEntries = Object.entries(sampleList?.byPairGroup ?? {});
   const kindEntries = Object.entries(sampleList?.byKind ?? {});
-  const recentItems = (sampleList?.items ?? []).slice(0, 15);
+
+  const effectiveSpeakerFilter =
+    rawSpeakerFilter === 'ALL' || speakerEntries.some(([sp]) => sp === rawSpeakerFilter)
+      ? rawSpeakerFilter
+      : 'ALL';
+  const recentItems = useMemo(
+    () => filterVoiceSampleItemsBySpeaker(sampleList?.items, effectiveSpeakerFilter).slice(0, 15),
+    [sampleList?.items, effectiveSpeakerFilter],
+  );
   const coverage = useMemo(
     () => computeStudio100PairCoverage(sampleList?.items, selectedPairId),
     [sampleList?.items, selectedPairId],
   );
 
+  const handleSelectSpeaker = (nextVal: string) => {
+    setInternalSpeakerFilter(nextVal);
+    onChangeSpeakerFilter?.(nextVal);
+  };
+
   return (
-    <section
-      className="tm-card"
-      aria-labelledby="tm-step3-heading"
-      data-testid="thu-mau.step3-dataset"
-    >
+    <section className="tm-card" aria-labelledby="tm-step3-heading" data-testid="thu-mau.step3-dataset">
       <div className="tm-section-head">
         <div>
           <p className="tm-eyebrow">BƯỚC 3 · THỐNG KÊ &amp; XUẤT BỘ DỮ LIỆU ĐÁNH GIÁ</p>
@@ -146,8 +173,7 @@ export function VoiceSampleDatasetPanel({
             Phân chia tỷ lệ 60/20/20 (Train / Val / Test) tách biệt theo người đọc
           </h2>
           <p className="tm-subtitle">
-            Mỗi mã người đọc ẩn danh chỉ thuộc duy nhất 1 tập tách biệt người đọc để chống rò rỉ
-            giọng nói khi kiểm định thuật toán.
+            Mỗi mã người đọc ẩn danh chỉ thuộc duy nhất 1 tập tách biệt người đọc để chống rò rỉ giọng nói khi kiểm định thuật toán.
           </p>
         </div>
         <div className="tm-topbar-actions">
@@ -179,17 +205,13 @@ export function VoiceSampleDatasetPanel({
           <strong data-testid="thu-mau.coverage-100">
             {coverage.coveredCount} / {coverage.totalPairs} cặp từ đã thu
           </strong>
-          <p className="tm-subtitle">
-            Độ phủ 100 cặp tối thiểu miền Bắc có ít nhất 1 mẫu âm thanh WAV 16 kHz.
-          </p>
+          <p className="tm-subtitle">Độ phủ 100 cặp tối thiểu miền Bắc có ít nhất 1 mẫu âm thanh WAV 16 kHz.</p>
         </div>
         <button
           type="button"
           className="tm-btn tm-btn-secondary"
           disabled={!coverage.nextUnrecordedPair}
-          onClick={() =>
-            coverage.nextUnrecordedPair && onJumpToPair?.(coverage.nextUnrecordedPair.id)
-          }
+          onClick={() => coverage.nextUnrecordedPair && onJumpToPair?.(coverage.nextUnrecordedPair.id)}
           data-testid="thu-mau.next-unrecorded-btn"
         >
           <PopIcon name="arrow-right" size={16} />
@@ -199,9 +221,7 @@ export function VoiceSampleDatasetPanel({
 
       <div className="tm-breakdown-row" data-testid="thu-mau.coverage-categories">
         {coverage.byCategory6.map(cat => (
-          <span key={cat.key} className="tm-chip">
-            {cat.label}: {cat.coveredCount}/{cat.expectedCount}
-          </span>
+          <span key={cat.key} className="tm-chip">{cat.label}: {cat.coveredCount}/{cat.expectedCount}</span>
         ))}
       </div>
 
@@ -223,19 +243,13 @@ export function VoiceSampleDatasetPanel({
       {(speakerEntries.length > 0 || groupEntries.length > 0 || kindEntries.length > 0) && (
         <div className="tm-breakdown-row" data-testid="thu-mau.breakdown-chips">
           {speakerEntries.map(([sp, count]) => (
-            <span key={`sp-${sp}`} className="tm-chip">
-              Người đọc {sp}: {count}
-            </span>
+            <span key={`sp-${sp}`} className="tm-chip">Người đọc {sp}: {count}</span>
           ))}
           {groupEntries.map(([pg, count]) => (
-            <span key={`pg-${pg}`} className="tm-chip">
-              Nhóm {formatStudioPairGroupVi(pg)}: {count}
-            </span>
+            <span key={`pg-${pg}`} className="tm-chip">Nhóm {formatStudioPairGroupVi(pg)}: {count}</span>
           ))}
           {kindEntries.map(([kd, count]) => (
-            <span key={`kd-${kd}`} className="tm-chip">
-              {formatStudioReadingKindVi(kd)}: {count}
-            </span>
+            <span key={`kd-${kd}`} className="tm-chip">{formatStudioReadingKindVi(kd)}: {count}</span>
           ))}
         </div>
       )}
@@ -244,29 +258,36 @@ export function VoiceSampleDatasetPanel({
         <div className="tm-split-banner" data-testid="thu-mau.export-split-summary">
           <div>
             <strong>
-              Kết quả chia tập ({exportManifest.totalUploadedSamples} mẫu WAV ·{' '}
-              {exportManifest.totalSpeakers} người đọc):
+              Kết quả chia tập ({exportManifest.totalUploadedSamples} mẫu WAV · {exportManifest.totalSpeakers} người đọc):
             </strong>
             <span>
-              {' '}
-              Train: {exportManifest.countsBySplit.train} mẫu (
-              {exportManifest.speakersBySplit.train.length} người đọc) · Val:{' '}
-              {exportManifest.countsBySplit.val} mẫu ({exportManifest.speakersBySplit.val.length}{' '}
-              người đọc) · Test: {exportManifest.countsBySplit.test} mẫu (
-              {exportManifest.speakersBySplit.test.length} người đọc)
+              {' '}Train: {exportManifest.countsBySplit.train} mẫu ({exportManifest.speakersBySplit.train.length} người đọc) · Val:{' '}
+              {exportManifest.countsBySplit.val} mẫu ({exportManifest.speakersBySplit.val.length} người đọc) · Test:{' '}
+              {exportManifest.countsBySplit.test} mẫu ({exportManifest.speakersBySplit.test.length} người đọc)
             </span>
           </div>
-          <span
-            className={
-              exportManifest.speakerDisjointVerified ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'
-            }
-          >
-            {exportManifest.speakerDisjointVerified
-              ? 'Đã kiểm chứng không trùng người đọc'
-              : 'Cần kiểm tra phân tập'}
+          <span className={exportManifest.speakerDisjointVerified ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'}>
+            {exportManifest.speakerDisjointVerified ? 'Đã kiểm chứng không trùng người đọc' : 'Cần kiểm tra phân tập'}
           </span>
         </div>
       )}
+
+      <div className="tm-form-grid">
+        <label className="tm-field">
+          <span>Lọc bảng mẫu thu theo mã người đọc</span>
+          <select
+            className="tm-select"
+            value={effectiveSpeakerFilter}
+            onChange={e => handleSelectSpeaker(e.target.value)}
+            data-testid="thu-mau.speaker-filter"
+          >
+            <option value="ALL">Tất cả người đọc ({speakerEntries.length})</option>
+            {speakerEntries.map(([sp, count]) => (
+              <option key={sp} value={sp}>{sp} ({count} mẫu)</option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <div className="tm-table-wrap">
         <table className="tm-table" data-testid="thu-mau.samples-table">
@@ -281,23 +302,17 @@ export function VoiceSampleDatasetPanel({
           </thead>
           <tbody>
             {recentItems.length === 0 ? (
-              <tr>
-                <td colSpan={5}>Chưa có mẫu thu nào trong phiên hiện tại.</td>
-              </tr>
+              <tr><td colSpan={5}>Chưa có mẫu thu nào trong phiên hiện tại.</td></tr>
             ) : (
               recentItems.map(item => (
                 <tr key={item.id}>
-                  <td>
-                    <strong>{item.speakerId}</strong>
-                  </td>
+                  <td><strong>{item.speakerId}</strong></td>
                   <td>{item.word}</td>
                   <td>{formatStudioPairGroupVi(item.pairGroup)}</td>
                   <td>{formatStudioReadingKindVi(item.kind)}</td>
                   <td>
                     <span className={item.hasAudio ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'}>
-                      {item.hasAudio
-                        ? `WAV 16kHz · ${item.durationSeconds ?? 0}s`
-                        : 'Chờ tải âm thanh'}
+                      {item.hasAudio ? `WAV 16kHz · ${item.durationSeconds ?? 0}s` : 'Chờ tải âm thanh'}
                     </span>
                   </td>
                 </tr>

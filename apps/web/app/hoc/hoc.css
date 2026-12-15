@@ -6,7 +6,7 @@
 }
 .hoc-top-heading h1 { margin: 6px 0 0; font-size: 1.75rem; line-height: 1.25; }
 .hoc-top-controls, .hoc-profile-tags, .hoc-ethnic-summary-row, .hoc-unit-meta-row,
-.hoc-speak-controls, .hoc-celebration-stats, .hoc-celebration-actions, .hoc-feedback-actions,
+.hoc-speak-controls, .hoc-listen-actions, .hoc-celebration-stats, .hoc-celebration-actions, .hoc-feedback-actions,
 .hoc-quests-head, .hoc-quest-actions, .hoc-ethnic-l1-row, .hoc-repair-footer {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
 }
@@ -166,11 +166,13 @@
 .hoc-part-chip, .hoc-tone-curve-card, .hoc-coda-card { padding: 12px; border-radius: 16px; border: 2px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
 .hoc-part-label { font-size: 0.8rem; font-weight: 800; text-transform: uppercase; }
 .hoc-part-value { font-size: 1.15rem; font-weight: 900; }
+.hoc-phoneme-display { font-variant-ligatures: normal; }
 .hoc-part-note { font-size: 0.84rem; }
 .hoc-guide-head { display: flex; align-items: center; gap: 8px; }
 .hoc-tone-curve-active, .hoc-coda-card-active { border-color: var(--brand-teal); background: rgba(15, 118, 110, 0.08); }
 .hoc-tone-svg, .hoc-mouth-svg { align-self: center; }
 .hoc-player-footer { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--border); }
+.hoc-turn-sync-queue { align-items: center; flex-wrap: wrap; gap: 12px; }
 .hoc-celebration-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; }
 .hoc-stars-row { display: flex; gap: 12px; }
 .hoc-star-orb {

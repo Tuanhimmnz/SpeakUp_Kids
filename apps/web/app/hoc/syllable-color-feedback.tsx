@@ -14,6 +14,7 @@ import {
   detectFinalConsonantClosure, formatToneDisplayVi, resolveCanonicalTone,
   type CanonicalViTone, type FinalConsonantClosureKind,
 } from './ethnic-phonology-guides';
+import { formatHocG2pUnitDisplay } from './hoc-phoneme-display';
 import { sanitizeChildFeedbackText } from './hoc-preview-data';
 
 export {
@@ -142,9 +143,16 @@ export function SyllableColorFeedback({
 
       <div className="hoc-syllable-list">
         {syllables.map((syl, idx) => {
-          const initialDisplay = syl.initial.expected || 'âm mở';
-          const initialDetail = syl.initial.ok ? initialDisplay : `${syl.initial.heard || 'chưa rõ'} → ${initialDisplay}`;
-          const rimeDetail = syl.rime.ok ? syl.rime.expected : `${syl.rime.heard || 'chưa khép'} → ${syl.rime.expected}`;
+          const initialDisplay = formatHocG2pUnitDisplay('initial', syl.initial.expected, syl.text);
+          const heardInitialDisplay = syl.initial.heard.trim()
+            ? formatHocG2pUnitDisplay('initial', syl.initial.heard, syl.text)
+            : 'chưa rõ';
+          const initialDetail = syl.initial.ok ? initialDisplay : `${heardInitialDisplay} → ${initialDisplay}`;
+          const expectedRimeDisplay = formatHocG2pUnitDisplay('rime', syl.rime.expected, syl.text);
+          const heardRimeDisplay = syl.rime.heard.trim()
+            ? formatHocG2pUnitDisplay('rime', syl.rime.heard, syl.text)
+            : 'chưa khép';
+          const rimeDetail = syl.rime.ok ? expectedRimeDisplay : `${heardRimeDisplay} → ${expectedRimeDisplay}`;
           const expToneVi = formatToneDisplayVi(syl.tone.expected, syl.text);
           const heardToneVi = syl.tone.heard ? formatToneDisplayVi(syl.tone.heard, syl.text) : 'chưa rõ';
           const toneDetail = syl.tone.ok ? expToneVi : `${heardToneVi} → ${expToneVi}`;
@@ -162,12 +170,12 @@ export function SyllableColorFeedback({
               <div className="hoc-syllable-parts">
                 <div className={syl.initial.ok ? 'hoc-part-chip hoc-part-ok' : 'hoc-part-chip hoc-part-warm'} data-part-status={syl.initial.ok ? 'ok' : 'warm'} data-testid={`hoc.syllable.${idx}.initial`}>
                   <span className="hoc-part-label">Âm đầu</span>
-                  <strong className="hoc-part-value">{initialDetail}</strong>
+                  <strong className="hoc-part-value hoc-phoneme-display">{initialDetail}</strong>
                   <small className="hoc-part-note">{syl.initial.ok ? 'Khớp rõ nét' : 'Đặt lại vị trí lưỡi nhẹ'}</small>
                 </div>
                 <div className={syl.rime.ok ? 'hoc-part-chip hoc-part-ok' : 'hoc-part-chip hoc-part-warm'} data-part-status={syl.rime.ok ? 'ok' : 'warm'} data-testid={`hoc.syllable.${idx}.rime`}>
                   <span className="hoc-part-label">Vần &amp; Âm cuối</span>
-                  <strong className="hoc-part-value">{rimeDetail}</strong>
+                  <strong className="hoc-part-value hoc-phoneme-display">{rimeDetail}</strong>
                   <small className="hoc-part-note">{syl.rime.ok ? 'Khép vần trọn vẹn' : 'Giữ nhịp khép cuối từ'}</small>
                 </div>
                 <div className={syl.tone.ok ? 'hoc-part-chip hoc-part-ok' : 'hoc-part-chip hoc-part-warm'} data-part-status={syl.tone.ok ? 'ok' : 'warm'} data-testid={`hoc.syllable.${idx}.tone`}>

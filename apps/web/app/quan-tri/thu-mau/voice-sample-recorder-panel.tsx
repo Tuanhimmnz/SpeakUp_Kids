@@ -4,10 +4,7 @@ import React from 'react';
 import { PopIcon } from '../../_ui/icons';
 import type { StudioPairReferenceAudio } from './studio-reference-audio';
 import type { StudioRecordedWavClip } from './wav-16k-recorder';
-import type {
-  StudioOnnxVerifySummary,
-  WavQualityPrecheckResult,
-} from './wav-quality-precheck';
+import type { StudioOnnxVerifySummary, WavQualityPrecheckResult } from './wav-quality-precheck';
 import {
   NORTHERN_WORD_PAIRS_100,
   STUDIO_GROUP_FILTERS,
@@ -26,6 +23,7 @@ export interface VoiceSampleRecorderPanelProps {
   groupFilter: 'all' | StudioTopGroupKey;
   unrecordedOnly?: boolean;
   unrecordedInGroupCount?: number;
+  autoAdvanceOnSave?: boolean;
   filteredPairs: readonly StudioWordPairItem[];
   selectedPair: StudioWordPairItem;
   readingKind: string;
@@ -42,6 +40,7 @@ export interface VoiceSampleRecorderPanelProps {
   onChangeConsent: (checked: boolean) => void;
   onSelectGroupFilter: (flt: 'all' | StudioTopGroupKey) => void;
   onToggleUnrecordedOnly?: () => void;
+  onChangeAutoAdvance?: (enabled: boolean) => void;
   onSelectPairId: (pairId: string) => void;
   onSelectReadingKind: (kind: string) => void;
   onToggleReferenceAudio?: () => void;
@@ -52,36 +51,17 @@ export interface VoiceSampleRecorderPanelProps {
 }
 
 export function VoiceSampleRecorderPanel({
-  speakerId,
-  speakerReason,
-  consentConfirmed,
-  canRecord,
-  groupFilter,
-  unrecordedOnly = false,
+  speakerId, speakerReason, consentConfirmed, canRecord,
+  groupFilter, unrecordedOnly = false,
   unrecordedInGroupCount = NORTHERN_WORD_PAIRS_100.length,
-  filteredPairs,
-  selectedPair,
-  readingKind,
-  referenceAudio = null,
-  isPlayingReference = false,
-  isRecording,
-  recordedClip,
-  recordedAudioUrl,
-  qualityResult = null,
-  onnxSummary = null,
-  onnxBusy = false,
-  saveBusy,
-  onChangeSpeakerId,
-  onChangeConsent,
-  onSelectGroupFilter,
-  onToggleUnrecordedOnly,
-  onSelectPairId,
-  onSelectReadingKind,
-  onToggleReferenceAudio,
-  onStartRecord,
-  onStopRecord,
-  onVerifyOnnx,
-  onSaveSample,
+  autoAdvanceOnSave = false,
+  filteredPairs, selectedPair, readingKind,
+  referenceAudio = null, isPlayingReference = false,
+  isRecording, recordedClip, recordedAudioUrl,
+  qualityResult = null, onnxSummary = null, onnxBusy = false, saveBusy,
+  onChangeSpeakerId, onChangeConsent, onSelectGroupFilter,
+  onToggleUnrecordedOnly, onChangeAutoAdvance, onSelectPairId, onSelectReadingKind,
+  onToggleReferenceAudio, onStartRecord, onStopRecord, onVerifyOnnx, onSaveSample,
 }: VoiceSampleRecorderPanelProps) {
   const hasMatchingPairs = filteredPairs.length > 0;
   const referenceButtonLabel = !referenceAudio
@@ -94,17 +74,11 @@ export function VoiceSampleRecorderPanel({
 
   return (
     <>
-      <section
-        className="tm-card"
-        aria-labelledby="tm-step1-heading"
-        data-testid="thu-mau.step1-consent"
-      >
+      <section className="tm-card" aria-labelledby="tm-step1-heading" data-testid="thu-mau.step1-consent">
         <div className="tm-section-head">
           <div>
             <p className="tm-eyebrow">BƯỚC 1 · ĐỒNG THUẬN THU MẪU &amp; ẨN DANH HÓA</p>
-            <h1 id="tm-step1-heading" className="tm-title">
-              Phiếu đồng ý &amp; Mã người đọc ẩn danh
-            </h1>
+            <h1 id="tm-step1-heading" className="tm-title">Phiếu đồng ý &amp; Mã người đọc ẩn danh</h1>
           </div>
           <span className={canRecord ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'}>
             {canRecord ? 'Sẵn sàng ghi âm' : 'Cần mã ẩn danh & xác nhận đồng ý'}
@@ -135,24 +109,17 @@ export function VoiceSampleRecorderPanel({
               data-testid="thu-mau.consent-checkbox"
             />
             <span>
-              Người đọc (hoặc phụ huynh của trẻ) đã đọc quy trình và đồng ý ghi âm mẫu vào kho
-              giọng đọc ẩn danh
+              Người đọc (hoặc phụ huynh của trẻ) đã đọc quy trình và đồng ý ghi âm mẫu vào kho giọng đọc ẩn danh
             </span>
           </label>
         </div>
       </section>
 
-      <section
-        className="tm-card"
-        aria-labelledby="tm-step2-heading"
-        data-testid="thu-mau.step2-recorder"
-      >
+      <section className="tm-card" aria-labelledby="tm-step2-heading" data-testid="thu-mau.step2-recorder">
         <div className="tm-section-head">
           <div>
             <p className="tm-eyebrow">BƯỚC 2 · THU ÂM CẶP TỐI THIỂU (16 KHZ MONO 16-BIT PCM WAV)</p>
-            <h2 id="tm-step2-heading" className="tm-title">
-              Chọn nhóm âm, cặp từ (1..100) và kiểu đọc mẫu
-            </h2>
+            <h2 id="tm-step2-heading" className="tm-title">Chọn nhóm âm, cặp từ (1..100) và kiểu đọc mẫu</h2>
           </div>
           <span className="tm-badge tm-badge-ok">16000 Hz · Mono · RIFF WAV</span>
         </div>
@@ -162,9 +129,7 @@ export function VoiceSampleRecorderPanel({
             <button
               key={flt.id}
               type="button"
-              className={
-                groupFilter === flt.id ? 'tm-filter-pill tm-filter-pill-active' : 'tm-filter-pill'
-              }
+              className={groupFilter === flt.id ? 'tm-filter-pill tm-filter-pill-active' : 'tm-filter-pill'}
               aria-pressed={groupFilter === flt.id}
               onClick={() => onSelectGroupFilter(flt.id)}
               data-testid={`thu-mau.group-filter.${flt.id}`}
@@ -174,9 +139,7 @@ export function VoiceSampleRecorderPanel({
           ))}
           <button
             type="button"
-            className={
-              unrecordedOnly ? 'tm-filter-pill tm-filter-pill-active' : 'tm-filter-pill'
-            }
+            className={unrecordedOnly ? 'tm-filter-pill tm-filter-pill-active' : 'tm-filter-pill'}
             aria-pressed={unrecordedOnly}
             onClick={onToggleUnrecordedOnly}
             data-testid="thu-mau.filter-unrecorded"
@@ -198,8 +161,7 @@ export function VoiceSampleRecorderPanel({
               {hasMatchingPairs ? (
                 filteredPairs.map(pair => (
                   <option key={pair.id} value={pair.id}>
-                    #{String(pair.index).padStart(3, '0')} [{formatStudioPairGroupVi(pair.pairGroup)}]{' '}
-                    {pair.target} / {pair.foil}
+                    #{String(pair.index).padStart(3, '0')} [{formatStudioPairGroupVi(pair.pairGroup)}] {pair.target} / {pair.foil}
                   </option>
                 ))
               ) : (
@@ -242,11 +204,21 @@ export function VoiceSampleRecorderPanel({
             </>
           ) : (
             <p className="tm-hint">
-              Nhóm âm này đã có đủ mẫu âm thanh WAV 16 kHz. Tắt lọc Chỉ hiện cặp chưa thu hoặc chọn
-              nhóm âm khác để tiếp tục ghi âm bổ sung.
+              Nhóm âm này đã có đủ mẫu âm thanh WAV 16 kHz. Tắt lọc Chỉ hiện cặp chưa thu hoặc chọn nhóm âm khác để tiếp tục ghi âm bổ sung.
             </p>
           )}
         </div>
+
+        <label className="tm-consent-row">
+          <input
+            type="checkbox"
+            className="tm-consent-checkbox"
+            checked={autoAdvanceOnSave}
+            onChange={e => onChangeAutoAdvance?.(e.target.checked)}
+            data-testid="thu-mau.auto-advance-toggle"
+          />
+          <span>Tự chuyển sang cặp chưa thu kế tiếp sau khi lưu</span>
+        </label>
 
         <div className="tm-recorder-bar">
           <button
@@ -285,18 +257,12 @@ export function VoiceSampleRecorderPanel({
           )}
 
           {recordedAudioUrl && (
-            <audio
-              controls
-              src={recordedAudioUrl}
-              className="tm-audio-player"
-              data-testid="thu-mau.preview-audio"
-            />
+            <audio controls src={recordedAudioUrl} className="tm-audio-player" data-testid="thu-mau.preview-audio" />
           )}
 
           {recordedClip && (
             <span className="tm-wav-meta" data-testid="thu-mau.wav-meta">
-              {recordedClip.header.sampleRate} Hz · {recordedClip.header.channels} kênh ·{' '}
-              {recordedClip.header.bitsPerSample}-bit · {recordedClip.header.durationSeconds}s
+              {recordedClip.header.sampleRate} Hz · {recordedClip.header.channels} kênh · {recordedClip.header.bitsPerSample}-bit · {recordedClip.header.durationSeconds}s
             </span>
           )}
 
@@ -334,9 +300,7 @@ export function VoiceSampleRecorderPanel({
             </button>
             {onnxSummary && (
               <span
-                className={
-                  onnxSummary.matchedTarget ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'
-                }
+                className={onnxSummary.matchedTarget ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'}
                 data-testid="thu-mau.onnx-result"
               >
                 {onnxSummary.summaryVi}

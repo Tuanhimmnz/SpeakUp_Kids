@@ -6,9 +6,11 @@ import { PopIcon } from '../_ui/icons';
 import {
   GUARDIAN_MASTERY_LABELS,
   GUARDIAN_MASTERY_LEGEND_ORDER,
+  buildWeeklyHabitAndMemorySummary,
   formatGuardianMasteryLabel,
   normalizeMasteryKey,
   type CanonicalGuardianMasteryKey,
+  type GuardianWeeklyHabitSummary,
   type PhonemeMasteryRowView,
   type SevenDayPracticeBar,
 } from './guardian-overview-helpers';
@@ -28,6 +30,7 @@ export interface GuardianProgressSectionsProps {
   streakFreezes: number;
   dueReviewCount: number;
   sevenDayBars: SevenDayPracticeBar[];
+  weeklyHabitSummary?: GuardianWeeklyHabitSummary;
   showEthnicSplit: boolean;
   ethnicBreakdown: EthnicMinorityBreakdownType;
   phonemeRows: PhonemeMasteryRowView[];
@@ -38,19 +41,11 @@ export interface GuardianProgressSectionsProps {
 }
 
 export function GuardianProgressSections({
-  todayMinutes,
-  dailyGoalMinutes,
-  goalMet,
-  streakDays,
-  streakFreezes,
-  dueReviewCount,
-  sevenDayBars,
-  showEthnicSplit,
-  ethnicBreakdown,
-  phonemeRows,
-  pinnedPairs = [],
-  pinBusyGroup = null,
-  canPinPairs = true,
+  todayMinutes, dailyGoalMinutes, goalMet,
+  streakDays, streakFreezes, dueReviewCount,
+  sevenDayBars, weeklyHabitSummary,
+  showEthnicSplit, ethnicBreakdown, phonemeRows,
+  pinnedPairs = [], pinBusyGroup = null, canPinPairs = true,
   onTogglePinPair,
 }: GuardianProgressSectionsProps) {
   const ringCircumference = 301.6;
@@ -59,6 +54,9 @@ export function GuardianProgressSections({
   const maxBarMinutes = Math.max(dailyGoalMinutes, ...sevenDayBars.map(b => b.minutes), 5);
   const toneMasteryKey = normalizeMasteryKey(ethnicBreakdown.toneMastery);
   const codaMasteryKey = normalizeMasteryKey(ethnicBreakdown.finalConsonantMastery);
+  const habitSummary =
+    weeklyHabitSummary ??
+    buildWeeklyHabitAndMemorySummary({ sevenDayBars, phonemeRows, dueReviewCount, streakFreezes });
 
   return (
     <>
@@ -158,6 +156,44 @@ export function GuardianProgressSections({
         </div>
       </section>
 
+      <section
+        className="ph-card ph-no-print"
+        aria-labelledby="ph-habit-heading"
+        data-testid="phu-huynh.weekly-habit-summary"
+      >
+        <div className="ph-section-head">
+          <div>
+            <p className="ph-eyebrow">NHỊP THÓI QUEN BUỔI TỐI · KHÔNG CHẤM ĐIỂM PHẦN TRĂM</p>
+            <h2 id="ph-habit-heading" className="ph-title">
+              Nhịp đồng hành 7 ngày &amp; Giỏ thẻ nhớ lâu
+            </h2>
+          </div>
+          <span className={masteryBadgeClass(habitSummary.rhythmTierKey)}>
+            {habitSummary.rhythmLabelVi}
+          </span>
+        </div>
+        <div className="ph-habit-grid">
+          <article className="ph-habit-col">
+            <div className="ph-phoneme-head">
+              <strong>
+                {habitSummary.activeDaysCount} / {habitSummary.totalWindowDays} ngày có luyện nói
+              </strong>
+              <span className="ph-phoneme-count">{habitSummary.weeklyMinutes} phút trong tuần</span>
+            </div>
+            <p className="ph-subtitle">{habitSummary.rhythmNoteVi}</p>
+          </article>
+          <article className="ph-habit-col">
+            <div className="ph-phoneme-head">
+              <strong>Giỏ thẻ nhớ lâu</strong>
+              <span className="ph-phoneme-count">
+                Đã vững {habitSummary.steadyGroupCount} nhóm · Đang luyện {habitSummary.growingGroupCount} nhóm
+              </span>
+            </div>
+            <p className="ph-subtitle">{habitSummary.memoryBasketNoteVi}</p>
+          </article>
+        </div>
+      </section>
+
       {showEthnicSplit && (
         <section
           className="ph-card ph-no-print"
@@ -183,14 +219,11 @@ export function GuardianProgressSections({
                 </span>
               </div>
               <p className="ph-subtitle">
-                Tập trung phân biệt đường nét cao độ 6 thanh chuẩn miền Bắc, đặc biệt cặp hỏi / ngã
-                / nặng và sắc / huyền.
+                Tập trung phân biệt đường nét cao độ 6 thanh chuẩn miền Bắc, đặc biệt cặp hỏi / ngã / nặng và sắc / huyền.
               </p>
               <div className="ph-tone-chips">
                 {['Ngang', 'Huyền', 'Sắc', 'Hỏi', 'Ngã', 'Nặng'].map(toneName => (
-                  <span key={toneName} className="ph-coda-chip">
-                    Thanh {toneName}
-                  </span>
+                  <span key={toneName} className="ph-coda-chip">Thanh {toneName}</span>
                 ))}
               </div>
               <span className="ph-phoneme-count">
@@ -198,10 +231,7 @@ export function GuardianProgressSections({
               </span>
             </article>
 
-            <article
-              className="ph-ethnic-col"
-              data-testid="phu-huynh.final-consonant-progress-card"
-            >
+            <article className="ph-ethnic-col" data-testid="phu-huynh.final-consonant-progress-card">
               <div className="ph-phoneme-head">
                 <h3>Tiến độ Âm cuối (-p, -t, -c, -ng, -nh)</h3>
                 <span className={masteryBadgeClass(codaMasteryKey)}>
@@ -209,14 +239,11 @@ export function GuardianProgressSections({
                 </span>
               </div>
               <p className="ph-subtitle">
-                Giữ trọn nhịp khép âm cuối từ, tránh lược bỏ âm tắc cuối (-p, -t, -c) hoặc lẫn âm
-                mũi cuối (-n, -ng, -nh).
+                Giữ trọn nhịp khép âm cuối từ, tránh lược bỏ âm tắc cuối (-p, -t, -c) hoặc lẫn âm mũi cuối (-n, -ng, -nh).
               </p>
               <div className="ph-tone-chips">
                 {['-p', '-t', '-c', '-ng', '-nh'].map(coda => (
-                  <span key={coda} className="ph-coda-chip">
-                    Âm cuối {coda}
-                  </span>
+                  <span key={coda} className="ph-coda-chip">Âm cuối {coda}</span>
                 ))}
               </div>
               <span className="ph-phoneme-count">
@@ -255,9 +282,7 @@ export function GuardianProgressSections({
             return (
               <article
                 key={row.group}
-                className={
-                  isPinned ? 'ph-phoneme-card ph-phoneme-card-pinned' : 'ph-phoneme-card'
-                }
+                className={isPinned ? 'ph-phoneme-card ph-phoneme-card-pinned' : 'ph-phoneme-card'}
                 data-testid={`phu-huynh.phoneme-card.${row.group}`}
               >
                 <div className="ph-phoneme-head">
@@ -269,9 +294,7 @@ export function GuardianProgressSections({
                 <div className="ph-phoneme-foot">
                   <button
                     type="button"
-                    className={
-                      isPinned ? 'ph-btn ph-btn-pin-active' : 'ph-btn ph-btn-secondary'
-                    }
+                    className={isPinned ? 'ph-btn ph-btn-pin-active' : 'ph-btn ph-btn-secondary'}
                     aria-pressed={isPinned}
                     disabled={!canPinPairs || isPinBusy}
                     onClick={() => onTogglePinPair?.(row.group)}

@@ -1,19 +1,25 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  CompleteDailyTurnResponse, PronunciationScoreResponse,
-  type DailyPathResponseType, type DailyPathTurnType,
-  type PronunciationScoreResponseType, type PronunciationVerdictType,
+import type {
+  DailyPathResponseType, DailyPathTurnType,
+  PronunciationScoreResponseType, PronunciationVerdictType,
 } from '@speakup/contracts';
+import { preloadAudioUrls } from '../_ui/audio-preloader';
 import { PopIcon } from '../_ui/icons';
 import { appendUniqueMissedTurn, buildSyntheticPronunciationScore } from './hoc-preview-data';
+import {
+  HocPendingDailyTurnQueue, collectLessonTurnPreloadUrls,
+  postLessonPronunciationScore, sharedHocPendingDailyTurnQueue,
+} from './hoc-turn-sync-queue';
 import { LessonCelebrationCard } from './lesson-celebration-card';
 import { LessonSessionBanners } from './lesson-session-banners';
 import { LessonPlayerHeader, ListenSelectTurnStage, SpeakingTurnStage } from './lesson-turn-views';
 import { SyllableColorFeedback } from './syllable-color-feedback';
 import { useLessonAudio } from './use-lesson-audio';
 import { useLessonShortcuts } from './use-lesson-shortcuts';
+
+export { collectLessonTurnPreloadUrls };
 
 export interface DailyLessonTestHook {
   completeCurrentTurn: (verdict?: PronunciationVerdictType) => Promise<void>;
@@ -43,13 +49,14 @@ export interface DailyLessonPlayerProps {
   readonly onExitToMap: () => void;
   readonly onLessonFinished?: (summary: { streakDays: number; todayXp: number; todayMinutes: number }) => void;
   readonly fetchImpl?: typeof fetch;
+  readonly turnSyncQueue?: HocPendingDailyTurnQueue;
 }
 const CONSENT_REQUIRED_MSG =
   'Hồ sơ bé chưa bật đồng thuận thu âm. Ba mẹ mở Góc Phụ huynh để bật đồng thuận trước khi thu nhé.';
 export function DailyLessonPlayer({
   dailyPath, apiUrl, authToken = '', childId = '', ageBand = '4-6', consentActive = true,
   initialCompleted = false, initialMissedTurns, initialScorePreview = null, initialSelfAudioUrl = '',
-  onExitToMap, onLessonFinished, fetchImpl,
+  onExitToMap, onLessonFinished, fetchImpl, turnSyncQueue = sharedHocPendingDailyTurnQueue,
 }: DailyLessonPlayerProps) {
   const turns = dailyPath.todayLesson.turns;
   const isEthnic = dailyPath.learnerProfile === 'ETHNIC_MINORITY';
@@ -85,19 +92,31 @@ export function DailyLessonPlayer({
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
-
   useEffect(() => {
     setPlaybackRate(Boolean(isEthnic || isPreReader || currentTurn?.exercise.slowPlaybackDefault) ? 0.8 : 1);
     turnStartMsRef.current = Date.now();
   }, [currentTurn?.exercise.id, currentTurn?.exercise.slowPlaybackDefault, isEthnic, isPreReader, turnIdx]);
+  useEffect(() => {
+    if (!consentActive && childId.trim()) turnSyncQueue.clear(childId);
+  }, [childId, consentActive, turnSyncQueue]);
+  useEffect(() => {
+    if (typeof window === 'undefined' || isGuestPreview || !consentActive) return;
+    const handleOnline = () => {
+      void turnSyncQueue.flush({
+        childId, authToken, fetchImpl,
+        onSynced: (data, entry) => {
+          if (!mountedRef.current) return;
+          setLiveStreakDays(data.streakDays);
+          if (entry.payload.lessonCompleted) onLessonFinished?.(data);
+        },
+      });
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [authToken, childId, consentActive, fetchImpl, isGuestPreview, onLessonFinished, turnSyncQueue]);
 
   const submitDailyTurn = useCallback(
-    async (
-      turn: DailyPathTurnType,
-      verdict: PronunciationVerdictType,
-      isFinalTurn: boolean,
-      skippedWithoutMic = false,
-    ) => {
+    async (turn: DailyPathTurnType, verdict: PronunciationVerdictType, isFinalTurn: boolean, skippedWithoutMic = false) => {
       const xpGain = skippedWithoutMic ? 0 : verdict === 'CORRECT' ? 15 : 10;
       const elapsedSec = Math.min(120, Math.max(12, Math.round((Date.now() - turnStartMsRef.current) / 1000)));
       if (xpGain > 0) setEarnedXp(prev => prev + xpGain);
@@ -108,106 +127,56 @@ export function DailyLessonPlayer({
         return;
       }
       if (!consentActive) return;
-      const fetcher = fetchImpl ?? fetch;
       const unitId = dailyPath.todayLesson.unitId;
       const idempotencyKey = `${lessonRunIdRef.current}_${unitId}_${turn.turnIndex}`.slice(0, 120);
-      try {
-        const res = await fetcher(`${apiUrl}/children/${encodeURIComponent(childId)}/daily-turn`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            exerciseId: turn.exercise.id,
-            verdict,
-            durationSeconds: elapsedSec,
-            xpEarned: xpGain,
-            ...(verdict === 'CONFUSED' ? { confusedGroup: turn.exercise.phonologicalPair } : {}),
-            source: 'DAILY_LESSON',
-            lessonCompleted: isFinalTurn,
-            idempotencyKey,
-            unitId,
-          }),
-        });
-        if (res.ok) {
-          const parsed = CompleteDailyTurnResponse.safeParse(await res.json());
-          if (parsed.success && mountedRef.current) {
-            setLiveStreakDays(parsed.data.streakDays);
-            if (isFinalTurn && onLessonFinished) onLessonFinished(parsed.data);
-          }
-        }
-      } catch {
-        // Keep friendly offline-tolerant UX after turn is scored.
-      }
+      await turnSyncQueue.submitOrEnqueue({
+        childId, authToken, fetchImpl,
+        endpointUrl: `${apiUrl}/children/${encodeURIComponent(childId)}/daily-turn`,
+        payload: {
+          exerciseId: turn.exercise.id, verdict, durationSeconds: elapsedSec, xpEarned: xpGain,
+          ...(verdict === 'CONFUSED' ? { confusedGroup: turn.exercise.phonologicalPair } : {}),
+          source: 'DAILY_LESSON', lessonCompleted: isFinalTurn, idempotencyKey, unitId,
+        },
+        onSynced: (data, queuedEntry) => {
+          if (!mountedRef.current) return;
+          setLiveStreakDays(data.streakDays);
+          if ((queuedEntry ? queuedEntry.payload.lessonCompleted : isFinalTurn) && onLessonFinished) onLessonFinished(data);
+        },
+      });
     },
-    [apiUrl, authToken, childId, consentActive, dailyPath.goalMet, dailyPath.todayLesson.unitId, fetchImpl, isGuestPreview, onLessonFinished],
+    [apiUrl, authToken, childId, consentActive, dailyPath.goalMet, dailyPath.todayLesson.unitId, fetchImpl, isGuestPreview, onLessonFinished, turnSyncQueue],
   );
 
   const scoreAudioBlob = useCallback(
     async (audioBlob: Blob, turn: DailyPathTurnType, isFinalTurn: boolean) => {
-      setScoringBusy(true);
-      setStatusNotice('');
-      setRetryAlert('');
+      setScoringBusy(true); setStatusNotice(''); setRetryAlert('');
       const targetText = turn.exercise.targetText;
       const hookVerdict = typeof window !== 'undefined' ? window.__SPEAKUP_TEST_DAILY_LESSON__?.mockScoreVerdict : undefined;
-
       if (hookVerdict || isGuestPreview) {
         const preview = buildSyntheticPronunciationScore(targetText, hookVerdict ?? 'CORRECT', dailyPath.learnerProfile);
         if (!mountedRef.current) return;
-        setScoreResult(preview);
-        setTurnDone(true);
-        setScoringBusy(false);
+        setScoreResult(preview); setTurnDone(true); setScoringBusy(false);
         await submitDailyTurn(turn, preview.overallVerdict, isFinalTurn);
         return;
       }
-      if (!consentActive) {
-        setScoringBusy(false);
-        setRetryAlert(CONSENT_REQUIRED_MSG);
+      if (!consentActive) { setScoringBusy(false); setRetryAlert(CONSENT_REQUIRED_MSG); return; }
+      const scoreUrl = `${apiUrl}/children/${encodeURIComponent(childId)}/pronunciation-score?targetText=${encodeURIComponent(targetText)}&exerciseId=${encodeURIComponent(turn.exercise.id)}`;
+      const res = await postLessonPronunciationScore({
+        scoreUrl, authToken, audioBlob, consentRequiredMsg: CONSENT_REQUIRED_MSG, fetchImpl,
+      });
+      if (!mountedRef.current) return;
+      if (res.ok) {
+        setScoreResult(res.data); setTurnDone(true); setScoringBusy(false);
+        await submitDailyTurn(turn, res.data.overallVerdict, isFinalTurn);
         return;
       }
-
-      const fetcher = fetchImpl ?? fetch;
-      try {
-        const url = `${apiUrl}/children/${encodeURIComponent(childId)}/pronunciation-score?targetText=${encodeURIComponent(targetText)}&exerciseId=${encodeURIComponent(turn.exercise.id)}`;
-        const res = await fetcher(url, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': audioBlob.type || 'audio/wav' },
-          body: audioBlob,
-        });
-        if (res.ok) {
-          const parsed = PronunciationScoreResponse.safeParse(await res.json());
-          if (parsed.success) {
-            if (!mountedRef.current) return;
-            setScoreResult(parsed.data);
-            setTurnDone(true);
-            setScoringBusy(false);
-            await submitDailyTurn(turn, parsed.data.overallVerdict, isFinalTurn);
-            return;
-          }
-        }
-        if (!mountedRef.current) return;
-        setScoringBusy(false);
-        setTurnDone(false);
-        setScoreResult(null);
-        setRetryAlert(
-          res.status === 403 || res.status === 409
-            ? CONSENT_REQUIRED_MSG
-            : 'Chưa nhận rõ bản thu vừa rồi do kết nối bận. Bé nghỉ một nhịp rồi bấm thu lại nhé!',
-        );
-      } catch {
-        if (!mountedRef.current) return;
-        setScoringBusy(false);
-        setTurnDone(false);
-        setScoreResult(null);
-        setRetryAlert('Chưa kết nối được máy chủ nghe giọng lúc này. Bé nghỉ một nhịp rồi bấm thu lại nhé!');
-      }
+      setScoringBusy(false); setTurnDone(false); setScoreResult(null); setRetryAlert(res.retryMessage);
     },
     [apiUrl, authToken, childId, consentActive, dailyPath.learnerProfile, fetchImpl, isGuestPreview, submitDailyTurn],
   );
 
   const handleRecordedBlob = useCallback(
-    (payload: Blob) => {
-      if (!currentTurn) return;
-      void scoreAudioBlob(payload, currentTurn, turnIdx >= turns.length - 1);
-    },
+    (payload: Blob) => { if (currentTurn) void scoreAudioBlob(payload, currentTurn, turnIdx >= turns.length - 1); },
     [currentTurn, scoreAudioBlob, turnIdx, turns.length],
   );
 
@@ -219,18 +188,19 @@ export function DailyLessonPlayer({
     onRetryAlert: setRetryAlert, onStatusNotice: setStatusNotice,
   });
 
+  useEffect(() => {
+    if (lessonCompleted || audio.recording || scoringBusy) return;
+    preloadAudioUrls(collectLessonTurnPreloadUrls(apiUrl, turns, turnIdx));
+  }, [apiUrl, audio.recording, lessonCompleted, scoringBusy, turnIdx, turns]);
+
   const completeTurnDeterministic = useCallback(
     async (verdict: PronunciationVerdictType = 'CORRECT', skippedWithoutMic = false) => {
       if (!currentTurn || lessonCompleted) return;
-      const isFinal = turnIdx >= turns.length - 1;
       setRetryAlert('');
-      if (currentTurn.turnKind === 'LISTEN_SELECT') {
-        setSelectedChoice(verdict === 'CORRECT' ? 'target' : 'foil');
-      } else {
-        setScoreResult(buildSyntheticPronunciationScore(currentTurn.exercise.targetText, verdict, dailyPath.learnerProfile));
-      }
+      if (currentTurn.turnKind === 'LISTEN_SELECT') setSelectedChoice(verdict === 'CORRECT' ? 'target' : 'foil');
+      else setScoreResult(buildSyntheticPronunciationScore(currentTurn.exercise.targetText, verdict, dailyPath.learnerProfile));
       setTurnDone(true);
-      await submitDailyTurn(currentTurn, verdict, isFinal, skippedWithoutMic);
+      await submitDailyTurn(currentTurn, verdict, turnIdx >= turns.length - 1, skippedWithoutMic);
     },
     [currentTurn, dailyPath.learnerProfile, lessonCompleted, submitDailyTurn, turnIdx, turns.length],
   );
@@ -242,9 +212,7 @@ export function DailyLessonPlayer({
       mockScoreVerdict: prevHook?.mockScoreVerdict,
       completeCurrentTurn: (verdict = 'CORRECT') => completeTurnDeterministic(verdict),
       completeAllTurns: async (verdict = 'CORRECT') => {
-        for (let i = turnIdx; i < turns.length; i += 1) {
-          await submitDailyTurn(turns[i]!, verdict, i === turns.length - 1);
-        }
+        for (let i = turnIdx; i < turns.length; i += 1) await submitDailyTurn(turns[i]!, verdict, i === turns.length - 1);
         if (mountedRef.current) setLessonCompleted(true);
       },
       getState: () => ({
@@ -269,9 +237,8 @@ export function DailyLessonPlayer({
     audio.stopPlayback(); audio.clearSelfAudio();
     if (turnIdx >= turns.length - 1) setLessonCompleted(true);
     else {
-      setTurnIdx(prev => prev + 1);
-      setSelectedChoice(null); setScoreResult(null); setTurnDone(false);
-      setStatusNotice(''); setRetryAlert('');
+      setTurnIdx(prev => prev + 1); setSelectedChoice(null); setScoreResult(null);
+      setTurnDone(false); setStatusNotice(''); setRetryAlert('');
     }
   }, [audio, turnIdx, turns.length]);
 
@@ -300,12 +267,11 @@ export function DailyLessonPlayer({
         playbackRate={playbackRate} onChangeRate={setPlaybackRate} onExitToMap={onExitToMap}
       />
       <LessonSessionBanners isGuestPreview={isGuestPreview} needsConsent={needsConsent} retryAlert={retryAlert} />
-
       {currentTurn.turnKind === 'LISTEN_SELECT' ? (
         <ListenSelectTurnStage
           turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic} playingModel={audio.playingModel}
-          selectedChoice={selectedChoice} turnDone={turnDone} onPlayModel={audio.playNorthernModel}
-          onPickChoice={handlePickChoice}
+          selectedChoice={selectedChoice} turnDone={turnDone} playbackRate={playbackRate}
+          onStopParentAudio={audio.stopPlayback} onPlayModel={audio.playNorthernModel} onPickChoice={handlePickChoice}
         />
       ) : (
         <SpeakingTurnStage
@@ -315,7 +281,6 @@ export function DailyLessonPlayer({
           onPlayModel={audio.playNorthernModel} onToggleRecord={() => void audio.toggleRecording()}
         />
       )}
-
       {statusNotice && <p className="hoc-gentle-coach" role="status" aria-live="polite">{statusNotice}</p>}
       {scoreResult && (
         <SyllableColorFeedback
@@ -329,18 +294,14 @@ export function DailyLessonPlayer({
           onReplaySelfVoice={() => audio.playSelfVoice(1)} onCompareSlow={audio.playCompareSlow}
         />
       )}
-
-      <footer className="hoc-player-footer">
+      <footer className="hoc-player-footer hoc-turn-sync-queue">
         {!turnDone ? (
           <button type="button" className="hoc-btn hoc-btn-secondary" onClick={() => void completeTurnDeterministic('UNCLEAR', true)} data-testid="hoc.lesson.a11y-complete-turn">
             <PopIcon name="check" size={18} />
             <span>Qua lượt (không dùng micro)</span>
           </button>
         ) : (
-          <button
-            type="button" className="hoc-btn hoc-btn-primary" data-testid="hoc.lesson.next-turn-btn"
-            onClick={handleAdvanceTurn}
-          >
+          <button type="button" className="hoc-btn hoc-btn-primary" data-testid="hoc.lesson.next-turn-btn" onClick={handleAdvanceTurn}>
             <PopIcon name="arrow-right" size={18} />
             <span>{turnIdx >= turns.length - 1 ? 'Xem quà thưởng hôm nay' : 'Sang lượt tiếp theo'}</span>
           </button>
