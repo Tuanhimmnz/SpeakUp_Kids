@@ -1,6 +1,7 @@
 import {
   AttemptResponse,
   AuthResponse,
+  CANONICAL_PHONEME_GROUPS_10,
   CURRICULUM_STAGES,
   CURRICULUM_STAGE_META,
   CreateAttemptResponse,
@@ -11,10 +12,12 @@ import {
   OtpAuthResultResponse,
   SessionResponse,
   TERMINAL_STATES,
+  analyzeVietnameseText,
   analyzeVietnameseUtteranceAlignment,
   assessMicPreflightLevel,
   buildVietnamesePhonologicalCompanionHint,
   computeEncouragingAiScore,
+  deriveCodaMinimalFoil,
   detectPhonologicalPairGroup,
   inferCurriculumStage,
   mapFeedbackToChildView,
@@ -24,6 +27,7 @@ import {
   shuffleDeckDeterministic,
   sortExercisesPedagogically,
   type AgeBandType,
+  type ArticulatoryCueInfo,
   type ChildFeedbackInputCode,
   type ContentUnitType,
   type CurriculumStageMeta,
@@ -33,6 +37,7 @@ import {
   type ExerciseSortModeType,
   type InteractionModeType,
   type MicPreflightAssessment,
+  type PhonemeContrastGroup10Type,
   type PhonologicalPairGroup,
   type SortableCurriculumExercise,
   type SyllableAlignmentStatus,
@@ -47,7 +52,7 @@ export { normalizeMobileCatalogRequestPath };
 
 export type ExerciseModeFilter = 'ALL' | InteractionModeType;
 export type ExerciseUnitFilter = 'ALL' | ContentUnitType;
-export type ExercisePairFilter = 'ALL' | PhonologicalPairGroup;
+export type ExercisePairFilter = 'ALL' | PhonemeContrastGroup10Type;
 export type ExerciseStageFilter = 'ALL' | CurriculumStageType;
 
 export const MOBILE_STAGE_CHIPS: readonly {
@@ -81,15 +86,57 @@ export const MOBILE_PHONOLOGICAL_PAIR_CHIPS: readonly {
   id: ExercisePairFilter;
   label: string;
 }[] = [
-    { id: 'ALL', label: 'Mọi cặp âm' },
-    { id: 'l/n', label: 'l / n' },
-    { id: 'tr/ch', label: 'tr / ch' },
-    { id: 's/x', label: 's / x' },
-    { id: 'r/d/gi', label: 'r / d / gi' },
-    { id: 'ng/ngh', label: 'ng / ngh' },
-    { id: 'c/k/q', label: 'c / k / q' },
-    { id: 'hỏi/ngã', label: 'Hỏi / Ngã' },
-  ];
+  { id: 'ALL', label: 'Mọi cặp âm' },
+  { id: 'l/n', label: 'l / n' },
+  { id: 'tr/ch', label: 'tr / ch' },
+  { id: 's/x', label: 's / x' },
+  { id: 'r/d/gi', label: 'r / d / gi' },
+  { id: 'ng/ngh', label: 'ng / ngh' },
+  { id: 'c/k/q', label: 'c / k / q' },
+  { id: 'hỏi/ngã', label: 'Hỏi / Ngã' },
+  { id: 'n/ng', label: '-n / -ng' },
+  { id: 't/c', label: '-t / -c' },
+  { id: 'm/p', label: '-m / -p' },
+];
+
+export const DEFAULT_PAIR_CUES: Readonly<Record<string, ArticulatoryCueInfo>> = {
+  ...DEFAULT_ARTICULATORY_CUES_BY_PAIR,
+  'n/ng': {
+    pairKey: 'n/ng',
+    title: 'Phân biệt Âm cuối -N và -NG',
+    tonguePlacement:
+      'Âm cuối -N: đầu lưỡi nâng nhẹ chạm lợi trên khi khép tiếng. Âm cuối -NG: đầu lưỡi hạ thấp, gốc lưỡi nâng nhẹ chạm vòm mềm.',
+    lipShape: 'Môi giữ mở tự nhiên đến cuối vần, không khép chặt hai môi.',
+    airflowGuide: 'Giữ tiếng ngân mũi êm và gọn ở cuối từ.',
+    mouthAsset4d: '/assets/4d/mouth-n-nasal-4d.png',
+    parentCoachTip:
+      'Làm mẫu chậm đôi từ bàn và bàng để bé quan sát đầu lưỡi chạm lợi trên ở -n và mở thoáng khoang miệng ở -ng.',
+  },
+  't/c': {
+    pairKey: 't/c',
+    title: 'Phân biệt Âm cuối -T và -C',
+    tonguePlacement:
+      'Âm cuối -T: đầu lưỡi chạm nhanh lên lợi trên để khép âm gọn. Âm cuối -C: gốc lưỡi khép nhẹ ở vòm mềm phía trong.',
+    lipShape:
+      'Môi mở vừa theo nguyên âm, với o, ô, u ở -C hai môi hơi tròn nhẹ khi khép tiếng.',
+    airflowGuide: 'Dứt hơi gọn ở cuối tiếng, không bật thêm hơi thừa sau khi khép.',
+    mouthAsset4d: '/assets/4d/mouth-dental-ch-x-4d.png',
+    parentCoachTip:
+      'Đọc đối chiếu chậm hạt mít và hạt thóc ở tốc độ 0.8x để bé nghe rõ nhịp khép đầu lưỡi (-t) và gốc lưỡi (-c).',
+  },
+  'm/p': {
+    pairKey: 'm/p',
+    title: 'Phân biệt Âm cuối -M và -P',
+    tonguePlacement: 'Lưỡi thả lỏng tự nhiên trong khoang miệng theo nguyên âm đứng trước.',
+    lipShape:
+      'Cả hai âm đều khép hai môi ở cuối từ: -M khép môi mềm mại, -P khép môi gọn và dứt nhanh.',
+    airflowGuide:
+      'Âm -M giữ tiếng ngân nhẹ qua mũi khi môi khép; âm -P ngắt luồng hơi gọn ngay khi hai môi chạm nhau.',
+    mouthAsset4d: '/assets/4d/mouth-l-alveolar-4d.png',
+    parentCoachTip:
+      'Cho bé nhìn gương khi đọc quả cam (-m ngân êm) và cái hộp (-p dứt gọn) để thấy rõ nhịp khép hai môi.',
+  },
+};
 
 export const MOBILE_DEFAULT_EXERCISE_SORT_MODE: ExerciseSortModeType = 'featured';
 
@@ -137,10 +184,12 @@ export function sortMobileExercisesFeaturedV39<T extends MobileFeaturedSortableE
   }
   type Carrier = SortableCurriculumExercise & { readonly __origIdx: number };
   const carriers: Carrier[] = items.map((item, idx) => {
-    const rawImg = item.promptImage?.trim() ?? '';
-    const effectiveImg = rawImg.startsWith('/illustrations/v39-expanded/')
-      ? `/illustrations/v37-diverse/${rawImg.slice('/illustrations/v39-expanded/'.length)}`
-      : item.promptImage;
+    const img = item.promptImage?.trim() ?? '';
+    const effectiveImg = img.startsWith('/illustrations/v39-expanded/')
+      ? `/illustrations/v37-diverse/${img.slice('/illustrations/v39-expanded/'.length)}`
+      : img.startsWith('/illustrations/v40-mega/')
+        ? `/illustrations/v37-diverse/${img.slice('/illustrations/v40-mega/'.length)}`
+        : item.promptImage;
     const effectivePairAudio =
       item.minimalPairAudio && item.minimalPairAudio.trim().length > 0
         ? item.minimalPairAudio
@@ -164,6 +213,30 @@ export function sortMobileExercisesFeaturedV39<T extends MobileFeaturedSortableE
   return sortedCarriers.map(carrier => items[carrier.__origIdx]!);
 }
 
+const MOBILE_CODA_RHYME_RE = /^([aăâeêioôơuưy]{1,3})(ch|ng|nh|c|m|n|p|t|)$/u;
+
+export function matchesMobilePhonemePairFilter(
+  entry: { targetText: string; phonologicalPair?: string | null },
+  pair: ExercisePairFilter,
+): boolean {
+  if (pair === 'ALL') return true;
+  const explicit = (entry.phonologicalPair ?? '').trim().toLowerCase();
+  if (explicit === pair) return true;
+  if (pair === 'n/ng' || pair === 't/c' || pair === 'm/p') {
+    if (deriveCodaMinimalFoil(entry.targetText)?.codaPair === pair) return true;
+    const analysis = analyzeVietnameseText(entry.targetText);
+    if (!analysis.valid) return false;
+    return analysis.syllables.some(syl => {
+      const m = MOBILE_CODA_RHYME_RE.exec(syl.rhyme);
+      const coda = m?.[2] ?? '';
+      if (pair === 'n/ng') return coda === 'n' || coda === 'ng';
+      if (pair === 't/c') return coda === 't' || coda === 'c';
+      return coda === 'm' || coda === 'p';
+    });
+  }
+  return matchesPhonologicalPairGroup(entry.targetText, pair as PhonologicalPairGroup);
+}
+
 export function buildFilteredMobileDeck(
   pool: readonly z.infer<typeof Exercise>[],
   mode: ExerciseModeFilter,
@@ -177,9 +250,7 @@ export function buildFilteredMobileDeck(
     entry =>
       (mode === 'ALL' || entry.interactionMode === mode) &&
       (unit === 'ALL' || entry.contentUnit === unit) &&
-      (pair === 'ALL' ||
-        entry.phonologicalPair === pair ||
-        matchesPhonologicalPairGroup(entry.targetText, pair)) &&
+      matchesMobilePhonemePairFilter(entry, pair) &&
       (stage === 'ALL' || inferCurriculumStage(entry) === stage),
   );
   const sorted = sortMobileExercisesFeaturedV39(filtered, sortMode);
@@ -257,12 +328,19 @@ export function resolveMobileArticulatoryCue(
   if (shouldHideTargetTextInChildMode(exercise.interactionMode)) {
     return null;
   }
+  const detectedInitialOrTone = detectPhonologicalPairGroup(exercise.targetText);
+  const derivedCodaPair = deriveCodaMinimalFoil(exercise.targetText)?.codaPair ?? null;
   const pairKey =
-    exercise.phonologicalPair && DEFAULT_ARTICULATORY_CUES_BY_PAIR[exercise.phonologicalPair]
+    exercise.phonologicalPair &&
+    (CANONICAL_PHONEME_GROUPS_10 as readonly string[]).includes(exercise.phonologicalPair) &&
+    DEFAULT_PAIR_CUES[exercise.phonologicalPair]
       ? exercise.phonologicalPair
-      : detectPhonologicalPairGroup(exercise.targetText);
-  const fallback =
-    DEFAULT_ARTICULATORY_CUES_BY_PAIR[pairKey] ?? DEFAULT_ARTICULATORY_CUES_BY_PAIR.other!;
+      : exercise.phonologicalPair && DEFAULT_PAIR_CUES[exercise.phonologicalPair]
+        ? exercise.phonologicalPair
+        : detectedInitialOrTone !== 'other'
+          ? detectedInitialOrTone
+          : (derivedCodaPair ?? 'other');
+  const fallback = DEFAULT_PAIR_CUES[pairKey] ?? DEFAULT_PAIR_CUES.other!;
   const customCue = exercise.articulatoryCue;
   if (
     customCue &&

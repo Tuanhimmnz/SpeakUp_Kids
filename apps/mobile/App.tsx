@@ -14,6 +14,7 @@ import { useFonts } from 'expo-font';
 import {
   AdminOverviewResponse,
   AuthResponse,
+  CANONICAL_PHONEME_GROUPS_10,
   CURRICULUM_STAGES,
   CURRICULUM_STAGE_META,
   ChildResponse,
@@ -30,10 +31,19 @@ import {
   VN_DATA_PROTECTION_COMPLIANCE,
   mapErrorCodeToVietnameseMessage,
   stepDeckExercise,
+  type LearnerProfileType,
+  type PhonemeContrastGroup10Type,
 } from '@speakup/contracts';
 import type { z } from 'zod';
 import { API_BASE, clearRecordings, gateway } from './src/api';
+import { MobileDailyPathPanel } from './src/components/MobileDailyPathPanel';
 import { MobileAdultGameSummary, MobileSpeechGamesPanel } from './src/components/speech-games-ui';
+import {
+  MOBILE_DAILY_GOAL_MINUTES_OPTIONS,
+  MOBILE_LEARNER_PROFILE_LABELS,
+  buildMobileChildProfileUpdatePayload,
+  toggleMobileFocusPhonemePair,
+} from './src/daily-path-mobile';
 import {
   OtpCodeInput,
   ParentGatePrompt,
@@ -59,7 +69,7 @@ import { RequestScope } from './src/request-scope';
 import { styles } from './src/styles';
 import { Button } from './src/ui';
 
-type ChildActivityTab = 'PRACTICE' | 'GAMES';
+type ChildActivityTab = 'PRACTICE' | 'DAILY_PATH' | 'GAMES';
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -110,6 +120,11 @@ export default function App() {
   const [revocationPending, setRevocationPending] = useState<string | null>(null);
   const [assentDeclinedMap, setAssentDeclinedMap] = useState<Record<string, boolean>>({});
   const [practiceKey, setPracticeKey] = useState(0);
+  const [editLearnerProfile, setEditLearnerProfile] =
+    useState<LearnerProfileType>('NORTH_STANDARD');
+  const [editDailyGoalMinutes, setEditDailyGoalMinutes] = useState<number>(5);
+  const [editFocusPairs, setEditFocusPairs] = useState<string[]>(['l/n']);
+  const [profileSavedNotice, setProfileSavedNotice] = useState<string>('');
 
   const scope = useRef(new RequestScope());
   const pendingWork = useRef(false);
@@ -121,6 +136,25 @@ export default function App() {
   const child = children.find(entry => entry.id === childId);
   const childConsentActive = child?.consentActive;
   const childDataEpoch = child?.dataEpoch;
+
+  useEffect(() => {
+    if (!child) return;
+    setEditLearnerProfile(
+      child.learnerProfile === 'ETHNIC_MINORITY' ? 'ETHNIC_MINORITY' : 'NORTH_STANDARD',
+    );
+    setEditDailyGoalMinutes(child.dailyGoalMinutes ?? 5);
+    setEditFocusPairs(
+      child.focusPhonemePairs && child.focusPhonemePairs.length > 0
+        ? child.focusPhonemePairs
+        : ['l/n'],
+    );
+    setProfileSavedNotice('');
+  }, [
+    child?.id,
+    child?.learnerProfile,
+    child?.dailyGoalMinutes,
+    child?.focusPhonemePairs,
+  ]);
 
   const filteredExercises = useMemo(
     () =>
@@ -925,6 +959,101 @@ export default function App() {
                         </Text>
                       )}
                     </View>
+                    <View testID="mobile-adult-profile-editor" style={{ gap: 10 }}>
+                      <Text style={styles.label}>Chế độ lộ trình người học</Text>
+                      <View style={styles.wrap}>
+                        {(['NORTH_STANDARD', 'ETHNIC_MINORITY'] as const).map(profileKey => (
+                          <Button
+                            key={profileKey}
+                            testID={`adult-profile-learner-${profileKey}`}
+                            title={MOBILE_LEARNER_PROFILE_LABELS[profileKey]}
+                            compact
+                            selected={editLearnerProfile === profileKey}
+                            secondary={editLearnerProfile !== profileKey}
+                            disabled={pending}
+                            onPress={() => setEditLearnerProfile(profileKey)}
+                          />
+                        ))}
+                      </View>
+                      <Text style={styles.label}>Mục tiêu phút luyện mỗi ngày</Text>
+                      <View style={styles.wrap}>
+                        {MOBILE_DAILY_GOAL_MINUTES_OPTIONS.map(opt => (
+                          <Button
+                            key={opt.minutes}
+                            testID={`adult-profile-goal-${opt.minutes}`}
+                            title={opt.labelVi}
+                            compact
+                            selected={editDailyGoalMinutes === opt.minutes}
+                            secondary={editDailyGoalMinutes !== opt.minutes}
+                            disabled={pending}
+                            onPress={() => setEditDailyGoalMinutes(opt.minutes)}
+                          />
+                        ))}
+                      </View>
+                      <Text style={styles.label}>Nhóm âm trọng tâm ưu tiên (tối đa 4 nhóm)</Text>
+                      <View style={styles.wrap}>
+                        {CANONICAL_PHONEME_GROUPS_10.map(grp => {
+                          const chipLabel =
+                            MOBILE_PHONOLOGICAL_PAIR_CHIPS.find(c => c.id === grp)?.label ?? grp;
+                          const isSelected = editFocusPairs.includes(grp);
+                          return (
+                            <Button
+                              key={grp}
+                              testID={`adult-profile-focus-${grp}`}
+                              title={chipLabel}
+                              compact
+                              selected={isSelected}
+                              secondary={!isSelected}
+                              disabled={pending}
+                              onPress={() =>
+                                setEditFocusPairs(prev =>
+                                  toggleMobileFocusPhonemePair(
+                                    prev,
+                                    grp as PhonemeContrastGroup10Type,
+                                    4,
+                                  ),
+                                )
+                              }
+                            />
+                          );
+                        })}
+                      </View>
+                      <Button
+                        testID="adult-profile-save-button"
+                        title="Lưu lộ trình hồ sơ bé"
+                        secondary
+                        disabled={pending}
+                        onPress={() => {
+                          const targetChild = child;
+                          void perform(async () => {
+                            const current = scope.current.capture();
+                            const payload = buildMobileChildProfileUpdatePayload({
+                              learnerProfile: editLearnerProfile,
+                              dailyGoalMinutes: editDailyGoalMinutes,
+                              focusPhonemePairs: editFocusPairs,
+                            });
+                            const updated = ChildResponse.parse(
+                              await api.request(
+                                `/children/${targetChild.id}/profile`,
+                                'PUT',
+                                payload,
+                              ),
+                            );
+                            if (!current()) return;
+                            setChildren(rows =>
+                              rows.map(row => (row.id === updated.id ? updated : row)),
+                            );
+                            setProfileSavedNotice('Đã lưu thiết lập lộ trình cho hồ sơ của bé.');
+                            refresh();
+                          });
+                        }}
+                      />
+                      {profileSavedNotice !== '' && (
+                        <Text testID="adult-profile-saved-notice" style={styles.small}>
+                          {profileSavedNotice}
+                        </Text>
+                      )}
+                    </View>
                     <Text style={styles.body}>
                       Dữ liệu giọng nói của bé là dữ liệu cá nhân nhạy cảm (Luật Bảo vệ dữ liệu cá nhân{' '}
                       91/2025/QH15 Điều 24, Nghị định 356/2025/NĐ-CP và Luật Trẻ em 102/2016/QH13): chỉ xử lý
@@ -1055,6 +1184,19 @@ export default function App() {
                     title="Luyện nói"
                     secondary={activityTab !== 'PRACTICE'}
                     onPress={() => setActivityTab('PRACTICE')}
+                  />
+                  <Button
+                    testID="tab-daily-path"
+                    title="Lộ trình hôm nay"
+                    secondary={activityTab !== 'DAILY_PATH'}
+                    onPress={() => {
+                      void perform(async () => {
+                        const current = scope.current.capture();
+                        await cancel.current?.();
+                        if (!current()) return;
+                        setActivityTab('DAILY_PATH');
+                      });
+                    }}
                   />
                   <Button
                     testID="tab-games"
@@ -1449,6 +1591,25 @@ export default function App() {
                       unlockedStickerIds={unlockedStickerIds}
                     />
                   </>
+                ) : activityTab === 'DAILY_PATH' ? (
+                  childAssentBlocked ? (
+                    <View style={styles.card} testID="mobile-daily-path-assent-declined">
+                      <Text style={styles.body}>
+                        Con bấm &quot;Con sẵn sàng!&quot; ở trên trước khi mở lộ trình hôm nay cùng
+                        Chim Chích nhé.
+                      </Text>
+                    </View>
+                  ) : (
+                    <MobileDailyPathPanel
+                      key={`${child.id}-${child.dataEpoch}-daily-path`}
+                      api={api}
+                      childId={child.id}
+                      childNickname={child.nickname}
+                      childAgeBand={child.ageBand}
+                      apiBaseUrl={API_BASE}
+                      onTurnRecorded={refresh}
+                    />
+                  )
                 ) : childAssentBlocked ? (
                   <View style={styles.card} testID="mobile-games-assent-declined">
                     <Text style={styles.body}>

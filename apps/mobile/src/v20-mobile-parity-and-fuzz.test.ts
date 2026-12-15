@@ -118,10 +118,10 @@ const SAMPLE_7_PAIR_POOL: ExerciseItem[] = [
 ];
 
 test('V23-M01: buildFilteredMobileDeck covers all 7 phonological pair groups and ParentGate-locks companion hints strictly', () => {
-  assert.equal(MOBILE_PHONOLOGICAL_PAIR_CHIPS.length, 8);
+  assert.equal(MOBILE_PHONOLOGICAL_PAIR_CHIPS.length, 11);
   assert.deepEqual(
     MOBILE_PHONOLOGICAL_PAIR_CHIPS.map(c => c.id),
-    ['ALL', 'l/n', 'tr/ch', 's/x', 'r/d/gi', 'ng/ngh', 'c/k/q', 'hỏi/ngã'],
+    ['ALL', 'l/n', 'tr/ch', 's/x', 'r/d/gi', 'ng/ngh', 'c/k/q', 'hỏi/ngã', 'n/ng', 't/c', 'm/p'],
   );
 
   for (const chip of MOBILE_PHONOLOGICAL_PAIR_CHIPS) {

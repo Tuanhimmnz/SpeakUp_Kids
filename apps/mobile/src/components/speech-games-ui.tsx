@@ -54,6 +54,8 @@ import { tokens } from '../theme/tokens';
 import {
   MOBILE_GAME_V31_TITLES,
   buildMobileGameSessionSavePayload,
+  buildMobileSpeechGameDailyTurnPayload,
+  buildMobileThreePartSyllableFeedback,
   computeMobilePromptFallbackMs,
   createMobileGameSessionKey,
   dispatchSoloDetectorFrame,
@@ -61,15 +63,20 @@ import {
   formatMobileGameSyllableStatus,
   formatMobileVoiceAiOutcomeCheer,
   isMobileMeteringSupported,
+  mapMobileGameOutcomeToDailyTurn,
   shouldDisableMobileAdultDecisionButtons,
   shouldHideMobileGameTargetText,
   type MobileGameSessionSavePayload,
+  type MobileThreePartSyllableFeedback,
 } from './speech-games-logic';
 import { MOBILE_AA_COLORS, MascotBanner, ParentGatePrompt } from './ui-kit';
 
 export {
   MOBILE_GAME_V31_TITLES,
   buildMobileGameSessionSavePayload,
+  buildMobileSpeechGameDailyTurnPayload,
+  buildMobileThreePartSyllableFeedback,
+  mapMobileGameOutcomeToDailyTurn,
   computeMobilePromptFallbackMs,
   createMobileGameSessionKey,
   dispatchSoloDetectorFrame,
@@ -80,6 +87,7 @@ export {
   shouldDisableMobileAdultDecisionButtons,
   shouldHideMobileGameTargetText,
   type MobileGameSessionSavePayload,
+  type MobileThreePartSyllableFeedback,
 };
 
 const CAT_BUNDLED_ASSET = require('../../assets/cat.png');
@@ -224,6 +232,7 @@ export interface MobileSpeechGamesHubProps {
   meteringSupported?: boolean;
   reducedMotion?: boolean;
   allowCloseOption?: boolean;
+  adultUnlocked?: boolean;
   onSaveSession?: (payload: MobileGameSessionSavePayload) => Promise<void> | void;
   onActiveGameChange?: (active: boolean) => void;
   style?: StyleProp<ViewStyle>;
@@ -245,6 +254,7 @@ export function MobileSpeechGamesHub({
   meteringSupported = true,
   reducedMotion = false,
   allowCloseOption = true,
+  adultUnlocked = false,
   onSaveSession,
   onActiveGameChange,
   style,
@@ -439,6 +449,9 @@ export function MobileSpeechGamesHub({
       return;
     }
     const myTurnSeq = ++voiceTurnSeqRef.current;
+    const recStartedMs = meteringStartedAtRef.current;
+    const turnTargetIndex = snap.currentTargetIndex;
+    const turnTryIndex = snap.tryIndex;
     voiceSubmittingRef.current = true;
     meteringActiveRef.current = false;
     meteringStartedAtRef.current = 0;
@@ -486,6 +499,24 @@ export function MobileSpeechGamesHub({
       }
 
       const parsed = GameVoiceTurnResponse.parse(raw);
+      const elapsedTurnSec =
+        recStartedMs > 0
+          ? Math.min(30, Math.max(1, Math.round((Date.now() - recStartedMs) / 1000)))
+          : 8;
+      const dailyTurnPayload = buildMobileSpeechGameDailyTurnPayload({
+        sessionKey: sessionSnapshotKey,
+        targetIndex: turnTargetIndex,
+        tryIndex: turnTryIndex,
+        exerciseId: target.exerciseId,
+        targetText: target.targetText,
+        outcome: parsed.outcome,
+        focusVerdict: parsed.focusVerdict ?? null,
+        detectedConfusionPair: parsed.detectedConfusionPair,
+        durationSeconds: elapsedTurnSec,
+      });
+      void api
+        .request(`/children/${childId}/daily-turn`, 'POST', dailyTurnPayload)
+        .catch(() => undefined);
       setLastVoiceTurn({
         exerciseId: target.exerciseId,
         response: parsed,
@@ -995,6 +1026,10 @@ export function MobileSpeechGamesHub({
     currentTarget && lastVoiceTurn?.exerciseId === currentTarget.exerciseId
       ? lastVoiceTurn.response
       : null;
+  const threePartFeedback = buildMobileThreePartSyllableFeedback(
+    currentVoiceResponse?.pronunciationScore ?? null,
+    { hideTargetText },
+  );
 
   return (
     <View
@@ -1823,22 +1858,67 @@ export function MobileSpeechGamesHub({
                         <Text style={{ fontWeight: '800', color: '#177875' }}>
                           {formatMobileVoiceAiOutcomeCheer(currentVoiceResponse.outcome, activeGame)}
                         </Text>
-                        <Text style={{ fontWeight: '700', color: '#0369A1' }}>
-                          Mức khích lệ: {currentVoiceResponse.pointsOutOf10}/10
-                        </Text>
-                        {!hideTargetText &&
-                          sanitizeObservedTranscriptForCompanion(
-                            currentVoiceResponse.sanitizedTranscript,
-                          ) && (
-                            <Text style={{ color: tokens.hsl(tokens.themes.child.text) }}>
-                              Giọng bé vừa thu: “
-                              {sanitizeObservedTranscriptForCompanion(
-                                currentVoiceResponse.sanitizedTranscript,
-                              )}
-                              ”
+                        {Boolean(adultUnlocked) && (
+                          <>
+                            <Text style={{ fontWeight: '700', color: '#0369A1' }}>
+                              Mức khích lệ: {currentVoiceResponse.pointsOutOf10}/10
                             </Text>
-                          )}
-                        {currentVoiceResponse.syllables.length > 0 && (
+                            {!hideTargetText &&
+                              sanitizeObservedTranscriptForCompanion(
+                                currentVoiceResponse.sanitizedTranscript,
+                              ) && (
+                                <Text style={{ color: tokens.hsl(tokens.themes.child.text) }}>
+                                  Giọng bé vừa thu: “
+                                  {sanitizeObservedTranscriptForCompanion(
+                                    currentVoiceResponse.sanitizedTranscript,
+                                  )}
+                                  ”
+                                </Text>
+                              )}
+                          </>
+                        )}
+                        {threePartFeedback && (
+                          <View testID="mobile.game.pronunciation3Part" style={{ gap: 6 }}>
+                            {threePartFeedback.syllables.map(syl => (
+                              <View
+                                key={`pron3-${syl.index}-${syl.syllableLabel}`}
+                                style={{
+                                  paddingVertical: 6,
+                                  paddingHorizontal: 10,
+                                  borderRadius: tokens.radius.sm,
+                                  backgroundColor: '#F8FAFC',
+                                  borderWidth: 1,
+                                  borderColor: tokens.hsl(tokens.themes.child.border),
+                                  gap: 4,
+                                }}
+                              >
+                                <Text style={{ fontWeight: '800', fontSize: 13, color: '#1E293B' }}>
+                                  {syl.syllableLabel}
+                                </Text>
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                  {syl.chips.map(chip => (
+                                    <View
+                                      key={`${syl.index}-${chip.part}`}
+                                      style={{
+                                        paddingVertical: 4,
+                                        paddingHorizontal: 8,
+                                        borderRadius: tokens.radius.sm,
+                                        backgroundColor: chip.ok ? '#DCFCE7' : '#FEF3C7',
+                                      }}
+                                    >
+                                      <Text
+                                        style={{ fontWeight: '700', fontSize: 12, color: '#1E293B' }}
+                                      >
+                                        {chip.chipTextVi}
+                                      </Text>
+                                    </View>
+                                  ))}
+                                </View>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                        {!threePartFeedback && currentVoiceResponse.syllables.length > 0 && (
                           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                             {currentVoiceResponse.syllables.map(syl => (
                               <View
@@ -1944,7 +2024,6 @@ export function MobileSpeechGamesPanel({
   adultUnlocked?: boolean;
   onSessionSaved?: () => void;
 }) {
-  void adultUnlocked;
   const [stageFilter, setStageFilter] = useState<ExerciseStageFilter>('ALL');
   const [pairFocus, setPairFocus] = useState<ExercisePairFilter>('ALL');
   const [gameInProgress, setGameInProgress] = useState<boolean>(false);
@@ -2171,6 +2250,7 @@ export function MobileSpeechGamesPanel({
           childAgeBand={childAgeBand}
           apiBaseUrl={apiBaseUrl}
           allowCloseOption={allowCloseOption}
+          adultUnlocked={adultUnlocked}
           meteringSupported
           onActiveGameChange={setGameInProgress}
           onSaveSession={async payload => {

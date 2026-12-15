@@ -1,11 +1,18 @@
 import {
+  CompleteDailyTurnInput,
   GAME_MESSAGES,
   createGameTurnMachine,
+  normalizeVietnameseText,
   reduceGameTurn,
+  scanChildSurfaceTextForForbiddenTerms,
+  type CompleteDailyTurnInputType,
+  type GameFocusVerdictValue,
   type GameModeValue,
   type GameSummaryResponseType,
   type GameTypeValue,
   type GameVoiceTurnOutcomeValue,
+  type PronunciationScoreResponseType,
+  type PronunciationVerdictType,
   type SyllableAlignmentStatus,
 } from '@speakup/contracts';
 import { generateClientUUID } from '../practice';
@@ -52,6 +59,96 @@ export function formatMobileVoiceAiOutcomeCheer(
     return 'Micro chưa nghe rõ tiếng bé — mình ghé gần micro và cất giọng vang hơn một chút nhé!';
   }
   return GAME_MESSAGES.retryPrompt;
+}
+
+export type MobileThreePartQualitativeStatus = 'Sáng rõ' | 'Lắng nghe thêm';
+
+export interface MobileThreePartUnitChip {
+  readonly part: 'INITIAL' | 'RIME' | 'TONE';
+  readonly partLabelVi: 'Âm đầu' | 'Vần' | 'Thanh';
+  readonly ok: boolean;
+  readonly statusLabelVi: MobileThreePartQualitativeStatus;
+  readonly chipTextVi: string;
+}
+
+export interface MobileThreePartSyllableCard {
+  readonly index: number;
+  readonly syllableLabel: string;
+  readonly initial: MobileThreePartUnitChip;
+  readonly rime: MobileThreePartUnitChip;
+  readonly tone: MobileThreePartUnitChip;
+  readonly chips: readonly [
+    MobileThreePartUnitChip,
+    MobileThreePartUnitChip,
+    MobileThreePartUnitChip,
+  ];
+  readonly hintVi: string;
+}
+
+export interface MobileThreePartSyllableFeedback {
+  readonly coachingHintVi: string;
+  readonly syllables: readonly MobileThreePartSyllableCard[];
+}
+
+function sanitizeChildQualitativeHint(rawHint: string | null | undefined): string {
+  const cleaned = (rawHint ?? '')
+    .replace(/%/g, '')
+    .replace(/-?\d+(?:\.\d+)?/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) {
+    return 'Mình cùng lắng nghe mẫu và nói chậm rãi từng tiếng nhé!';
+  }
+  if (scanChildSurfaceTextForForbiddenTerms(cleaned).length > 0) {
+    return 'Mình cùng lắng nghe mẫu và nói chậm rãi từng tiếng nhé!';
+  }
+  return cleaned;
+}
+
+function makeThreePartUnitChip(
+  part: 'INITIAL' | 'RIME' | 'TONE',
+  partLabelVi: 'Âm đầu' | 'Vần' | 'Thanh',
+  ok: boolean,
+): MobileThreePartUnitChip {
+  const cleanOk = Boolean(ok);
+  const statusLabelVi: MobileThreePartQualitativeStatus = cleanOk ? 'Sáng rõ' : 'Lắng nghe thêm';
+  return {
+    part,
+    partLabelVi,
+    ok: cleanOk,
+    statusLabelVi,
+    chipTextVi: `${partLabelVi}: ${statusLabelVi}`,
+  };
+}
+
+export function buildMobileThreePartSyllableFeedback(
+  pronunciation: Pick<PronunciationScoreResponseType, 'syllables' | 'coachingHint'> | null | undefined,
+  options: { hideTargetText: boolean },
+): MobileThreePartSyllableFeedback | null {
+  if (!pronunciation || !Array.isArray(pronunciation.syllables) || pronunciation.syllables.length === 0) {
+    return null;
+  }
+  const hideTargetText = Boolean(options?.hideTargetText);
+  const syllables: MobileThreePartSyllableCard[] = pronunciation.syllables.map((syl, idx) => {
+    const rawText = typeof syl.text === 'string' ? syl.text.trim() : '';
+    const syllableLabel = hideTargetText || !rawText ? `Tiếng ${idx + 1}` : rawText;
+    const initial = makeThreePartUnitChip('INITIAL', 'Âm đầu', Boolean(syl.initial?.ok));
+    const rime = makeThreePartUnitChip('RIME', 'Vần', Boolean(syl.rime?.ok));
+    const tone = makeThreePartUnitChip('TONE', 'Thanh', Boolean(syl.tone?.ok));
+    return {
+      index: idx,
+      syllableLabel,
+      initial,
+      rime,
+      tone,
+      chips: [initial, rime, tone] as const,
+      hintVi: sanitizeChildQualitativeHint(syl.hint),
+    };
+  });
+  return {
+    coachingHintVi: sanitizeChildQualitativeHint(pronunciation.coachingHint),
+    syllables,
+  };
 }
 
 export function formatMobileGameSyllableStatus(status: SyllableAlignmentStatus): string {
@@ -191,4 +288,77 @@ export function dispatchSoloDetectorFrame(
     return reduceGameTurn(state, { type: 'SOLO_SILENCE_8S', nowMs });
   }
   return state;
+}
+
+/**
+ * R5 P2-1: Shares the exact web SpeechGame -> daily-turn mapping:
+ * - FOIL_HEARD -> CONFUSED (5 XP)
+ * - TARGET_HEARD / BULLSEYE / CLOSE_HIT -> CORRECT (10 XP)
+ * - EFFORT_RETRY (without FOIL_HEARD) / NO_SPEECH -> UNCLEAR (0 XP)
+ */
+export function mapMobileGameOutcomeToDailyTurn(
+  outcome: GameVoiceTurnOutcomeValue,
+  focusVerdict?: GameFocusVerdictValue | null,
+): { readonly verdict: PronunciationVerdictType; readonly xpEarned: number } {
+  if (focusVerdict === 'FOIL_HEARD') {
+    return { verdict: 'CONFUSED', xpEarned: 5 };
+  }
+  if (
+    focusVerdict === 'TARGET_HEARD' ||
+    outcome === 'BULLSEYE' ||
+    outcome === 'CLOSE_HIT'
+  ) {
+    return { verdict: 'CORRECT', xpEarned: 10 };
+  }
+  return { verdict: 'UNCLEAR', xpEarned: 0 };
+}
+
+export interface BuildMobileSpeechGameDailyTurnOptions {
+  readonly sessionKey: string;
+  readonly targetIndex: number;
+  readonly tryIndex: number;
+  readonly exerciseId: string;
+  readonly targetText: string;
+  readonly outcome: GameVoiceTurnOutcomeValue;
+  readonly focusVerdict?: GameFocusVerdictValue | null;
+  readonly detectedConfusionPair?: string | null;
+  readonly durationSeconds?: number;
+}
+
+export function buildMobileSpeechGameDailyTurnPayload(
+  options: BuildMobileSpeechGameDailyTurnOptions,
+): CompleteDailyTurnInputType {
+  const { verdict, xpEarned } = mapMobileGameOutcomeToDailyTurn(
+    options.outcome,
+    options.focusVerdict,
+  );
+  const cleanSessionKey =
+    options.sessionKey.trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'mob_sg_session';
+  const cleanTargetIdx = Math.max(0, Math.trunc(options.targetIndex));
+  const cleanTryIdx = Math.max(0, Math.trunc(options.tryIndex));
+  const idempotencyKey = `sg_${cleanSessionKey}_t${cleanTargetIdx}_r${cleanTryIdx}`.slice(0, 120);
+  const rawSec =
+    typeof options.durationSeconds === 'number' && Number.isFinite(options.durationSeconds)
+      ? options.durationSeconds
+      : 8;
+  const durationSeconds = Math.min(30, Math.max(1, Math.round(rawSec)));
+  const cleanText = normalizeVietnameseText(options.targetText).trim().slice(0, 160);
+  const cleanConfused =
+    verdict === 'CONFUSED' &&
+    typeof options.detectedConfusionPair === 'string' &&
+    options.detectedConfusionPair.trim().length > 0
+      ? options.detectedConfusionPair.trim().slice(0, 40)
+      : undefined;
+
+  return CompleteDailyTurnInput.parse({
+    exerciseId: options.exerciseId.trim(),
+    ...(cleanText ? { word: cleanText, targetText: cleanText } : {}),
+    verdict,
+    xpEarned,
+    durationSeconds,
+    source: 'SPEECH_GAME',
+    lessonCompleted: false,
+    idempotencyKey,
+    ...(cleanConfused ? { confusedGroup: cleanConfused } : {}),
+  });
 }
