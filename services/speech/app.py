@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import json
 import math
 import os
@@ -140,7 +141,13 @@ def load_pronunciation_scorer() -> Optional[PronunciationScorer]:
     ) and (model_dir / "tone_classifier.onnx").is_file()
     if not has_onnx:
         return None
-    default_threads = min(4, os.cpu_count() or 2)
+    raw_max_pron = os.getenv("SPEECH_MAX_INFLIGHT_PRON", "2") or "2"
+    try:
+        max_pron = max(1, min(4, int(raw_max_pron)))
+    except ValueError:
+        max_pron = 2
+    cpu_total = os.cpu_count() or 2
+    default_threads = min(4, max(1, cpu_total // max_pron)) if max_pron > 1 else min(4, cpu_total)
     raw_threads = os.getenv("SPEECH_PRON_THREADS", str(default_threads)) or str(default_threads)
     threads = max(1, min(4, int(raw_threads)))
     prefer_int8 = os.getenv("SPEECH_PRON_INT8", "1") != "0"
@@ -528,11 +535,8 @@ async def contrast_scores(
         raise HTTPException(500, "MODEL_ERROR")
 
 
-def _parse_quick_candidates(raw_candidates: Optional[str]) -> Optional[list[str]]:
-    if raw_candidates is None or not raw_candidates.strip():
-        return None
-    if len(raw_candidates) > 16384:
-        raise ValueError("INVALID_REQUEST")
+@functools.lru_cache(maxsize=512)
+def _parse_quick_candidates_cached(raw_candidates: str) -> tuple[str, ...]:
     parsed = json.loads(raw_candidates)
     if not isinstance(parsed, list) or len(parsed) < 1 or len(parsed) > 12:
         raise ValueError("INVALID_REQUEST")
@@ -544,14 +548,27 @@ def _parse_quick_candidates(raw_candidates: Optional[str]) -> Optional[list[str]
         norm = normalize_vietnamese_text(item)
         if not norm or len(norm) > 120:
             raise ValueError("INVALID_REQUEST")
-        g2p_phrase(norm)
+        if not g2p_phrase(norm):
+            raise ValueError("INVALID_REQUEST")
         canon = canonicalize_vietnamese_orthography(norm)
         if canon not in seen_canonical:
             seen_canonical.add(canon)
             cleaned.append(norm)
     if not cleaned:
         raise ValueError("INVALID_REQUEST")
-    return cleaned
+    return tuple(cleaned)
+
+
+def _parse_quick_candidates(raw_candidates: Optional[str]) -> Optional[list[str]]:
+    if raw_candidates is None or not raw_candidates.strip():
+        return None
+    if len(raw_candidates) > 16384:
+        raise ValueError("INVALID_REQUEST")
+    return list(_parse_quick_candidates_cached(raw_candidates))
+
+
+_parse_quick_candidates.cache_info = _parse_quick_candidates_cached.cache_info  # type: ignore[attr-defined]
+_parse_quick_candidates.cache_clear = _parse_quick_candidates_cached.cache_clear  # type: ignore[attr-defined]
 
 
 def _whisper_fallback_score(

@@ -542,21 +542,27 @@ def g2p_syllable(raw_syllable: str) -> SyllablePhones:
     )
 
 
-def g2p_phrase(text: str) -> list[SyllablePhones]:
-    """Decompose a multi-syllable Vietnamese word or sentence into a list of ``SyllablePhones``."""
+@functools.lru_cache(maxsize=2048)
+def _g2p_phrase_cached(text: str) -> tuple[SyllablePhones, ...]:
     clean = normalize_vietnamese_text(text)
     if not clean:
-        return []
-    out: list[SyllablePhones] = []
-    for tok in clean.split():
-        out.append(g2p_syllable(tok))
-    return out
+        return ()
+    return tuple(g2p_syllable(tok) for tok in clean.split())
+
+
+def g2p_phrase(text: str) -> list[SyllablePhones]:
+    """Decompose a multi-syllable Vietnamese word or sentence into a list of ``SyllablePhones``."""
+    return list(_g2p_phrase_cached(text))
+
+
+g2p_phrase.cache_info = _g2p_phrase_cached.cache_info  # type: ignore[attr-defined]
+g2p_phrase.cache_clear = _g2p_phrase_cached.cache_clear  # type: ignore[attr-defined]
 
 
 def phrase_to_ctc_tokens(text: str) -> list[str]:
     """Convert a Vietnamese word/phrase into its flat sequence of CTC phoneme tokens."""
     tokens: list[str] = []
-    for syl in g2p_phrase(text):
+    for syl in _g2p_phrase_cached(text):
         tokens.extend(syl.ctc_tokens)
     return tokens
 
@@ -818,24 +824,13 @@ def build_modified_syllable(
     )
 
 
-def get_confusion_competitors(
+@functools.lru_cache(maxsize=2048)
+def _get_confusion_competitors_cached(
     syllable: SyllablePhones,
-    learner_profile: str = "NORTH_STANDARD",
-) -> list[ConfusionCompetitor]:
-    """Return realistic articulatory/phonological competitor hypotheses for ``syllable``.
-
-    Covers:
-      1. Northern initial confusions: ``l ↔ n``, ``s ↔ x``, ``tr ↔ ch``, ``r ↔ d/gi``
-         (plus Northern mountainous L1 transfer confusions ``b -> p``, ``nh -> n``, ``th -> t``,
-         ``đ -> t``, ``ph -> b``, ``kh -> k``, ``v -> b`` for ``ETHNIC_MINORITY``).
-      2. Final consonant confusions & deletions: ``-n ↔ -ng``, ``-t ↔ -c``, ``-m ↔ -p``
-         and coda deletion ``-p/-t/-c/-m/-n/-ng/-nh/-ch -> ""`` (prioritized for ``ETHNIC_MINORITY``).
-      3. Tone confusions: ``hỏi(4) ↔ ngã(5) ↔ nặng(6)``, ``sắc(3) ↔ huyền(2)``, checked-stop
-         ``sắc(3) ↔ nặng(6)`` on ``-p/-t/-c/-ch``, plus flat ``ngang(1)`` for ``ETHNIC_MINORITY``.
-    """
-    profile = learner_profile.strip().upper() if learner_profile else "NORTH_STANDARD"
-    if profile not in LEARNER_PROFILES:
-        raise ValueError(f"Unsupported learner_profile {learner_profile!r}; expected one of {LEARNER_PROFILES}")
+    profile: str,
+    flag_bits: tuple[bool, bool, bool],
+) -> tuple[ConfusionCompetitor, ...]:
+    comp_kh_h_ng_g_p_b, comp_ethnic_n_nh, comp_nga_sac = flag_bits
     is_ethnic = profile == "ETHNIC_MINORITY"
 
     competitors: list[ConfusionCompetitor] = []
@@ -938,7 +933,7 @@ def get_confusion_competitors(
                 hint="Âm 'd/gi': giữ đầu lưỡi phẳng sát chân răng, không rung lưỡi như âm 'r' nhé!",
             )
         )
-    elif ini == "kh" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+    elif ini == "kh" and comp_kh_h_ng_g_p_b:
         competitors.append(
             ConfusionCompetitor(
                 kind="initial",
@@ -950,7 +945,7 @@ def get_confusion_competitors(
                 hint="Âm 'kh': nâng gốc lưỡi sát vòm mềm tạo luồng hơi xát rõ, đừng thả lỏng cổ họng thành âm 'h' nhé!",
             )
         )
-    elif ini == "h" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+    elif ini == "h" and comp_kh_h_ng_g_p_b:
         competitors.append(
             ConfusionCompetitor(
                 kind="initial",
@@ -962,7 +957,7 @@ def get_confusion_competitors(
                 hint="Âm 'h': mở thoáng thanh hầu để đẩy hơi nhẹ nhàng, đừng siết gốc lưỡi mạnh thành âm 'kh' nhé!",
             )
         )
-    elif ini == "ng" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+    elif ini == "ng" and comp_kh_h_ng_g_p_b:
         g_ortho = "gh" if (not syllable.medial and syllable.nucleus in ("i", "e", "ê", "iê")) else "g"
         competitors.append(
             ConfusionCompetitor(
@@ -975,7 +970,7 @@ def get_confusion_competitors(
                 hint="Âm 'ng/ngh': nâng gốc lưỡi khép vòm mềm để tiếng ngân qua mũi, đừng mở khe xát thành âm 'g/gh' nhé!",
             )
         )
-    elif ini == "g" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+    elif ini == "g" and comp_kh_h_ng_g_p_b:
         ng_ortho = "ngh" if (not syllable.medial and syllable.nucleus in ("i", "e", "ê", "iê")) else "ng"
         competitors.append(
             ConfusionCompetitor(
@@ -988,7 +983,7 @@ def get_confusion_competitors(
                 hint="Âm 'g/gh': mở khe hẹp ở gốc lưỡi để phát âm xát hữu thanh, đừng đẩy hơi lên mũi thành âm 'ng/ngh' nhé!",
             )
         )
-    elif ini == "p" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+    elif ini == "p" and comp_kh_h_ng_g_p_b:
         competitors.append(
             ConfusionCompetitor(
                 kind="initial",
@@ -1012,7 +1007,7 @@ def get_confusion_competitors(
             "kh": ("k", "c", "Âm 'kh': mở khe hẹp ở gốc lưỡi để luồng hơi xát nhẹ, đừng tắc cứng thành 'c/k' nhé!"),
             "v": ("b", "b", "Âm 'v': răng trên chạm nhẹ môi dưới và ngân tiếng, không mím chặt hai môi như 'b' nhé!"),
         }
-        if not _g2p_flag("comp_ethnic_n_nh"):
+        if not comp_ethnic_n_nh:
             _ethnic_ini_map.pop("n", None)
         if ini in _ethnic_ini_map:
             comp_ini, comp_ortho, hint = _ethnic_ini_map[ini]
@@ -1133,7 +1128,7 @@ def get_confusion_competitors(
             ],
         }
         for comp_tone, weight, hint in _tone_confusions.get(tone, []):
-            if tone == 5 and comp_tone == 3 and not _g2p_flag("comp_nga_sac"):
+            if tone == 5 and comp_tone == 3 and not comp_nga_sac:
                 continue
             competitors.append(
                 ConfusionCompetitor(
@@ -1161,4 +1156,34 @@ def get_confusion_competitors(
 
     # Sort highest-priority competitors first while preserving deterministic tie order
     competitors.sort(key=lambda item: -item.prior_weight)
-    return competitors
+    return tuple(competitors)
+
+
+def get_confusion_competitors(
+    syllable: SyllablePhones,
+    learner_profile: str = "NORTH_STANDARD",
+) -> list[ConfusionCompetitor]:
+    """Return realistic articulatory/phonological competitor hypotheses for ``syllable``.
+
+    Covers:
+      1. Northern initial confusions: ``l ↔ n``, ``s ↔ x``, ``tr ↔ ch``, ``r ↔ d/gi``
+         (plus Northern mountainous L1 transfer confusions ``b -> p``, ``nh -> n``, ``th -> t``,
+         ``đ -> t``, ``ph -> b``, ``kh -> k``, ``v -> b`` for ``ETHNIC_MINORITY``).
+      2. Final consonant confusions & deletions: ``-n ↔ -ng``, ``-t ↔ -c``, ``-m ↔ -p``
+         and coda deletion ``-p/-t/-c/-m/-n/-ng/-nh/-ch -> ""`` (prioritized for ``ETHNIC_MINORITY``).
+      3. Tone confusions: ``hỏi(4) ↔ ngã(5) ↔ nặng(6)``, ``sắc(3) ↔ huyền(2)``, checked-stop
+         ``sắc(3) ↔ nặng(6)`` on ``-p/-t/-c/-ch``, plus flat ``ngang(1)`` for ``ETHNIC_MINORITY``.
+    """
+    profile = learner_profile.strip().upper() if learner_profile else "NORTH_STANDARD"
+    if profile not in LEARNER_PROFILES:
+        raise ValueError(f"Unsupported learner_profile {learner_profile!r}; expected one of {LEARNER_PROFILES}")
+    flag_bits = (
+        _g2p_flag("comp_kh_h_ng_g_p_b"),
+        _g2p_flag("comp_ethnic_n_nh"),
+        _g2p_flag("comp_nga_sac"),
+    )
+    return list(_get_confusion_competitors_cached(syllable, profile, flag_bits))
+
+
+get_confusion_competitors.cache_info = _get_confusion_competitors_cached.cache_info  # type: ignore[attr-defined]
+get_confusion_competitors.cache_clear = _get_confusion_competitors_cached.cache_clear  # type: ignore[attr-defined]

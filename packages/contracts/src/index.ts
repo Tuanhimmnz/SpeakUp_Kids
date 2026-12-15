@@ -1257,6 +1257,10 @@ export const AdminBulkExerciseStatusResponse = z.object({
   status: ContentStatus,
 }).strict();
 
+export {
+  formatVietnameseG2pUnitDisplay,
+  type VietnameseG2pUnitKind,
+} from './vietnamese.ts';
 export * from './vietnamese.ts';
 export * from './phonological-hints.ts';
 export * from './curriculum-10k.ts';

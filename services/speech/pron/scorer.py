@@ -380,21 +380,44 @@ class PronunciationThresholds:
         return asdict(self)
 
 
+def _compute_dc_and_frame_rms_16k(
+    samples: np.ndarray,
+    sr: int = SAMPLE_RATE,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Single-pass DC-offset removal and 15 ms / 10 ms sliding-window RMS scan."""
+    x = np.asarray(samples, dtype=np.float32).reshape(-1)
+    if x.size == 0:
+        return x, np.empty(0, dtype=np.float32)
+    x0 = (x - float(np.mean(x, dtype=np.float64))).astype(np.float32, copy=False)
+    win = int(0.015 * sr)
+    hop = int(0.010 * sr)
+    if sr <= 0 or x0.size <= win:
+        return x0, np.empty(0, dtype=np.float32)
+    frames = np.lib.stride_tricks.sliding_window_view(x0, win)[::hop]
+    rms = np.sqrt(np.mean(frames * frames, axis=1))
+    return x0, rms
+
+
 def _measure_browser_mic_guard_metrics_16k(
     x0: np.ndarray,
     sr: int = SAMPLE_RATE,
-) -> tuple[float, float, float, float]:
-    """Measure ``(lf_ratio, hum_f0, p95_rms, floor_rms)`` on DC-removed mono PCM ``x0``."""
+    *,
+    _precomputed_rms: np.ndarray | None = None,
+) -> tuple[float, float, float, float, bool]:
+    """Measure ``(lf_ratio, hum_f0, p95_rms, floor_rms, has_click_transient)`` on DC-removed mono PCM ``x0``."""
     win = int(0.015 * sr)
     hop = int(0.010 * sr)
     if x0.size <= win or sr <= 0:
         val = float(np.sqrt(np.mean(x0 * x0))) if x0.size else 0.0
-        return 0.0, 0.0, val, val
+        return 0.0, 0.0, val, val, False
 
-    frames = np.lib.stride_tricks.sliding_window_view(x0, win)[::hop]
-    rms = np.sqrt(np.mean(frames * frames, axis=1))
+    if _precomputed_rms is not None:
+        rms = _precomputed_rms
+    else:
+        frames = np.lib.stride_tricks.sliding_window_view(x0, win)[::hop]
+        rms = np.sqrt(np.mean(frames * frames, axis=1))
     if rms.size == 0:
-        return 0.0, 0.0, 0.0, 0.0
+        return 0.0, 0.0, 0.0, 0.0, False
     raw_p95 = float(np.percentile(rms, 95))
     p99_rms = float(np.percentile(rms, 99))
     p05_rms = float(np.percentile(rms, 5))
@@ -404,59 +427,380 @@ def _measure_browser_mic_guard_metrics_16k(
     # Guard ultra-short single words inside >= 2s silent buffers where <5% of frames carry speech
     p95_rms = max(raw_p95, 0.55 * p99_rms)
 
+    # Detect isolated < 8 ms button-tap / mic-pop click transients (0/94 clean val_eval, 0/432 clean val.jsonl)
+    has_click_transient = False
+    abs_x = np.abs(x0)
+    g_peak = float(np.max(abs_x)) if abs_x.size else 0.0
+    g_crest = g_peak / max(p95_rms, 1e-6)
+    if g_peak >= 0.55 and g_crest > 8.5 and x0.size >= int(0.080 * sr):
+        w5 = max(8, int(0.005 * sr))
+        h25 = max(4, int(0.0025 * sr))
+        max_click_span = max(8, int(0.008 * sr))
+        w_iso = int(0.024 * sr)
+        f5 = np.lib.stride_tricks.sliding_window_view(abs_x, w5)[::h25]
+        f5_pk = np.max(f5, axis=1)
+        f5_rms = np.sqrt(np.mean(f5 * f5, axis=1))
+        for ci_raw in np.flatnonzero(f5_pk >= 0.55):
+            ci = int(ci_raw)
+            s60 = max(0, ci - 12)
+            e60 = min(f5_rms.size, ci + 13)
+            med_rms = float(np.median(f5_rms[s60:e60]))
+            if float(f5_pk[ci]) / max(med_rms, 1e-6) <= 11.0:
+                continue
+            c_start = ci * h25
+            pk_pos = c_start + int(np.argmax(abs_x[c_start : c_start + w5]))
+            pk_val = float(abs_x[pk_pos])
+            seg = abs_x[max(0, pk_pos - w_iso) : min(x0.size, pk_pos + w_iso + 1)]
+            hi = np.flatnonzero(seg >= max(0.18, 0.25 * pk_val))
+            span = int(hi[-1] - hi[0] + 1) if hi.size else 0
+            if span < max_click_span:
+                has_click_transient = True
+                break
+
     lf_ratio = 0.0
     hum_f0 = 0.0
     if x0.size >= 512:
-        n_fft = _next_fast_fft_len(max(4096, x0.size))
+        n_fft = _next_fast_fft_len(max(8192, x0.size))
         spec = np.fft.rfft(x0, n=n_fft)
         psd = spec.real.astype(np.float64) ** 2 + spec.imag.astype(np.float64) ** 2
         e_total = float(np.sum(psd[1:]))
         if e_total > 1e-18:
             freqs = np.fft.rfftfreq(n_fft, 1.0 / float(sr))
             lf_ratio = float(np.sum(psd[(freqs > 0.0) & (freqs < 62.0)])) / e_total
-            best_prominence = 0.0
-            for f_mains in (50.0, 60.0):
-                pk_mask = (freqs >= f_mains - 2.0) & (freqs <= f_mains + 2.0)
-                nb_mask = ((freqs >= f_mains - 16.0) & (freqs < f_mains - 3.0)) | (
-                    (freqs > f_mains + 3.0) & (freqs <= f_mains + 16.0)
-                )
-                if not np.any(pk_mask) or not np.any(nb_mask):
-                    continue
-                peak_val = float(np.max(psd[pk_mask]))
-                med_nb = float(np.median(psd[nb_mask])) + 1e-18
-                if peak_val > 35.0 * med_nb and (peak_val / e_total) >= 0.015:
-                    prom = peak_val / med_nb
-                    if prom > best_prominence:
-                        best_prominence = prom
-                        hum_f0 = f_mains
-    return lf_ratio, hum_f0, p95_rms, floor_rms
+
+            # Hann-windowed spectrum eliminates bin scalloping for narrowband (<= 2 Hz) 1x / 3x SMPS hum lines
+            xw = x0 * np.hanning(x0.size).astype(np.float32)
+            spec_w = np.fft.rfft(xw, n=n_fft)
+            psd_w = spec_w.real.astype(np.float64) ** 2 + spec_w.imag.astype(np.float64) ** 2
+            e_tot_w = float(np.sum(psd_w[1:]))
+            if e_tot_w > 1e-18:
+                mid = x0.size // 2
+                nh = _next_fast_fft_len(max(16384, mid))
+                freqs_h: np.ndarray | None = None
+                psd_h1: np.ndarray | None = None
+                psd_h2: np.ndarray | None = None
+                best_prominence = 0.0
+                for f_mains in (50.0, 60.0):
+                    for mult in (1.0, 3.0):
+                        fc = f_mains * mult
+                        pk_mask = (freqs >= fc - 1.1) & (freqs <= fc + 1.1)
+                        nb_mask = ((freqs >= fc - 18.0) & (freqs <= fc - 4.0)) | (
+                            (freqs >= fc + 4.0) & (freqs <= fc + 18.0)
+                        )
+                        if not np.any(pk_mask) or not np.any(nb_mask):
+                            continue
+                        peak_val = float(np.max(psd_w[pk_mask]))
+                        med_nb = float(np.median(psd_w[nb_mask])) + 1e-18
+                        if peak_val > 35.0 * med_nb and (peak_val / e_tot_w) >= 0.003:
+                            if mid >= 256:
+                                if freqs_h is None or psd_h1 is None or psd_h2 is None:
+                                    freqs_h = np.fft.rfftfreq(nh, 1.0 / float(sr))
+                                    sp1 = np.fft.rfft(x0[:mid] * np.hanning(mid).astype(np.float32), n=nh)
+                                    sp2 = np.fft.rfft(x0[mid:] * np.hanning(x0.size - mid).astype(np.float32), n=nh)
+                                    psd_h1 = sp1.real.astype(np.float64) ** 2 + sp1.imag.astype(np.float64) ** 2
+                                    psd_h2 = sp2.real.astype(np.float64) ** 2 + sp2.imag.astype(np.float64) ** 2
+                                h_pk = (freqs_h >= fc - 1.5) & (freqs_h <= fc + 1.5)
+                                h_nb = ((freqs_h >= fc - 18.0) & (freqs_h <= fc - 4.0)) | (
+                                    (freqs_h >= fc + 4.0) & (freqs_h <= fc + 18.0)
+                                )
+                                hb = np.flatnonzero(h_pk)
+                                if hb.size == 0 or not np.any(h_nb):
+                                    continue
+                                b1 = int(hb[int(np.argmax(psd_h1[hb]))])
+                                b2 = int(hb[int(np.argmax(psd_h2[hb]))])
+                                pr1 = float(psd_h1[b1]) / (float(np.median(psd_h1[h_nb])) + 1e-18)
+                                pr2 = float(psd_h2[b2]) / (float(np.median(psd_h2[h_nb])) + 1e-18)
+                                if abs(float(freqs_h[b1]) - float(freqs_h[b2])) > 1.5 or min(pr1, pr2) < 12.0:
+                                    continue
+                            prom = peak_val / med_nb
+                            if prom > best_prominence:
+                                best_prominence = prom
+                                hum_f0 = f_mains
+    return lf_ratio, hum_f0, p95_rms, floor_rms, has_click_transient
+
+
+def _despike_transient_clicks_16k(
+    x0: np.ndarray,
+    sr: int = SAMPLE_RATE,
+    *,
+    p95_rms: float = 0.05,
+) -> np.ndarray:
+    """Attenuate isolated ``< 8 ms`` button-tap / mic-pop click impulses via local raised-cosine median envelope."""
+    n = int(x0.size)
+    if n < int(0.080 * sr) or sr <= 0:
+        return x0
+    y = x0.astype(np.float32, copy=True)
+    w5 = max(8, int(0.005 * sr))
+    h25 = max(4, int(0.0025 * sr))
+    max_span = max(8, int(0.008 * sr))
+    w_iso = int(0.024 * sr)
+    flank_in = int(0.006 * sr)
+    flank_out = int(0.030 * sr)
+    half_core = max(8, int(0.004 * sr))
+    taper = max(4, int(0.0025 * sr))
+    min_pk = max(0.20, 4.5 * float(p95_rms))
+
+    for _ in range(6):
+        abs_y = np.abs(y)
+        if float(np.max(abs_y)) < min_pk:
+            break
+        f5 = np.lib.stride_tricks.sliding_window_view(abs_y, w5)[::h25]
+        f5_pk = np.max(f5, axis=1)
+        f5_rms = np.sqrt(np.mean(f5 * f5, axis=1))
+        cand_idx = np.flatnonzero(f5_pk >= min_pk)
+        if cand_idx.size == 0:
+            break
+        order = cand_idx[np.argsort(f5_pk[cand_idx])[::-1]]
+        fixed_one = False
+        for ci_raw in order:
+            ci = int(ci_raw)
+            s60 = max(0, ci - 12)
+            e60 = min(f5_rms.size, ci + 13)
+            med_rms = float(np.median(f5_rms[s60:e60]))
+            if float(f5_pk[ci]) / max(med_rms, 1e-6) <= 11.0:
+                continue
+            c_start = ci * h25
+            pk_pos = c_start + int(np.argmax(abs_y[c_start : c_start + w5]))
+            pk_val = float(abs_y[pk_pos])
+            seg_s = max(0, pk_pos - w_iso)
+            seg_e = min(n, pk_pos + w_iso + 1)
+            hi = np.flatnonzero(abs_y[seg_s:seg_e] >= max(0.16, 0.25 * pk_val))
+            span = int(hi[-1] - hi[0] + 1) if hi.size else 0
+            if span >= max_span:
+                continue
+
+            l_flank = abs_y[max(0, pk_pos - flank_out) : max(0, pk_pos - flank_in)]
+            r_flank = abs_y[min(n, pk_pos + flank_in) : min(n, pk_pos + flank_out)]
+            if l_flank.size + r_flank.size > 0:
+                target_env = float(np.median(np.concatenate([l_flank, r_flank]))) * 1.4826
+            else:
+                target_env = med_rms
+
+            c0 = max(0, pk_pos - half_core)
+            c1 = min(n, pk_pos + half_core + 1)
+            if hi.size:
+                c0 = min(c0, seg_s + int(hi[0]))
+                c1 = max(c1, seg_s + int(hi[-1]) + 1)
+
+            g_min = min(1.0, target_env / max(pk_val, 1e-6))
+            w_s = max(0, c0 - taper)
+            w_e = min(n, c1 + taper)
+            win_w = np.ones(w_e - w_s, dtype=np.float32)
+            l_len = c0 - w_s
+            if l_len > 0:
+                k = np.arange(l_len, dtype=np.float32)
+                win_w[:l_len] = 0.5 * (1.0 - np.cos(np.pi * (k + 1.0) / float(l_len + 1)))
+            r_len = w_e - c1
+            if r_len > 0:
+                k = np.arange(r_len, dtype=np.float32)
+                win_w[w_e - w_s - r_len :] = 0.5 * (1.0 + np.cos(np.pi * (k + 1.0) / float(r_len + 1)))
+            y[w_s:w_e] *= 1.0 - (1.0 - np.float32(g_min)) * win_w
+            fixed_one = True
+            break
+        if not fixed_one:
+            break
+    return y
 
 
 def _apply_zero_phase_hpf_and_hum_notch_16k(
     x0: np.ndarray,
     sr: int = SAMPLE_RATE,
     hum_f0: float = 0.0,
+    *,
+    apply_hpf: bool = True,
 ) -> np.ndarray:
-    """Zero-phase 4th-order Butterworth HPF at ``fc = 62 Hz`` + narrow ``f_mains, 2*f_mains`` notches."""
+    """Zero-phase 4th-order Butterworth HPF at ``fc = 62 Hz`` + ``1..5 * f_mains`` stationary hum comb notch."""
     n = int(x0.size)
     if n == 0 or sr <= 0:
         return x0
+    if not apply_hpf and hum_f0 <= 0.0:
+        return x0
+
+    work = x0.astype(np.float64, copy=True)
+    stationary_harmonics: list[int] = []
+    has_quiet_bg = False
+    bg_mask = np.zeros(n, dtype=bool)
+    if hum_f0 > 0.0:
+        if n >= 512:
+            win = int(0.020 * sr)
+            hop = int(0.010 * sr)
+            if n > win * 4:
+                fr = np.lib.stride_tricks.sliding_window_view(work, win)[::hop]
+                fr_rms = np.sqrt(np.mean(fr * fr, axis=1))
+                p08 = float(np.percentile(fr_rms, 8))
+                q45 = float(np.percentile(fr_rms, 45))
+                bg_thr = min(q45, max(1.85 * p08, p08 + 0.0015))
+                if float(np.max(fr_rms)) > 2.2 * max(bg_thr, 1e-6):
+                    for fi in np.flatnonzero(fr_rms <= bg_thr):
+                        bg_mask[int(fi) * hop : min(n, int(fi) * hop + win)] = True
+                    has_quiet_bg = int(np.count_nonzero(bg_mask)) >= max(64, int(0.06 * n))
+
+            if has_quiet_bg:
+                bg_idx = np.flatnonzero(bg_mask)
+                b_mid = bg_idx.size // 2
+                b1_idx = bg_idx[:b_mid]
+                b2_idx = bg_idx[b_mid:]
+                t_idx = np.arange(n, dtype=np.float64)
+                cols: list[np.ndarray] = []
+                full_cols: list[np.ndarray] = []
+                for harmonic in (1, 2, 3, 4, 5):
+                    fc = float(hum_f0) * float(harmonic)
+                    if fc >= 0.5 * float(sr):
+                        break
+                    w_rad = 2.0 * np.pi * fc / float(sr)
+                    if b1_idx.size >= 16 and b2_idx.size >= 16:
+                        c1, _, _, _ = np.linalg.lstsq(
+                            np.column_stack([np.cos(w_rad * b1_idx), np.sin(w_rad * b1_idx)]),
+                            work[b1_idx],
+                            rcond=None,
+                        )
+                        c2, _, _, _ = np.linalg.lstsq(
+                            np.column_stack([np.cos(w_rad * b2_idx), np.sin(w_rad * b2_idx)]),
+                            work[b2_idx],
+                            rcond=None,
+                        )
+                        a1 = float(np.hypot(c1[0], c1[1]))
+                        a2 = float(np.hypot(c2[0], c2[1]))
+                        diff_a = float(np.hypot(c1[0] - c2[0], c1[1] - c2[1]))
+                        if min(a1, a2) < 0.0008 or diff_a > 0.45 * max(a1, a2):
+                            continue
+                    stationary_harmonics.append(harmonic)
+                    cols.append(np.cos(w_rad * bg_idx))
+                    cols.append(np.sin(w_rad * bg_idx))
+                    full_cols.append(np.cos(w_rad * t_idx))
+                    full_cols.append(np.sin(w_rad * t_idx))
+                if cols:
+                    coef, _, _, _ = np.linalg.lstsq(np.column_stack(cols), work[bg_idx], rcond=None)
+                    work -= np.column_stack(full_cols) @ coef
+            else:
+                mid = n // 2
+                nh = _next_fast_fft_len(max(16384, mid))
+                fh = np.fft.rfftfreq(nh, 1.0 / float(sr))
+                sp1 = np.fft.rfft(work[:mid] * np.hanning(mid), n=nh)
+                sp2 = np.fft.rfft(work[mid:] * np.hanning(n - mid), n=nh)
+                p1 = sp1.real * sp1.real + sp1.imag * sp1.imag
+                p2 = sp2.real * sp2.real + sp2.imag * sp2.imag
+                for harmonic in (1, 2, 3, 4, 5):
+                    fc = float(hum_f0) * float(harmonic)
+                    if fc >= 0.5 * float(sr):
+                        break
+                    hpkm = (fh >= fc - 1.6) & (fh <= fc + 1.6)
+                    hnbm = ((fh >= fc - 18.0) & (fh <= fc - 4.0)) | ((fh >= fc + 4.0) & (fh <= fc + 18.0))
+                    hb = np.flatnonzero(hpkm)
+                    if hb.size == 0 or not np.any(hnbm):
+                        continue
+                    b1 = int(hb[int(np.argmax(p1[hb]))])
+                    b2 = int(hb[int(np.argmax(p2[hb]))])
+                    pr1 = float(p1[b1]) / (float(np.median(p1[hnbm])) + 1e-18)
+                    pr2 = float(p2[b2]) / (float(np.median(p2[hnbm])) + 1e-18)
+                    if harmonic in (1, 2) or (abs(float(fh[b1]) - float(fh[b2])) <= 1.5 and min(pr1, pr2) >= 10.0):
+                        stationary_harmonics.append(harmonic)
+        else:
+            stationary_harmonics = [k for k in (1, 2, 3, 4, 5) if float(hum_f0) * k < 0.5 * float(sr)]
+
     n_fft = _next_fast_fft_len(max(4096, n + int(0.25 * sr)))
-    spec = np.fft.rfft(x0, n=n_fft)
+    spec = np.fft.rfft(work, n=n_fft)
     freqs = np.fft.rfftfreq(n_fft, 1.0 / float(sr))
 
-    h = np.zeros_like(freqs, dtype=np.float64)
-    pos = freqs > 0.0
-    h[pos] = 1.0 / np.sqrt(1.0 + (62.0 / freqs[pos]) ** 8)
+    h = np.ones_like(freqs, dtype=np.float64)
+    any_filter = False
+    if apply_hpf:
+        h[0] = 0.0
+        pos = freqs > 0.0
+        h[pos] = 1.0 / np.sqrt(1.0 + (62.0 / freqs[pos]) ** 8)
+        any_filter = True
     if hum_f0 > 0.0:
-        for harmonic in (1, 2):
+        # Check residual hum strictly on speech-free background frames when available so 200/250 Hz speaker F0 is never notched
+        if has_quiet_bg:
+            bg_sig = np.where(bg_mask, work, 0.0)
+            sp_check = np.fft.rfft(bg_sig, n=n_fft)
+            psd_rem = sp_check.real * sp_check.real + sp_check.imag * sp_check.imag
+        else:
+            psd_rem = spec.real * spec.real + spec.imag * spec.imag
+        half_bw = 1.8
+        for harmonic in (stationary_harmonics or [1, 2, 3, 4, 5]):
             f_center = float(hum_f0) * float(harmonic)
-            half_bw = 0.5 * (2.2 * float(harmonic))
-            dist = np.abs(freqs - f_center)
-            h *= np.sqrt(1.0 - np.exp(-0.6931471805599453 * ((dist / half_bw) ** 4)))
+            if f_center >= 0.5 * float(sr):
+                break
+            pkm = (freqs >= f_center - 1.8) & (freqs <= f_center + 1.8)
+            nbm = ((freqs >= f_center - 18.0) & (freqs <= f_center - 4.0)) | (
+                (freqs >= f_center + 4.0) & (freqs <= f_center + 18.0)
+            )
+            if (not has_quiet_bg and harmonic in (1, 2)) or (
+                np.any(pkm)
+                and np.any(nbm)
+                and float(np.max(psd_rem[pkm])) > 18.0 * (float(np.median(psd_rem[nbm])) + 1e-18)
+            ):
+                dist = np.abs(freqs - f_center)
+                h *= 1.0 - np.exp(-0.6931471805599453 * ((dist / half_bw) ** 4))
+                any_filter = True
 
+    if not any_filter:
+        return work.astype(np.float32, copy=False)
     y = np.fft.irfft(spec * h, n=n_fft)[:n]
     return y.astype(np.float32, copy=False)
+
+
+def _apply_stationary_wiener_noise_gate_16k(
+    x: np.ndarray,
+    sr: int = SAMPLE_RATE,
+) -> np.ndarray:
+    """Conservative stationary noise-floor Wiener spectral gate (``256`` Hann, ``128`` hop, ``< 4200 Hz`` only).
+
+    Estimates stationary noise PSD ``P_n(f)`` strictly from the lowest-energy ``10%`` frames and bounds
+    gain inside ``[0.35, 1.0]``, keeping ``G(f) == 1.0`` for ``f >= 4200 Hz`` so ``s/x`` sibilants and
+    ``-t/-c`` release bursts remain untouched while preserving voiced ``< 700 Hz`` pitch harmonics.
+    """
+    n = int(x.size)
+    n_win = 256
+    hop = 128
+    if n < n_win or sr <= 0:
+        return x
+    pad = n_win
+    rem = (n + 2 * pad - n_win) % hop
+    r_pad = pad + (hop - rem if rem else 0)
+    x_pad = np.pad(x, (pad, r_pad), mode="reflect")
+    w_per = 0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(n_win, dtype=np.float64) / float(n_win))
+    w_root = np.sqrt(w_per)
+    frames = np.lib.stride_tricks.sliding_window_view(x_pad, n_win)[::hop]
+    F = int(frames.shape[0])
+    spec = np.fft.rfft(frames.astype(np.float64) * w_root[None, :], axis=1)
+    p_y = spec.real * spec.real + spec.imag * spec.imag
+    freqs = np.fft.rfftfreq(n_win, 1.0 / float(sr))
+    keep_mask = (freqs < 700.0) | (freqs >= 4200.0)
+
+    f_inner_s = min(F - 1, pad // hop)
+    f_inner_e = max(f_inner_s + 1, F - (r_pad // hop))
+    p_inner = p_y[f_inner_s:f_inner_e] if (f_inner_e - f_inner_s) >= 4 else p_y
+    frame_e_inner = np.sum(p_inner[:, 1:], axis=1)
+    n_noise = max(1, int(math.ceil(0.10 * p_inner.shape[0])))
+    noise_idx = np.argpartition(frame_e_inner, min(p_inner.shape[0] - 1, n_noise - 1))[:n_noise]
+    e_ref = float(np.mean(frame_e_inner[noise_idx]))
+    bg_pool = p_inner[frame_e_inner <= max(e_ref * 2.2, 1e-12)]
+    p_n = np.maximum(
+        np.mean(bg_pool, axis=0) if bg_pool.shape[0] >= n_noise else np.mean(p_inner[noise_idx], axis=0),
+        1e-12,
+    )
+
+    p_f_sm = p_y.copy()
+    p_f_sm[:, 1:-1] = 0.25 * p_y[:, :-2] + 0.50 * p_y[:, 1:-1] + 0.25 * p_y[:, 2:]
+
+    g = np.ones_like(p_y)
+    prev_post = np.zeros(p_y.shape[1], dtype=np.float64)
+    for t in range(F):
+        gamma_inst = np.maximum(p_f_sm[t] / p_n - 1.35, 0.0)
+        xi = np.maximum(0.88 * prev_post + 0.12 * gamma_inst, 0.55 * np.maximum(p_f_sm[t] / p_n - 2.2, 0.0))
+        gt = np.clip(xi / (1.0 + xi), 0.35, 1.0)
+        gt[keep_mask] = 1.0
+        g[t] = gt
+        prev_post = (gt * gt) * p_y[t] / p_n
+
+    rec_frames = np.fft.irfft(spec * g, n=n_win, axis=1) * w_root[None, :]
+    out = np.zeros(x_pad.size, dtype=np.float64)
+    for i in range(F):
+        s = i * hop
+        out[s : s + n_win] += rec_frames[i]
+    return out[pad : pad + n].astype(np.float32, copy=False)
 
 
 def _apply_quiet_child_gain_16k(trimmed: np.ndarray, sr: int = SAMPLE_RATE) -> np.ndarray:
@@ -471,7 +815,7 @@ def _apply_quiet_child_gain_16k(trimmed: np.ndarray, sr: int = SAMPLE_RATE) -> n
         trimmed_p95_rms = float(np.percentile(tr_rms, 95)) if tr_rms.size else 0.0
     else:
         trimmed_p95_rms = float(np.sqrt(np.mean(trimmed * trimmed)))
-    if 0.002 <= trimmed_p95_rms < 0.042:
+    if 0.002 <= trimmed_p95_rms < 0.048:
         peak = float(np.max(np.abs(trimmed)))
         gain = min(6.0, 0.12 / trimmed_p95_rms, 0.92 / max(peak, 1e-6))
         if gain > 1.0:
@@ -486,13 +830,20 @@ def trim_silence_16k(
     post_pad_ms: float = 105.0,
     *,
     adaptive_noise_floor: bool = False,
+    _precomputed_x0: np.ndarray | None = None,
+    _precomputed_rms: np.ndarray | None = None,
 ) -> tuple[np.ndarray, int]:
     """Trim leading/trailing silence while removing DC offset, ignoring clicks, and protecting s-/x- onsets & codas."""
-    x = np.asarray(samples, dtype=np.float32).reshape(-1)
-    if x.size == 0:
-        return x, 0
-    x = (x - float(np.mean(x, dtype=np.float64))).astype(np.float32, copy=False)
-    if x.size < int(0.20 * sr):
+    if _precomputed_x0 is not None:
+        x = _precomputed_x0
+        if x.size == 0:
+            return x, 0
+    else:
+        x = np.asarray(samples, dtype=np.float32).reshape(-1)
+        if x.size == 0:
+            return x, 0
+        x = (x - float(np.mean(x, dtype=np.float64))).astype(np.float32, copy=False)
+    if sr <= 0 or x.size < int(0.20 * sr):
         return x, 0
 
     win = int(0.015 * sr)  # 15 ms
@@ -500,8 +851,11 @@ def trim_silence_16k(
     if x.size <= win:
         return x, 0
 
-    frames = np.lib.stride_tricks.sliding_window_view(x, win)[::hop]
-    rms = np.sqrt(np.mean(frames * frames, axis=1))
+    if _precomputed_rms is not None:
+        rms = _precomputed_rms
+    else:
+        frames = np.lib.stride_tricks.sliding_window_view(x, win)[::hop]
+        rms = np.sqrt(np.mean(frames * frames, axis=1))
     p95_rms = float(np.percentile(rms, 95)) if rms.size else 0.0
     if not adaptive_noise_floor:
         if p95_rms < 0.002:
@@ -516,7 +870,7 @@ def trim_silence_16k(
             return x, 0
         thr = max(
             0.0018 if eff_p95 < 0.042 else 0.006,
-            1.95 * floor_rms if floor_rms >= 0.0045 else 0.0,
+            1.95 * floor_rms if (floor_rms >= 0.0045 and eff_p95 >= 2.25 * floor_rms) else 0.0,
             floor_rms + 0.085 * max(0.0, eff_p95 - floor_rms),
         )
     active_mask = rms >= thr
@@ -554,26 +908,76 @@ def trim_silence_16k(
     return x[s_idx:e_idx], s_idx
 
 
+def _has_stationary_noise_floor_16k(floor_rms: float, p95_rms: float) -> bool:
+    """True when lowest-energy frames represent a stationary background noise floor below speech."""
+    return floor_rms >= 0.0045 and p95_rms >= 2.1 * floor_rms
+
+
+def _should_apply_stationary_wiener_16k(filtered: np.ndarray, sr: int = SAMPLE_RATE) -> bool:
+    """Re-verify stationary noise floor on post-HPF/notch audio so notched mains hum never triggers Wiener."""
+    win = int(0.015 * sr)
+    hop = int(0.010 * sr)
+    if sr <= 0 or filtered.size <= win:
+        return False
+    frames = np.lib.stride_tricks.sliding_window_view(filtered, win)[::hop]
+    rms = np.sqrt(np.mean(frames * frames, axis=1))
+    if rms.size == 0:
+        return False
+    flt_p95 = max(float(np.percentile(rms, 95)), 0.55 * float(np.percentile(rms, 99)))
+    flt_floor = min(
+        float(np.percentile(rms, 5)),
+        min(float(np.median(rms[:4])), float(np.median(rms[-4:]))),
+    )
+    return _has_stationary_noise_floor_16k(flt_floor, flt_p95)
+
+
+def _post_notch_lf_ratio_16k(x: np.ndarray, sr: int = SAMPLE_RATE) -> float:
+    """Measure residual ``< 62 Hz`` energy fraction after ``50/60 Hz`` mains hum cancellation."""
+    if sr <= 0 or x.size < 512:
+        return 0.0
+    n_fft = _next_fast_fft_len(max(4096, x.size))
+    spec = np.fft.rfft(x, n=n_fft)
+    psd = spec.real.astype(np.float64) ** 2 + spec.imag.astype(np.float64) ** 2
+    e_tot = float(np.sum(psd[1:]))
+    if e_tot <= 1e-18:
+        return 0.0
+    freqs = np.fft.rfftfreq(n_fft, 1.0 / float(sr))
+    return float(np.sum(psd[(freqs > 0.0) & (freqs < 62.0)])) / e_tot
+
+
 def condition_browser_mic_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> np.ndarray:
     """Zero-distortion conditional browser mic DSP guard (strict bit-exact bypass on clean audio).
 
     Operates *after* ``decode_audio`` so ``DecodedAudio`` raw ``rms`` / ``clipping_ratio`` / ``code``
     stay 100% invariant (ADR 0002). Returns ``samples`` bit-for-bit untouched when
-    ``lf_ratio < 0.10``, no ``50/60 Hz`` mains hum spike, ``p95_rms >= 0.042``, and
-    ``floor_rms < 0.0045``. When triggered, applies zero-phase 4th-order Butterworth HPF
-    (``fc = 62 Hz``), narrow ``50/100`` or ``60/120 Hz`` notches, and clean linear gain recovery
-    on quiet speech without clipping.
+    ``lf_ratio < 0.10``, no ``50/60 Hz`` stationary mains hum comb, ``p95_rms >= 0.042``,
+    no stationary noise floor (``floor_rms < 0.0045``), and no isolated ``< 8 ms`` click transient.
     """
     x = np.asarray(samples, dtype=np.float32).reshape(-1)
-    if x.size < int(0.20 * sr) or sr <= 0:
+    if sr <= 0 or x.size < int(0.20 * sr):
         return x
-    x0 = (x - float(np.mean(x, dtype=np.float64))).astype(np.float32, copy=False)
-    lf_ratio, hum_f0, p95_rms, floor_rms = _measure_browser_mic_guard_metrics_16k(x0, sr)
-    if lf_ratio < 0.10 and hum_f0 == 0.0 and p95_rms >= 0.042 and floor_rms < 0.0045:
+    x0, rms = _compute_dc_and_frame_rms_16k(x, sr)
+    lf_ratio, hum_f0, p95_rms, floor_rms, has_click = _measure_browser_mic_guard_metrics_16k(
+        x0,
+        sr,
+        _precomputed_rms=rms,
+    )
+    has_noise = _has_stationary_noise_floor_16k(floor_rms, p95_rms)
+    if lf_ratio < 0.10 and hum_f0 == 0.0 and p95_rms >= 0.042 and not has_noise and not has_click:
         return x
 
-    filtered = _apply_zero_phase_hpf_and_hum_notch_16k(x0, sr, hum_f0=hum_f0)
-    trimmed_view, _ = trim_silence_16k(filtered, sr, adaptive_noise_floor=True)
+    work = _despike_transient_clicks_16k(x0, sr, p95_rms=p95_rms) if (has_click or p95_rms < 0.042) else x0
+    hpf_done = lf_ratio >= 0.10 and hum_f0 == 0.0
+    filtered = _apply_zero_phase_hpf_and_hum_notch_16k(work, sr, hum_f0=hum_f0, apply_hpf=hpf_done)
+    apply_wiener = has_noise and _should_apply_stationary_wiener_16k(filtered, sr)
+    need_post_hpf = (not hpf_done) and (
+        apply_wiener or (lf_ratio >= 0.10 and _post_notch_lf_ratio_16k(filtered, sr) >= 0.025)
+    )
+    if need_post_hpf:
+        filtered = _apply_zero_phase_hpf_and_hum_notch_16k(filtered, sr, hum_f0=0.0, apply_hpf=True)
+    if apply_wiener:
+        filtered = _apply_stationary_wiener_noise_gate_16k(filtered, sr)
+    trimmed_view, _ = trim_silence_16k(filtered, sr, adaptive_noise_floor=(apply_wiener or p95_rms < 0.042))
     if trimmed_view.size > 0:
         win = int(0.015 * sr)
         hop = int(0.010 * sr)
@@ -583,7 +987,7 @@ def condition_browser_mic_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> np.
             trimmed_p95_rms = float(np.percentile(tr_rms, 95)) if tr_rms.size else 0.0
         else:
             trimmed_p95_rms = float(np.sqrt(np.mean(trimmed_view * trimmed_view)))
-        if 0.002 <= trimmed_p95_rms < 0.042:
+        if 0.002 <= trimmed_p95_rms < 0.048:
             peak = float(np.max(np.abs(trimmed_view)))
             gain = min(6.0, 0.12 / trimmed_p95_rms, 0.92 / max(peak, 1e-6))
             if gain > 1.0:
@@ -592,17 +996,35 @@ def condition_browser_mic_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> np.
 
 
 def _condition_and_trim_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[np.ndarray, int]:
-    """Run bit-exact ``trim_silence_16k`` on clean audio, or conditional HPF/notch + adaptive trim + linear gain."""
+    """Single-pass bit-exact ``trim_silence_16k`` on clean audio, or conditional despike/comb-notch/Wiener + gain."""
     x = np.asarray(samples, dtype=np.float32).reshape(-1)
-    if x.size < int(0.20 * sr) or sr <= 0:
+    if sr <= 0 or x.size < int(0.20 * sr):
         return trim_silence_16k(x, sr)
-    x0 = (x - float(np.mean(x, dtype=np.float64))).astype(np.float32, copy=False)
-    lf_ratio, hum_f0, p95_rms, floor_rms = _measure_browser_mic_guard_metrics_16k(x0, sr)
-    if lf_ratio < 0.10 and hum_f0 == 0.0 and p95_rms >= 0.042 and floor_rms < 0.0045:
-        return trim_silence_16k(samples, sr)
+    x0, rms = _compute_dc_and_frame_rms_16k(x, sr)
+    lf_ratio, hum_f0, p95_rms, floor_rms, has_click = _measure_browser_mic_guard_metrics_16k(
+        x0,
+        sr,
+        _precomputed_rms=rms,
+    )
+    has_noise = _has_stationary_noise_floor_16k(floor_rms, p95_rms)
+    if lf_ratio < 0.10 and hum_f0 == 0.0 and p95_rms >= 0.042 and not has_noise and not has_click:
+        return trim_silence_16k(x, sr, _precomputed_x0=x0, _precomputed_rms=rms)
 
-    filtered = _apply_zero_phase_hpf_and_hum_notch_16k(x0, sr, hum_f0=hum_f0)
-    trimmed, trim_offset = trim_silence_16k(filtered, sr, adaptive_noise_floor=True)
+    work = _despike_transient_clicks_16k(x0, sr, p95_rms=p95_rms) if (has_click or p95_rms < 0.042) else x0
+    hpf_done = lf_ratio >= 0.10 and hum_f0 == 0.0
+    filtered = _apply_zero_phase_hpf_and_hum_notch_16k(work, sr, hum_f0=hum_f0, apply_hpf=hpf_done)
+    apply_wiener = has_noise and _should_apply_stationary_wiener_16k(filtered, sr)
+    need_post_hpf = (not hpf_done) and (
+        apply_wiener or (lf_ratio >= 0.10 and _post_notch_lf_ratio_16k(filtered, sr) >= 0.025)
+    )
+    if need_post_hpf:
+        filtered = _apply_zero_phase_hpf_and_hum_notch_16k(filtered, sr, hum_f0=0.0, apply_hpf=True)
+    if apply_wiener:
+        tr_raw, trim_offset = trim_silence_16k(filtered, sr, adaptive_noise_floor=True)
+        gated = _apply_stationary_wiener_noise_gate_16k(filtered, sr)
+        trimmed = gated[trim_offset : trim_offset + tr_raw.size]
+    else:
+        trimmed, trim_offset = trim_silence_16k(filtered, sr, adaptive_noise_floor=(p95_rms < 0.042))
     trimmed = _apply_quiet_child_gain_16k(trimmed, sr)
     return trimmed, trim_offset
 
@@ -1096,7 +1518,7 @@ def _compute_sibilant_sber_llr(
     """
     if trimmed is None or trimmed.size < 400 or expected_ini not in ("s", "x"):
         return 0.0, False
-    if not _flag("sibilant_v22"):
+    if not _flag("sibilant_v22") or _estimate_trimmed_preemph_noise_psd_256(trimmed) is not None:
         return _compute_sibilant_sber_llr_v20(trimmed, frame_time_scale, ini_span, s_frame, e_frame, f0_track, expected_ini)
 
     T_f0 = int(f0_track.voiced.size)
@@ -1157,6 +1579,39 @@ def _compute_sibilant_sber_llr(
     return (-raw_x_minus_s if expected_ini == "s" else raw_x_minus_s), True
 
 
+def _preemphasize_1d(seg: np.ndarray) -> np.ndarray:
+    if seg.size == 0:
+        return seg.astype(np.float32, copy=False)
+    out = np.empty(seg.size, dtype=np.float32)
+    out[0] = np.float32(seg[0])
+    if seg.size > 1:
+        out[1:] = (seg[1:].astype(np.float64) - 0.95 * seg[:-1].astype(np.float64)).astype(np.float32)
+    return out
+
+
+def _estimate_trimmed_preemph_noise_psd_256(trimmed: np.ndarray) -> np.ndarray | None:
+    """Detect residual high-floor ambient noise on ``trimmed`` lead/tail pads (0/94 on clean ``val_eval``)."""
+    if trimmed.size < 1600:
+        return None
+    lead_pre = _preemphasize_1d(trimmed[:1024])
+    tail_pre = _preemphasize_1d(trimmed[-1024:])
+    r_lead = float(np.sqrt(np.mean(lead_pre[:512] * lead_pre[:512])))
+    r_tail = float(np.sqrt(np.mean(tail_pre[-512:] * tail_pre[-512:])))
+    if min(r_lead, r_tail) < 0.00032:
+        return None
+    all_w = np.concatenate(
+        [
+            np.lib.stride_tricks.sliding_window_view(lead_pre, 256)[::64],
+            np.lib.stride_tricks.sliding_window_view(tail_pre, 256)[::64],
+        ],
+        axis=0,
+    )
+    sp2 = np.abs(np.fft.rfft(all_w * _HANN_256, n=256, axis=1)) ** 2
+    we = np.sum(sp2[:, 1:], axis=1)
+    k = max(4, all_w.shape[0] // 2)
+    return np.mean(sp2[np.argpartition(we, k - 1)[:k]], axis=0)
+
+
 def _compute_sibilant_sber_llr_v20(
     trimmed: np.ndarray,
     frame_time_scale: float,
@@ -1166,15 +1621,53 @@ def _compute_sibilant_sber_llr_v20(
     f0_track: UtteranceF0Track,
     expected_ini: str,
 ) -> tuple[float, bool]:
-    """v2.0.0 Sibilant Band-Energy Ratio LLR (``4.3–7.8 kHz`` vs ``1.7–3.9 kHz``), kept for ablation."""
+    """v2.0.0 Sibilant Band-Energy Ratio LLR (``4.3–7.8 kHz`` vs ``1.7–3.9 kHz``) with stationary noise-floor guard."""
+    p_bg = _estimate_trimmed_preemph_noise_psd_256(trimmed)
     T_f0 = int(f0_track.voiced.size)
     search_s = max(0, min(T_f0, s_frame))
     search_e = max(search_s, min(T_f0, e_frame))
     voiced_rel = np.flatnonzero(f0_track.voiced[search_s:search_e])
     v_start = search_s + int(voiced_rel[0]) if voiced_rel.size > 0 else int(ini_span.end_frame)
+    hop_raw = float(WAV2VEC2_HOP_SAMPLES) * float(frame_time_scale)
+
+    if p_bg is not None:
+        fr_s = max(0, min(int(ini_span.start_frame) - 2, v_start - 4))
+        fr_e = max(fr_s + 1, v_start)
+        samp_s = max(0, int(round(fr_s * hop_raw)))
+        samp_e = min(int(trimmed.size), max(samp_s + 256, int(round(fr_e * hop_raw))))
+        if samp_e - samp_s < 256:
+            return 0.0, True
+        pre = _preemphasize_1d(trimmed[samp_s:samp_e])
+        wins = np.lib.stride_tricks.sliding_window_view(pre, 256)[::64]
+        spec2 = np.abs(np.fft.rfft(wins * _HANN_256, n=256, axis=1)) ** 2
+        hf_mask = (_FREQS_256 >= 1700.0) & (_FREQS_256 <= 7880.0)
+        win_hf = np.sum(spec2[:, hf_mask], axis=1)
+        bg_hf = float(np.sum(p_bg[hf_mask])) + 1e-12
+        act = win_hf >= 1.8 * bg_hf
+        if int(np.count_nonzero(act)) < 2:
+            return 0.0, True
+        sp_act = np.maximum(0.0, np.mean(spec2[act], axis=0) - 1.15 * p_bg)
+        f_scale = _estimate_vocal_tract_f_scale(f0_track, trimmed)
+        f_sub = _FREQS_256[hf_mask].astype(np.float64)
+        p_sub = sp_act[hf_mask].astype(np.float64) + 1e-15
+        p_sum = float(np.sum(p_sub))
+        cent_hz = float(np.sum(f_sub * p_sub) / p_sum)
+        cdf = np.cumsum(p_sub) / p_sum
+        q25_hz = float(np.interp(0.25, cdf, f_sub))
+        low_mask = (_FREQS_256 >= 1700.0 * f_scale) & (_FREQS_256 <= 3900.0 * f_scale)
+        hi_mask = (_FREQS_256 >= 4300.0 * f_scale) & (_FREQS_256 <= min(7880.0, 7800.0 * f_scale))
+        e_low = float(np.sum(sp_act[low_mask])) + 1e-12
+        e_hi = float(np.sum(sp_act[hi_mask])) + 1e-12
+        sber_db = 10.0 * math.log10(e_hi / e_low)
+        cent_ev = float(np.clip((cent_hz - 5820.0) / 550.0, -2.5, 2.5))
+        q25_ev = float(np.clip((q25_hz - 5100.0) / 650.0, -2.5, 2.5))
+        sber_ev = float(np.clip((sber_db - 8.8) / 2.8, -2.5, 2.5))
+        snr_conf = float(np.clip((float(np.mean(win_hf[act])) / bg_hf - 1.8) / 2.5, 0.0, 1.0))
+        raw_x_minus_s = snr_conf * float(np.clip((0.42 * cent_ev + 0.36 * q25_ev + 0.22 * sber_ev) * 1.45, -3.2, 3.2))
+        return (-raw_x_minus_s if expected_ini == "s" else raw_x_minus_s), True
+
     fr_s = max(0, min(int(ini_span.start_frame) - 2, v_start - 4))
     fr_e = max(fr_s + 1, max(int(ini_span.end_frame), v_start))
-    hop_raw = float(WAV2VEC2_HOP_SAMPLES) * float(frame_time_scale)
     samp_s = max(0, int(round(fr_s * hop_raw)))
     samp_e = min(int(trimmed.size), max(samp_s + 256, int(round(fr_e * hop_raw + 180.0 * frame_time_scale))))
     seg = trimmed[samp_s:samp_e]
@@ -1213,6 +1706,37 @@ def _compute_affricate_trch_llr(
 
     T_f0 = int(f0_track.voiced.size)
     hop_raw = float(WAV2VEC2_HOP_SAMPLES) * float(frame_time_scale)
+    p_bg = _estimate_trimmed_preemph_noise_psd_256(trimmed)
+    if p_bg is not None:
+        voiced_rel = np.flatnonzero(f0_track.voiced[max(0, s_frame) : min(T_f0, e_frame)])
+        v_start = max(0, s_frame) + int(voiced_rel[0]) if voiced_rel.size > 0 else int(ini_span.end_frame)
+        fr_s = max(0, min(int(ini_span.start_frame) - 2, v_start - 3))
+        fr_e = max(fr_s + 1, v_start)
+        samp_s = max(0, int(round(fr_s * hop_raw)))
+        samp_e = min(int(trimmed.size), max(samp_s + 256, int(round(fr_e * hop_raw))))
+        if samp_e - samp_s < 256:
+            return 0.0, True
+        pre = _preemphasize_1d(trimmed[samp_s:samp_e])
+        wins = np.lib.stride_tricks.sliding_window_view(pre, 256)[::64]
+        spec2 = np.abs(np.fft.rfft(wins * _HANN_256, n=256, axis=1)) ** 2
+        eff_f_scale = _estimate_vocal_tract_f_scale(f0_track, trimmed) if f_scale is None else float(f_scale)
+        low_mask = (_FREQS_256 >= 1600.0 * eff_f_scale) & (_FREQS_256 <= 3300.0 * eff_f_scale)
+        hi_mask = (_FREQS_256 >= 3500.0 * eff_f_scale) & (_FREQS_256 <= min(7800.0, 7200.0 * eff_f_scale))
+        win_hi = np.sum(spec2[:, hi_mask], axis=1)
+        k_top = min(spec2.shape[0], 2)
+        top_idx = np.argpartition(win_hi, spec2.shape[0] - k_top)[-k_top:]
+        sp_burst = np.maximum(0.0, np.mean(spec2[top_idx], axis=0) - 1.15 * p_bg)
+        bg_hi = float(np.sum(p_bg[hi_mask])) + 1e-12
+        burst_snr = float(np.mean(win_hi[top_idx])) / bg_hi
+        if burst_snr < 1.5:
+            return 0.0, True
+        e_low = float(np.sum(sp_burst[low_mask])) + 1e-12
+        e_hi = float(np.sum(sp_burst[hi_mask])) + 1e-12
+        tilt_db = 10.0 * math.log10(e_hi / e_low)
+        snr_conf = float(np.clip((burst_snr - 1.5) / 2.0, 0.0, 1.0))
+        ch_minus_tr = snr_conf * float(np.clip((tilt_db - 6.2) * 0.55, -2.8, 2.8))
+        return (-ch_minus_tr if expected_ini == "tr" else ch_minus_tr), True
+
     if not _flag("trch_clamp"):
         voiced_rel = np.flatnonzero(f0_track.voiced[max(0, s_frame) : min(T_f0, e_frame)])
         v_start = max(0, s_frame) + int(voiced_rel[0]) if voiced_rel.size > 0 else int(ini_span.end_frame)
@@ -1811,8 +2335,6 @@ class PronunciationScorer:
         self._tone_fn = tone_fn
         self.thresholds = thresholds or PronunciationThresholds()
         self.model_id = model_id
-        self.lock = threading.Lock()
-        self._tls = threading.local()
 
     @classmethod
     def from_model_dir(
@@ -1843,7 +2365,10 @@ class PronunciationScorer:
         f0_dummy = np.zeros((1, 5), dtype=np.float32)
         self._tone_fn(pooled, f0_dummy)
 
-    def _extract_features(self, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray, UtteranceF0Track, int]:
+    def _extract_features(
+        self,
+        samples: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray, UtteranceF0Track, int, np.ndarray, float]:
         trimmed, trim_offset = _condition_and_trim_16k(samples, SAMPLE_RATE)
         # 1. Track unwarped F0 contour BEFORE Wav2Vec2 so true speaker F0 & tones are preserved
         raw_f0_track = track_utterance_f0(trimmed, num_frames=None, sr=SAMPLE_RATE)
@@ -1852,8 +2377,7 @@ class PronunciationScorer:
         ctc_log_probs, tone_hidden = self._acoustic_fn(acoustic_wav)
         T = int(ctc_log_probs.shape[0])
         f0_track = resample_f0_track(raw_f0_track, T)
-        self._tls.last_audio_ctx = (id(ctc_log_probs), trimmed, time_scale)
-        return ctc_log_probs, tone_hidden, f0_track, trim_offset
+        return ctc_log_probs, tone_hidden, f0_track, trim_offset, trimmed, time_scale
 
     def _prepare_candidate_alignment(
         self,
@@ -1924,13 +2448,6 @@ class PronunciationScorer:
         is_ethnic = profile == "ETHNIC_MINORITY"
         thr = self.thresholds
 
-        if trimmed_samples is None or frame_time_scale is None:
-            cached = getattr(self._tls, "last_audio_ctx", None)
-            if isinstance(cached, tuple) and len(cached) == 3 and cached[0] == id(ctc_log_probs):
-                if trimmed_samples is None:
-                    trimmed_samples = cached[1]
-                if frame_time_scale is None:
-                    frame_time_scale = cached[2]
         eff_time_scale = 1.0 if frame_time_scale is None else float(frame_time_scale)
         utterance_f_scale = (
             _estimate_vocal_tract_f_scale(f0_track, trimmed_samples) if trimmed_samples is not None else None
@@ -2481,18 +2998,27 @@ class PronunciationScorer:
         samples: np.ndarray,
         target_text: str,
         learner_profile: str = "NORTH_STANDARD",
+        *,
+        _precomputed_quality: tuple[float, float, float] | None = None,
     ) -> dict[str, Any]:
         """Score pre-decoded 16 kHz mono float32 PCM samples against ``target_text``."""
         t0 = time.perf_counter()
         x = np.asarray(samples, dtype=np.float32).reshape(-1)
-        if x.size == 0 or not np.all(np.isfinite(x)):
-            raise InvalidAudioError()
-        if x.size > MAX_DECODED_SAMPLES:
-            raise InvalidAudioError("TOO_LONG")
-
-        rms = float(np.sqrt(np.mean(x.astype(np.float64) ** 2)))
-        clipping_ratio = float(np.count_nonzero(np.abs(x) >= CLIPPING_LEVEL) / x.size)
-        duration = float(x.size) / float(SAMPLE_RATE)
+        if _precomputed_quality is not None:
+            if x.size == 0:
+                raise InvalidAudioError()
+            if x.size > MAX_DECODED_SAMPLES:
+                raise InvalidAudioError("TOO_LONG")
+            duration, rms, clipping_ratio = _precomputed_quality
+        else:
+            if x.size == 0 or not np.all(np.isfinite(x)):
+                raise InvalidAudioError()
+            if x.size > MAX_DECODED_SAMPLES:
+                raise InvalidAudioError("TOO_LONG")
+            x64 = x.astype(np.float64)
+            rms = float(np.sqrt(np.dot(x64, x64) / x64.size))
+            clipping_ratio = float(np.count_nonzero(np.abs(x) >= CLIPPING_LEVEL) / x.size)
+            duration = float(x.size) / float(SAMPLE_RATE)
         audio_quality = {
             "durationSeconds": round(duration, 3),
             "rms": round(rms, 6),
@@ -2528,11 +3054,7 @@ class PronunciationScorer:
                 "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
-        with self.lock:
-            ctc_lp, tone_h, f0_track, trim_offset = self._extract_features(x)
-            cached = getattr(self._tls, "last_audio_ctx", None)
-            trimmed_ref = cached[1] if (isinstance(cached, tuple) and cached[0] == id(ctc_lp)) else None
-            t_scale = cached[2] if (isinstance(cached, tuple) and cached[0] == id(ctc_lp)) else 1.0
+        ctc_lp, tone_h, f0_track, trim_offset, trimmed_ref, t_scale = self._extract_features(x)
 
         syl_scores, phrase_ll = self._score_syllables_from_features(
             ctc_lp,
@@ -2584,7 +3106,12 @@ class PronunciationScorer:
         decoded = decode_audio(payload)
         if decoded.code == "TOO_LONG":
             raise InvalidAudioError("TOO_LONG")
-        res = self.score_samples(decoded.samples, target_text=target_text, learner_profile=learner_profile)
+        res = self.score_samples(
+            decoded.samples,
+            target_text=target_text,
+            learner_profile=learner_profile,
+            _precomputed_quality=(float(decoded.duration), float(decoded.rms), float(decoded.clipping_ratio)),
+        )
         res["qualityCode"] = decoded.code
         res["audioQuality"] = {
             "durationSeconds": round(float(decoded.duration), 3),
@@ -2657,11 +3184,7 @@ class PronunciationScorer:
                 "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
-        with self.lock:
-            ctc_lp, tone_h, f0_track, trim_offset = self._extract_features(decoded.samples)
-            cached = getattr(self._tls, "last_audio_ctx", None)
-            trimmed_ref = cached[1] if (isinstance(cached, tuple) and cached[0] == id(ctc_lp)) else None
-            t_scale = cached[2] if (isinstance(cached, tuple) and cached[0] == id(ctc_lp)) else 1.0
+        ctc_lp, tone_h, f0_track, trim_offset, trimmed_ref, t_scale = self._extract_features(decoded.samples)
 
         cand_syls_all: list[list[SyllablePhones]] = []
         for cand in cand_list:

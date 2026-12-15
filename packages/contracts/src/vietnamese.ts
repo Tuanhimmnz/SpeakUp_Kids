@@ -1719,3 +1719,247 @@ export function analyzeVietnameseUtteranceAlignment(
     syllables,
   };
 }
+
+// ============================================================================
+// School-Orthography Vietnamese G2P Unit Formatter (Child & Guardian Surfaces)
+// ============================================================================
+
+export type VietnameseG2pUnitKind = 'initial' | 'rime';
+
+const G2P_OFFGLIDE_RIME_MAP: Readonly<Record<string, string>> = {
+  aj: 'ai',
+  ăj: 'ay',
+  âj: 'ây',
+  aw: 'ao',
+  ăw: 'au',
+  âw: 'âu',
+  ew: 'eo',
+  êw: 'êu',
+  oj: 'oi',
+  ôj: 'ôi',
+  ơj: 'ơi',
+  uj: 'ui',
+  ưj: 'ưi',
+  iw: 'iu',
+  ưw: 'ưu',
+  iêw: 'iêu',
+  ươw: 'ươu',
+  uôj: 'uôi',
+  ươj: 'ươi',
+};
+
+const G2P_MEDIAL_W_EXACT_RIME_MAP: Readonly<Record<string, string>> = {
+  waj: 'oai',
+  wăj: 'oay',
+  waw: 'oao',
+  wăw: 'oau',
+  wew: 'oeo',
+  wâj: 'uây',
+  wiw: 'uyu',
+  wiê: 'uya',
+  wuôc: 'uôc',
+};
+
+function stripToneMarksKeepVowelQuality(raw: string): string {
+  let out = '';
+  for (const ch of raw) {
+    const mapped = TONE_MAP[ch];
+    out += mapped ? mapped.base : ch;
+  }
+  return out;
+}
+
+function formatTonelessNonMedialG2pRime(
+  code: string,
+  parsedSyl: VietnameseSyllableAnalysis | null,
+): string {
+  if (!code || code === '∅') {
+    return '';
+  }
+  if (code === 'iêw' && parsedSyl?.valid && parsedSyl.rhyme === 'yêu') {
+    return 'yêu';
+  }
+  const offglideMapped = G2P_OFFGLIDE_RIME_MAP[code];
+  if (offglideMapped) {
+    return offglideMapped;
+  }
+  if (code === 'iê') {
+    return parsedSyl?.valid && parsedSyl.rhyme === 'ya' ? 'ya' : 'ia';
+  }
+  if (code === 'ươ') {
+    return 'ưa';
+  }
+  if (code === 'uô') {
+    return 'ua';
+  }
+  if (code === 'i' && parsedSyl?.valid && parsedSyl.rhyme === 'y') {
+    return 'y';
+  }
+  if (
+    code.startsWith('iê') &&
+    code.length > 2 &&
+    parsedSyl?.valid &&
+    parsedSyl.rhyme === `y${code.slice(1)}`
+  ) {
+    return `y${code.slice(1)}`;
+  }
+  return code;
+}
+
+/**
+ * Formats internal Northern G2P / CTC phoneme or rime codes (`"∅"`, `"d_"`, `"f"`, `"z"`,
+ * `"k"`, `"ng"`, `"g"`, `"aj"`, `"ăw"`, `"wa"`, `"wiêt"`, etc.) into familiar Vietnamese
+ * school orthography using optional `syllableText` spelling context.
+ */
+export function formatVietnameseG2pUnitDisplay(
+  unitKind: VietnameseG2pUnitKind,
+  rawCode: string,
+  syllableText?: string,
+): string {
+  const rawNorm =
+    typeof rawCode === 'string'
+      ? stripUnicodeFormatChars(rawCode)
+          .normalize('NFC')
+          .trim()
+          .toLocaleLowerCase('vi-VN')
+          .replace(/^-+/, '')
+      : '';
+  const cleanedCode = rawNorm ? stripToneMarksKeepVowelQuality(rawNorm) : '';
+  const firstSylToken =
+    typeof syllableText === 'string'
+      ? (tokenizeCleanVietnamese(syllableText)[0] ?? '')
+      : '';
+  const tonelessSyl = firstSylToken ? stripToneMarksKeepVowelQuality(firstSylToken) : '';
+  const parsedSyl = firstSylToken ? analyzeVietnameseSyllable(firstSylToken) : null;
+
+  if (unitKind === 'initial') {
+    if (!rawNorm || rawNorm === '∅' || rawNorm === 'âm mở' || cleanedCode === 'âm mơ') {
+      return 'âm mở';
+    }
+    if (cleanedCode === 'd_' || cleanedCode === 'đ') {
+      return 'đ';
+    }
+    if (cleanedCode === 'f' || cleanedCode === 'ph') {
+      return 'ph';
+    }
+    if (cleanedCode === 'z') {
+      if (tonelessSyl.startsWith('gi') || parsedSyl?.initial === 'gi') {
+        return 'gi';
+      }
+      return 'd';
+    }
+    if (cleanedCode === 'q' || cleanedCode === 'qu') {
+      return 'qu';
+    }
+    if (cleanedCode === 'k') {
+      if (tonelessSyl.startsWith('qu') || parsedSyl?.initial === 'qu') {
+        return 'qu';
+      }
+      if (tonelessSyl.startsWith('k') && !tonelessSyl.startsWith('kh')) {
+        return 'k';
+      }
+      if (tonelessSyl.startsWith('c') && !tonelessSyl.startsWith('ch')) {
+        return 'c';
+      }
+      if (parsedSyl?.valid && /^[ieêy]/.test(parsedSyl.rhyme)) {
+        return 'k';
+      }
+      return 'c';
+    }
+    if (cleanedCode === 'ng') {
+      if (tonelessSyl.startsWith('ngh') || parsedSyl?.initial === 'ngh') {
+        return 'ngh';
+      }
+      if (tonelessSyl.startsWith('ng')) {
+        return 'ng';
+      }
+      if (parsedSyl?.valid && /^[ieê]/.test(parsedSyl.rhyme)) {
+        return 'ngh';
+      }
+      return 'ng';
+    }
+    if (cleanedCode === 'g') {
+      if (tonelessSyl.startsWith('gh') || parsedSyl?.initial === 'gh') {
+        return 'gh';
+      }
+      if (tonelessSyl.startsWith('g') && !tonelessSyl.startsWith('gi')) {
+        return 'g';
+      }
+      if (parsedSyl?.valid && /^[ieê]/.test(parsedSyl.rhyme)) {
+        return 'gh';
+      }
+      return 'g';
+    }
+    return cleanedCode;
+  }
+
+  // unitKind === 'rime'
+  if (!cleanedCode || cleanedCode === '∅') {
+    return '';
+  }
+
+  const sylStartsWithQu =
+    (tonelessSyl.startsWith('qu') && tonelessSyl.length > 2) || parsedSyl?.initial === 'qu';
+
+  if (cleanedCode.startsWith('w') && cleanedCode.length > 1) {
+    const afterW = cleanedCode.slice(1);
+    if (sylStartsWithQu) {
+      if (cleanedCode === 'wuôc') {
+        return 'ôc';
+      }
+      if (afterW === 'i') {
+        return parsedSyl?.valid && parsedSyl.rhyme === 'i' ? 'i' : 'y';
+      }
+      if (
+        afterW.startsWith('i') &&
+        !afterW.startsWith('iê') &&
+        parsedSyl?.valid &&
+        parsedSyl.rhyme === `y${afterW.slice(1)}`
+      ) {
+        return `y${afterW.slice(1)}`;
+      }
+      if (afterW === 'iê') {
+        return 'ya';
+      }
+      if (afterW === 'iêw') {
+        return 'yêu';
+      }
+      if (afterW.startsWith('iê') && afterW.length > 2) {
+        return `yê${afterW.slice(2)}`;
+      }
+      return formatTonelessNonMedialG2pRime(afterW, parsedSyl);
+    }
+
+    const exactMedial = G2P_MEDIAL_W_EXACT_RIME_MAP[cleanedCode];
+    if (exactMedial) {
+      return exactMedial;
+    }
+    if (afterW.startsWith('a')) {
+      return `oa${afterW.slice(1)}`;
+    }
+    if (afterW.startsWith('ă')) {
+      const prefix = parsedSyl?.valid && parsedSyl.rhyme.startsWith('uă') ? 'uă' : 'oă';
+      return `${prefix}${afterW.slice(1)}`;
+    }
+    if (afterW.startsWith('e')) {
+      return `oe${afterW.slice(1)}`;
+    }
+    if (afterW.startsWith('ê')) {
+      return `uê${afterW.slice(1)}`;
+    }
+    if (afterW.startsWith('â')) {
+      return `uâ${afterW.slice(1)}`;
+    }
+    if (afterW.startsWith('ơ')) {
+      return `uơ${afterW.slice(1)}`;
+    }
+    if (afterW.startsWith('iê')) {
+      return `uyê${afterW.slice(2)}`;
+    }
+    if (afterW.startsWith('i')) {
+      return `uy${afterW.slice(1)}`;
+    }
+  }
+
+  return formatTonelessNonMedialG2pRime(cleanedCode, parsedSyl);
+}
