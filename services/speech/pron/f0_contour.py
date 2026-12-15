@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import os
+import threading
 
 import numpy as np
 
@@ -92,18 +93,158 @@ _HANN_SPEC = np.fft.rfft(_HANN_512.astype(np.float64), n=F0_NFFT)
 _HANN_ACF_RAW = np.fft.irfft(_HANN_SPEC * np.conj(_HANN_SPEC), n=F0_NFFT)[:F0_WINDOW_SAMPLES]
 _HANN_ACF_NORM = np.maximum(_HANN_ACF_RAW / max(float(_HANN_ACF_RAW[0]), 1e-12), 0.15).astype(np.float32)
 
+_DEFAULT_MIN_LAG = max(2, int(SAMPLE_RATE / MAX_F0_HZ))
+_DEFAULT_MAX_LAG = min(F0_WINDOW_SAMPLES - 3, int(SAMPLE_RATE / MIN_F0_HZ))
+_DEFAULT_ACF_COLS = _DEFAULT_MAX_LAG + 3
+_DEFAULT_LAGS_1D = np.arange(_DEFAULT_ACF_COLS, dtype=np.float64)
+_DEFAULT_WIN_COMP_2D = (0.42 + 0.58 * _HANN_ACF_NORM[:_DEFAULT_ACF_COLS].astype(np.float64))[None, :]
+_DEFAULT_LAG_DECAY_2D = (1.0 - 0.055 * (_DEFAULT_LAGS_1D / float(max(1, _DEFAULT_MAX_LAG + 1))))[None, :]
+_ARANGE_BY_K: dict[int, np.ndarray] = {
+    3: np.arange(3, dtype=np.intp),
+    TOP_K_PITCH_CANDS: np.arange(TOP_K_PITCH_CANDS, dtype=np.intp),
+}
 
-def _median_smooth_voiced_runs(f0_hz: np.ndarray, voiced: np.ndarray, periodicity: np.ndarray) -> np.ndarray:
+
+class _F0ScratchBuffers:
+    """Per-thread pre-allocated radix-2 FFT, autocorrelation, and 1D-Viterbi scratch pool."""
+
+    __slots__ = (
+        "cap_frames",
+        "cap_samples",
+        "cap_acf_cols",
+        "reuses",
+        "resizes",
+        "pad_buf",
+        "sq_buf",
+        "wframes_buf",
+        "mean_buf",
+        "energy_buf",
+        "fft_in_buf",
+        "spec128_buf",
+        "spec_buf",
+        "psd_c_buf",
+        "acf_full_buf",
+        "raw_acf_buf",
+        "acf_buf",
+        "acf_k_buf",
+        "peak_mask_buf",
+        "peak_tmp_buf",
+        "masked_buf",
+        "dp_buf",
+        "back_buf",
+        "chosen_buf",
+        "trans_5",
+        "best_j_5",
+        "trans_3",
+        "best_j_3",
+        "med_pad_buf",
+    )
+
+    def __init__(self, cap_frames: int = 256, cap_acf_cols: int = 256) -> None:
+        self.reuses = 0
+        self.resizes = 0
+        self.trans_5 = np.empty((TOP_K_PITCH_CANDS, TOP_K_PITCH_CANDS), dtype=np.float64)
+        self.best_j_5 = np.empty(TOP_K_PITCH_CANDS, dtype=np.intp)
+        self.trans_3 = np.empty((3, 3), dtype=np.float64)
+        self.best_j_3 = np.empty(3, dtype=np.intp)
+        self._allocate(cap_frames, cap_acf_cols)
+
+    def _allocate(self, cap_frames: int, cap_acf_cols: int) -> None:
+        cf = 1 << max(6, int(cap_frames - 1).bit_length())
+        cc = 1 << max(8, int(cap_acf_cols - 1).bit_length())
+        cs = 1 << max(14, int(cf * WAV2VEC2_HOP_SAMPLES + F0_NFFT).bit_length())
+        self.cap_frames = cf
+        self.cap_acf_cols = cc
+        self.cap_samples = cs
+        self.pad_buf = np.zeros(cs, dtype=np.float32)
+        self.sq_buf = np.empty((cf, F0_WINDOW_SAMPLES), dtype=np.float32)
+        self.wframes_buf = np.empty((cf, F0_WINDOW_SAMPLES), dtype=np.float32)
+        self.mean_buf = np.empty((cf, 1), dtype=np.float32)
+        self.energy_buf = np.empty(cf, dtype=np.float32)
+        self.fft_in_buf = np.zeros((cf, F0_NFFT), dtype=np.float64)
+        self.spec128_buf = np.empty((cf, F0_NFFT // 2 + 1), dtype=np.complex128)
+        self.spec_buf = np.empty((cf, F0_NFFT // 2 + 1), dtype=np.complex64)
+        self.psd_c_buf = np.empty((cf, F0_NFFT // 2 + 1), dtype=np.complex64)
+        self.acf_full_buf = np.empty((cf, F0_NFFT), dtype=np.float32)
+        self.raw_acf_buf = np.empty((cf, cc), dtype=np.float64)
+        self.acf_buf = np.empty((cf, cc), dtype=np.float64)
+        self.acf_k_buf = np.empty((cf, cc), dtype=np.float64)
+        self.peak_mask_buf = np.empty((cf, cc), dtype=bool)
+        self.peak_tmp_buf = np.empty((cf, cc), dtype=bool)
+        self.masked_buf = np.empty((cf, cc), dtype=np.float64)
+        self.dp_buf = np.empty((cf, TOP_K_PITCH_CANDS), dtype=np.float64)
+        self.back_buf = np.empty((cf, TOP_K_PITCH_CANDS), dtype=np.int32)
+        self.chosen_buf = np.empty(cf, dtype=np.int32)
+        self.med_pad_buf = np.empty(cf + 2, dtype=np.int8)
+
+    def ensure_capacity(self, frames_needed: int, samples_needed: int, acf_cols_needed: int) -> None:
+        if (
+            frames_needed > self.cap_frames
+            or samples_needed > self.cap_samples
+            or acf_cols_needed > self.cap_acf_cols
+        ):
+            req_f = max(self.cap_frames, frames_needed, (samples_needed // WAV2VEC2_HOP_SAMPLES) + 4)
+            req_c = max(self.cap_acf_cols, acf_cols_needed)
+            self._allocate(req_f, req_c)
+            self.resizes += 1
+        else:
+            self.reuses += 1
+
+
+_F0_SCRATCH_TLS = threading.local()
+
+
+def _get_f0_scratch(frames_needed: int, samples_needed: int, acf_cols_needed: int) -> _F0ScratchBuffers:
+    pool: _F0ScratchBuffers | None = getattr(_F0_SCRATCH_TLS, "pool", None)
+    if pool is None:
+        pool = _F0ScratchBuffers(
+            cap_frames=max(256, frames_needed),
+            cap_acf_cols=max(256, acf_cols_needed),
+        )
+        if samples_needed > pool.cap_samples:
+            pool.ensure_capacity(frames_needed, samples_needed, acf_cols_needed)
+        _F0_SCRATCH_TLS.pool = pool
+        return pool
+    pool.ensure_capacity(frames_needed, samples_needed, acf_cols_needed)
+    return pool
+
+
+def reset_f0_scratch_pool() -> None:
+    """Clear the calling thread's F0 scratch pool (used by memory/allocation unit tests)."""
+    if hasattr(_F0_SCRATCH_TLS, "pool"):
+        delattr(_F0_SCRATCH_TLS, "pool")
+
+
+def get_f0_scratch_stats() -> dict[str, int]:
+    """Return thread-local F0 scratch buffer capacity and reuse counters."""
+    pool: _F0ScratchBuffers | None = getattr(_F0_SCRATCH_TLS, "pool", None)
+    if pool is None:
+        return {"initialized": 0, "capFrames": 0, "capSamples": 0, "reuses": 0, "resizes": 0}
+    return {
+        "initialized": 1,
+        "capFrames": int(pool.cap_frames),
+        "capSamples": int(pool.cap_samples),
+        "reuses": int(pool.reuses),
+        "resizes": int(pool.resizes),
+    }
+
+
+def _median_smooth_voiced_runs(
+    f0_hz: np.ndarray,
+    voiced: np.ndarray,
+    periodicity: np.ndarray,
+    *,
+    _padded_buf: np.ndarray | None = None,
+) -> np.ndarray:
     """Apply 3-tap median smoothing on contiguous voiced runs + endpoint octave-glitch clamping."""
     out = f0_hz.copy()
     T = int(out.size)
     if T < 2 or not np.any(voiced):
         return out
 
-    v_int = voiced.astype(np.int8)
-    padded = np.empty(T + 2, dtype=np.int8)
+    padded = _padded_buf[: T + 2] if (_padded_buf is not None and _padded_buf.size >= T + 2) else np.empty(T + 2, dtype=np.int8)
     padded[0] = 0
-    padded[1:-1] = v_int
+    padded[1:-1] = voiced
     padded[-1] = 0
     diffs = np.diff(padded)
     starts = np.flatnonzero(diffs == 1)
@@ -113,12 +254,13 @@ def _median_smooth_voiced_runs(f0_hz: np.ndarray, voiced: np.ndarray, periodicit
         L = e - s
         if L >= 3:
             seg = out[s:e]
-            # Vectorized 3-tap median on interior frames [s+1 .. e-2]
+            # Vectorized 3-tap median on interior frames [s+1 .. e-2] using median-of-3 min/max identities (zero sort/stack alloc)
             a = seg[:-2]
             b = seg[1:-1]
             c = seg[2:]
-            med = np.sort(np.stack([a, b, c], axis=1), axis=1)[:, 1]
-            out[s + 1 : e - 1] = med
+            lo_ab = np.minimum(a, b)
+            hi_ab = np.maximum(a, b)
+            out[s + 1 : e - 1] = np.maximum(lo_ab, np.minimum(hi_ab, c))
             # Guard 1-frame endpoint spikes (> ~4.2 semitones in 20 ms)
             if out[s + 1] > 0 and abs(float(np.log2(max(out[s], 1.0) / out[s + 1]))) > 0.35:
                 out[s] = out[s + 1]
@@ -133,7 +275,13 @@ def _median_smooth_voiced_runs(f0_hz: np.ndarray, voiced: np.ndarray, periodicit
     return out
 
 
-def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: int = SAMPLE_RATE) -> UtteranceF0Track:
+def track_utterance_f0(
+    samples: np.ndarray,
+    num_frames: int | None = None,
+    sr: int = SAMPLE_RATE,
+    *,
+    use_scratch_pool: bool = True,
+) -> UtteranceF0Track:
     """Compute vectorized 20ms-hop 1D-Viterbi F0 contour aligned 1-to-1 with Wav2Vec2 frames."""
     x = np.asarray(samples, dtype=np.float32).reshape(-1)
     target_T = wav2vec2_num_frames(x.size) if num_frames is None else int(num_frames)
@@ -142,20 +290,41 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
         empty_b = np.zeros(max(1, target_T), dtype=bool)
         return UtteranceF0Track(empty_f, empty_b, empty_f.copy(), empty_f.copy(), empty_f.copy(), 210.0)
 
+    min_lag = _DEFAULT_MIN_LAG if sr == SAMPLE_RATE else max(2, int(sr / MAX_F0_HZ))
+    max_lag = _DEFAULT_MAX_LAG if sr == SAMPLE_RATE else min(F0_WINDOW_SAMPLES - 3, int(sr / MIN_F0_HZ))
+    acf_cols = max_lag + 3
+
     # Pad waveform symmetrically around 200-sample Wav2Vec2 receptive-field centers so frame t
     # aligns with sample center (200 + t * 320).
     needed_len = 200 + (target_T - 1) * WAV2VEC2_HOP_SAMPLES + (F0_WINDOW_SAMPLES - 200)
-    if x.size < needed_len:
-        x_pad = np.pad(x, (56, max(0, needed_len - x.size)))
+    right_pad = max(0, needed_len - x.size) if x.size < needed_len else 56
+    base_pad_len = 56 + x.size + right_pad
+    max_avail = (base_pad_len - F0_WINDOW_SAMPLES) // WAV2VEC2_HOP_SAMPLES + 1
+    extra_pad = (target_T - max_avail + 1) * WAV2VEC2_HOP_SAMPLES if max_avail < target_T else 0
+    total_pad_len = base_pad_len + extra_pad
+
+    scratch = _get_f0_scratch(target_T, total_pad_len, acf_cols) if use_scratch_pool else None
+
+    if scratch is not None:
+        x_pad = scratch.pad_buf[:total_pad_len]
+        x_pad[:56] = 0.0
+        x_pad[56 : 56 + x.size] = x
+        x_pad[56 + x.size :] = 0.0
+        frames = np.lib.stride_tricks.sliding_window_view(x_pad, F0_WINDOW_SAMPLES)[::WAV2VEC2_HOP_SAMPLES][:target_T]
+        sq_view = scratch.sq_buf[:target_T]
+        np.multiply(frames, frames, out=sq_view)
+        rms = np.empty(target_T, dtype=np.float32)
+        np.mean(sq_view, axis=1, dtype=np.float32, out=rms)
+        np.sqrt(rms, out=rms)
     else:
-        x_pad = np.pad(x, (56, 56))
-
-    max_avail = (x_pad.size - F0_WINDOW_SAMPLES) // WAV2VEC2_HOP_SAMPLES + 1
-    if max_avail < target_T:
-        x_pad = np.pad(x_pad, (0, (target_T - max_avail + 1) * WAV2VEC2_HOP_SAMPLES))
-
-    frames = np.lib.stride_tricks.sliding_window_view(x_pad, F0_WINDOW_SAMPLES)[::WAV2VEC2_HOP_SAMPLES][:target_T]
-    rms = np.sqrt(np.mean(frames * frames, axis=1)).astype(np.float32)
+        if x.size < needed_len:
+            x_pad = np.pad(x, (56, max(0, needed_len - x.size)))
+        else:
+            x_pad = np.pad(x, (56, 56))
+        if max_avail < target_T:
+            x_pad = np.pad(x_pad, (0, extra_pad))
+        frames = np.lib.stride_tricks.sliding_window_view(x_pad, F0_WINDOW_SAMPLES)[::WAV2VEC2_HOP_SAMPLES][:target_T]
+        rms = np.sqrt(np.mean(frames * frames, axis=1)).astype(np.float32)
 
     p90_rms = float(np.percentile(rms, 90)) if rms.size > 0 else 0.0
     rms_gate = max(0.010, 0.10 * p90_rms)
@@ -166,35 +335,83 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
     cand_mask = rms >= rms_gate
     if np.any(cand_mask):
         cand_idx = np.flatnonzero(cand_mask)
-        sub = frames[cand_idx]
-        centered = sub - np.mean(sub, axis=1, keepdims=True)
-        wframes = centered * _HANN_512
-        energy = np.sum(wframes * wframes, axis=1)
+        n_cand = int(cand_idx.size)
+        if scratch is not None:
+            wframes = scratch.wframes_buf[:n_cand]
+            sub = frames[cand_idx]
+            mb = scratch.mean_buf[:n_cand]
+            np.mean(sub, axis=1, keepdims=True, out=mb)
+            np.subtract(sub, mb, out=wframes)
+            np.multiply(wframes, _HANN_512, out=wframes)
+            sq_c = scratch.sq_buf[:n_cand]
+            np.multiply(wframes, wframes, out=sq_c)
+            energy = scratch.energy_buf[:n_cand]
+            np.sum(sq_c, axis=1, out=energy)
+        else:
+            sub = frames[cand_idx]
+            centered = sub - np.mean(sub, axis=1, keepdims=True)
+            wframes = centered * _HANN_512
+            energy = np.sum(wframes * wframes, axis=1)
+
         valid_e = energy > 1e-8
         if np.any(valid_e):
             v_idx = cand_idx[valid_e]
-            vw = wframes[valid_e]
+            n_val = int(v_idx.size)
             ve = energy[valid_e]
 
-            spec = np.fft.rfft(vw, n=F0_NFFT, axis=1)
-            min_lag = max(2, int(sr / MAX_F0_HZ))
-            max_lag = min(F0_WINDOW_SAMPLES - 3, int(sr / MIN_F0_HZ))
-            raw_acf = np.fft.irfft(spec * np.conj(spec), n=F0_NFFT, axis=1)[:, : max_lag + 3]
-            raw_acf = raw_acf / ve[:, None]
+            if scratch is not None:
+                fft_in = scratch.fft_in_buf[:n_val]
+                if n_val == n_cand:
+                    fft_in[:, :F0_WINDOW_SAMPLES] = wframes
+                else:
+                    val_rel = np.flatnonzero(valid_e)
+                    vw_tmp = scratch.sq_buf[:n_val]
+                    np.take(wframes, val_rel, axis=0, out=vw_tmp)
+                    fft_in[:, :F0_WINDOW_SAMPLES] = vw_tmp
+                fft_in[:, F0_WINDOW_SAMPLES:] = 0.0
+                spec128 = scratch.spec128_buf[:n_val]
+                np.fft.rfft(fft_in, n=F0_NFFT, axis=1, out=spec128)
+                spec = scratch.spec_buf[:n_val]
+                np.copyto(spec, spec128)
+                psd_c = scratch.psd_c_buf[:n_val]
+                np.conjugate(spec, out=psd_c)
+                np.multiply(spec, psd_c, out=psd_c)
+                acf_full = scratch.acf_full_buf[:n_val]
+                np.fft.irfft(psd_c, n=F0_NFFT, axis=1, out=acf_full)
+                raw_acf = scratch.raw_acf_buf[:n_val, :acf_cols]
+                np.divide(acf_full[:, :acf_cols], ve[:, None], out=raw_acf)
+            else:
+                vw = wframes[valid_e]
+                spec = np.fft.rfft(vw, n=F0_NFFT, axis=1)
+                raw_acf = np.fft.irfft(spec * np.conj(spec), n=F0_NFFT, axis=1)[:, :acf_cols]
+                raw_acf = raw_acf / ve[:, None]
 
             # Hann-window overlap compensation (damped Boersma norm + gentle lag_decay against subharmonics)
             # while retaining uncompensated raw_acf for periodicity creak gating.
             use_v22 = bool(F0_V22_FLAGS.get("f0_hann_anchor", True))
             raw_gate = 0.24 if use_v22 else 0.0
-            lags_1d = np.arange(max_lag + 3, dtype=np.float64)
-            win_comp = 0.42 + 0.58 * _HANN_ACF_NORM[: max_lag + 3].astype(np.float64)
-            lag_decay = 1.0 - 0.055 * (lags_1d / float(max(1, max_lag + 1)))
-            acf = (raw_acf / win_comp[None, :]) * lag_decay[None, :] if use_v22 else raw_acf
+            if sr == SAMPLE_RATE:
+                win_comp_2d = _DEFAULT_WIN_COMP_2D
+                lag_decay_2d = _DEFAULT_LAG_DECAY_2D
+            else:
+                lags_1d = np.arange(acf_cols, dtype=np.float64)
+                win_comp_2d = (0.42 + 0.58 * _HANN_ACF_NORM[:acf_cols].astype(np.float64))[None, :]
+                lag_decay_2d = (1.0 - 0.055 * (lags_1d / float(max(1, max_lag + 1))))[None, :]
+
+            if use_v22:
+                if scratch is not None:
+                    acf = scratch.acf_buf[:n_val, :acf_cols]
+                    np.divide(raw_acf, win_comp_2d, out=acf)
+                    np.multiply(acf, lag_decay_2d, out=acf)
+                else:
+                    acf = (raw_acf / win_comp_2d) * lag_decay_2d
+            else:
+                acf = raw_acf
 
             raw_search = raw_acf[:, min_lag : max_lag + 1]
             search = acf[:, min_lag : max_lag + 1]
             best_rel_all = np.argmax(search, axis=1)
-            rows_all = np.arange(search.shape[0])
+            rows_all = np.arange(n_val)
             max_comp_corr = np.clip(search[rows_all, best_rel_all], 0.0, 1.25 if use_v22 else 1.0).astype(np.float32)
             max_raw_corr = np.clip(np.max(raw_search, axis=1), 0.0, 1.0).astype(np.float32)
             periodicity[v_idx] = max_raw_corr
@@ -206,14 +423,39 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
                 n_voiced = int(k_rows.size)
 
                 # Extract top-5 distinct local autocorrelation peak lags per frame (±2 sample neighborhood)
-                lag_grid = np.arange(min_lag, max_lag + 1, dtype=np.int32)
-                c0 = acf[k_rows[:, None], lag_grid[None, :]]
-                cm1 = acf[k_rows[:, None], lag_grid[None, :] - 1]
-                cp1 = acf[k_rows[:, None], lag_grid[None, :] + 1]
-                cm2 = acf[k_rows[:, None], np.maximum(1, lag_grid[None, :] - 2)]
-                cp2 = acf[k_rows[:, None], np.minimum(acf.shape[1] - 1, lag_grid[None, :] + 2)]
-                is_local_peak = (c0 >= cm1) & (c0 > cp1) & (c0 >= cm2) & (c0 >= cp2) & (c0 > 0.20)
-                masked_scores = np.where(is_local_peak, c0, -1.0)
+                n_lags = max_lag - min_lag + 1
+                if scratch is not None and min_lag >= 3:
+                    acf_k = scratch.acf_k_buf[:n_voiced, :acf_cols]
+                    np.take(acf, k_rows, axis=0, out=acf_k)
+                    c0 = acf_k[:, min_lag : max_lag + 1]
+                    cm1 = acf_k[:, min_lag - 1 : max_lag]
+                    cp1 = acf_k[:, min_lag + 1 : max_lag + 2]
+                    cm2 = acf_k[:, min_lag - 2 : max_lag - 1]
+                    cp2 = acf_k[:, min_lag + 2 : max_lag + 3]
+                    pm = scratch.peak_mask_buf[:n_voiced, :n_lags]
+                    pt = scratch.peak_tmp_buf[:n_voiced, :n_lags]
+                    np.greater_equal(c0, cm1, out=pm)
+                    np.greater(c0, cp1, out=pt)
+                    np.logical_and(pm, pt, out=pm)
+                    np.greater_equal(c0, cm2, out=pt)
+                    np.logical_and(pm, pt, out=pm)
+                    np.greater_equal(c0, cp2, out=pt)
+                    np.logical_and(pm, pt, out=pm)
+                    np.greater(c0, 0.20, out=pt)
+                    np.logical_and(pm, pt, out=pm)
+                    masked_scores = scratch.masked_buf[:n_voiced, :n_lags]
+                    masked_scores.fill(-1.0)
+                    np.copyto(masked_scores, c0, where=pm)
+                else:
+                    lag_grid = np.arange(min_lag, max_lag + 1, dtype=np.int32)
+                    acf_k = acf[k_rows]
+                    c0 = acf_k[:, lag_grid]
+                    cm1 = acf_k[:, lag_grid - 1]
+                    cp1 = acf_k[:, lag_grid + 1]
+                    cm2 = acf_k[:, np.maximum(1, lag_grid - 2)]
+                    cp2 = acf_k[:, np.minimum(acf.shape[1] - 1, lag_grid + 2)]
+                    is_local_peak = (c0 >= cm1) & (c0 > cp1) & (c0 >= cm2) & (c0 >= cp2) & (c0 > 0.20)
+                    masked_scores = np.where(is_local_peak, c0, -1.0)
 
                 K = TOP_K_PITCH_CANDS if use_v22 else 3
                 if masked_scores.shape[1] >= K:
@@ -241,15 +483,33 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
                 conf_mask = top_vals[:, 0] >= 0.44
                 anchor_pool = log2_lags[conf_mask, 0] if int(np.count_nonzero(conf_mask)) >= 3 else log2_lags[:, 0]
                 anchor_log2 = float(np.percentile(anchor_pool, 62))
-                unary_anchor = 0.68 * np.maximum(0.0, np.abs(log2_lags - anchor_log2) - 0.52)
-                if not use_v22:
-                    unary_anchor = np.zeros_like(log2_lags)
+                unary_anchor = (
+                    0.68 * np.maximum(0.0, np.abs(log2_lags - anchor_log2) - 0.52)
+                    if use_v22
+                    else None
+                )
 
                 # 1D Viterbi Pitch-Continuity DP minimizing:
                 #   sum_t [ -peak_corr[t, k] + unary_anchor[t, k] + w_oct * |log2(lag[t, k] / lag[t-1, j])| ]
-                dp = np.empty((n_voiced, K), dtype=np.float64)
-                back = np.zeros((n_voiced, K), dtype=np.int32)
-                dp[0] = -top_vals[0] + unary_anchor[0]
+                if scratch is not None:
+                    dp = scratch.dp_buf[:n_voiced, :K]
+                    back = scratch.back_buf[:n_voiced, :K]
+                    back.fill(0)
+                    chosen_slot = scratch.chosen_buf[:n_voiced]
+                    trans_buf = scratch.trans_5 if K == TOP_K_PITCH_CANDS else scratch.trans_3
+                    best_j_buf = scratch.best_j_5 if K == TOP_K_PITCH_CANDS else scratch.best_j_3
+                else:
+                    dp = np.empty((n_voiced, K), dtype=np.float64)
+                    back = np.zeros((n_voiced, K), dtype=np.int32)
+                    chosen_slot = np.empty(n_voiced, dtype=np.int32)
+                    trans_buf = np.empty((K, K), dtype=np.float64)
+                    best_j_buf = np.empty(K, dtype=np.intp)
+
+                arange_k = _ARANGE_BY_K[K]
+                if unary_anchor is not None:
+                    np.subtract(unary_anchor[0], top_vals[0], out=dp[0])
+                else:
+                    np.negative(top_vals[0], out=dp[0])
 
                 for t in range(1, n_voiced):
                     frame_gap = int(k_out_idx[t] - k_out_idx[t - 1])
@@ -259,28 +519,32 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
                         w_oct = 1.35
                     else:
                         w_oct = 0.85
-                    # trans[j, k] = dp[t-1, j] + w_oct * |log2_lags[t, k] - log2_lags[t-1, j]|
-                    trans = dp[t - 1, :, None] + w_oct * np.abs(log2_lags[t, None, :] - log2_lags[t - 1, :, None])
-                    best_prev_j = np.argmin(trans, axis=0)
-                    dp[t] = trans[best_prev_j, np.arange(K)] - top_vals[t] + unary_anchor[t]
-                    back[t] = best_prev_j
+                    np.subtract(log2_lags[t, None, :], log2_lags[t - 1, :, None], out=trans_buf)
+                    np.abs(trans_buf, out=trans_buf)
+                    trans_buf *= w_oct
+                    trans_buf += dp[t - 1, :, None]
+                    np.argmin(trans_buf, axis=0, out=best_j_buf)
+                    dp[t] = trans_buf[best_j_buf, arange_k]
+                    dp[t] -= top_vals[t]
+                    if unary_anchor is not None:
+                        dp[t] += unary_anchor[t]
+                    back[t] = best_j_buf
 
-                chosen_slot = np.empty(n_voiced, dtype=np.int32)
                 cur_k = int(np.argmin(dp[n_voiced - 1]))
                 for t in range(n_voiced - 1, -1, -1):
                     chosen_slot[t] = cur_k
                     cur_k = int(back[t, cur_k])
 
-                v_rows_1d = np.arange(n_voiced)
+                v_rows_1d = r_arange[:, 0]
                 k_lag = top_lags[v_rows_1d, chosen_slot]
                 k_comp_corr = top_vals[v_rows_1d, chosen_slot].astype(np.float32)
                 k_raw_corr = np.clip(raw_acf[k_rows, k_lag], 0.0, 1.0).astype(np.float32)
                 periodicity[k_out_idx] = k_raw_corr
 
                 # Parabolic sub-sample lag refinement around Viterbi-selected fundamental lag
-                ym = acf[k_rows, k_lag - 1].astype(np.float64)
-                y0 = acf[k_rows, k_lag].astype(np.float64)
-                yp = acf[k_rows, k_lag + 1].astype(np.float64)
+                ym = acf_k[v_rows_1d, k_lag - 1]
+                y0 = acf_k[v_rows_1d, k_lag]
+                yp = acf_k[v_rows_1d, k_lag + 1]
                 denom = ym - 2.0 * y0 + yp
                 valid_d = np.abs(denom) > 1e-9
                 safe_denom = np.where(valid_d, denom, 1.0)
@@ -292,7 +556,12 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
     voiced_gate = 0.24 if bool(F0_V22_FLAGS.get("f0_hann_anchor", True)) else 0.36
     voiced = (f0_hz >= MIN_F0_HZ) & (periodicity >= voiced_gate)
     if np.any(voiced):
-        f0_hz = _median_smooth_voiced_runs(f0_hz, voiced, periodicity)
+        f0_hz = _median_smooth_voiced_runs(
+            f0_hz,
+            voiced,
+            periodicity,
+            _padded_buf=scratch.med_pad_buf if scratch is not None else None,
+        )
         voiced = (f0_hz >= MIN_F0_HZ) & (periodicity >= voiced_gate)
 
     if np.any(voiced):

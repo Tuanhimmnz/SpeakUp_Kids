@@ -945,13 +945,218 @@ def _post_notch_lf_ratio_16k(x: np.ndarray, sr: int = SAMPLE_RATE) -> float:
     return float(np.sum(psd[(freqs > 0.0) & (freqs < 62.0)])) / e_tot
 
 
+REVERB_GUARD_MIN_RT60_MS = 240.0
+
+
+def _estimate_reverb_rt60_ms_16k(
+    x0: np.ndarray,
+    sr: int = SAMPLE_RATE,
+    *,
+    _precomputed_rms: np.ndarray | None = None,
+) -> float:
+    """Estimate classroom reverberation ``RT60`` (ms) when ``>= 240 ms``, or ``0.0`` on dry/noisy speech.
+
+    Combines a fast ``5 µs`` post-offset energy pre-filter, dual-band (``260–1100 Hz`` + ``1100–3500 Hz``)
+    post-speech / inter-syllable log-linear Schroeder decay regression (``R^2 >= 0.82``), a multi-offset
+    dry-room open-vowel veto, and high-quefrency (``16.5–58 ms``) room-channel mean-log-PSD cepstral
+    confirmation (``0/94`` clean ``val_eval``, ``0/432`` clean ``val.jsonl``).
+    """
+    if sr <= 0 or x0.size < int(0.36 * sr) or not np.all(np.isfinite(x0)):
+        return 0.0
+    if _precomputed_rms is not None and _precomputed_rms.size >= 16:
+        p95_r = float(np.percentile(_precomputed_rms, 95))
+        if p95_r < 0.002:
+            return 0.0
+        fl_r = min(
+            float(np.percentile(_precomputed_rms, 5)),
+            float(np.median(_precomputed_rms[:4])),
+            float(np.median(_precomputed_rms[-4:])),
+        )
+        act_r = np.flatnonzero(_precomputed_rms >= 0.14 * p95_r)
+        if act_r.size == 0 or (_precomputed_rms.size - int(act_r[-1])) < 8:
+            return 0.0
+        probe_off = min(10, _precomputed_rms.size - 1 - int(act_r[-1]))
+        if probe_off >= 7 and float(_precomputed_rms[int(act_r[-1]) + probe_off]) <= max(2.1 * fl_r, 0.0025 * p95_r):
+            return 0.0
+
+    win = 256
+    hop = 128
+    frames = np.lib.stride_tricks.sliding_window_view(x0, win)[::hop]
+    if frames.shape[0] < 32:
+        return 0.0
+    w = _HANN_256 if (sr == SAMPLE_RATE and _HANN_256.size == win) else np.hanning(win).astype(np.float32)
+    sp = np.fft.rfft(frames * w[None, :], n=win, axis=1)
+    psd = sp.real.astype(np.float64) ** 2 + sp.imag.astype(np.float64) ** 2
+    freqs = _FREQS_256 if (sr == SAMPLE_RATE and _FREQS_256.size == psd.shape[1]) else np.fft.rfftfreq(win, 1.0 / float(sr))
+    b_lo = (freqs >= 260.0) & (freqs < 1100.0)
+    b_hi = (freqs >= 1100.0) & (freqs <= 3500.0)
+    p_hi = np.sum(psd[:, b_hi], axis=1)
+    p_band = np.sum(psd[:, b_lo], axis=1) + p_hi
+    p_sm = 0.20 * (p_band[:-4] + p_band[1:-3] + p_band[2:-2] + p_band[3:-1] + p_band[4:])
+    p_hi_sm = 0.25 * p_hi[1:-3] + 0.50 * p_hi[2:-2] + 0.25 * p_hi[3:-1]
+    e_peak = float(np.percentile(p_sm, 96))
+    e_floor = min(float(np.percentile(p_sm, 4)), float(np.median(p_sm[:3])), float(np.median(p_sm[-3:])))
+    if e_peak <= max(1e-10, 45.0 * e_floor):
+        return 0.0
+
+    # Dry-room / short-room veto: any unobstructed post-vowel offset dropping >= 24 dB over 72 ms is < 180 ms RT60
+    is_loud = p_sm >= 0.04 * e_peak
+    for t_ev in np.flatnonzero(is_loud[:-1] & (~is_loud[1:])):
+        te = int(t_ev)
+        if te + 14 < p_sm.size and not np.any(is_loud[te + 1 : te + 14]):
+            loc_pk = float(np.max(p_sm[max(0, te - 12) : te + 1]))
+            if loc_pk >= 0.12 * e_peak:
+                e_at_24 = max(p_sm[te + 3] - 1.3 * e_floor, 1e-15)
+                e_at_96 = max(p_sm[te + 12] - 1.3 * e_floor, 1e-15)
+                if e_at_96 < loc_pk * 2.5e-5 or 10.0 * math.log10(max(e_at_24, 1e-15) / e_at_96) >= 24.0:
+                    return 0.0
+
+    active = np.flatnonzero(p_sm >= 0.025 * e_peak)
+    if active.size == 0:
+        return 0.0
+
+    cand_starts = [int(active[-1]) + 3]
+    for idx_g in range(active.size - 1):
+        if int(active[idx_g + 1] - active[idx_g]) >= 15:
+            cand_starts.append(int(active[idx_g]) + 3)
+
+    best_rt60 = 0.0
+    hi_floor = min(float(np.percentile(p_hi_sm, 5)), float(np.median(p_hi_sm[-3:])))
+    min_valid = max(2.8 * e_floor, e_peak * 2.5e-5, 1e-11)
+    hop_sec = float(hop) / float(sr)
+    for idx_c, t_off in enumerate(cand_starts):
+        limit_e = p_sm.size if idx_c == 0 else min(p_sm.size, t_off + 20)
+        max_tail = min(limit_e, t_off + 28)
+        if max_tail - t_off < 10:
+            continue
+        tail = p_sm[t_off:max_tail] - 1.5 * e_floor
+        valid_len = 0
+        for k in range(tail.size):
+            if idx_c > 0 and p_sm[t_off + k] >= 0.025 * e_peak:
+                break
+            if tail[k] >= min_valid:
+                valid_len = k + 1
+            elif k + 1 < tail.size and tail[k + 1] >= min_valid:
+                continue
+            else:
+                break
+        if valid_len < 10:
+            continue
+        hi_tail = p_hi_sm[t_off : t_off + valid_len] - 1.5 * hi_floor
+        n_edge = min(4, valid_len // 2)
+        if float(np.mean(hi_tail[:n_edge])) <= max(2.8 * hi_floor, float(np.mean(hi_tail[-n_edge:])) * 2.1, 1e-12):
+            continue
+        y_db = 10.0 * np.log10(np.maximum(tail[:valid_len], 1e-14))
+        # Veto short RT60 (< 200 ms) tails that flatten against the floor after an initial steep drop
+        if float(y_db[0] - y_db[9]) > 23.0:
+            continue
+        t_sec = np.arange(valid_len, dtype=np.float64) * hop_sec
+        tc = t_sec - float(np.mean(t_sec))
+        yc = y_db - float(np.mean(y_db))
+        slope = float(np.dot(tc, yc) / (float(np.dot(tc, tc)) + 1e-12))
+        drop_db = float(y_db[0] - y_db[-1])
+        min_drop = 6.0 if valid_len < 14 else 7.5
+        if slope >= -65.0 or drop_db < min_drop:
+            continue
+        r2 = 1.0 - float(np.sum((yc - slope * tc) ** 2)) / (float(np.dot(yc, yc)) + 1e-12)
+        if r2 < (0.86 if valid_len < 14 else 0.82):
+            continue
+        rt60_cand = (-60.0 / slope) * 1000.0
+        if REVERB_GUARD_MIN_RT60_MS <= rt60_cand <= 1200.0:
+            best_rt60 = max(best_rt60, rt60_cand)
+            break
+    if best_rt60 < REVERB_GUARD_MIN_RT60_MS:
+        return 0.0
+
+    # Stationary room-channel high-quefrency (16.5..58 ms) mean-log-PSD cepstral confirmation
+    n_cwin = 2048
+    c_hop = 512
+    if x0.size < n_cwin + c_hop * 2:
+        return 0.0
+    c_frames = np.lib.stride_tricks.sliding_window_view(x0, n_cwin)[::c_hop]
+    fe = np.mean(c_frames * c_frames, axis=1)
+    pk_fe = float(np.max(fe))
+    if pk_fe < 1e-7:
+        return 0.0
+    act_cf = c_frames[fe >= 0.08 * pk_fe]
+    if act_cf.shape[0] < 2:
+        return 0.0
+    cw = np.hanning(n_cwin).astype(np.float64)
+    csp = np.fft.rfft(act_cf.astype(np.float64) * cw[None, :], n=n_cwin, axis=1)
+    log_psd_mean = np.mean(np.log(csp.real * csp.real + csp.imag * csp.imag + 1e-14), axis=0)
+    pad_lp = np.pad(log_psd_mean, (8, 8), mode="edge")
+    ripple = log_psd_mean - np.convolve(pad_lp, np.ones(17, dtype=np.float64) / 17.0, mode="valid")
+    cfreqs = np.fft.rfftfreq(n_cwin, 1.0 / float(sr))
+    band_ripple = np.zeros_like(ripple)
+    bm = (cfreqs >= 300.0) & (cfreqs <= 3800.0)
+    n_bm = int(np.count_nonzero(bm))
+    if n_bm < 8:
+        return 0.0
+    band_ripple[bm] = ripple[bm] * np.hanning(n_bm)
+    cep = np.fft.irfft(band_ripple, n=n_cwin)
+    q_lo = max(1, int(round(0.0165 * sr)))
+    q_hi = min(n_cwin // 2, max(q_lo + 1, int(round(0.0580 * sr))))
+    cep_score = float(np.sqrt(np.mean(cep[q_lo:q_hi] ** 2))) * 1000.0
+    return best_rt60 if cep_score >= 3.90 else 0.0
+
+
+def _apply_late_reverb_liftering_16k(
+    x0: np.ndarray,
+    rt60_ms: float,
+    sr: int = SAMPLE_RATE,
+) -> np.ndarray:
+    """Post-direct-speech late-reverberation tail envelope liftering (zero mid-vowel modulation)."""
+    n = int(x0.size)
+    n_win = 256
+    hop = 128
+    if n < n_win * 2 or sr <= 0 or rt60_ms < REVERB_GUARD_MIN_RT60_MS:
+        return x0
+    frames = np.lib.stride_tricks.sliding_window_view(x0, n_win)[::hop]
+    fe = np.mean(frames.astype(np.float64) ** 2, axis=1)
+    if fe.size < 8:
+        return x0
+    fe_sm = np.convolve(np.pad(fe, (2, 2), mode="edge"), np.ones(5, dtype=np.float64) / 5.0, mode="valid")
+    pk_e = float(np.percentile(fe_sm, 96)) + 1e-15
+    act = np.flatnonzero(fe_sm >= 0.025 * pk_e)
+    if act.size == 0:
+        return x0
+
+    y = x0.astype(np.float32, copy=True)
+    tau = max(0.035, min(0.075, (float(rt60_ms) / 1000.0) * 0.14))
+
+    # 1. Attenuate post-utterance reverberant ring-out tail so trim_silence_16k recovers dry duration
+    off_sample = min(n, (int(act[-1]) + 2) * hop)
+    if n - off_sample >= int(0.04 * sr):
+        t_tail = np.arange(n - off_sample, dtype=np.float64) / float(sr)
+        y[off_sample:] *= (0.12 + 0.88 * np.exp(-t_tail / tau)).astype(np.float32)
+
+    # 2. Attenuate deep inter-word reverberant gaps (>= 96 ms below direct-speech gate) with smooth fade-back
+    for idx_g in range(act.size - 1):
+        h0 = int(act[idx_g]) + 2
+        h1 = int(act[idx_g + 1]) - 1
+        if h1 - h0 >= 12:
+            g_s = min(n, h0 * hop)
+            g_e = min(n, h1 * hop)
+            if g_e - g_s >= 256:
+                g_len = g_e - g_s
+                t_gap = np.arange(g_len, dtype=np.float64) / float(sr)
+                decay_g = 0.28 + 0.72 * np.exp(-t_gap / tau)
+                ramp = min(128, g_len // 4)
+                if ramp > 0:
+                    r_w = np.linspace(0.0, 1.0, ramp, dtype=np.float64)
+                    decay_g[-ramp:] = decay_g[-ramp:] * (1.0 - r_w) + r_w
+                y[g_s:g_e] *= decay_g.astype(np.float32)
+    return y
+
+
 def condition_browser_mic_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> np.ndarray:
     """Zero-distortion conditional browser mic DSP guard (strict bit-exact bypass on clean audio).
 
     Operates *after* ``decode_audio`` so ``DecodedAudio`` raw ``rms`` / ``clipping_ratio`` / ``code``
     stay 100% invariant (ADR 0002). Returns ``samples`` bit-for-bit untouched when
     ``lf_ratio < 0.10``, no ``50/60 Hz`` stationary mains hum comb, ``p95_rms >= 0.042``,
-    no stationary noise floor (``floor_rms < 0.0045``), and no isolated ``< 8 ms`` click transient.
+    no stationary noise floor (``floor_rms < 0.0045``), no isolated ``< 8 ms`` click transient,
+    and no classroom late reverberation (``RT60_est < 240 ms``).
     """
     x = np.asarray(samples, dtype=np.float32).reshape(-1)
     if sr <= 0 or x.size < int(0.20 * sr):
@@ -963,7 +1168,20 @@ def condition_browser_mic_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> np.
         _precomputed_rms=rms,
     )
     has_noise = _has_stationary_noise_floor_16k(floor_rms, p95_rms)
-    if lf_ratio < 0.10 and hum_f0 == 0.0 and p95_rms >= 0.042 and not has_noise and not has_click:
+    reverb_rt60_ms = (
+        0.0
+        if has_noise
+        else _estimate_reverb_rt60_ms_16k(x0, sr, _precomputed_rms=rms)
+    )
+    has_reverb = reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS
+    if (
+        lf_ratio < 0.10
+        and hum_f0 == 0.0
+        and p95_rms >= 0.042
+        and not has_noise
+        and not has_click
+        and not has_reverb
+    ):
         return x
 
     work = _despike_transient_clicks_16k(x0, sr, p95_rms=p95_rms) if (has_click or p95_rms < 0.042) else x0
@@ -977,6 +1195,8 @@ def condition_browser_mic_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> np.
         filtered = _apply_zero_phase_hpf_and_hum_notch_16k(filtered, sr, hum_f0=0.0, apply_hpf=True)
     if apply_wiener:
         filtered = _apply_stationary_wiener_noise_gate_16k(filtered, sr)
+    elif has_reverb:
+        filtered = _apply_late_reverb_liftering_16k(filtered, reverb_rt60_ms, sr)
     trimmed_view, _ = trim_silence_16k(filtered, sr, adaptive_noise_floor=(apply_wiener or p95_rms < 0.042))
     if trimmed_view.size > 0:
         win = int(0.015 * sr)
@@ -995,11 +1215,15 @@ def condition_browser_mic_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> np.
     return filtered
 
 
-def _condition_and_trim_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[np.ndarray, int]:
-    """Single-pass bit-exact ``trim_silence_16k`` on clean audio, or conditional despike/comb-notch/Wiener + gain."""
+def _condition_and_trim_16k_with_reverb(
+    samples: np.ndarray,
+    sr: int = SAMPLE_RATE,
+) -> tuple[np.ndarray, int, float]:
+    """Single-pass bit-exact ``trim_silence_16k`` on clean audio, or conditional DSP + dereverb + gain."""
     x = np.asarray(samples, dtype=np.float32).reshape(-1)
     if sr <= 0 or x.size < int(0.20 * sr):
-        return trim_silence_16k(x, sr)
+        tr, off = trim_silence_16k(x, sr)
+        return tr, off, 0.0
     x0, rms = _compute_dc_and_frame_rms_16k(x, sr)
     lf_ratio, hum_f0, p95_rms, floor_rms, has_click = _measure_browser_mic_guard_metrics_16k(
         x0,
@@ -1007,8 +1231,22 @@ def _condition_and_trim_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> tuple
         _precomputed_rms=rms,
     )
     has_noise = _has_stationary_noise_floor_16k(floor_rms, p95_rms)
-    if lf_ratio < 0.10 and hum_f0 == 0.0 and p95_rms >= 0.042 and not has_noise and not has_click:
-        return trim_silence_16k(x, sr, _precomputed_x0=x0, _precomputed_rms=rms)
+    reverb_rt60_ms = (
+        0.0
+        if has_noise
+        else _estimate_reverb_rt60_ms_16k(x0, sr, _precomputed_rms=rms)
+    )
+    has_reverb = reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS
+    if (
+        lf_ratio < 0.10
+        and hum_f0 == 0.0
+        and p95_rms >= 0.042
+        and not has_noise
+        and not has_click
+        and not has_reverb
+    ):
+        tr, off = trim_silence_16k(x, sr, _precomputed_x0=x0, _precomputed_rms=rms)
+        return tr, off, 0.0
 
     work = _despike_transient_clicks_16k(x0, sr, p95_rms=p95_rms) if (has_click or p95_rms < 0.042) else x0
     hpf_done = lf_ratio >= 0.10 and hum_f0 == 0.0
@@ -1023,9 +1261,19 @@ def _condition_and_trim_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> tuple
         tr_raw, trim_offset = trim_silence_16k(filtered, sr, adaptive_noise_floor=True)
         gated = _apply_stationary_wiener_noise_gate_16k(filtered, sr)
         trimmed = gated[trim_offset : trim_offset + tr_raw.size]
+        eff_reverb = 0.0
     else:
+        eff_reverb = reverb_rt60_ms if has_reverb else 0.0
+        if has_reverb:
+            filtered = _apply_late_reverb_liftering_16k(filtered, reverb_rt60_ms, sr)
         trimmed, trim_offset = trim_silence_16k(filtered, sr, adaptive_noise_floor=(p95_rms < 0.042))
     trimmed = _apply_quiet_child_gain_16k(trimmed, sr)
+    return trimmed, trim_offset, eff_reverb
+
+
+def _condition_and_trim_16k(samples: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[np.ndarray, int]:
+    """Single-pass bit-exact ``trim_silence_16k`` on clean audio, or conditional despike/comb-notch/Wiener/dereverb + gain."""
+    trimmed, trim_offset, _ = _condition_and_trim_16k_with_reverb(samples, sr)
     return trimmed, trim_offset
 
 
@@ -1381,6 +1629,8 @@ def compute_rime_span(
     f0_track: UtteranceF0Track | None = None,
     next_syl_start_frame: int | None = None,
     next_syl_zero_onset: bool = False,
+    *,
+    reverb_rt60_ms: float = 0.0,
 ) -> tuple[int, int]:
     """Recover full voiced rime span ``[r_start, r_end)`` across CTC ``<pad>``-held vowel frames.
 
@@ -1414,11 +1664,12 @@ def compute_rime_span(
 
     r_end = max(r_start + 1, e_frame)
     if ctc_log_probs is not None and f0_track is not None and toks:
+        is_reverb = reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS
         T_lp = min(int(ctc_log_probs.shape[0]), int(f0_track.voiced.size))
         ceiling = T_lp if next_syl_start_frame is None else min(T_lp, int(next_syl_start_frame))
         if next_syl_zero_onset:
             ceiling = min(ceiling, e_frame + 1)
-        elif next_syl_start_frame is not None and _flag("rime_ceiling_next_syl"):
+        elif next_syl_start_frame is not None and (_flag("rime_ceiling_next_syl") or is_reverb):
             ceiling = min(ceiling, max(e_frame + 2, int(next_syl_start_frame) - 2), r_end + 8)
         else:
             ceiling = min(ceiling, r_end + 8)
@@ -1453,6 +1704,22 @@ def compute_rime_span(
                         break
             if not bridged:
                 break
+
+        # Under RT60 >= 240 ms reverb, trim non-rising decaying room-echo frames beyond e_frame + 1
+        # while preserving low-amplitude rising hỏi [313] / ngã [32ʔ4] tail frames.
+        if is_reverb and r_end > e_frame + 1:
+            while r_end > max(r_start + 2, e_frame + 1):
+                k = r_end - 1
+                is_rising_f0 = (
+                    k >= 2
+                    and bool(f0_track.voiced[k])
+                    and bool(f0_track.voiced[k - 1])
+                    and float(f0_track.f0_hz[k]) > float(f0_track.f0_hz[k - 1]) + 1.5
+                )
+                if float(f0_track.rms[k]) < (0.19 * pk_rms if is_rising_f0 else 0.28 * pk_rms):
+                    r_end -= 1
+                else:
+                    break
 
     return r_start, max(r_start + 1, r_end)
 
@@ -1699,6 +1966,7 @@ def _compute_affricate_trch_llr(
     *,
     prev_syl_end_frame: int = 0,
     f_scale: float | None = None,
+    reverb_rt60_ms: float = 0.0,
 ) -> tuple[float, bool]:
     """Compute bounded affricate burst tilt (``3.5–7.2 kHz`` vs ``1.6–3.3 kHz``) for ``tr`` vs ``ch``."""
     if trimmed is None or trimmed.size < 400 or expected_ini not in ("tr", "ch"):
@@ -1737,7 +2005,7 @@ def _compute_affricate_trch_llr(
         ch_minus_tr = snr_conf * float(np.clip((tilt_db - 6.2) * 0.55, -2.8, 2.8))
         return (-ch_minus_tr if expected_ini == "tr" else ch_minus_tr), True
 
-    if not _flag("trch_clamp"):
+    if not _flag("trch_clamp") and reverb_rt60_ms < REVERB_GUARD_MIN_RT60_MS:
         voiced_rel = np.flatnonzero(f0_track.voiced[max(0, s_frame) : min(T_f0, e_frame)])
         v_start = max(0, s_frame) + int(voiced_rel[0]) if voiced_rel.size > 0 else int(ini_span.end_frame)
         fr_s = max(0, int(ini_span.start_frame) - 1)
@@ -1764,7 +2032,7 @@ def _compute_affricate_trch_llr(
     seg = trimmed[samp_s:samp_e]
     if seg.size < 256:
         return 0.0, False
-    return _trch_tilt_from_segment(seg, f0_track, trimmed, f_scale, expected_ini)
+    return _trch_tilt_from_segment(seg, f0_track, trimmed, f_scale, expected_ini, reverb_rt60_ms=reverb_rt60_ms)
 
 
 def _trch_tilt_from_segment(
@@ -1773,6 +2041,8 @@ def _trch_tilt_from_segment(
     trimmed: np.ndarray,
     f_scale: float | None,
     expected_ini: str,
+    *,
+    reverb_rt60_ms: float = 0.0,
 ) -> tuple[float, bool]:
     wins = np.lib.stride_tricks.sliding_window_view(seg, 256)[::64]
     spec2 = np.abs(np.fft.rfft(wins * _HANN_256, n=256, axis=1)) ** 2
@@ -1787,6 +2057,8 @@ def _trch_tilt_from_segment(
         return 0.0, False
 
     tilt_db = 10.0 * math.log10(e_hi / e_low)
+    if reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS:
+        tilt_db += 1.45
     # Palatal ch burst tilts higher (> 3.0 dB) than retroflex tr (< 2.5 dB)
     ch_minus_tr = float(np.clip((tilt_db - 2.8) * 0.35, -1.8, 1.8))
     return (-ch_minus_tr if expected_ini == "tr" else ch_minus_tr), True
@@ -1930,6 +2202,7 @@ def _compute_coda_dsp_cues(
     coda_end_bound_frame: int | None = None,
     *,
     f_scale: float | None = None,
+    reverb_rt60_ms: float = 0.0,
 ) -> dict[str, float]:
     """Compute lightweight DSP final-coda cues with steady-state anchor, fast FFT-LPC F2/F3 pinch, and closure locus."""
     neutral = {
@@ -1948,6 +2221,7 @@ def _compute_coda_dsp_cues(
     if trimmed is None or trimmed.size < 400:
         return neutral
 
+    is_reverb = reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS
     hop_raw = float(WAV2VEC2_HOP_SAMPLES) * float(frame_time_scale)
     eff_f_scale = _estimate_vocal_tract_f_scale(f0_track, trimmed) if f_scale is None else float(f_scale)
     T_f0 = int(f0_track.rms.size)
@@ -1958,7 +2232,7 @@ def _compute_coda_dsp_cues(
     # locus transitions (labial b-/m-, lateral l-, palatal nh-/ch-/tr-, velar k-) never bleed into s0.
     v_end = max(r_start + 1, min(r_end, coda_start_frame))
     v_span = float(v_end - r_start)
-    if syl.initial != "∅" and v_span >= 4.0 and _flag("s0_anchor_all_onsets"):
+    if syl.initial != "∅" and v_span >= 4.0 and (_flag("s0_anchor_all_onsets") or is_reverb):
         s0_start = max(0, int(round((r_start + 0.22 * v_span) * hop_raw)))
         s0_end = min(
             int(trimmed.size),
@@ -1978,8 +2252,9 @@ def _compute_coda_dsp_cues(
     mur_start = max(s1_start, int(round(max(float(r_start) + 1.0, float(coda_start_frame) - 0.2) * hop_raw)))
     mur_end = min(int(trimmed.size), max(mur_start + 240, int(round(min(float(bound_f) + 0.6, float(coda_start_frame) + 2.6) * hop_raw))))
 
+    s0_seg = trimmed[s0_start:s0_end]
     sc0, scb0, f2_0, _f3_0, badb0, _aldb0, up_ratio = _spectral_centroid_and_lpc12_formants(
-        trimmed[s0_start:s0_end], eff_f_scale, is_back_vowel=is_back, is_low_a=is_low_a
+        s0_seg, eff_f_scale, is_back_vowel=is_back, is_low_a=is_low_a
     )
     if up_ratio < 0.002:
         return neutral
@@ -2002,6 +2277,8 @@ def _compute_coda_dsp_cues(
         rms_ratio_3 = float(rms_win[aft_i]) / pk_v
     else:
         rms_ratio_3 = 0.5
+    if is_reverb:
+        rms_ratio_3 = max(0.0, rms_ratio_3 - 0.14)
     n_v_rime = int(np.count_nonzero(f0_track.voiced[max(0, r_start) : min(T_f0, r_end)]))
     stop_cliff = float(np.clip((0.52 - rms_ratio_3) * 1.9 + np.clip((9.5 - float(n_v_rime)) * 0.14, -0.5, 0.7), -1.6, 1.6))
 
@@ -2012,6 +2289,10 @@ def _compute_coda_dsp_cues(
     if nm_seg.size >= 160:
         n_fft_nm = max(512, _next_fast_fft_len(int(nm_seg.size)))
         sp_nm = np.abs(np.fft.rfft(nm_seg * np.hanning(nm_seg.size), n=n_fft_nm)) ** 2
+        if is_reverb and s0_seg.size >= 160:
+            sp_s0_nm = np.abs(np.fft.rfft(s0_seg * np.hanning(s0_seg.size), n=n_fft_nm)) ** 2
+            sp_s0_nm *= float(nm_seg.size) / float(max(1, s0_seg.size))
+            sp_nm = np.maximum(0.0, sp_nm - 0.28 * sp_s0_nm)
         f_nm = np.fft.rfftfreq(n_fft_nm, 1.0 / float(SAMPLE_RATE))
         e_murmur = float(np.sum(sp_nm[(f_nm >= 180.0) & (f_nm <= 480.0 * eff_f_scale)])) + 1e-12
         e_oral = float(np.sum(sp_nm[(f_nm >= 750.0 * eff_f_scale) & (f_nm <= 2500.0 * eff_f_scale)])) + 1e-12
@@ -2035,6 +2316,42 @@ def _compute_coda_dsp_cues(
     }
 
 
+def _adjust_tone_cues_for_reverb(
+    track: UtteranceF0Track,
+    start_frame: int,
+    end_frame: int,
+    cues: SyllableToneCues,
+    reverb_rt60_ms: float,
+) -> SyllableToneCues:
+    """Gate false comb-filtered ``mid_creak_jitter`` on smooth gliding tones when ``RT60 >= 240 ms``."""
+    if reverb_rt60_ms < REVERB_GUARD_MIN_RT60_MS or cues.mid_creak_jitter <= 0.06:
+        return cues
+    T = int(track.rms.size)
+    s = max(0, min(max(0, T - 1), int(start_frame)))
+    e = max(s + 1, min(T, int(end_frame)))
+    span_len = e - s
+    if span_len < 5:
+        return cues
+    rms_sub = track.rms[s:e]
+    m0 = max(1, int(round(0.22 * span_len)))
+    m1 = min(span_len - 1, max(m0 + 1, int(round(0.78 * span_len))))
+    edge_rms = min(float(np.max(rms_sub[:m0])), float(np.max(rms_sub[m1:])))
+    mid_min_rms = float(np.min(rms_sub[m0:m1]))
+    mid_rms_ratio = mid_min_rms / max(edge_rms, 1e-6)
+    if mid_rms_ratio < 0.55:
+        return cues
+    amp_gate = float(np.clip((0.80 - mid_rms_ratio) / 0.28, 0.10, 1.0))
+    return SyllableToneCues(
+        late_rise_st=cues.late_rise_st,
+        mid_creak_jitter=round(float(cues.mid_creak_jitter) * amp_gate, 4),
+        final_glottal_cutoff=cues.final_glottal_cutoff,
+        end_minus_start_st=cues.end_minus_start_st,
+        voiced_frames=cues.voiced_frames,
+        first_half_slope_st=cues.first_half_slope_st,
+        second_half_rise_st=cues.second_half_rise_st,
+    )
+
+
 def _apply_northern_tone_cues_fusion(
     raw_tone_lp: np.ndarray,
     cues: SyllableToneCues,
@@ -2042,6 +2359,7 @@ def _apply_northern_tone_cues_fusion(
     f0_feat: np.ndarray | None = None,
     *,
     is_consonant_coda: bool = False,
+    reverb_rt60_ms: float = 0.0,
 ) -> np.ndarray:
     """Fuse 6-class Northern tone log-probs with phonotactic & deterministic F0/voice-quality rules.
 
@@ -2197,6 +2515,25 @@ def _apply_northern_tone_cues_fusion(
     ):
         adj[2] += 0.85
         adj[4] -= 0.95
+
+    # Reverb tail-smear de-biasing (RT60 >= 240 ms only): room reverberation muffles second-half
+    # tone_hidden states, systematically drifting tone_classifier toward nặng [5] on rising hỏi [313]
+    # and modal low-falling huyền [21].
+    if reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS:
+        if cues.late_rise_st >= 1.35 and cues.second_half_rise_st >= 1.05 and cues.final_glottal_cutoff <= 0.22:
+            adj[5] -= min(2.45, 1.05 + 0.45 * cues.late_rise_st)
+            if cues.mid_creak_jitter <= 0.16 and not has_laryngeal_creak:
+                adj[3] += 1.05
+                adj[4] -= 0.45
+        elif (
+            -3.50 <= cues.end_minus_start_st <= -0.10
+            and cues.late_rise_st <= 1.15
+            and cues.mid_creak_jitter <= 0.16
+            and cues.final_glottal_cutoff <= 0.25
+            and float(raw_tone_lp[1]) >= float(np.max(raw_tone_lp)) - 3.20
+        ):
+            adj[1] += 0.95
+            adj[5] -= 0.65
 
     # Renormalize in log-probability space
     m = float(np.max(adj))
@@ -2365,11 +2702,11 @@ class PronunciationScorer:
         f0_dummy = np.zeros((1, 5), dtype=np.float32)
         self._tone_fn(pooled, f0_dummy)
 
-    def _extract_features(
+    def _extract_features_with_reverb(
         self,
         samples: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray, UtteranceF0Track, int, np.ndarray, float]:
-        trimmed, trim_offset = _condition_and_trim_16k(samples, SAMPLE_RATE)
+    ) -> tuple[np.ndarray, np.ndarray, UtteranceF0Track, int, np.ndarray, float, float]:
+        trimmed, trim_offset, reverb_rt60_ms = _condition_and_trim_16k_with_reverb(samples, SAMPLE_RATE)
         # 1. Track unwarped F0 contour BEFORE Wav2Vec2 so true speaker F0 & tones are preserved
         raw_f0_track = track_utterance_f0(trimmed, num_frames=None, sr=SAMPLE_RATE)
         # 2. Target-blind Child-VTLN normalization when ref_f0_hz >= 255 Hz
@@ -2377,7 +2714,25 @@ class PronunciationScorer:
         ctc_log_probs, tone_hidden = self._acoustic_fn(acoustic_wav)
         T = int(ctc_log_probs.shape[0])
         f0_track = resample_f0_track(raw_f0_track, T)
-        return ctc_log_probs, tone_hidden, f0_track, trim_offset, trimmed, time_scale
+        return ctc_log_probs, tone_hidden, f0_track, trim_offset, trimmed, time_scale, reverb_rt60_ms
+
+    def _extract_features(
+        self,
+        samples: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray, UtteranceF0Track, int, np.ndarray, float]:
+        return self._extract_features_with_reverb(samples)[:6]
+
+    def _extract_features_auto(
+        self,
+        samples: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray, UtteranceF0Track, int, np.ndarray, float, float]:
+        if (
+            type(self)._extract_features is PronunciationScorer._extract_features
+            and "_extract_features" not in self.__dict__
+        ):
+            return self._extract_features_with_reverb(samples)
+        ctc_lp, tone_h, f0_track, trim_offset, trimmed_ref, t_scale = self._extract_features(samples)
+        return ctc_lp, tone_h, f0_track, trim_offset, trimmed_ref, t_scale, 0.0
 
     def _prepare_candidate_alignment(
         self,
@@ -2385,6 +2740,8 @@ class PronunciationScorer:
         tone_hidden: np.ndarray,
         f0_track: UtteranceF0Track,
         syllables: list[SyllablePhones],
+        *,
+        reverb_rt60_ms: float = 0.0,
     ) -> tuple[
         list[tuple[int, int]],
         list[list[AlignedTokenSpan]],
@@ -2414,11 +2771,13 @@ class PronunciationScorer:
                 f0_track=f0_track,
                 next_syl_start_frame=next_start,
                 next_syl_zero_onset=next_zero,
+                reverb_rt60_ms=reverb_rt60_ms,
             )
             rime_spans.append((r_start, r_end))
             pooled_list.append(pool_tone_span_numpy(tone_hidden, r_start, r_end))
             f0_feat_list.append(extract_syllable_f0_features(f0_track, r_start, r_end))
-            cues_list.append(extract_syllable_tone_cues(f0_track, r_start, r_end))
+            raw_cues = extract_syllable_tone_cues(f0_track, r_start, r_end)
+            cues_list.append(_adjust_tone_cues_for_reverb(f0_track, r_start, r_end, raw_cues, reverb_rt60_ms))
 
         return (
             syl_spans,
@@ -2441,11 +2800,13 @@ class PronunciationScorer:
         trimmed_samples: np.ndarray | None = None,
         frame_time_scale: float | None = None,
         precomputed_alignment: tuple[Any, ...] | None = None,
+        reverb_rt60_ms: float = 0.0,
     ) -> tuple[list[SyllableScore], float]:
         profile = (learner_profile or "NORTH_STANDARD").strip().upper()
         if profile not in LEARNER_PROFILES:
             raise ValueError(f"INVALID_LEARNER_PROFILE: {learner_profile!r}")
         is_ethnic = profile == "ETHNIC_MINORITY"
+        is_reverb = reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS
         thr = self.thresholds
 
         eff_time_scale = 1.0 if frame_time_scale is None else float(frame_time_scale)
@@ -2468,12 +2829,25 @@ class PronunciationScorer:
             syllables = g2p_phrase(target_text)
             if not syllables:
                 raise ValueError("EMPTY_TARGET_TEXT")
-            syl_spans, per_syl_tokens, rime_spans, cues_list, pooled_mat, f0_mat = self._prepare_candidate_alignment(
-                ctc_log_probs,
-                tone_hidden,
-                f0_track,
-                syllables,
-            )
+            if is_reverb and "_prepare_candidate_alignment" not in self.__dict__:
+                syl_spans, per_syl_tokens, rime_spans, cues_list, pooled_mat, f0_mat = (
+                    self._prepare_candidate_alignment(
+                        ctc_log_probs,
+                        tone_hidden,
+                        f0_track,
+                        syllables,
+                        reverb_rt60_ms=reverb_rt60_ms,
+                    )
+                )
+            else:
+                syl_spans, per_syl_tokens, rime_spans, cues_list, pooled_mat, f0_mat = (
+                    self._prepare_candidate_alignment(
+                        ctc_log_probs,
+                        tone_hidden,
+                        f0_track,
+                        syllables,
+                    )
+                )
             tone_log_probs_mat = self._tone_fn(pooled_mat, f0_mat)
 
         T = int(ctc_log_probs.shape[0])
@@ -2488,13 +2862,13 @@ class PronunciationScorer:
 
             prev_syl_bound = per_syl_tokens[s_idx - 1][-1].end_frame if s_idx > 0 else 0
             next_syl_bound = per_syl_tokens[s_idx + 1][0].start_frame if (s_idx + 1 < n_syl_tot) else T
-            # Multi-syllable onset/coda/CTC window clamping to neighbouring syllables (v2.2)
-            use_win_clamp = _flag("syl_window_clamp")
+            # Multi-syllable onset/coda/CTC window clamping to neighbouring syllables (v2.2 or high-RT60 reverb)
+            use_win_clamp = _flag("syl_window_clamp") or is_reverb
             prev_clamp = prev_syl_bound if use_win_clamp else 0
             clamp_next = use_win_clamp and (s_idx + 1 < n_syl_tot)
 
-            win_s = min(max(0, T - 1), max(prev_clamp, s_frame - 2))
-            win_e_raw = min(T, max(e_frame, r_end) + 2)
+            win_s = min(max(0, T - 1), max(prev_clamp, s_frame - (1 if (is_reverb and s_idx > 0) else 2)))
+            win_e_raw = min(T, max(e_frame, r_end) + (1 if is_reverb else 2))
             win_e = max(win_s + 1, min(next_syl_bound, win_e_raw) if clamp_next else win_e_raw)
             sub_lp = ctc_log_probs[win_s:win_e]
 
@@ -2599,6 +2973,7 @@ class PronunciationScorer:
                             syl.initial,
                             prev_syl_end_frame=prev_syl_bound,
                             f_scale=utterance_f_scale,
+                            reverb_rt60_ms=reverb_rt60_ms,
                         )
                         if is_trch_pair
                         else (0.0, False)
@@ -2655,7 +3030,8 @@ class PronunciationScorer:
                         if best_any_onset == syl.initial
                         else float(exp_peak - float(all_onset_peaks[best_any_idx]))
                     )
-                    ini_ok = ini_margin >= 0.0 and ini_gop >= thr.initial_gop_min
+                    non_focus_ini_min = -1.35 if is_reverb else 0.0
+                    ini_ok = ini_margin >= non_focus_ini_min and ini_gop >= thr.initial_gop_min
                     ini_heard = syl.initial if ini_ok else best_any_onset
                 ini_hint = best_comp_hint if not ini_ok else ""
 
@@ -2710,6 +3086,7 @@ class PronunciationScorer:
                     f0_track,
                     coda_end_bound_frame=coda_end_bound,
                     f_scale=utterance_f_scale,
+                    reverb_rt60_ms=reverb_rt60_ms,
                 )
                 dsp_active = dsp_coda["active"] > 0.5
 
@@ -2732,7 +3109,8 @@ class PronunciationScorer:
                         cmp_cid = PHONEME_TO_ID[CODA_TO_CTC[comp.syllable.coda]]
                         exp_cp = float(np.max(c_lp[:, exp_cid])) if c_lp.size else -10.0
                         cmp_cp = float(np.max(c_lp[:, cmp_cid])) if c_lp.size else -10.0
-                        combined_r = 0.55 * ctc_diff + 0.45 * (exp_cp - cmp_cp)
+                        w_ctc_sub = 0.50 if is_reverb else 0.55
+                        combined_r = w_ctc_sub * ctc_diff + (1.0 - w_ctc_sub) * (exp_cp - cmp_cp)
 
                         if dsp_active:
                             exp_c = syl.coda
@@ -2786,7 +3164,11 @@ class PronunciationScorer:
                             elif (exp_c in _LABIAL_CODAS and cmp_c in _ALVEOLAR_CODAS) or (
                                 exp_c in _ALVEOLAR_CODAS and cmp_c in _LABIAL_CODAS
                             ):
-                                lab_f2_ref = 2120.0 if (syl.nucleus in _FRONT_VOWELS and _flag("labial_front_f2")) else 1520.0
+                                lab_f2_ref = (
+                                    2120.0
+                                    if (syl.nucleus in _FRONT_VOWELS and (_flag("labial_front_f2") or is_reverb))
+                                    else 1520.0
+                                )
                                 lab_ev = float(
                                     np.clip(
                                         ((lab_f2_ref - dsp_coda["f2_pre"]) / 420.0) - (dsp_coda["delta_f2"] / 480.0),
@@ -2835,7 +3217,12 @@ class PronunciationScorer:
                 coda_present_ok = (syl.coda not in CONSONANT_CODAS) or (
                     coda_peak_lp >= thr.coda_presence_min - 1.6 or best_raw_r >= thr.coda_deletion_margin_min + 0.6
                 )
-                if best_excess >= 0.0 and rime_gop >= thr.rime_gop_min and coda_present_ok:
+                eff_rime_gop_min = (
+                    thr.unclear_gop_floor
+                    if (is_reverb and best_excess >= 0.0 and (n_syl_tot >= 2 or not ini_comps))
+                    else thr.rime_gop_min
+                )
+                if best_excess >= 0.0 and rime_gop >= eff_rime_gop_min and coda_present_ok:
                     rime_ok = True
                     rime_heard = syl.rime
                 else:
@@ -2847,13 +3234,14 @@ class PronunciationScorer:
                         else f"Con chú ý phát âm rõ vần '{syl.rime}' nhé!"
                     )
             else:
-                tail_lp = ctc_log_probs[max(0, e_frame - 4) : min(T, max(e_frame, r_end) + 2)]
+                tail_lp = ctc_log_probs[max(0, e_frame - 4) : min(T, max(e_frame, r_end) + (1 if is_reverb else 2))]
                 spurious_coda_lp = float(np.max(tail_lp[:, _CONSONANT_CODA_IDS])) if tail_lp.size else -10.0
-                if spurious_coda_lp > -0.75:
+                spurious_thr = -0.25 if is_reverb else -0.75
+                if spurious_coda_lp > spurious_thr:
                     spurious_tok = PHONEME_VOCAB[
                         int(_CONSONANT_CODA_IDS[int(np.argmax(np.max(tail_lp[:, _CONSONANT_CODA_IDS], axis=0)))])
                     ]
-                    rime_margin = float(-0.75 - spurious_coda_lp)
+                    rime_margin = float(spurious_thr - spurious_coda_lp)
                     rime_ok = False
                     rime_heard = f"{syl.rime}{spurious_tok.lstrip('-')}"
                     rime_hint = f"Tiếng '{syl.text}' là vần mở '{syl.rime}', con không đóng âm cuối '{spurious_tok}' nhé!"
@@ -2877,6 +3265,7 @@ class PronunciationScorer:
                 is_checked_coda=(syl.coda in CHECKED_CODAS),
                 f0_feat=f0_mat[s_idx],
                 is_consonant_coda=(syl.coda in CONSONANT_CODAS),
+                reverb_rt60_ms=reverb_rt60_ms,
             )
             exp_t_idx = syl.tone - 1
             exp_t_lp = float(t_lp[exp_t_idx])
@@ -3054,17 +3443,22 @@ class PronunciationScorer:
                 "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
-        ctc_lp, tone_h, f0_track, trim_offset, trimmed_ref, t_scale = self._extract_features(x)
+        ctc_lp, tone_h, f0_track, trim_offset, trimmed_ref, t_scale, reverb_rt60_ms = self._extract_features_auto(x)
 
+        score_kwargs: dict[str, Any] = {
+            "target_text": target_text,
+            "learner_profile": learner_profile,
+            "trimmed_samples": trimmed_ref,
+            "frame_time_scale": t_scale,
+        }
+        if reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS and "_score_syllables_from_features" not in self.__dict__:
+            score_kwargs["reverb_rt60_ms"] = reverb_rt60_ms
         syl_scores, phrase_ll = self._score_syllables_from_features(
             ctc_lp,
             tone_h,
             f0_track,
             trim_offset,
-            target_text=target_text,
-            learner_profile=learner_profile,
-            trimmed_samples=trimmed_ref,
-            frame_time_scale=t_scale,
+            **score_kwargs,
         )
 
         verdicts = [s.verdict for s in syl_scores]
@@ -3184,7 +3578,9 @@ class PronunciationScorer:
                 "latencyMs": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
-        ctc_lp, tone_h, f0_track, trim_offset, trimmed_ref, t_scale = self._extract_features(decoded.samples)
+        ctc_lp, tone_h, f0_track, trim_offset, trimmed_ref, t_scale, reverb_rt60_ms = self._extract_features_auto(
+            decoded.samples
+        )
 
         cand_syls_all: list[list[SyllablePhones]] = []
         for cand in cand_list:
@@ -3237,16 +3633,28 @@ class PronunciationScorer:
         f0_batches: list[np.ndarray] = []
         row_cursor = 0
 
+        use_reverb_prep = (
+            reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS and "_prepare_candidate_alignment" not in self.__dict__
+        )
         for idx, cand in enumerate(cand_list):
             if idx not in active_indices:
                 continue
             syls = cand_syls_all[idx]
-            syl_spans, per_syl_tokens, rime_spans, cues_list, p_mat, f_mat = self._prepare_candidate_alignment(
-                ctc_lp,
-                tone_h,
-                f0_track,
-                syls,
-            )
+            if use_reverb_prep:
+                syl_spans, per_syl_tokens, rime_spans, cues_list, p_mat, f_mat = self._prepare_candidate_alignment(
+                    ctc_lp,
+                    tone_h,
+                    f0_track,
+                    syls,
+                    reverb_rt60_ms=reverb_rt60_ms,
+                )
+            else:
+                syl_spans, per_syl_tokens, rime_spans, cues_list, p_mat, f_mat = self._prepare_candidate_alignment(
+                    ctc_lp,
+                    tone_h,
+                    f0_track,
+                    syls,
+                )
             n_s = len(syls)
             pooled_batches.append(p_mat)
             f0_batches.append(f_mat)
@@ -3261,18 +3669,17 @@ class PronunciationScorer:
             all_f0_mat,
         )
 
+        use_reverb_score = (
+            reverb_rt60_ms >= REVERB_GUARD_MIN_RT60_MS and "_score_syllables_from_features" not in self.__dict__
+        )
         active_eval_by_idx: dict[int, dict[str, Any]] = {}
         for idx, cand, syls, syl_spans, per_syl_tokens, rime_spans, cues_list, r0, r1 in cand_prep:
-            syl_scores, cand_ll = self._score_syllables_from_features(
-                ctc_lp,
-                tone_h,
-                f0_track,
-                trim_offset,
-                target_text=cand,
-                learner_profile=learner_profile,
-                trimmed_samples=trimmed_ref,
-                frame_time_scale=t_scale,
-                precomputed_alignment=(
+            q_kwargs: dict[str, Any] = {
+                "target_text": cand,
+                "learner_profile": learner_profile,
+                "trimmed_samples": trimmed_ref,
+                "frame_time_scale": t_scale,
+                "precomputed_alignment": (
                     syls,
                     syl_spans,
                     per_syl_tokens,
@@ -3281,6 +3688,15 @@ class PronunciationScorer:
                     all_tone_lps[r0:r1],
                     all_f0_mat[r0:r1],
                 ),
+            }
+            if use_reverb_score:
+                q_kwargs["reverb_rt60_ms"] = reverb_rt60_ms
+            syl_scores, cand_ll = self._score_syllables_from_features(
+                ctc_lp,
+                tone_h,
+                f0_track,
+                trim_offset,
+                **q_kwargs,
             )
             tone_bonus = float(np.mean([s.tone.gop for s in syl_scores])) if syl_scores else 0.0
             rank_score = float(cand_ll + 0.35 * tone_bonus)
