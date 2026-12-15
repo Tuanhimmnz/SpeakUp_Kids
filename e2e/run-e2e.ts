@@ -867,6 +867,11 @@ async function main(): Promise<void> {
             `Unlabeled icon-only buttons on ${route} (${vp.label}): ${report.unlabeledButtons.join(', ')}`,
           );
 
+          // v2.4.0: Verify 1-tap 0,8x Northern warm-up preview button on /non-la-jump
+          if (route === '/non-la-jump') {
+            await auditPage.getByTestId('non-la-jump.warmup-preview-btn').waitFor({ state: 'visible' });
+          }
+
           // Wave 3 Mobile 390x844 Regression Gate: /mua-chu Start CTA must not be clipped by .wr-stage-frame (overflow: hidden)
           if (vp.label === 'mobile-390x844' && route === '/mua-chu') {
             const startBtn = auditPage.getByTestId('word-rain.start-btn');
@@ -1233,12 +1238,23 @@ async function main(): Promise<void> {
       await page.getByTestId('hoc.habit.word-rain-link').click();
       await page.getByTestId('word-rain.root').waitFor({ state: 'visible', timeout: 15_000 });
 
-      // Verify primary child button tap target heights on /mua-chu (incl. v2.0 SFX toggle)
-      for (const tid of ['word-rain.start-btn', 'word-rain.slow-toggle', 'word-rain.pause-toggle', 'word-rain.sfx-toggle'] as const) {
+      // Verify primary child button tap target heights on /mua-chu (incl. v2.0 SFX toggle & v2.4.0 0,8x warm-up preview)
+      for (const tid of [
+        'word-rain.start-btn',
+        'word-rain.slow-toggle',
+        'word-rain.pause-toggle',
+        'word-rain.sfx-toggle',
+        'word-rain.warmup-preview-btn',
+      ] as const) {
         const box = await page.getByTestId(tid).boundingBox();
         assert.ok(box && box.height >= 44, `${tid} height must be >= 44px`);
         tapTargetHeights[tid] = Math.round(box.height);
       }
+      const wrWarmupText = await page.getByTestId('word-rain.warmup-preview-btn').innerText();
+      assert.ok(
+        wrWarmupText.includes('Nghe khởi động 0,8×:'),
+        `Expected 0,8x warm-up preview label on /mua-chu, got: ${wrWarmupText}`,
+      );
 
       // Assert HiDPI Canvas backing store (760*2 x 500*2 at deviceScaleFactor=2)
       const canvasDims = await page.getByTestId('word-rain.canvas').evaluate((el: HTMLCanvasElement) => ({
@@ -1274,8 +1290,9 @@ async function main(): Promise<void> {
       await page.getByTestId('word-rain.slow-toggle').click();
       assert.equal(await page.getByTestId('word-rain.slow-toggle').getAttribute('aria-pressed'), 'true');
 
-      // Start 90s round
+      // Start 90s round (v2.4.0: warm-up preview auto-disables while gameplay round is active)
       await page.getByTestId('word-rain.start-btn').click();
+      assert.equal(await page.getByTestId('word-rain.warmup-preview-btn').isDisabled(), true);
       await sleep(2200); // Allow both "nón" (card 1) and "lá" (card 2) to be falling on the sky stage!
 
       // Screenshot #3: /mua-chu active 60fps WordRain Canvas with falling cards & HUD
@@ -1815,8 +1832,12 @@ async function main(): Promise<void> {
       assert.ok(
         onnxText.includes('Âm đầu') &&
           onnxText.includes('Thanh') &&
-          !onnxText.includes('wav2vec2-vi-north-pron-v2'),
-        `Expected clean Vietnamese 3-part breakdown without raw model ID in /voice-lab, got: ${onnxText}`,
+          !onnxText.includes('wav2vec2-vi-north-pron-v2') &&
+          !onnxText.includes('∅') &&
+          !onnxText.includes('d_') &&
+          !onnxText.includes('ăw') &&
+          !onnxText.includes('aj'),
+        `Expected clean Vietnamese school-orthography 3-part breakdown without raw G2P codes or model ID in /voice-lab, got: ${onnxText}`,
       );
       await page.getByTestId('voice-lab.replay-slow').waitFor({ state: 'visible', timeout: 5_000 });
       await page.getByTestId('voice-lab.replay-slow').click();
@@ -1996,6 +2017,21 @@ async function main(): Promise<void> {
       await adminPage.getByTestId('thu-mau.coverage-100').waitFor({ state: 'visible', timeout: 5_000 });
       const covText = await adminPage.getByTestId('thu-mau.coverage-100').innerText();
       assert.match(covText, /\d+\s*\/\s*100\s*cặp từ đã thu/);
+
+      // v2.4.0: Verify 1-click Batch Session ONNX Self-Consistency Check across all 5 recorded session clips
+      const batchVerifyBtn = adminPage.getByTestId('thu-mau.batch-verify-btn');
+      await batchVerifyBtn.waitFor({ state: 'visible' });
+      assert.equal(await batchVerifyBtn.isDisabled(), false);
+      assert.ok((await batchVerifyBtn.innerText()).includes('Hậu kiểm ONNX phiên (5)'));
+      await batchVerifyBtn.click();
+      const batchVerifySummary = adminPage.getByTestId('thu-mau.batch-verify-summary');
+      await batchVerifySummary.waitFor({ state: 'visible', timeout: 20_000 });
+      const batchSummaryText = await batchVerifySummary.innerText();
+      assert.equal(
+        batchSummaryText.includes('%'),
+        false,
+        'thu-mau.batch-verify-summary must contain 0 "%" characters',
+      );
 
       // v2.2.0: Verify "Nghe mẫu chuẩn Bắc" reference audio button & "Chỉ hiện cặp chưa thu" filter chip
       await adminPage.getByTestId('thu-mau.play-reference-btn').waitFor({ state: 'visible' });

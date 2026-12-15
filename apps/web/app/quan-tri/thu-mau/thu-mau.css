@@ -67,6 +67,7 @@
 .tm-stat-label { font-size: 0.84rem; color: var(--text-muted); }
 .tm-breakdown-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .tm-chip { padding: 4px 10px; border-radius: var(--radius-pill); background: var(--surface-mint); color: var(--brand-teal); font-size: 0.8rem; font-weight: 700; }
+.tm-batch-banner { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border); background: var(--surface-raised); color: var(--text); font-size: 0.9rem; }
 .tm-split-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border-mint); background: var(--surface-mint); color: var(--text); font-size: 0.9rem; }
 .tm-table-wrap { display: grid; overflow-x: auto; }
 .tm-table { min-width: 560px; border-collapse: collapse; font-size: 0.88rem; }

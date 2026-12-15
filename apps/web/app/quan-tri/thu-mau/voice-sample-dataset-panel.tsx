@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import type { VoiceSampleExportManifestResponseType, VoiceSampleListResponseType } from '@speakup/contracts';
 import { PopIcon } from '../../_ui/icons';
+import type { StudioBatchOnnxAuditSummary } from './wav-quality-precheck';
 import {
   NORTHERN_WORD_PAIRS_100, STUDIO_CATEGORY_6_META,
   formatStudioPairGroupVi, formatStudioReadingKindVi,
@@ -107,8 +108,7 @@ export function filterVoiceSampleItemsBySpeaker(
   speakerFilter: string,
 ): VoiceSampleListResponseType['items'] {
   const all = items ?? [];
-  if (!speakerFilter || speakerFilter === 'ALL') return all;
-  return all.filter(item => item.speakerId === speakerFilter);
+  return !speakerFilter || speakerFilter === 'ALL' ? all : all.filter(item => item.speakerId === speakerFilter);
 }
 
 export interface VoiceSampleDatasetPanelProps {
@@ -116,9 +116,13 @@ export interface VoiceSampleDatasetPanelProps {
   exportManifest: VoiceSampleExportManifestResponseType | null;
   selectedPairId?: string;
   speakerFilter?: string;
+  sessionTakeCount?: number;
+  batchVerifyBusy?: boolean;
+  batchAudit?: StudioBatchOnnxAuditSummary | null;
   exportBusy: boolean;
   refreshBusy: boolean;
   onChangeSpeakerFilter?: (speakerId: string) => void;
+  onBatchVerifyOnnx?: () => void;
   onRefreshList: () => void;
   onExportManifest: () => void;
   onJumpToPair?: (pairId: string) => void;
@@ -127,8 +131,9 @@ export interface VoiceSampleDatasetPanelProps {
 export function VoiceSampleDatasetPanel({
   sampleList, exportManifest, selectedPairId,
   speakerFilter: controlledSpeakerFilter,
+  sessionTakeCount = 0, batchVerifyBusy = false, batchAudit = null,
   exportBusy, refreshBusy,
-  onChangeSpeakerFilter, onRefreshList, onExportManifest, onJumpToPair,
+  onChangeSpeakerFilter, onBatchVerifyOnnx, onRefreshList, onExportManifest, onJumpToPair,
 }: VoiceSampleDatasetPanelProps) {
   const [internalSpeakerFilter, setInternalSpeakerFilter] = useState('ALL');
   const rawSpeakerFilter = controlledSpeakerFilter ?? internalSpeakerFilter;
@@ -147,9 +152,7 @@ export function VoiceSampleDatasetPanel({
   const kindEntries = Object.entries(sampleList?.byKind ?? {});
 
   const effectiveSpeakerFilter =
-    rawSpeakerFilter === 'ALL' || speakerEntries.some(([sp]) => sp === rawSpeakerFilter)
-      ? rawSpeakerFilter
-      : 'ALL';
+    rawSpeakerFilter === 'ALL' || speakerEntries.some(([sp]) => sp === rawSpeakerFilter) ? rawSpeakerFilter : 'ALL';
   const recentItems = useMemo(
     () => filterVoiceSampleItemsBySpeaker(sampleList?.items, effectiveSpeakerFilter).slice(0, 15),
     [sampleList?.items, effectiveSpeakerFilter],
@@ -178,21 +181,22 @@ export function VoiceSampleDatasetPanel({
         </div>
         <div className="tm-topbar-actions">
           <button
-            type="button"
-            className="tm-btn tm-btn-secondary"
-            disabled={refreshBusy}
-            onClick={onRefreshList}
-            data-testid="thu-mau.refresh-list-btn"
+            type="button" className="tm-btn tm-btn-secondary"
+            disabled={batchVerifyBusy || sessionTakeCount === 0}
+            onClick={onBatchVerifyOnnx} data-testid="thu-mau.batch-verify-btn"
           >
-            <PopIcon name="refresh" size={16} />
-            <span>Làm mới thống kê</span>
+            <PopIcon name="sparkles" size={16} />
+            <span>{batchVerifyBusy ? 'Đang hậu kiểm ONNX…' : `Hậu kiểm ONNX phiên (${sessionTakeCount})`}</span>
           </button>
           <button
-            type="button"
-            className="tm-btn tm-btn-primary"
-            disabled={exportBusy}
-            onClick={onExportManifest}
-            data-testid="thu-mau.export-btn"
+            type="button" className="tm-btn tm-btn-secondary"
+            disabled={refreshBusy} onClick={onRefreshList} data-testid="thu-mau.refresh-list-btn"
+          >
+            <PopIcon name="refresh" size={16} /><span>Làm mới thống kê</span>
+          </button>
+          <button
+            type="button" className="tm-btn tm-btn-primary"
+            disabled={exportBusy} onClick={onExportManifest} data-testid="thu-mau.export-btn"
           >
             <PopIcon name="send" size={16} />
             <span>{exportBusy ? 'Đang kết xuất…' : 'Xuất bộ dữ liệu (JSON 60/20/20)'}</span>
@@ -200,22 +204,41 @@ export function VoiceSampleDatasetPanel({
         </div>
       </div>
 
+      {batchAudit && (
+        <div className="tm-batch-banner" role="status" data-testid="thu-mau.batch-verify-summary">
+          <div className="tm-section-head">
+            <strong>{batchAudit.summaryVi}</strong>
+            <span className={batchAudit.flaggedCount === 0 ? 'tm-badge tm-badge-ok' : 'tm-badge tm-badge-warn'}>
+              {batchAudit.flaggedCount === 0 ? 'Phiên thu nhất quán' : `Cần rà soát ${batchAudit.flaggedCount} mẫu`}
+            </span>
+          </div>
+          {batchAudit.flaggedCount > 0 && (
+            <div className="tm-breakdown-row" data-testid="thu-mau.batch-flagged-items">
+              {batchAudit.items.filter(it => !it.consistent).map(it => (
+                <button
+                  key={it.sampleId} type="button" className="tm-btn tm-btn-secondary"
+                  onClick={() => onJumpToPair?.(it.pairId)} data-testid={`thu-mau.batch-revisit.${it.pairId}`}
+                >
+                  <PopIcon name="mic" size={16} />
+                  <span>{it.speakerId} · «{it.word}» ({formatStudioReadingKindVi(it.kind)}): {it.detailVi}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="tm-coverage-bar">
         <div>
-          <strong data-testid="thu-mau.coverage-100">
-            {coverage.coveredCount} / {coverage.totalPairs} cặp từ đã thu
-          </strong>
+          <strong data-testid="thu-mau.coverage-100">{coverage.coveredCount} / {coverage.totalPairs} cặp từ đã thu</strong>
           <p className="tm-subtitle">Độ phủ 100 cặp tối thiểu miền Bắc có ít nhất 1 mẫu âm thanh WAV 16 kHz.</p>
         </div>
         <button
-          type="button"
-          className="tm-btn tm-btn-secondary"
-          disabled={!coverage.nextUnrecordedPair}
+          type="button" className="tm-btn tm-btn-secondary" disabled={!coverage.nextUnrecordedPair}
           onClick={() => coverage.nextUnrecordedPair && onJumpToPair?.(coverage.nextUnrecordedPair.id)}
           data-testid="thu-mau.next-unrecorded-btn"
         >
-          <PopIcon name="arrow-right" size={16} />
-          <span>Chuyển tới cặp chưa thu tiếp theo</span>
+          <PopIcon name="arrow-right" size={16} /><span>Chuyển tới cặp chưa thu tiếp theo</span>
         </button>
       </div>
 
@@ -242,24 +265,16 @@ export function VoiceSampleDatasetPanel({
 
       {(speakerEntries.length > 0 || groupEntries.length > 0 || kindEntries.length > 0) && (
         <div className="tm-breakdown-row" data-testid="thu-mau.breakdown-chips">
-          {speakerEntries.map(([sp, count]) => (
-            <span key={`sp-${sp}`} className="tm-chip">Người đọc {sp}: {count}</span>
-          ))}
-          {groupEntries.map(([pg, count]) => (
-            <span key={`pg-${pg}`} className="tm-chip">Nhóm {formatStudioPairGroupVi(pg)}: {count}</span>
-          ))}
-          {kindEntries.map(([kd, count]) => (
-            <span key={`kd-${kd}`} className="tm-chip">{formatStudioReadingKindVi(kd)}: {count}</span>
-          ))}
+          {speakerEntries.map(([sp, count]) => <span key={`sp-${sp}`} className="tm-chip">Người đọc {sp}: {count}</span>)}
+          {groupEntries.map(([pg, count]) => <span key={`pg-${pg}`} className="tm-chip">Nhóm {formatStudioPairGroupVi(pg)}: {count}</span>)}
+          {kindEntries.map(([kd, count]) => <span key={`kd-${kd}`} className="tm-chip">{formatStudioReadingKindVi(kd)}: {count}</span>)}
         </div>
       )}
 
       {exportManifest && (
         <div className="tm-split-banner" data-testid="thu-mau.export-split-summary">
           <div>
-            <strong>
-              Kết quả chia tập ({exportManifest.totalUploadedSamples} mẫu WAV · {exportManifest.totalSpeakers} người đọc):
-            </strong>
+            <strong>Kết quả chia tập ({exportManifest.totalUploadedSamples} mẫu WAV · {exportManifest.totalSpeakers} người đọc):</strong>
             <span>
               {' '}Train: {exportManifest.countsBySplit.train} mẫu ({exportManifest.speakersBySplit.train.length} người đọc) · Val:{' '}
               {exportManifest.countsBySplit.val} mẫu ({exportManifest.speakersBySplit.val.length} người đọc) · Test:{' '}
@@ -276,15 +291,11 @@ export function VoiceSampleDatasetPanel({
         <label className="tm-field">
           <span>Lọc bảng mẫu thu theo mã người đọc</span>
           <select
-            className="tm-select"
-            value={effectiveSpeakerFilter}
-            onChange={e => handleSelectSpeaker(e.target.value)}
-            data-testid="thu-mau.speaker-filter"
+            className="tm-select" value={effectiveSpeakerFilter}
+            onChange={e => handleSelectSpeaker(e.target.value)} data-testid="thu-mau.speaker-filter"
           >
             <option value="ALL">Tất cả người đọc ({speakerEntries.length})</option>
-            {speakerEntries.map(([sp, count]) => (
-              <option key={sp} value={sp}>{sp} ({count} mẫu)</option>
-            ))}
+            {speakerEntries.map(([sp, count]) => <option key={sp} value={sp}>{sp} ({count} mẫu)</option>)}
           </select>
         </label>
       </div>
@@ -292,13 +303,7 @@ export function VoiceSampleDatasetPanel({
       <div className="tm-table-wrap">
         <table className="tm-table" data-testid="thu-mau.samples-table">
           <thead>
-            <tr>
-              <th>Mã người đọc</th>
-              <th>Từ mục tiêu</th>
-              <th>Nhóm âm</th>
-              <th>Kiểu đọc</th>
-              <th>Trạng thái WAV</th>
-            </tr>
+            <tr><th>Mã người đọc</th><th>Từ mục tiêu</th><th>Nhóm âm</th><th>Kiểu đọc</th><th>Trạng thái WAV</th></tr>
           </thead>
           <tbody>
             {recentItems.length === 0 ? (

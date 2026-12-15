@@ -11,6 +11,7 @@ import {
   computeEncouragingAiScore,
   deriveCodaMinimalFoil,
   deriveLnMinimalFoil,
+  formatVietnameseG2pUnitDisplay,
   normalizeVietnameseText,
   sanitizeObservedTranscriptForCompanion,
   selectCompanionDisplayTips,
@@ -1378,6 +1379,54 @@ function resolvePronUnitObserved(unit: VoiceLabPronunciationUnitScore): string {
         ? unit.heard
         : '';
   return raw.trim();
+}
+
+export interface VoiceLabFormattedSyllableBadges {
+  readonly iniOk: boolean;
+  readonly rimeOk: boolean;
+  readonly toneOk: boolean;
+  readonly initialLabel: string;
+  readonly rimeLabel: string;
+  readonly toneLabel: string;
+}
+
+export function formatVoiceLabSyllableUnitBadges(syl: {
+  readonly text: string;
+  readonly initial: VoiceLabPronunciationUnitScore;
+  readonly rime: VoiceLabPronunciationUnitScore;
+  readonly tone: VoiceLabPronunciationUnitScore;
+}): VoiceLabFormattedSyllableBadges {
+  const iniOk = isPronUnitCorrect(syl.initial);
+  const rimeOk = isPronUnitCorrect(syl.rime);
+  const toneOk = isPronUnitCorrect(syl.tone);
+
+  const iniExpected = formatVietnameseG2pUnitDisplay('initial', syl.initial.expected, syl.text);
+  const rawIniObs = resolvePronUnitObserved(syl.initial);
+  const iniObserved = rawIniObs
+    ? formatVietnameseG2pUnitDisplay('initial', rawIniObs, syl.text)
+    : 'chưa rõ';
+
+  const rimeExpected =
+    formatVietnameseG2pUnitDisplay('rime', syl.rime.expected, syl.text) || 'chưa rõ';
+  const rawRimeObs = resolvePronUnitObserved(syl.rime);
+  const rimeObserved =
+    (rawRimeObs && rawRimeObs !== '∅'
+      ? formatVietnameseG2pUnitDisplay('rime', rawRimeObs, syl.text)
+      : '') || 'chưa khép';
+
+  const cleanToneExp = syl.tone.expected.trim();
+  const toneExpected = cleanToneExp && cleanToneExp !== '∅' ? cleanToneExp : 'ngang';
+  const rawToneObs = resolvePronUnitObserved(syl.tone);
+  const toneObserved = rawToneObs && rawToneObs !== '∅' ? rawToneObs : 'chưa rõ';
+
+  return {
+    iniOk,
+    rimeOk,
+    toneOk,
+    initialLabel: iniOk ? `${iniExpected} · Chuẩn` : `${iniExpected} → ${iniObserved}`,
+    rimeLabel: rimeOk ? `${rimeExpected} · Chuẩn` : `${rimeExpected} → ${rimeObserved}`,
+    toneLabel: toneOk ? `${toneExpected} · Chuẩn` : `${toneExpected} → ${toneObserved}`,
+  };
 }
 
 export interface VoiceLabSyllableAlignmentChip {
@@ -3209,12 +3258,14 @@ export function NonLaVoiceLab({
                       : syl.verdict === 'CONFUSED'
                         ? 'badge badge-review'
                         : 'badge badge-info';
-                  const iniOk = isPronUnitCorrect(syl.initial);
-                  const rimeOk = isPronUnitCorrect(syl.rime);
-                  const toneOk = isPronUnitCorrect(syl.tone);
-                  const iniExpected = syl.initial.expected.trim() || '∅';
-                  const rimeExpected = syl.rime.expected.trim() || '∅';
-                  const toneExpected = syl.tone.expected.trim() || 'ngang';
+                  const {
+                    iniOk,
+                    rimeOk,
+                    toneOk,
+                    initialLabel,
+                    rimeLabel,
+                    toneLabel,
+                  } = formatVoiceLabSyllableUnitBadges(syl);
 
                   return (
                     <div
@@ -3236,11 +3287,7 @@ export function NonLaVoiceLab({
                           }
                         >
                           <strong>Âm đầu</strong>
-                          <small>
-                            {iniOk
-                              ? `${iniExpected} · Chuẩn`
-                              : `${iniExpected} → ${resolvePronUnitObserved(syl.initial) || '∅'}`}
-                          </small>
+                          <small>{initialLabel}</small>
                         </span>
                         <span
                           className={
@@ -3250,11 +3297,7 @@ export function NonLaVoiceLab({
                           }
                         >
                           <strong>Vần/cuối</strong>
-                          <small>
-                            {rimeOk
-                              ? `${rimeExpected} · Chuẩn`
-                              : `${rimeExpected} → ${resolvePronUnitObserved(syl.rime) || '∅'}`}
-                          </small>
+                          <small>{rimeLabel}</small>
                         </span>
                         <span
                           className={
@@ -3264,11 +3307,7 @@ export function NonLaVoiceLab({
                           }
                         >
                           <strong>Thanh</strong>
-                          <small>
-                            {toneOk
-                              ? `${toneExpected} · Chuẩn`
-                              : `${toneExpected} → ${resolvePronUnitObserved(syl.tone) || '∅'}`}
-                          </small>
+                          <small>{toneLabel}</small>
                         </span>
                       </div>
                       {syl.hint && <small className="muted">{syl.hint}</small>}

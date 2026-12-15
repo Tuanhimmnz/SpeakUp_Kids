@@ -4,6 +4,7 @@ import {
   type VoiceSampleResponseType,
 } from '@speakup/contracts';
 import { inspectRiffWav16kHeader } from './wav-16k-recorder';
+import { formatStudioReadingKindVi } from './word-pairs-catalog';
 
 export type StudioWavQualityCode =
   | 'PASS' | 'INVALID_WAV' | 'TOO_SHORT' | 'TOO_LONG' | 'CLIPPING' | 'TOO_QUIET' | 'NO_SPEECH';
@@ -24,6 +25,41 @@ export interface StudioOnnxVerifySummary {
   readonly transcript: string;
   readonly matchedTarget: boolean;
   readonly summaryVi: string;
+}
+
+export const MAX_STUDIO_SESSION_CLIPS = 32;
+
+export interface StudioSessionRecordedTake {
+  readonly sampleId: string;
+  readonly speakerId: string;
+  readonly pairId: string;
+  readonly word: string;
+  readonly foilWord: string;
+  readonly pairGroup: string;
+  readonly kind: string;
+  readonly expectedSpoken: string;
+  readonly contrastSpoken: string;
+  readonly wavBlob: Blob;
+}
+
+export interface StudioBatchOnnxItemResult {
+  readonly sampleId: string;
+  readonly speakerId: string;
+  readonly pairId: string;
+  readonly word: string;
+  readonly kind: string;
+  readonly expectedSpoken: string;
+  readonly transcript: string;
+  readonly consistent: boolean;
+  readonly detailVi: string;
+}
+
+export interface StudioBatchOnnxAuditSummary {
+  readonly totalChecked: number;
+  readonly consistentCount: number;
+  readonly flaggedCount: number;
+  readonly summaryVi: string;
+  readonly items: readonly StudioBatchOnnxItemResult[];
 }
 
 const MIN_DURATION_SEC = 0.35;
@@ -161,6 +197,115 @@ export async function verifyStudioSampleWithOnnx(params: {
       ? `ONNX khớp từ mục tiêu "${canonicalTarget}" (nhận diện: "${canonicalTranscript || canonicalTarget}").`
       : `ONNX nhận diện "${canonicalTranscript || 'chưa rõ'}" (đối chiếu với "${canonicalTarget}").`,
   };
+}
+
+export function buildStudioSessionTake(params: {
+  readonly sampleId: string;
+  readonly speakerId: string;
+  readonly pairId: string;
+  readonly targetWord: string;
+  readonly foilWord: string;
+  readonly pairGroup: string;
+  readonly kind: string;
+  readonly wavBlob: Blob;
+}): StudioSessionRecordedTake {
+  const isDung = params.kind === 'dung';
+  return {
+    sampleId: params.sampleId,
+    speakerId: params.speakerId,
+    pairId: params.pairId,
+    word: params.targetWord,
+    foilWord: params.foilWord,
+    pairGroup: params.pairGroup,
+    kind: params.kind,
+    expectedSpoken: isDung ? params.targetWord : params.foilWord,
+    contrastSpoken: isDung ? params.foilWord : params.targetWord,
+    wavBlob: params.wavBlob,
+  };
+}
+
+export function appendStudioSessionTake(
+  existing: readonly StudioSessionRecordedTake[],
+  nextTake: StudioSessionRecordedTake,
+  maxEntries: number = MAX_STUDIO_SESSION_CLIPS,
+): StudioSessionRecordedTake[] {
+  const limit = Math.max(1, Math.trunc(maxEntries));
+  const filtered = existing.filter(item => item.sampleId !== nextTake.sampleId);
+  const combined = [...filtered, nextTake];
+  return combined.length > limit ? combined.slice(combined.length - limit) : combined;
+}
+
+export async function runStudioBatchOnnxAudit(params: {
+  readonly apiBaseUrl: string;
+  readonly authToken?: string;
+  readonly takes: readonly StudioSessionRecordedTake[];
+  readonly fetchImpl?: typeof fetch;
+}): Promise<StudioBatchOnnxAuditSummary> {
+  const items: StudioBatchOnnxItemResult[] = [];
+  let consistentCount = 0;
+
+  for (const take of params.takes) {
+    try {
+      const checked = await verifyStudioSampleWithOnnx({
+        apiBaseUrl: params.apiBaseUrl,
+        authToken: params.authToken,
+        wavBlob: take.wavBlob,
+        targetText: take.expectedSpoken,
+        contrastText: take.contrastSpoken,
+        fetchImpl: params.fetchImpl,
+      });
+      if (checked.matchedTarget) {
+        consistentCount += 1;
+        items.push({
+          sampleId: take.sampleId,
+          speakerId: take.speakerId,
+          pairId: take.pairId,
+          word: take.word,
+          kind: take.kind,
+          expectedSpoken: take.expectedSpoken,
+          transcript: checked.transcript,
+          consistent: true,
+          detailVi: `Khớp nhãn «${take.expectedSpoken}»`,
+        });
+      } else {
+        const heard = checked.transcript || 'chưa rõ';
+        items.push({
+          sampleId: take.sampleId,
+          speakerId: take.speakerId,
+          pairId: take.pairId,
+          word: take.word,
+          kind: take.kind,
+          expectedSpoken: take.expectedSpoken,
+          transcript: checked.transcript,
+          consistent: false,
+          detailVi: `Nghe thành «${heard}» thay vì «${take.expectedSpoken}» (${formatStudioReadingKindVi(take.kind)})`,
+        });
+      }
+    } catch {
+      items.push({
+        sampleId: take.sampleId,
+        speakerId: take.speakerId,
+        pairId: take.pairId,
+        word: take.word,
+        kind: take.kind,
+        expectedSpoken: take.expectedSpoken,
+        transcript: '',
+        consistent: false,
+        detailVi: 'Chưa kết nối được bộ kiểm tra ONNX cho mẫu này',
+      });
+    }
+  }
+
+  const totalChecked = items.length;
+  const flaggedCount = totalChecked - consistentCount;
+  const summaryVi =
+    totalChecked === 0
+      ? 'Chưa có mẫu thu nào trong phiên hiện tại để hậu kiểm ONNX.'
+      : flaggedCount === 0
+        ? `Đã hậu kiểm ONNX ${totalChecked}/${totalChecked} mẫu trong phiên: tất cả khớp nhãn đọc, sẵn sàng xuất 60/20/20.`
+        : `Đã hậu kiểm ONNX ${totalChecked} mẫu trong phiên: ${consistentCount} mẫu khớp nhãn · ${flaggedCount} mẫu cần rà soát lại trước khi xuất.`;
+
+  return { totalChecked, consistentCount, flaggedCount, summaryVi, items };
 }
 
 export async function uploadStudioRecordedSample(params: {

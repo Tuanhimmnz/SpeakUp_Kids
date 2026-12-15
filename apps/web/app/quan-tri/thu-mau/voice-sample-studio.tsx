@@ -14,16 +14,14 @@ import {
   exportStudioManifestFromApi, resolveStudioPairReferenceAudio,
   useStudioReferenceAudioPlayer, validateStudioSpeakerSlug,
 } from './studio-reference-audio';
-import {
-  VoiceSampleDatasetPanel,
-  computeStudio100PairCoverage,
-  resolveNextAutoAdvancePairId,
-} from './voice-sample-dataset-panel';
+import { VoiceSampleDatasetPanel, computeStudio100PairCoverage, resolveNextAutoAdvancePairId } from './voice-sample-dataset-panel';
 import { VoiceSampleRecorderPanel } from './voice-sample-recorder-panel';
 import { startStudioWav16kCapture, type ActiveStudioCaptureSession, type StudioRecordedWavClip } from './wav-16k-recorder';
 import {
-  analyzeStudioWav16kQuality, uploadStudioRecordedSample, verifyStudioSampleWithOnnx,
-  type StudioOnnxVerifySummary, type WavQualityPrecheckResult,
+  analyzeStudioWav16kQuality, appendStudioSessionTake, buildStudioSessionTake,
+  runStudioBatchOnnxAudit, uploadStudioRecordedSample, verifyStudioSampleWithOnnx,
+  type StudioBatchOnnxAuditSummary, type StudioOnnxVerifySummary,
+  type StudioSessionRecordedTake, type WavQualityPrecheckResult,
 } from './wav-quality-precheck';
 import { NORTHERN_WORD_PAIRS_100, formatStudioReadingKindVi, type StudioTopGroupKey } from './word-pairs-catalog';
 
@@ -32,15 +30,14 @@ export { resolveStudioPairReferenceAudio, validateStudioSpeakerSlug } from './st
 const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export interface VoiceSampleStudioProps {
-  apiBaseUrl?: string;
-  initialToken?: string;
-  initialUser?: SessionUser | null;
+  apiBaseUrl?: string; initialToken?: string; initialUser?: SessionUser | null;
   initialSampleList?: VoiceSampleListResponseType | null;
   initialExportManifest?: VoiceSampleExportManifestResponseType | null;
   initialRecordedClip?: StudioRecordedWavClip | null;
   initialQualityResult?: WavQualityPrecheckResult | null;
-  initialAutoAdvance?: boolean;
-  initialSpeakerFilter?: string;
+  initialAutoAdvance?: boolean; initialSpeakerFilter?: string;
+  initialSessionTakes?: readonly StudioSessionRecordedTake[];
+  initialBatchAudit?: StudioBatchOnnxAuditSummary | null;
   autoFetch?: boolean;
 }
 
@@ -49,7 +46,7 @@ export function VoiceSampleStudio({
   initialSampleList = null, initialExportManifest = null,
   initialRecordedClip = null, initialQualityResult = null,
   initialAutoAdvance = false, initialSpeakerFilter = 'ALL',
-  autoFetch = true,
+  initialSessionTakes, initialBatchAudit = null, autoFetch = true,
 }: VoiceSampleStudioProps) {
   const sessionSnap = getAppSession();
   const [token, setToken] = useState<string>(() => initialToken ?? sessionSnap.token);
@@ -68,6 +65,9 @@ export function VoiceSampleStudio({
   const [qualityResult, setQualityResult] = useState<WavQualityPrecheckResult | null>(initialQualityResult);
   const [onnxSummary, setOnnxSummary] = useState<StudioOnnxVerifySummary | null>(null);
   const [onnxBusy, setOnnxBusy] = useState(false);
+  const [sessionTakes, setSessionTakes] = useState<StudioSessionRecordedTake[]>(() => [...(initialSessionTakes ?? [])]);
+  const [batchAudit, setBatchAudit] = useState<StudioBatchOnnxAuditSummary | null>(initialBatchAudit);
+  const [batchVerifyBusy, setBatchVerifyBusy] = useState(false);
   const [sampleList, setSampleList] = useState<VoiceSampleListResponseType | null>(initialSampleList);
   const [exportManifest, setExportManifest] = useState<VoiceSampleExportManifestResponseType | null>(initialExportManifest);
   const [saveBusy, setSaveBusy] = useState(false);
@@ -80,11 +80,7 @@ export function VoiceSampleStudio({
 
   useEffect(() => {
     if (initialToken !== undefined) return;
-    return subscribeMemorySession(() => {
-      const snap = getAppSession();
-      setToken(snap.token);
-      setUser(snap.user);
-    });
+    return subscribeMemorySession(() => { const snap = getAppSession(); setToken(snap.token); setUser(snap.user); });
   }, [initialToken]);
 
   const revokePreviewUrl = useCallback(() => {
@@ -136,6 +132,14 @@ export function VoiceSampleStudio({
   );
   const speakerValidation = useMemo(() => validateStudioSpeakerSlug(speakerId), [speakerId]);
   const canRecord = speakerValidation.valid && consentConfirmed;
+  const activeBatchTakes = useMemo<readonly StudioSessionRecordedTake[]>(
+    () => !recordedClip ? sessionTakes : [...sessionTakes, buildStudioSessionTake({
+      sampleId: `draft:${selectedPair.id}:${readingKind}`, speakerId, pairId: selectedPair.id,
+      targetWord: selectedPair.target, foilWord: selectedPair.foil,
+      pairGroup: selectedPair.pairGroup, kind: readingKind, wavBlob: recordedClip.blob,
+    })],
+    [readingKind, recordedClip, selectedPair, sessionTakes, speakerId],
+  );
 
   function clearRecordedDraft() {
     stopReferenceAudio(); revokePreviewUrl();
@@ -154,8 +158,7 @@ export function VoiceSampleStudio({
   async function handleStopRecord() {
     const active = activeCaptureRef.current;
     if (!active) return;
-    activeCaptureRef.current = null;
-    setIsRecording(false);
+    activeCaptureRef.current = null; setIsRecording(false);
     try {
       const clip = await active.stop();
       const qc = analyzeStudioWav16kQuality(await clip.blob.arrayBuffer());
@@ -171,32 +174,47 @@ export function VoiceSampleStudio({
     try {
       const expectedSpoken = readingKind === 'dung' ? selectedPair.target : selectedPair.foil;
       const contrastSpoken = readingKind === 'dung' ? selectedPair.foil : selectedPair.target;
-      const res = await verifyStudioSampleWithOnnx({
+      setOnnxSummary(await verifyStudioSampleWithOnnx({
         apiBaseUrl, authToken: token, wavBlob: recordedClip.blob,
         targetText: expectedSpoken, contrastText: contrastSpoken,
-      });
-      setOnnxSummary(res);
+      }));
     } catch (err) { setError(err instanceof Error ? err.message : 'Chưa kiểm tra được khớp âm ONNX.'); }
     finally { setOnnxBusy(false); }
+  }
+
+  async function handleBatchVerifySession() {
+    if (batchVerifyBusy || activeBatchTakes.length === 0) return;
+    setBatchVerifyBusy(true); setError('');
+    try {
+      const res = await runStudioBatchOnnxAudit({ apiBaseUrl, authToken: token, takes: activeBatchTakes });
+      setBatchAudit(res); setNotice(res.summaryVi);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Chưa hậu kiểm được phiên thu.'); }
+    finally { setBatchVerifyBusy(false); }
   }
 
   async function handleSaveRecordedSample() {
     if (!token || !recordedClip || !canRecord || filteredPairs.length === 0 || saveBusy) return;
     setSaveBusy(true); setError(''); setNotice('');
     try {
-      const currentSavedPairId = selectedPair.id;
+      const savedPair = selectedPair;
+      const savedBlob = recordedClip.blob;
       const uploaded = await uploadStudioRecordedSample({
-        apiBaseUrl, authToken: token, speakerId, word: selectedPair.target,
-        pairGroup: selectedPair.pairGroup, kind: readingKind, wavBlob: recordedClip.blob,
+        apiBaseUrl, authToken: token, speakerId, word: savedPair.target,
+        pairGroup: savedPair.pairGroup, kind: readingKind, wavBlob: savedBlob,
       });
+      setSessionTakes(prev => appendStudioSessionTake(prev, buildStudioSessionTake({
+        sampleId: uploaded.id, speakerId: uploaded.speakerId, pairId: savedPair.id,
+        targetWord: savedPair.target, foilWord: savedPair.foil,
+        pairGroup: savedPair.pairGroup, kind: uploaded.kind, wavBlob: savedBlob,
+      })));
+      setBatchAudit(null);
       setNotice(`Đã lưu mẫu "${uploaded.word}" (${formatStudioReadingKindVi(uploaded.kind)} · ${uploaded.durationSeconds ?? 0}s) cho ${uploaded.speakerId}.`);
       clearRecordedDraft();
       const refreshed = await fetchStudioSamples(token);
       if (autoAdvanceOnSave) {
         const nextPairId = resolveNextAutoAdvancePairId({
           items: refreshed?.items ?? [uploaded, ...(sampleList?.items ?? [])],
-          currentPairId: currentSavedPairId,
-          groupFilter,
+          currentPairId: savedPair.id, groupFilter,
         });
         if (nextPairId) setSelectedPairId(nextPairId);
       }
@@ -208,8 +226,7 @@ export function VoiceSampleStudio({
     if (!token || exportBusy) return;
     setExportBusy(true); setError('');
     try {
-      const manifest = await exportStudioManifestFromApi(apiBaseUrl, token);
-      setExportManifest(manifest);
+      setExportManifest(await exportStudioManifestFromApi(apiBaseUrl, token));
       setNotice('Đã xuất bộ dữ liệu JSON (tỷ lệ 60/20/20 Train / Val / Test tách theo người đọc).');
     } catch (err) { setError(err instanceof Error ? err.message : 'Không thể xuất bộ dữ liệu lúc này.'); }
     finally { setExportBusy(false); }
@@ -291,9 +308,11 @@ export function VoiceSampleStudio({
             />
             <VoiceSampleDatasetPanel
               sampleList={sampleList} exportManifest={exportManifest} selectedPairId={selectedPair.id}
-              speakerFilter={speakerTableFilter}
+              speakerFilter={speakerTableFilter} sessionTakeCount={activeBatchTakes.length}
+              batchVerifyBusy={batchVerifyBusy} batchAudit={batchAudit}
               exportBusy={exportBusy} refreshBusy={refreshBusy}
               onChangeSpeakerFilter={setSpeakerTableFilter}
+              onBatchVerifyOnnx={() => void handleBatchVerifySession()}
               onRefreshList={() => void fetchStudioSamples(token)}
               onExportManifest={() => void handleExportDatasetJson()}
               onJumpToPair={nextId => { clearRecordedDraft(); setGroupFilter('all'); setSelectedPairId(nextId); }}

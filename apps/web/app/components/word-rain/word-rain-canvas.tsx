@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { preloadAudioUrls } from '../../_ui/audio-preloader';
+import { configureCrossOriginSampleAudio } from '../../_ui/kinetic-primitives';
+import { resolveMediaHref } from '../../_ui/media-url';
 import {
   getWordRainMuted,
   setWordRainMuted,
@@ -54,6 +57,130 @@ import {
   submitWordRainDailyTurn,
   type WordRainAudioLevelSnapshot,
 } from './word-rain-audio';
+import { WORD_RAIN_LEXICON } from './word-rain-words';
+
+export interface WordRainWarmupPreview {
+  readonly word: string;
+  readonly modelAudioUrl: string;
+  readonly preloadUrls: readonly string[];
+}
+
+export function resolveWordRainWarmupPreview(params: {
+  readonly apiUrl: string;
+  readonly phonemeGroup: WordRainPhonemeGroup;
+  readonly dueReviewEntries?: readonly WordRainLexiconEntry[];
+}): WordRainWarmupPreview {
+  const dueHits = (params.dueReviewEntries ?? []).filter(
+    entry => entry.phonemeGroup === params.phonemeGroup && Boolean(entry.modelAudioUrl),
+  );
+  const groupTier1 = WORD_RAIN_LEXICON.filter(
+    entry =>
+      entry.phonemeGroup === params.phonemeGroup &&
+      entry.tier1Eligible &&
+      Boolean(entry.modelAudioUrl),
+  );
+  const groupAll = WORD_RAIN_LEXICON.filter(
+    entry => entry.phonemeGroup === params.phonemeGroup && Boolean(entry.modelAudioUrl),
+  );
+  const ordered = [...dueHits, ...groupTier1, ...groupAll];
+  const primary = ordered[0] ?? WORD_RAIN_LEXICON[0]!;
+
+  const seen = new Set<string>();
+  const preloadUrls: string[] = [];
+  for (const item of ordered) {
+    const resolved = resolveMediaHref(params.apiUrl, item.modelAudioUrl);
+    if (resolved && !seen.has(resolved)) {
+      seen.add(resolved);
+      preloadUrls.push(resolved);
+      if (preloadUrls.length >= 6) break;
+    }
+  }
+  const primaryHref = resolveMediaHref(params.apiUrl, primary.modelAudioUrl);
+  if (primaryHref && !seen.has(primaryHref)) {
+    preloadUrls.unshift(primaryHref);
+  }
+
+  return {
+    word: primary.word,
+    modelAudioUrl: primaryHref,
+    preloadUrls,
+  };
+}
+
+export interface WarmupPreviewAudioLike {
+  src: string;
+  playbackRate: number;
+  defaultPlaybackRate: number;
+  onended: ((this: GlobalEventHandlers, ev: Event) => unknown) | (() => void) | null;
+  onerror: ((this: GlobalEventHandlers, ev: Event | string) => unknown) | (() => void) | null;
+  play: () => Promise<void>;
+  pause: () => void;
+}
+
+export interface WarmupPreviewHandle {
+  stop: () => void;
+}
+
+export function launchWarmupSlowAudioPreview(params: {
+  readonly audioHref: string;
+  readonly createAudio?: () => WarmupPreviewAudioLike;
+  readonly onStateChange?: (playing: boolean) => void;
+}): WarmupPreviewHandle {
+  let stopped = false;
+  let activeEl: WarmupPreviewAudioLike | null = null;
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (activeEl) {
+      activeEl.onended = null;
+      activeEl.onerror = null;
+      try {
+        activeEl.pause();
+      } catch {
+        // Ignore teardown race on unsupported media runtimes
+      }
+      activeEl = null;
+    }
+    params.onStateChange?.(false);
+  };
+
+  if (!params.audioHref) {
+    params.onStateChange?.(false);
+    return { stop };
+  }
+
+  const el = params.createAudio
+    ? params.createAudio()
+    : typeof Audio !== 'undefined'
+      ? new Audio()
+      : null;
+  if (!el) {
+    params.onStateChange?.(false);
+    return { stop };
+  }
+
+  configureCrossOriginSampleAudio(el, params.audioHref);
+  el.src = params.audioHref;
+  el.defaultPlaybackRate = 0.8;
+  el.playbackRate = 0.8;
+  activeEl = el;
+  params.onStateChange?.(true);
+
+  const finish = () => {
+    if (stopped) return;
+    stopped = true;
+    el.onended = null;
+    el.onerror = null;
+    activeEl = null;
+    params.onStateChange?.(false);
+  };
+  el.onended = finish;
+  el.onerror = finish;
+  void el.play().catch(finish);
+
+  return { stop };
+}
 
 export interface WordRainCanvasProps {
   readonly apiUrl?: string;
@@ -712,6 +839,13 @@ export function WordRainCanvas({
   showTopBackLinks = true,
 }: WordRainCanvasProps) {
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => getWordRainMuted());
+  const [warmupPlaying, setWarmupPlaying] = useState(false);
+  const warmupHandleRef = useRef<WarmupPreviewHandle | null>(null);
+  const stopWarmupPreview = useCallback(() => {
+    warmupHandleRef.current?.stop();
+    warmupHandleRef.current = null;
+    setWarmupPlaying(false);
+  }, []);
   const effectiveFocusGroups =
     focusPhonemeGroups && focusPhonemeGroups.length > 0
       ? focusPhonemeGroups
@@ -829,6 +963,7 @@ export function WordRainCanvas({
 
   const processCapturedWav = useCallback(
     async (wavBlob: Blob) => {
+      stopWarmupPreview();
       if (propsRef.current.authToken && (!propsRef.current.consentActive || !propsRef.current.childId)) {
         vadRef.current?.setScoringInFlight(false);
         vadRef.current?.setListeningEnabled(false);
@@ -955,6 +1090,7 @@ export function WordRainCanvas({
         audioLevelRef.current = snapshot;
       },
       onSpeechOnset: () => {
+        stopWarmupPreview();
         if (engineRef.current.phase === 'Falling') {
           engineRef.current = beginWordRainListening(engineRef.current);
           syncUiFromEngine();
@@ -1014,11 +1150,12 @@ export function WordRainCanvas({
     }
 
     return () => {
+      stopWarmupPreview();
       stopActiveWordRainModelAudio();
       streamer.dispose();
       vadRef.current = null;
     };
-  }, [handleEngineSideEffects, processCapturedWav, syncUiFromEngine]);
+  }, [handleEngineSideEffects, processCapturedWav, stopWarmupPreview, syncUiFromEngine]);
 
   // 60fps requestAnimationFrame Canvas loop (0 Hz idle React state churn!)
   useEffect(() => {
@@ -1140,22 +1277,26 @@ export function WordRainCanvas({
   }, [syncUiFromEngine]);
 
   const handleStartOrRestart = useCallback(() => {
+    stopWarmupPreview();
+    stopActiveWordRainModelAudio();
     micNoticeRef.current = null;
     micUnavailableRef.current = false;
     tappedCardRef.current = null;
     lastTurnCreditAtMsRef.current = Date.now();
     engineRef.current = startWordRainRound(engineRef.current);
     activateRoundStreaming();
-  }, [activateRoundStreaming]);
+  }, [activateRoundStreaming, stopWarmupPreview]);
 
   const handleReplayBasketOnly = useCallback(() => {
+    stopWarmupPreview();
+    stopActiveWordRainModelAudio();
     micNoticeRef.current = null;
     micUnavailableRef.current = false;
     tappedCardRef.current = null;
     lastTurnCreditAtMsRef.current = Date.now();
     engineRef.current = startWordRainBasketReviewRound(engineRef.current);
     activateRoundStreaming();
-  }, [activateRoundStreaming]);
+  }, [activateRoundStreaming, stopWarmupPreview]);
 
   const handleToggleSfx = useCallback(() => {
     const nextMuted = !getWordRainMuted();
@@ -1197,12 +1338,13 @@ export function WordRainCanvas({
 
   const handleSelectPhonemeGroup = useCallback(
     (phonemeGroup: WordRainPhonemeGroup) => {
+      stopWarmupPreview();
       engineRef.current = setWordRainConfiguration(engineRef.current, {
         phonemeGroup,
       });
       syncUiFromEngine();
     },
-    [syncUiFromEngine],
+    [stopWarmupPreview, syncUiFromEngine],
   );
 
   const handleSelectAgeBand = useCallback(
@@ -1362,6 +1504,59 @@ export function WordRainCanvas({
   const starsEarned = computeWordRainStarsEarned(ui.correctCount, ui.xp);
   const isRoundActive =
     ui.phase === 'Falling' || ui.phase === 'Listening' || ui.phase === 'Scoring';
+
+  const warmupPreview = useMemo(
+    () =>
+      resolveWordRainWarmupPreview({
+        apiUrl,
+        phonemeGroup: ui.phonemeGroup,
+        dueReviewEntries,
+      }),
+    [apiUrl, dueReviewEntries, ui.phonemeGroup],
+  );
+
+  useEffect(() => {
+    if (ui.phase === 'Listening' || ui.phase === 'Scoring') return;
+    preloadAudioUrls(warmupPreview.preloadUrls);
+  }, [ui.phase, warmupPreview.preloadUrls]);
+
+  useEffect(() => {
+    if (ui.phase !== 'Ready') {
+      stopWarmupPreview();
+    }
+  }, [stopWarmupPreview, ui.phase]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const onHide = () => {
+      if (document.hidden) stopWarmupPreview();
+    };
+    const onPageHide = () => stopWarmupPreview();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [stopWarmupPreview]);
+
+  const handleToggleWarmupPreview = useCallback(() => {
+    if (warmupPlaying) {
+      stopWarmupPreview();
+      return;
+    }
+    if (engineRef.current.phase !== 'Ready' || !warmupPreview.modelAudioUrl) return;
+    stopActiveWordRainModelAudio();
+    stopWarmupPreview();
+    if (typeof window !== 'undefined' && window.__SPEAKUP_TEST_WORD_RAIN__) {
+      window.__SPEAKUP_TEST_WORD_RAIN__.lastPlayedAudioRate = 0.8;
+      window.__SPEAKUP_TEST_WORD_RAIN__.lastPlayedAudioUrl = warmupPreview.modelAudioUrl;
+    }
+    warmupHandleRef.current = launchWarmupSlowAudioPreview({
+      audioHref: warmupPreview.modelAudioUrl,
+      onStateChange: setWarmupPlaying,
+    });
+  }, [stopWarmupPreview, warmupPlaying, warmupPreview.modelAudioUrl]);
 
   return (
     <section
@@ -1549,6 +1744,21 @@ export function WordRainCanvas({
               );
             })}
           </div>
+          <button
+            type="button"
+            className={`wr-btn ${warmupPlaying ? 'wr-btn-amber-active' : 'wr-btn-amber'}`}
+            aria-pressed={warmupPlaying}
+            disabled={isRoundActive}
+            onClick={handleToggleWarmupPreview}
+            data-testid="word-rain.warmup-preview-btn"
+          >
+            <SpeakerVectorIcon />
+            <span>
+              {warmupPlaying
+                ? `Đang nghe mẫu 0,8×: ${warmupPreview.word}`
+                : `Nghe khởi động 0,8×: ${warmupPreview.word}`}
+            </span>
+          </button>
         </div>
       </div>
 
