@@ -43,6 +43,13 @@ import { API_BASE, removeRecording } from '../api';
 import { sharedMobilePendingTurnQueue } from '../daily-path-mobile';
 import { hasMobileMessage, message as mobileMessage } from '../messages';
 import {
+  applyMobileAudioPlayerRate,
+  bindDefaultExpoFileSystemCache,
+  isOfflineCatalogFallbackEligibleError,
+  resolveMobileGamePromptPlaybackRate,
+  sharedMobileOfflineCatalogCache,
+} from '../offline-catalog-cache';
+import {
   MOBILE_PHONOLOGICAL_PAIR_CHIPS,
   MOBILE_STAGE_CHIPS,
   resolveMobileAssetUrl,
@@ -92,6 +99,15 @@ export {
 };
 
 const CAT_BUNDLED_ASSET = require('../../assets/cat.png');
+
+try {
+  bindDefaultExpoFileSystemCache({
+    File,
+    cacheDirectory: Paths.cache,
+  });
+} catch {
+  // Non-native test environments fall back automatically to in-memory storage
+}
 
 function safeDeleteLocalMeteringFile(uri: string | null | undefined): void {
   if (!uri) return;
@@ -286,6 +302,8 @@ export function MobileSpeechGamesHub({
     exerciseId: string;
     response: GameVoiceTurnResponseType;
   } | null>(null);
+  const [replaySeq, setReplaySeq] = useState<number>(0);
+  const [isSlowPromptPlaying, setIsSlowPromptPlaying] = useState<boolean>(false);
 
   const machineStateRef = useRef(machineState);
   useEffect(() => {
@@ -309,6 +327,7 @@ export function MobileSpeechGamesHub({
   const voiceAbortRef = useRef<AbortController | null>(null);
   const voiceSubmittingRef = useRef<boolean>(false);
   const voiceTurnSeqRef = useRef<number>(0);
+  const slowReplayOverrideRef = useRef<boolean>(false);
   const unmountedRef = useRef<boolean>(false);
 
   const soloRecorder = useAudioRecorder({
@@ -367,13 +386,39 @@ export function MobileSpeechGamesHub({
     voiceAbortRef.current?.abort();
     voiceAbortRef.current = null;
     voiceSubmittingRef.current = false;
+    slowReplayOverrideRef.current = false;
     if (!unmountedRef.current) {
       setVoiceRecording(false);
       setVoiceAnalyzing(false);
+      setIsSlowPromptPlaying(false);
     }
     stopPromptPlayer();
     void stopSoloMetering();
   }, [stopPromptPlayer, stopSoloMetering]);
+
+  const requestPromptReplay = useCallback(
+    (slow: boolean) => {
+      const snap = machineStateRef.current;
+      if (!snap || snap.phase === 'PAUSED' || voiceSubmittingRef.current) {
+        return;
+      }
+      stopAllMedia();
+      slowReplayOverrideRef.current = slow;
+      if (!unmountedRef.current) {
+        setIsSlowPromptPlaying(slow);
+        setReplaySeq(prev => prev + 1);
+      }
+      setMachineState(prev =>
+        prev && prev.phase !== 'PAUSED'
+          ? reduceGameTurn(prev, {
+              type: 'REPLAY_PROMPT_REQUESTED',
+              nowMs: Date.now(),
+            })
+          : prev,
+      );
+    },
+    [stopAllMedia],
+  );
 
   useEffect(() => {
     unmountedRef.current = false;
@@ -645,18 +690,27 @@ export function MobileSpeechGamesHub({
   useEffect(() => {
     if (listenPhase !== 'LISTEN_PROMPT' || !listenContentUnit) return;
 
+    const useSlowOverride = slowReplayOverrideRef.current;
+    slowReplayOverrideRef.current = false;
+    const promptRate = resolveMobileGamePromptPlaybackRate({
+      childAgeBand,
+      slowReplayOverride: useSlowOverride,
+    });
+    setIsSlowPromptPlaying(useSlowOverride);
+
     const now = Date.now();
     const initialEstimateMs = listenModelAudioDurationMs ?? 1500;
+    const scaledEstimateMs = Math.ceil(initialEstimateMs / promptRate);
     if (!detectorRef.current) {
       detectorRef.current = new SpeechActivityDetector({
         contentUnit: listenContentUnit,
-        modelAudioDurationMs: initialEstimateMs,
+        modelAudioDurationMs: scaledEstimateMs,
         startTimeMs: now,
       });
     } else {
-      detectorRef.current.resetForNewTarget(listenContentUnit, initialEstimateMs, now);
+      detectorRef.current.resetForNewTarget(listenContentUnit, scaledEstimateMs, now);
     }
-    detectorRef.current.muteUntil(now + initialEstimateMs + POST_PLAYBACK_MUTE_MS);
+    detectorRef.current.muteUntil(now + scaledEstimateMs + POST_PLAYBACK_MUTE_MS);
 
     let cancelled = false;
     let finished = false;
@@ -680,6 +734,9 @@ export function MobileSpeechGamesHub({
       finished = true;
       clearFallback();
       stopPromptPlayer();
+      if (!unmountedRef.current) {
+        setIsSlowPromptPlaying(false);
+      }
       const endedMs = Date.now();
       detectorRef.current?.muteUntil(endedMs + POST_PLAYBACK_MUTE_MS);
       setMachineState(prev =>
@@ -703,7 +760,8 @@ export function MobileSpeechGamesHub({
         ) {
           const remainingMs = Math.max(
             200,
-            Math.ceil((activePlayer.duration - activePlayer.currentTime) * 1000) + 400,
+            Math.ceil(((activePlayer.duration - activePlayer.currentTime) / promptRate) * 1000) +
+              400,
           );
           scheduleFallback(remainingMs);
           return;
@@ -720,41 +778,57 @@ export function MobileSpeechGamesHub({
       };
     }
 
-    scheduleFallback(computeMobilePromptFallbackMs(null, initialEstimateMs));
+    scheduleFallback(computeMobilePromptFallbackMs(null, scaledEstimateMs));
 
     let sub: { remove(): void } | null = null;
     try {
       const player = createAudioPlayer({ uri: resolvedAudioUrl }, { updateInterval: 100 });
       playerRef.current = player;
+      applyMobileAudioPlayerRate(player, promptRate);
+      try {
+        player.setPlaybackRate(promptRate, 'high');
+      } catch {}
       sub = player.addListener('playbackStatusUpdate', status => {
         if (cancelled || finished) return;
         if (status.error) {
           clearFallback();
           finished = true;
           stopPromptPlayer();
+          if (!unmountedRef.current) {
+            setIsSlowPromptPlaying(false);
+          }
           setMachineState(prev =>
             prev ? reduceGameTurn(prev, { type: 'PROMPT_AUDIO_ERROR', nowMs: Date.now() }) : prev,
           );
           return;
         }
         if (status.duration > 0 && Number.isFinite(status.duration)) {
-          const actualMs = Math.ceil(status.duration * 1000);
+          const scaledDurationSec = status.duration / promptRate;
+          const actualMs = Math.ceil(scaledDurationSec * 1000);
           const metaNow = Date.now();
           detectorRef.current?.muteUntil(metaNow + actualMs + POST_PLAYBACK_MUTE_MS);
-          scheduleFallback(computeMobilePromptFallbackMs(status.duration, initialEstimateMs));
+          scheduleFallback(computeMobilePromptFallbackMs(scaledDurationSec, scaledEstimateMs));
         }
         if (status.didJustFinish) {
           finishPrompt();
         }
       });
-      void setAudioModeAsync({
-        allowsRecording: false,
-        playsInSilentMode: true,
-        shouldPlayInBackground: false,
-      })
+      void meteringStopChainRef.current
+        .catch(() => undefined)
+        .then(() =>
+          setAudioModeAsync({
+            allowsRecording: false,
+            playsInSilentMode: true,
+            shouldPlayInBackground: false,
+          }),
+        )
         .then(() => {
           if (!cancelled && !finished && playerRef.current === player) {
             player.play();
+            applyMobileAudioPlayerRate(player, promptRate);
+            try {
+              player.setPlaybackRate(promptRate, 'high');
+            } catch {}
           }
         })
         .catch(() => {
@@ -767,6 +841,9 @@ export function MobileSpeechGamesHub({
       fallbackTimer = setTimeout(() => {
         if (!cancelled && !finished) {
           finished = true;
+          if (!unmountedRef.current) {
+            setIsSlowPromptPlaying(false);
+          }
           setMachineState(prev =>
             prev ? reduceGameTurn(prev, { type: 'PROMPT_AUDIO_ERROR', nowMs: Date.now() }) : prev,
           );
@@ -782,6 +859,7 @@ export function MobileSpeechGamesHub({
     };
   }, [
     apiBaseUrl,
+    childAgeBand,
     listenContentUnit,
     listenModelAudio,
     listenModelAudioDurationMs,
@@ -789,6 +867,7 @@ export function MobileSpeechGamesHub({
     listenSilencePromptCount,
     listenTargetIndex,
     listenTryIndex,
+    replaySeq,
     stopPromptPlayer,
   ]);
 
@@ -1775,36 +1854,72 @@ export function MobileSpeechGamesHub({
                     </Text>
                   )}
 
-                  <Pressable
-                    testID="mobile.game.replayBtn"
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: machineState.phase === 'PAUSED' }}
-                    disabled={machineState.phase === 'PAUSED'}
-                    onPress={() => {
-                      stopAllMedia();
-                      setMachineState(prev =>
-                        prev && prev.phase !== 'PAUSED'
-                          ? reduceGameTurn(prev, {
-                              type: 'REPLAY_PROMPT_REQUESTED',
-                              nowMs: Date.now(),
-                            })
-                          : prev,
-                      );
-                    }}
-                    style={{
-                      minHeight: 56,
-                      paddingHorizontal: 18,
-                      borderRadius: tokens.radius.lg,
-                      backgroundColor: '#0369A1',
-                      opacity: machineState.phase === 'PAUSED' ? 0.5 : 1,
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 17 }}>
-                      Nghe lại từ mẫu
-                    </Text>
-                  </Pressable>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                    <Pressable
+                      testID="mobile.game.replayBtn"
+                      accessibilityRole="button"
+                      accessibilityState={{
+                        disabled: machineState.phase === 'PAUSED' || voiceAnalyzing,
+                      }}
+                      disabled={machineState.phase === 'PAUSED' || voiceAnalyzing}
+                      onPress={() => requestPromptReplay(false)}
+                      style={{
+                        minHeight: 56,
+                        paddingHorizontal: 18,
+                        borderRadius: tokens.radius.lg,
+                        backgroundColor: '#0369A1',
+                        opacity: machineState.phase === 'PAUSED' || voiceAnalyzing ? 0.5 : 1,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        flexGrow: 1,
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 17 }}>
+                        Nghe lại từ mẫu
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      testID="mobile.game.slowReplayBtn"
+                      accessibilityRole="button"
+                      accessibilityLabel="Nghe chậm 0,78×"
+                      accessibilityState={{
+                        disabled: machineState.phase === 'PAUSED' || voiceAnalyzing,
+                        selected: isSlowPromptPlaying && machineState.phase === 'LISTEN_PROMPT',
+                      }}
+                      disabled={machineState.phase === 'PAUSED' || voiceAnalyzing}
+                      onPress={() => requestPromptReplay(true)}
+                      style={{
+                        minHeight: 52,
+                        paddingHorizontal: 16,
+                        borderRadius: tokens.radius.lg,
+                        borderWidth: 1.5,
+                        borderColor: MOBILE_AA_COLORS.brandTealSolid,
+                        backgroundColor:
+                          isSlowPromptPlaying && machineState.phase === 'LISTEN_PROMPT'
+                            ? MOBILE_AA_COLORS.brandTealSolid
+                            : '#FFFFFF',
+                        opacity: machineState.phase === 'PAUSED' || voiceAnalyzing ? 0.5 : 1,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        flexGrow: 1,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color:
+                            isSlowPromptPlaying && machineState.phase === 'LISTEN_PROMPT'
+                              ? '#FFFFFF'
+                              : MOBILE_AA_COLORS.brandTealSolid,
+                          fontWeight: '800',
+                          fontSize: 16,
+                        }}
+                      >
+                        {isSlowPromptPlaying && machineState.phase === 'LISTEN_PROMPT'
+                          ? 'Đang phát chậm 0,78×…'
+                          : 'Nghe chậm 0,78×'}
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
 
                 {machineState.mode === 'VOICE_AI_LIVE' && (
@@ -2065,6 +2180,7 @@ export function MobileSpeechGamesPanel({
   const [loading, setLoading] = useState<boolean>(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string>('');
+  const [usingOfflineCatalog, setUsingOfflineCatalog] = useState<boolean>(false);
   const loadGenRef = useRef<number>(0);
 
   const loadPool = useCallback(async () => {
@@ -2105,9 +2221,41 @@ export function MobileSpeechGamesPanel({
           : [],
       );
       setReasonG3(parsedG3.reason ?? null);
+      setUsingOfflineCatalog(false);
       setHasLoadedOnce(true);
+      void sharedMobileOfflineCatalogCache
+        .saveTripleGameDeck(
+          { stage: stageFilter, pair: pairFocus, ageBand: childAgeBand },
+          [parsedG1, parsedG2, parsedG3],
+        )
+        .catch(() => undefined);
     } catch (err) {
       if (loadGenRef.current !== myGen) return;
+      if (isOfflineCatalogFallbackEligibleError(err)) {
+        try {
+          const cachedDeck = await sharedMobileOfflineCatalogCache.readTripleGameDeck({
+            stage: stageFilter,
+            pair: pairFocus,
+            ageBand: childAgeBand,
+          });
+          if (loadGenRef.current !== myGen) return;
+          if (cachedDeck.hasUsableTargets) {
+            setTargetsG1(cachedDeck.g1.targets);
+            setReasonG1(cachedDeck.g1.reason);
+            setTargetsG2(cachedDeck.g2.targets);
+            setReasonG2(cachedDeck.g2.reason);
+            setTargetsG3(cachedDeck.g3.targets);
+            setReasonG3(cachedDeck.g3.reason);
+            setUsingOfflineCatalog(true);
+            setHasLoadedOnce(true);
+            setLoadError('');
+            return;
+          }
+        } catch {
+          // Fall through to standard error message when cache snapshot is unavailable
+        }
+      }
+      setUsingOfflineCatalog(false);
       const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
       setLoadError(
         hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
@@ -2117,7 +2265,7 @@ export function MobileSpeechGamesPanel({
         setLoading(false);
       }
     }
-  }, [api, childId, pairFocus, stageFilter]);
+  }, [api, childAgeBand, childId, pairFocus, stageFilter]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -2156,7 +2304,7 @@ export function MobileSpeechGamesPanel({
                       accessibilityState={{ selected }}
                       onPress={() => setStageFilter(chip.id)}
                       style={{
-                        minHeight: 44,
+                        minHeight: 48,
                         paddingHorizontal: 12,
                         borderRadius: tokens.radius.md,
                         borderWidth: 1,
@@ -2207,7 +2355,7 @@ export function MobileSpeechGamesPanel({
                     accessibilityState={{ selected }}
                     onPress={() => setPairFocus(chip.id)}
                     style={{
-                      minHeight: 44,
+                      minHeight: 48,
                       paddingHorizontal: 12,
                       borderRadius: tokens.radius.md,
                       borderWidth: 1,
@@ -2234,6 +2382,21 @@ export function MobileSpeechGamesPanel({
         </>
       )}
 
+      {usingOfflineCatalog && (
+        <Text
+          testID="mobile.game.offlineCatalogBanner"
+          style={{
+            paddingVertical: 10,
+            paddingHorizontal: 12,
+            borderRadius: tokens.radius.md,
+            backgroundColor: '#CCFBF1',
+            color: '#115E59',
+            fontWeight: '700',
+          }}
+        >
+          Đang mở bộ thẻ trò chơi lưu sẵn khi mạng chập chờn.
+        </Text>
+      )}
       {loadError !== '' && (
         <View style={{ gap: 8 }}>
           <Text

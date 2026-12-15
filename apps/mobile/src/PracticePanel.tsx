@@ -32,6 +32,10 @@ import {
 import type { z } from 'zod';
 import { API_BASE, removeRecording } from './api';
 import {
+  MOBILE_PRACTICE_SLOW_RATE,
+  wrapMobileSamplePlayerWithRate,
+} from './offline-catalog-cache';
+import {
   shouldHideMobileExerciseTargetText,
   shouldHideTargetTextInChildMode,
 } from './components/ui-kit';
@@ -150,6 +154,7 @@ export interface PracticePanelSurfaceProps {
   selectedChoiceOption?: string | null;
   onSelectChoiceOption?(option: string): void;
   onPlayModelAudio?(): void;
+  onPlaySlowModelAudio?(): void;
   onPlayContrastAudio?(): void;
   onPlaySouthernAudio?(): void;
   onRunMicPreflight?(): void;
@@ -181,6 +186,7 @@ export function PracticePanelSurface({
   selectedChoiceOption = null,
   onSelectChoiceOption,
   onPlayModelAudio,
+  onPlaySlowModelAudio,
   onPlayContrastAudio,
   onPlaySouthernAudio,
   onRunMicPreflight,
@@ -407,15 +413,34 @@ export function PracticePanelSurface({
         </View>
       )}
 
-      {hasPlayablePrimaryAudio && exercise.interactionMode !== 'PICTURE_NAMING' && onPlayModelAudio && (
-        <Button
-          testID="play-model-audio-button"
-          secondary
-          disabled={active || phase === 'RECORDING' || isPlayingModelAudio || isPreflightActive}
-          title={isPlayingModelAudio ? 'Đang phát mẫu…' : 'Nghe mẫu'}
-          onPress={onPlayModelAudio}
-        />
-      )}
+      {hasPlayablePrimaryAudio &&
+        exercise.interactionMode !== 'PICTURE_NAMING' &&
+        (onPlayModelAudio || onPlaySlowModelAudio) && (
+          <View style={styles.row}>
+            {onPlayModelAudio && (
+              <Button
+                testID="play-model-audio-button"
+                secondary
+                disabled={
+                  active || phase === 'RECORDING' || isPlayingModelAudio || isPreflightActive
+                }
+                title={isPlayingModelAudio ? 'Đang phát mẫu…' : 'Nghe mẫu'}
+                onPress={onPlayModelAudio}
+              />
+            )}
+            {onPlaySlowModelAudio && (
+              <Button
+                testID="play-slow-model-audio-button"
+                secondary
+                disabled={
+                  active || phase === 'RECORDING' || isPlayingModelAudio || isPreflightActive
+                }
+                title={isPlayingModelAudio ? 'Đang phát chậm…' : 'Nghe chậm 0,8×'}
+                onPress={onPlaySlowModelAudio}
+              />
+            )}
+          </View>
+        )}
 
       {!hideAnswerStrictly && contrastView && (
         <View
@@ -638,6 +663,7 @@ export function PracticePanelSurface({
                         buildVietnamesePhonologicalCompanionHint({
                           targetText: exercise.targetText,
                           acceptedAnswers: exercise.acceptedAnswers,
+                          observedTranscript: cleanObserved,
                           audience: 'ADULT_COMPANION_ONLY',
                         }),
                         2,
@@ -766,6 +792,7 @@ export function PracticePanel({
   const roundKeyRef = useRef<string>(roundKey);
   const practiceRef = useRef<Practice | null>(null);
   const mobilePlaybackRef = useRef<MobileSamplePlaybackController | null>(null);
+  const samplePlaybackRateRef = useRef<number>(1.0);
   const micPreflightRef = useRef<MobileMicPreflightController | null>(null);
   const autoPlayedKeyRef = useRef<string>('');
   const unmountedRef = useRef<boolean>(false);
@@ -798,14 +825,21 @@ export function PracticePanel({
     if (!mobilePlaybackRef.current) {
       mobilePlaybackRef.current = createMobileSamplePlaybackController({
         speakerCooldownMs: 250,
-        defaultFallbackMs: 4000,
+        defaultFallbackMs: 5500,
         configureAudioMode: () =>
           setAudioModeAsync({
             allowsRecording: false,
             playsInSilentMode: true,
             shouldPlayInBackground: false,
           }),
-        createPlayer: uri => createAudioPlayer({ uri }, { updateInterval: 100 }),
+        createPlayer: uri => {
+          const rate = samplePlaybackRateRef.current;
+          const rawPlayer = createAudioPlayer({ uri }, { updateInterval: 100 });
+          try {
+            rawPlayer.setPlaybackRate(rate, 'high');
+          } catch {}
+          return wrapMobileSamplePlayerWithRate(rawPlayer, rate);
+        },
         onStateChange: snap => {
           if (unmountedRef.current) return;
           setIsPlayingModelAudio(snap.isPlayingModelAudio);
@@ -920,6 +954,7 @@ export function PracticePanel({
   }, []);
 
   const stopModelPlayback = useCallback(() => {
+    samplePlaybackRateRef.current = 1.0;
     mobilePlaybackRef.current?.stop();
     if (!unmountedRef.current) {
       setIsPlayingModelAudio(false);
@@ -935,7 +970,11 @@ export function PracticePanel({
   }, []);
 
   const playSampleAudioUri = useCallback(
-    (resolvedUrl: string | null, itemSubKey: string, options?: { silentAutoplay?: boolean }) => {
+    (
+      resolvedUrl: string | null,
+      itemSubKey: string,
+      options?: { silentAutoplay?: boolean; playbackRate?: number },
+    ) => {
       const currentPhase = practiceRef.current?.snapshot().phase ?? 'IDLE';
       if (['PREPARING', 'RECORDING', 'UPLOADING', 'WAITING'].includes(currentPhase)) return;
       if (!resolvedUrl) {
@@ -945,6 +984,8 @@ export function PracticePanel({
       if (child.id) {
         autoPlayedKeyRef.current = `${child.id}:${exercise.id}`;
       }
+      samplePlaybackRateRef.current =
+        options?.playbackRate === MOBILE_PRACTICE_SLOW_RATE ? MOBILE_PRACTICE_SLOW_RATE : 1.0;
       setPlaybackErrorState({ key: roundKey, value: '' });
       getMobilePlayback().play({
         uri: resolvedUrl,
@@ -967,6 +1008,18 @@ export function PracticePanel({
     },
     [apiBaseUrl, child.dialectMode, exercise, playSampleAudioUri],
   );
+
+  const playSlowModelAudio = useCallback(() => {
+    const primaryUrl = resolveMobilePrimaryModelAudioUrl(exercise, {
+      dialectMode: child.dialectMode ?? null,
+      apiBaseUrl: apiBaseUrl ?? API_BASE,
+      platformOs: Platform.OS,
+    });
+    if (!primaryUrl) return;
+    playSampleAudioUri(primaryUrl, 'primary-slow', {
+      playbackRate: MOBILE_PRACTICE_SLOW_RATE,
+    });
+  }, [apiBaseUrl, child.dialectMode, exercise, playSampleAudioUri]);
 
   const playContrastAudio = useCallback(() => {
     const contrastUrl = resolveMobileAssetUrl(
@@ -1300,6 +1353,7 @@ export function PracticePanel({
       selectedChoiceOption={selectedChoiceOption}
       onSelectChoiceOption={option => setChoiceState({ key: roundKey, value: option })}
       onPlayModelAudio={() => playModelAudio()}
+      onPlaySlowModelAudio={playSlowModelAudio}
       onPlayContrastAudio={playContrastAudio}
       onPlaySouthernAudio={playSouthernAudio}
       onRunMicPreflight={() => void runMicPreflight()}

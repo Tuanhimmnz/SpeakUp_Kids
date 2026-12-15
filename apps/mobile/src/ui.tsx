@@ -28,10 +28,11 @@ export function Button({
       }}
       testID={testID}
       disabled={disabled}
+      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
       onPress={onPress}
       style={[
         styles.button,
-        compact && { minHeight: 44, paddingVertical: 8, paddingHorizontal: 12, flexGrow: 0 },
+        compact && { minHeight: 48, paddingVertical: 10, paddingHorizontal: 12, flexGrow: 0 },
         secondary && styles.secondaryButton,
         disabled && styles.disabled,
       ]}
