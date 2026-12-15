@@ -60,6 +60,12 @@ import {
   StickerAlbumCard,
   shouldHideTargetTextInChildMode,
 } from './src/components/ui-kit';
+import {
+  buildMobileAdultCompanionViewData,
+  formatMobileFocusPairsLabelVi,
+  resolveMobileBackgroundLockTransition,
+  resolveMobileOpenAdultSettingsTransition,
+} from './src/components/ui-kit-logic';
 import { hasMobileMessage, message } from './src/messages';
 import {
   MOBILE_PHONOLOGICAL_PAIR_CHIPS,
@@ -67,7 +73,6 @@ import {
   applyMobileUnclearPlayerPlaybackRate,
   buildFilteredMobileDeck,
   buildMobileAttemptAudioStreamSource,
-  buildMobileCompanionHintForAdult,
   buildMobileUnclearReviewPutPayload,
   extractMobileGuardianUnclearAttempts,
   isMobileAdminOrStudioRole,
@@ -259,14 +264,22 @@ export default function App() {
   const adultCompanionData = useMemo(
     () =>
       exercise
-        ? buildMobileCompanionHintForAdult({
-          targetText: exercise.targetText,
-          acceptedAnswers: exercise.acceptedAnswers,
-          adultSectionUnlocked,
-          childConsentActive: child?.consentActive,
-        })
+        ? buildMobileAdultCompanionViewData({
+            targetText: exercise.targetText,
+            acceptedAnswers: exercise.acceptedAnswers,
+            dialectMode: child?.dialectMode ?? null,
+            learnerProfile: child?.learnerProfile ?? null,
+            adultSectionUnlocked,
+            childConsentActive: child?.consentActive,
+          })
         : null,
-    [exercise, adultSectionUnlocked, child?.consentActive],
+    [
+      adultSectionUnlocked,
+      child?.consentActive,
+      child?.dialectMode,
+      child?.learnerProfile,
+      exercise,
+    ],
   );
 
   function resetDeckFilters(
@@ -504,6 +517,9 @@ export default function App() {
     };
   }, [api, token, childId, childConsentActive, childDataEpoch, sessionRole]);
 
+  const childConsentActiveRef = useRef<boolean | undefined>(childConsentActive);
+  childConsentActiveRef.current = childConsentActive;
+
   useEffect(() => {
     scope.current.resume();
     const listener = AppState.addEventListener('change', state => {
@@ -512,8 +528,16 @@ export default function App() {
         scope.current.suspend();
         pendingWork.current = false;
         setPending(false);
-        setAdultSectionUnlocked(false);
-        setParentGateOpen(false);
+        const lockedGate = resolveMobileBackgroundLockTransition({
+          nextAppState: state,
+          childConsentActive: childConsentActiveRef.current,
+        });
+        setAdultSectionUnlocked(lockedGate.adultSectionUnlocked);
+        setParentGateOpen(lockedGate.parentGateOpen);
+        if (childConsentActiveRef.current) {
+          setAdultSectionUnlocked(false);
+          setParentGateOpen(false);
+        }
         setCompanionHintOpen(false);
         setRevealPictureCompanion(false);
         setTonightGroupOverride(null);
@@ -1072,7 +1096,7 @@ export default function App() {
                     )}
                     {child.focusPhonemePairs && child.focusPhonemePairs.length > 0 && (
                       <Text testID="mobile-child-focus-pairs" style={styles.small}>
-                        Cặp âm trọng tâm: {child.focusPhonemePairs.join(', ')}
+                        Cặp âm trọng tâm: {formatMobileFocusPairsLabelVi(child.focusPhonemePairs)}
                       </Text>
                     )}
                   </View>
@@ -1082,8 +1106,11 @@ export default function App() {
                     secondary
                     disabled={pending}
                     onPress={() => {
-                      setAdultSectionUnlocked(true);
-                      refresh();
+                      const gateTransition = resolveMobileOpenAdultSettingsTransition({
+                        childConsentActive: child?.consentActive,
+                      });
+                      setAdultSectionUnlocked(gateTransition.adultSectionUnlocked);
+                      setParentGateOpen(gateTransition.parentGateOpen);
                     }}
                   />
                 </View>
@@ -1181,7 +1208,7 @@ export default function App() {
                       )}
                       {child.focusPhonemePairs && child.focusPhonemePairs.length > 0 && (
                         <Text testID="mobile-child-focus-pairs" style={styles.small}>
-                          Cặp âm trọng tâm: {child.focusPhonemePairs.join(', ')}
+                          Cặp âm trọng tâm: {formatMobileFocusPairsLabelVi(child.focusPhonemePairs)}
                         </Text>
                       )}
                     </View>
@@ -1898,6 +1925,15 @@ export default function App() {
                               Âm đầu {adultCompanionData.hint.consonantFocuses[0].pair}
                             </Text>
                           )}
+                          {adultCompanionData.codaBadges.map((codaBadge, idx) => (
+                            <Text
+                              key={codaBadge}
+                              testID={'mobile.adult.companion-coda-badge.' + idx}
+                              style={styles.badge}
+                            >
+                              {codaBadge}
+                            </Text>
+                          ))}
                           {adultCompanionData.hint.toneFocuses[0] && (
                             <Text style={styles.badge}>
                               Thanh {adultCompanionData.hint.toneFocuses[0].tone}
@@ -1909,6 +1945,16 @@ export default function App() {
                             • {tip}
                           </Text>
                         ))}
+                        {adultCompanionData.hint.dialectGuidance && (
+                          <Text testID="mobile.adult.companion-dialect-note" style={styles.small}>
+                            Phương ngữ gia đình: {adultCompanionData.hint.dialectGuidance}
+                          </Text>
+                        )}
+                        {adultCompanionData.hint.learnerProfileGuidance && (
+                          <Text testID="mobile.adult.companion-learner-note" style={styles.small}>
+                            Gợi ý lộ trình: {adultCompanionData.hint.learnerProfileGuidance}
+                          </Text>
+                        )}
                         <Text style={styles.small}>
                           {adultCompanionData.hint.regionalDialectNotes[0]?.tip ??
                             adultCompanionData.hint.disclaimer}

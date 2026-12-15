@@ -1,7 +1,11 @@
 import {
+  buildVietnamesePhonologicalCompanionHint,
   createParentGateChallenge,
+  selectCompanionDisplayTips,
   verifyParentGateAttempt,
   type ParentGateChallenge,
+  type PhonemeContrastGroup10Type,
+  type VietnamesePhonologicalCompanionHint,
 } from '@speakup/contracts';
 
 export type MobileMascotState =
@@ -189,5 +193,139 @@ export function evaluateMobileParentGateHoldAndMath(
     feedbackMessage: evaluated.isLocked
       ? 'Đã nhập chưa khớp 3 lần liên tiếp. Vui lòng đợi hết thời gian khóa.'
       : `Kết quả chưa khớp (${evaluated.failedAttempts}/${evaluated.maxFailedAttempts}). Vui lòng kiểm tra lại phép tính rồi nhấn giữ đủ 3 giây.`,
+  };
+}
+
+export const MOBILE_CANONICAL_PAIR_DISPLAY_LABELS: Readonly<
+  Record<PhonemeContrastGroup10Type, string>
+> = {
+  'l/n': 'Âm đầu L / N',
+  'tr/ch': 'Âm đầu TR / CH',
+  's/x': 'Âm đầu S / X',
+  'r/d/gi': 'Âm đầu R / D / GI',
+  'ng/ngh': 'Âm đầu NG / NGH',
+  'c/k/q': 'Âm đầu C / K / QU',
+  'hỏi/ngã': 'Thanh Hỏi / Ngã',
+  'n/ng': 'Âm cuối -N / -NG',
+  't/c': 'Âm cuối -T / -C',
+  'm/p': 'Âm cuối -M / -P',
+};
+
+const EXTRA_MOBILE_PAIR_ALIASES: Readonly<Record<string, string>> = {
+  '-n/-ng': 'Âm cuối -N / -NG',
+  '-t/-c': 'Âm cuối -T / -C',
+  '-m/-p': 'Âm cuối -M / -P',
+  'nh/ch': 'Âm cuối -NH / -CH',
+  '-nh/-ch': 'Âm cuối -NH / -CH',
+};
+
+export function formatMobileFocusPairChipVi(rawPair: string | null | undefined): string {
+  const clean = (rawPair ?? '').trim().toLocaleLowerCase('vi-VN');
+  if (!clean) return '';
+  if (Object.prototype.hasOwnProperty.call(MOBILE_CANONICAL_PAIR_DISPLAY_LABELS, clean)) {
+    return MOBILE_CANONICAL_PAIR_DISPLAY_LABELS[clean as PhonemeContrastGroup10Type];
+  }
+  if (Object.prototype.hasOwnProperty.call(EXTRA_MOBILE_PAIR_ALIASES, clean)) {
+    return EXTRA_MOBILE_PAIR_ALIASES[clean]!;
+  }
+  return clean.toLocaleUpperCase('vi-VN');
+}
+
+export function formatMobileFocusPairsLabelVi(
+  pairs: readonly string[] | null | undefined,
+): string {
+  if (!Array.isArray(pairs) || pairs.length === 0) {
+    return '';
+  }
+  const labels: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of pairs) {
+    const formatted = formatMobileFocusPairChipVi(raw);
+    if (!formatted || seen.has(formatted)) continue;
+    seen.add(formatted);
+    labels.push(formatted);
+  }
+  return labels.join(' · ');
+}
+
+export function resolveMobileOpenAdultSettingsTransition(params: {
+  readonly childConsentActive?: boolean | null;
+}): {
+  readonly adultSectionUnlocked: boolean;
+  readonly parentGateOpen: boolean;
+} {
+  if (params.childConsentActive) {
+    return {
+      adultSectionUnlocked: false,
+      parentGateOpen: true,
+    };
+  }
+  return {
+    adultSectionUnlocked: true,
+    parentGateOpen: false,
+  };
+}
+
+export function resolveMobileBackgroundLockTransition(params: {
+  readonly nextAppState: string;
+  readonly childConsentActive?: boolean | null;
+}): {
+  readonly adultSectionUnlocked: boolean;
+  readonly parentGateOpen: boolean;
+} {
+  if (params.nextAppState !== 'active') {
+    return {
+      adultSectionUnlocked: false,
+      parentGateOpen: false,
+    };
+  }
+  return {
+    adultSectionUnlocked: !params.childConsentActive,
+    parentGateOpen: false,
+  };
+}
+
+export interface MobileAdultCompanionViewData {
+  readonly hint: VietnamesePhonologicalCompanionHint;
+  readonly displayTips: string[];
+  readonly codaBadges: string[];
+}
+
+export function buildMobileAdultCompanionViewData(params: {
+  readonly targetText: string;
+  readonly acceptedAnswers?: readonly string[];
+  readonly observedTranscript?: string | null;
+  readonly dialectMode?: string | null;
+  readonly learnerProfile?: string | null;
+  readonly adultSectionUnlocked: boolean;
+  readonly childConsentActive?: boolean;
+}): MobileAdultCompanionViewData | null {
+  if (!params.adultSectionUnlocked || !params.childConsentActive) {
+    return null;
+  }
+  if (!params.targetText.trim()) {
+    return null;
+  }
+  const hint = buildVietnamesePhonologicalCompanionHint({
+    targetText: params.targetText,
+    acceptedAnswers: params.acceptedAnswers,
+    observedTranscript: params.observedTranscript ?? null,
+    dialectMode: params.dialectMode ?? null,
+    learnerProfile: params.learnerProfile ?? null,
+    audience: 'ADULT_COMPANION_ONLY',
+  });
+  const codaBadges: string[] = [];
+  const seenCoda = new Set<string>();
+  for (const codaFocus of hint.codaFocuses) {
+    const label = `Âm cuối ${codaFocus.pair}`;
+    if (!seenCoda.has(label)) {
+      seenCoda.add(label);
+      codaBadges.push(label);
+    }
+  }
+  return {
+    hint,
+    displayTips: selectCompanionDisplayTips(hint, 4),
+    codaBadges,
   };
 }
