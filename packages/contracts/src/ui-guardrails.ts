@@ -782,8 +782,11 @@ export const FORBIDDEN_CHILD_SURFACE_RULES: readonly ForbiddenTermRule[] = [
   ...FORBIDDEN_UI_RULES,
   {
     label: '%',
-    pattern: /(?:(?<!['"`])\b\d+(?:[.,]\d+)?\s*%(?!['"`])|(?<![)\w])%(?=\s*\p{L}))/iu,
+    pattern:
+      /(?:(?<!['"`])\b\d+(?:[.,]\d+)?\s*%(?!['"`])|(?<![)\w])%(?=\s*\p{L})|(?<=\p{L}\s*)%(?!['"`]))/iu,
   },
+  { label: 'F1', pattern: /(?<![\p{L}\p{N}\p{M}])f1(?![\p{L}\p{N}\p{M}])/iu },
+  { label: 'GOP', pattern: /(?<![\p{L}\p{N}\p{M}])gop(?![\p{L}\p{N}\p{M}])/iu },
   { label: 'sai', pattern: /(?<![\p{L}\p{N}\p{M}])sai(?![\p{L}\p{N}\p{M}])/iu },
   { label: 'lỗi', pattern: /(?<!xin\s)(?<![\p{L}\p{N}\p{M}])lỗi(?![\p{L}\p{N}\p{M}])/iu },
   { label: 'kém', pattern: /(?<![\p{L}\p{N}\p{M}])kém(?![\p{L}\p{N}\p{M}])/iu },
@@ -821,12 +824,25 @@ const UI_SCAN_HOMOGLYPH_RE = new RegExp(
   'g',
 );
 const UI_SCAN_AMBIGUOUS_UY_RE = /[\u0443\u0423\u03C5\u03A5\u04AF\u04AE]/g;
+const INVISIBLE_FORMAT_CHARS_RE =
+  /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\p{Cf}\p{Variation_Selector}]+/gu;
+
+/**
+ * Strips invisible Unicode format, zero-width, directional bidi, variation-selector,
+ * filler, and soft-hyphen characters (`\u200B..\u200F`, `\u202A..\u202E`, `\u2060..\u206F`,
+ * `\uFEFF`, `\u00AD`) so split tokens cannot bypass UI or child-surface guardrails (`0` `node:*` imports).
+ */
+export function stripInvisibleFormatChars(value: string): string {
+  if (typeof value !== 'string' || value.length === 0) {
+    return '';
+  }
+  return stripUnicodeFormatChars(value).replace(INVISIBLE_FORMAT_CHARS_RE, '');
+}
 
 export function normalizeTextForForbiddenScan(text: string): string {
-  return stripUnicodeFormatChars(text)
-    .replace(/[\u034F\p{Variation_Selector}]+/gu, '')
+  const preStripped = stripInvisibleFormatChars(text);
+  return stripInvisibleFormatChars(preStripped.normalize('NFKD'))
     .replace(/[\u2010-\u2015\u2212]/g, '-')
-    .normalize('NFKD')
     .replace(UI_SCAN_HOMOGLYPH_RE, ch => UI_SCAN_HOMOGLYPH_MAP[ch] ?? ch)
     .normalize('NFC')
     .replace(/[％﹪٪]/g, '%')
@@ -835,14 +851,15 @@ export function normalizeTextForForbiddenScan(text: string): string {
 }
 
 function buildForbiddenScanCandidates(text: string): readonly string[] {
-  const primary = normalizeTextForForbiddenScan(text);
-  if (!UI_SCAN_AMBIGUOUS_UY_RE.test(text)) {
+  const cleaned = stripInvisibleFormatChars(text);
+  const primary = normalizeTextForForbiddenScan(cleaned);
+  if (!UI_SCAN_AMBIGUOUS_UY_RE.test(cleaned)) {
     UI_SCAN_AMBIGUOUS_UY_RE.lastIndex = 0;
     return [primary];
   }
   UI_SCAN_AMBIGUOUS_UY_RE.lastIndex = 0;
   const altU = normalizeTextForForbiddenScan(
-    text.replace(UI_SCAN_AMBIGUOUS_UY_RE, ch =>
+    cleaned.replace(UI_SCAN_AMBIGUOUS_UY_RE, ch =>
       ch === '\u0423' || ch === '\u03A5' || ch === '\u04AE' ? 'U' : 'u',
     ),
   );
@@ -854,7 +871,7 @@ function buildForbiddenScanCandidates(text: string): readonly string[] {
  * Returns an array of matched forbidden rule labels.
  */
 export function scanTextForForbiddenUiTerms(text: string): string[] {
-  const candidates = buildForbiddenScanCandidates(text);
+  const candidates = buildForbiddenScanCandidates(stripInvisibleFormatChars(text));
   const violations: string[] = [];
 
   for (const rule of FORBIDDEN_UI_RULES) {
@@ -868,10 +885,10 @@ export function scanTextForForbiddenUiTerms(text: string): string[] {
 
 /**
  * Stricter scanner for child-facing surfaces (`ChildPracticeView`, `SpeechGamesHub`, Mobile `PracticePanel`),
- * enforcing `ui-spec.md` §2 standalone word bans (`sai`, `kém`, `yếu`, `thua`).
+ * enforcing `ui-spec.md` §2 standalone word bans (`sai`, `kém`, `yếu`, `thua`, `%`, `F1`, `GOP`).
  */
 export function scanChildSurfaceTextForForbiddenTerms(text: string): string[] {
-  const candidates = buildForbiddenScanCandidates(text);
+  const candidates = buildForbiddenScanCandidates(stripInvisibleFormatChars(text));
   const violations: string[] = [];
 
   for (const rule of FORBIDDEN_CHILD_SURFACE_RULES) {

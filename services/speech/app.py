@@ -1,9 +1,11 @@
 import asyncio
+from collections import deque
 import functools
 import json
 import math
 import os
 import re
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -37,6 +39,89 @@ from pron.scorer import DEFAULT_PRON_MODEL_ID, PronunciationScorer, SyllableScor
 MULTIPART_OVERHEAD_BYTES = 65536
 IN_MEMORY_SPOOL_BYTES = MAX_PAYLOAD_BYTES + MULTIPART_OVERHEAD_BYTES + 1024
 READY_CACHE_TTL_SECONDS = 3.0
+PRON_TELEMETRY_WINDOW_MAX = 128
+
+
+def _linear_percentile_sorted(sorted_vals: list[float], pct: float) -> float:
+    n = len(sorted_vals)
+    if n == 0:
+        return 0.0
+    if n == 1:
+        return sorted_vals[0]
+    pos = (pct / 100.0) * float(n - 1)
+    lo = int(pos)
+    hi = min(n - 1, lo + 1)
+    return sorted_vals[lo] + (pos - float(lo)) * (sorted_vals[hi] - sorted_vals[lo])
+
+
+class PronunciationTelemetryRing:
+    """Thread-safe bounded (maxlen=128) rolling pronunciation P50/P95 latency & MODEL_BUSY ring."""
+
+    def __init__(self, maxlen: int = PRON_TELEMETRY_WINDOW_MAX) -> None:
+        self._maxlen = max(1, int(maxlen))
+        self._lock = threading.Lock()
+        self._latencies_ms: deque[float] = deque(maxlen=self._maxlen)
+        self._scored_count = 0
+        self._model_busy_count = 0
+
+    def record_scored(self, latency_ms: float) -> None:
+        val = (
+            float(latency_ms)
+            if (isinstance(latency_ms, (int, float)) and not isinstance(latency_ms, bool) and math.isfinite(float(latency_ms)))
+            else 0.0
+        )
+        val = max(0.0, val)
+        with self._lock:
+            self._scored_count += 1
+            self._latencies_ms.append(val)
+
+    def record_model_busy(self) -> None:
+        with self._lock:
+            self._model_busy_count += 1
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            scored = self._scored_count
+            busy = self._model_busy_count
+            samples = list(self._latencies_ms)
+        if samples:
+            samples.sort()
+            p50 = round(_linear_percentile_sorted(samples, 50.0), 2)
+            p95 = round(_linear_percentile_sorted(samples, 95.0), 2)
+        else:
+            p50 = 0.0
+            p95 = 0.0
+        return {
+            "scoredCount": scored,
+            "modelBusyCount": busy,
+            "windowSize": len(samples),
+            "windowMax": self._maxlen,
+            "latencyP50Ms": p50,
+            "latencyP95Ms": p95,
+        }
+
+
+def _get_or_init_pron_telemetry(state) -> PronunciationTelemetryRing:
+    ring = getattr(state, "pron_telemetry", None)
+    if not isinstance(ring, PronunciationTelemetryRing):
+        ring = PronunciationTelemetryRing(maxlen=PRON_TELEMETRY_WINDOW_MAX)
+        if state is not None:
+            state.pron_telemetry = ring
+    return ring
+
+
+def _extract_observed_latency_ms(res: object, started_perf: float) -> float:
+    elapsed_ms = max(0.0, (time.perf_counter() - started_perf) * 1000.0)
+    if isinstance(res, dict):
+        raw = res.get("latencyMs")
+        if (
+            isinstance(raw, (int, float))
+            and not isinstance(raw, bool)
+            and math.isfinite(float(raw))
+            and float(raw) >= 0.0
+        ):
+            return float(raw)
+    return elapsed_ms
 def _resolve_repo_root() -> Path:
     """Repo root in a checkout (services/speech/app.py); falls back to /app inside the Docker image."""
     here = Path(__file__).resolve()
@@ -164,6 +249,7 @@ async def lifespan(app: FastAPI):
     app.state.pron_scorer = None
     app.state.in_flight_transcriptions = 0
     app.state.in_flight_pronunciations = 0
+    app.state.pron_telemetry = PronunciationTelemetryRing(maxlen=PRON_TELEMETRY_WINDOW_MAX)
     app.state.not_ready_code = "MODEL_LOADING"
     if "unittest" not in os.sys.modules and "pytest" not in os.sys.modules:
         _load_repo_dotenv()
@@ -185,6 +271,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="SpeakUp local transcription", lifespan=lifespan)
+app.state.pron_telemetry = PronunciationTelemetryRing(maxlen=PRON_TELEMETRY_WINDOW_MAX)
 
 
 class _PayloadTooLargeError(Exception):
@@ -285,6 +372,7 @@ class PayloadLimitMiddleware:
                 )
                 whisper_fallback_busy = is_locked or in_flight_tr >= 1
             if in_flight_pron >= max_pron or whisper_fallback_busy:
+                _get_or_init_pron_telemetry(state).record_model_busy()
                 resp = JSONResponse(
                     status_code=503,
                     content={"code": "MODEL_BUSY", "message": "MODEL_BUSY", "correlationId": cid},
@@ -450,6 +538,7 @@ def ready(request: Request):
         "pronReady": pron_scorer is not None,
         "pronModel": getattr(pron_scorer, "model_id", None) if pron_scorer is not None else None,
         "pronCalibrated": bool(getattr(pron_thresholds, "calibrated", False)) if pron_scorer is not None else False,
+        "pronTelemetry": _get_or_init_pron_telemetry(request.app.state).snapshot(),
     }
 
 
@@ -715,12 +804,18 @@ async def pronunciation_score(
     engine = getattr(request.app.state, "engine", None)
 
     if use_whisper_fallback and engine is not None:
+        t0 = time.perf_counter()
         try:
-            return await asyncio.to_thread(_whisper_fallback_score, engine, payload, norm_target, profile)
+            fb_res = await asyncio.to_thread(_whisper_fallback_score, engine, payload, norm_target, profile)
+            _get_or_init_pron_telemetry(request.app.state).record_scored(
+                _extract_observed_latency_ms(fb_res, t0)
+            )
+            return fb_res
         except InvalidAudioError as err:
             err_code = "AUDIO_TOO_LONG" if getattr(err, "code", "") == "TOO_LONG" else "INVALID_AUDIO"
             raise HTTPException(422, err_code)
         except ModelBusyError:
+            _get_or_init_pron_telemetry(request.app.state).record_model_busy()
             raise HTTPException(503, "MODEL_BUSY")
         except Exception:
             raise HTTPException(500, "MODEL_ERROR")
@@ -728,14 +823,21 @@ async def pronunciation_score(
     if pron_scorer is None:
         raise HTTPException(503, "MODEL_UNAVAILABLE")
 
+    t0 = time.perf_counter()
     try:
         res = await asyncio.to_thread(pron_scorer.score_payload, payload, norm_target, profile)
         res["schemaVersion"] = 2
         _attach_audio_quality_if_missing(res, payload)
+        _get_or_init_pron_telemetry(request.app.state).record_scored(
+            _extract_observed_latency_ms(res, t0)
+        )
         return res
     except InvalidAudioError as err:
         err_code = "AUDIO_TOO_LONG" if getattr(err, "code", "") == "TOO_LONG" else "INVALID_AUDIO"
         raise HTTPException(422, err_code)
+    except ModelBusyError:
+        _get_or_init_pron_telemetry(request.app.state).record_model_busy()
+        raise HTTPException(503, "MODEL_BUSY")
     except ValueError:
         raise HTTPException(400, "INVALID_REQUEST")
     except Exception:
@@ -780,6 +882,7 @@ async def pronunciation_quick(
     engine = getattr(request.app.state, "engine", None)
 
     if use_whisper_fallback and engine is not None:
+        t0 = time.perf_counter()
         try:
             eval_target = norm_target or (cand_list[0] if cand_list else "")
             fb = await asyncio.to_thread(
@@ -789,6 +892,9 @@ async def pronunciation_quick(
                 eval_target,
                 profile,
                 max_dur + 0.05,
+            )
+            _get_or_init_pron_telemetry(request.app.state).record_scored(
+                _extract_observed_latency_ms(fb, t0)
             )
             first_syl = fb["syllables"][0] if fb["syllables"] else None
             return {
@@ -815,6 +921,7 @@ async def pronunciation_quick(
                 raise HTTPException(422, "AUDIO_TOO_LONG")
             raise HTTPException(400, "INVALID_REQUEST")
         except ModelBusyError:
+            _get_or_init_pron_telemetry(request.app.state).record_model_busy()
             raise HTTPException(503, "MODEL_BUSY")
         except Exception:
             raise HTTPException(500, "MODEL_ERROR")
@@ -822,6 +929,7 @@ async def pronunciation_quick(
     if pron_scorer is None:
         raise HTTPException(503, "MODEL_UNAVAILABLE")
 
+    t0 = time.perf_counter()
     try:
         res = await asyncio.to_thread(
             pron_scorer.score_quick_payload,
@@ -834,10 +942,16 @@ async def pronunciation_quick(
         res["schemaVersion"] = 2
         res["syllableScore"] = res["syllables"][0] if res.get("syllables") else None
         _attach_audio_quality_if_missing(res, payload)
+        _get_or_init_pron_telemetry(request.app.state).record_scored(
+            _extract_observed_latency_ms(res, t0)
+        )
         return res
     except InvalidAudioError as err:
         err_code = "AUDIO_TOO_LONG" if getattr(err, "code", "") == "TOO_LONG" else "INVALID_AUDIO"
         raise HTTPException(422, err_code)
+    except ModelBusyError:
+        _get_or_init_pron_telemetry(request.app.state).record_model_busy()
+        raise HTTPException(503, "MODEL_BUSY")
     except ValueError as err:
         if err.args and err.args[0] == "QUICK_AUDIO_TOO_LONG":
             raise HTTPException(422, "AUDIO_TOO_LONG")
