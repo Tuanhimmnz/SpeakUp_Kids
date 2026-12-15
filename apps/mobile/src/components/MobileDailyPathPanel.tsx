@@ -17,10 +17,10 @@ import {
   type AudioPlayer,
 } from 'expo-audio';
 import {
-  CompleteDailyTurnResponse,
   DailyPathResponse,
   GameVoiceTurnResponse,
   mapErrorCodeToVietnameseMessage,
+  type CompleteDailyTurnResponseType,
   type DailyPathResponseType,
   type PronunciationScoreResponseType,
   type PronunciationVerdictType,
@@ -37,6 +37,7 @@ import {
   formatMobileLessonIntroBanner,
   formatMobileLessonTurnCountTabLabel,
   formatMobileStreakAndGoalSummary,
+  sharedMobilePendingTurnQueue,
 } from '../daily-path-mobile';
 import { hasMobileMessage, message as mobileMessage } from '../messages';
 import {
@@ -56,6 +57,7 @@ type DailyPathSubMode = 'LESSON' | 'WORD_RAIN';
 export interface MobileDailyPathPanelProps {
   api: Gateway;
   childId: string;
+  childDataEpoch?: number;
   childNickname?: string;
   childAgeBand?: string;
   apiBaseUrl?: string;
@@ -65,6 +67,7 @@ export interface MobileDailyPathPanelProps {
 export function MobileDailyPathPanel({
   api,
   childId,
+  childDataEpoch,
   childNickname,
   childAgeBand,
   apiBaseUrl,
@@ -90,6 +93,11 @@ export function MobileDailyPathPanel({
   const [wordRainBanner, setWordRainBanner] = useState<string>(
     'Lắng nghe giọng mẫu rồi chạm đón đúng giọt chữ đang rơi nhé!',
   );
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(() =>
+    sharedMobilePendingTurnQueue.getPendingCount(childId, childDataEpoch),
+  );
+  const [queueRev, setQueueRev] = useState<number>(0);
+  const [flushingSync, setFlushingSync] = useState<boolean>(false);
 
   const loadSeqRef = useRef<number>(0);
   const unmountedRef = useRef<boolean>(false);
@@ -102,6 +110,7 @@ export function MobileDailyPathPanel({
   );
   const turnStartedAtRef = useRef<number>(Date.now());
   const wordRainRoundStartedAtRef = useRef<number>(Date.now());
+  const lastTappedWordRainRoundRef = useRef<number>(-1);
 
   const recorder = useAudioRecorder({
     ...RecordingPresets.HIGH_QUALITY,
@@ -144,12 +153,85 @@ export function MobileDailyPathPanel({
     await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
   }, [recorder]);
 
+  const applySyncedTurnStats = useCallback(
+    (parsedRes: CompleteDailyTurnResponseType) => {
+      if (unmountedRef.current) return;
+      setDailyPath(prev =>
+        prev
+          ? {
+              ...prev,
+              todayXp: parsedRes.todayXp,
+              todayMinutes: parsedRes.todayMinutes,
+              goalMet: parsedRes.goalMet,
+              streakDays: parsedRes.streakDays,
+              streakFreezes: parsedRes.streakFreezes,
+            }
+          : prev,
+      );
+      onTurnRecorded?.();
+    },
+    [onTurnRecorded],
+  );
+
+  const flushPendingTurns = useCallback(
+    async (force: boolean) => {
+      if (!childId) return;
+      if (sharedMobilePendingTurnQueue.getPendingCount(childId, childDataEpoch) === 0) return;
+      if (!unmountedRef.current) {
+        setFlushingSync(true);
+      }
+      try {
+        await sharedMobilePendingTurnQueue.flush({
+          api,
+          childId,
+          dataEpoch: childDataEpoch,
+          force,
+          onSynced: applySyncedTurnStats,
+        });
+      } finally {
+        if (!unmountedRef.current) {
+          setFlushingSync(false);
+          setPendingSyncCount(
+            sharedMobilePendingTurnQueue.getPendingCount(childId, childDataEpoch),
+          );
+        }
+      }
+    },
+    [api, applySyncedTurnStats, childDataEpoch, childId],
+  );
+
+  useEffect(() => {
+    if (typeof childDataEpoch === 'number') {
+      sharedMobilePendingTurnQueue.purgeStaleEpoch(childId, childDataEpoch);
+    }
+    setPendingSyncCount(sharedMobilePendingTurnQueue.getPendingCount(childId, childDataEpoch));
+    return sharedMobilePendingTurnQueue.subscribe(() => {
+      if (!unmountedRef.current) {
+        setPendingSyncCount(
+          sharedMobilePendingTurnQueue.getPendingCount(childId, childDataEpoch),
+        );
+        setQueueRev(prev => prev + 1);
+      }
+    });
+  }, [childDataEpoch, childId]);
+
+  useEffect(() => {
+    if (pendingSyncCount <= 0) return;
+    const delayMs = sharedMobilePendingTurnQueue.getNextRetryDelayMs(childId) ?? 2000;
+    const timer = setTimeout(() => {
+      void flushPendingTurns(false);
+    }, Math.max(250, delayMs));
+    return () => clearTimeout(timer);
+  }, [childId, flushPendingTurns, pendingSyncCount, queueRev]);
+
   useEffect(() => {
     unmountedRef.current = false;
     const sub = AppState.addEventListener('change', nextState => {
       if (nextState !== 'active') {
         stopAudio();
         void stopRecorderCleanly();
+      } else {
+        void flushPendingTurns(true);
       }
     });
     return () => {
@@ -158,7 +240,7 @@ export function MobileDailyPathPanel({
       stopAudio();
       void stopRecorderCleanly();
     };
-  }, [stopAudio, stopRecorderCleanly]);
+  }, [flushPendingTurns, stopAudio, stopRecorderCleanly]);
 
   const loadDailyPath = useCallback(
     async (unitOverride?: string | null) => {
@@ -174,6 +256,7 @@ export function MobileDailyPathPanel({
         lessonRunIdRef.current = `run_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`;
         turnStartedAtRef.current = Date.now();
         wordRainRoundStartedAtRef.current = Date.now();
+        lastTappedWordRainRoundRef.current = -1;
         setDailyPath(parsed);
         setTurnIndex(0);
         setLastPronunciation(null);
@@ -306,28 +389,45 @@ export function MobileDailyPathPanel({
           ? { confusedGroup: activeTurn.exercise.phonologicalPair }
           : {}),
       });
-      const rawRes = await api.request(`/children/${childId}/daily-turn`, 'POST', payload);
+      const outcome = await sharedMobilePendingTurnQueue.submitOrEnqueue({
+        api,
+        childId,
+        dataEpoch: childDataEpoch,
+        payload,
+        onBackgroundSynced: applySyncedTurnStats,
+      });
       if (unmountedRef.current) return false;
-      const parsedRes = CompleteDailyTurnResponse.parse(rawRes);
-      setDailyPath(prev =>
-        prev
-          ? {
-              ...prev,
-              todayXp: parsedRes.todayXp,
-              todayMinutes: parsedRes.todayMinutes,
-              goalMet: parsedRes.goalMet,
-              streakDays: parsedRes.streakDays,
-              streakFreezes: parsedRes.streakFreezes,
-            }
-          : prev,
-      );
-      onTurnRecorded?.();
-      if (options?.advanceOnSuccess !== false) {
-        advanceToNextLessonTurn(verdict);
+      if (outcome.status === 'SYNCED') {
+        applySyncedTurnStats(outcome.response);
+        if (options?.advanceOnSuccess !== false) {
+          advanceToNextLessonTurn(verdict);
+        }
+        return true;
       }
-      return true;
+      if (outcome.status === 'QUEUED') {
+        if (options?.advanceOnSuccess !== false) {
+          advanceToNextLessonTurn(verdict);
+        }
+        return true;
+      }
+      setErrorMsg(
+        hasMobileMessage(outcome.code)
+          ? mobileMessage(outcome.code)
+          : mapErrorCodeToVietnameseMessage(outcome.code),
+      );
+      return false;
     },
-    [activeTurn, advanceToNextLessonTurn, api, childId, dailyPath, onTurnRecorded, turnIndex, turns.length],
+    [
+      activeTurn,
+      advanceToNextLessonTurn,
+      api,
+      applySyncedTurnStats,
+      childDataEpoch,
+      childId,
+      dailyPath,
+      turnIndex,
+      turns.length,
+    ],
   );
 
   const submitLessonTurnVerdict = useCallback(
@@ -473,9 +573,10 @@ export function MobileDailyPathPanel({
   ]);
 
   const handleWordRainCardTap = useCallback(
-    async (card: (typeof wordRainRound.cards)[number]) => {
-      if (submitting) return;
-      setSubmitting(true);
+    (card: (typeof wordRainRound.cards)[number]) => {
+      const roundIdxSnapshot = wordRainRoundIdx;
+      if (lastTappedWordRainRoundRef.current === roundIdxSnapshot) return;
+      lastTappedWordRainRoundRef.current = roundIdxSnapshot;
       const elapsedSeconds = Math.min(
         30,
         Math.max(1, Math.round((Date.now() - wordRainRoundStartedAtRef.current) / 1000)),
@@ -488,45 +589,34 @@ export function MobileDailyPathPanel({
           `Mình nghe lại từ “${wordRainRound.targetWord}” (khác với “${card.word}”) ở giọt mưa tiếp theo nhé!`,
         );
       }
-      try {
-        const payload = buildMobileWordRainTapTurnPayload({
-          runId: wordRainRunIdRef.current,
-          roundIndex: wordRainRoundIdx,
-          targetExerciseId: wordRainRound.targetExerciseId,
-          targetWord: wordRainRound.targetWord,
-          phonemeGroup: wordRainRound.phonemeGroup,
-          isTarget: card.isTarget,
-          foilHeard: false,
-          elapsedSeconds,
-        });
-        const rawRes = await api.request(`/children/${childId}/daily-turn`, 'POST', payload);
-        if (!unmountedRef.current) {
-          const parsedRes = CompleteDailyTurnResponse.parse(rawRes);
-          setDailyPath(prev =>
-            prev
-              ? {
-                  ...prev,
-                  todayXp: parsedRes.todayXp,
-                  todayMinutes: parsedRes.todayMinutes,
-                  goalMet: parsedRes.goalMet,
-                  streakDays: parsedRes.streakDays,
-                  streakFreezes: parsedRes.streakFreezes,
-                }
-              : prev,
-          );
-          onTurnRecorded?.();
-        }
-      } catch {
-        // Keep mini-catch playable smoothly even when network is slow
-      } finally {
-        if (!unmountedRef.current) {
-          wordRainRoundStartedAtRef.current = Date.now();
-          setWordRainRoundIdx(prev => prev + 1);
-          setSubmitting(false);
-        }
-      }
+      const payload = buildMobileWordRainTapTurnPayload({
+        runId: wordRainRunIdRef.current,
+        roundIndex: roundIdxSnapshot,
+        targetExerciseId: wordRainRound.targetExerciseId,
+        targetWord: wordRainRound.targetWord,
+        phonemeGroup: wordRainRound.phonemeGroup,
+        isTarget: card.isTarget,
+        foilHeard: false,
+        elapsedSeconds,
+      });
+      wordRainRoundStartedAtRef.current = Date.now();
+      setWordRainRoundIdx(prev => prev + 1);
+      void sharedMobilePendingTurnQueue
+        .submitOrEnqueue({
+          api,
+          childId,
+          dataEpoch: childDataEpoch,
+          payload,
+          onBackgroundSynced: applySyncedTurnStats,
+        })
+        .then(outcome => {
+          if (!unmountedRef.current && outcome.status === 'SYNCED') {
+            applySyncedTurnStats(outcome.response);
+          }
+        })
+        .catch(() => undefined);
     },
-    [api, childId, onTurnRecorded, submitting, wordRainRound, wordRainRoundIdx],
+    [api, applySyncedTurnStats, childDataEpoch, childId, wordRainRound, wordRainRoundIdx],
   );
 
   const listenSelectChoices = useMemo(() => {
@@ -588,6 +678,59 @@ export function MobileDailyPathPanel({
           Hành trình luyện nói {childNickname ? `của ${childNickname}` : 'cùng Chim Chích'}
         </Text>
       </View>
+
+      {pendingSyncCount > 0 && (
+        <View
+          testID="mobile.dailyPath.pendingSyncBadge"
+          style={{
+            paddingVertical: 10,
+            paddingHorizontal: 12,
+            borderRadius: tokens.radius.lg,
+            backgroundColor: '#FFFBEB',
+            borderWidth: 1,
+            borderColor: '#FDE68A',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: tokens.typography.fonts.ui,
+              fontSize: 13,
+              fontWeight: '700',
+              color: MOBILE_AA_COLORS.stateTechInk,
+              flexShrink: 1,
+            }}
+          >
+            Đang giữ tạm {pendingSyncCount} lượt luyện trên máy · Tự đồng bộ khi mạng ổn định
+          </Text>
+          <Pressable
+            testID="mobile.dailyPath.flushSyncBtn"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: flushingSync }}
+            disabled={flushingSync}
+            onPress={() => {
+              void flushPendingTurns(true);
+            }}
+            style={{
+              minHeight: 48,
+              paddingHorizontal: 14,
+              borderRadius: tokens.radius.md,
+              backgroundColor: MOBILE_AA_COLORS.brandTealSolid,
+              justifyContent: 'center',
+              alignItems: 'center',
+              opacity: flushingSync ? 0.6 : 1,
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+              {flushingSync ? 'Đang đồng bộ…' : 'Đồng bộ ngay'}
+            </Text>
+          </Pressable>
+        </View>
+      )}
 
       {summaryView && (
         <View
@@ -777,8 +920,7 @@ export function MobileDailyPathPanel({
                 key={card.cardId}
                 testID={`mobile.wordRain.card.${card.lane}`}
                 accessibilityRole="button"
-                disabled={submitting}
-                onPress={() => void handleWordRainCardTap(card)}
+                onPress={() => handleWordRainCardTap(card)}
                 style={{
                   minHeight: 68,
                   paddingVertical: 12,

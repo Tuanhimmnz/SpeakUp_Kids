@@ -37,13 +37,16 @@ import {
 import type { z } from 'zod';
 import { API_BASE, clearRecordings, gateway } from './src/api';
 import { MobileDailyPathPanel } from './src/components/MobileDailyPathPanel';
+import { MobileTonightPlanCard } from './src/components/MobileTonightPlanCard';
 import { MobileAdultGameSummary, MobileSpeechGamesPanel } from './src/components/speech-games-ui';
 import {
   MOBILE_DAILY_GOAL_MINUTES_OPTIONS,
   MOBILE_LEARNER_PROFILE_LABELS,
   buildMobileChildProfileUpdatePayload,
+  sharedMobilePendingTurnQueue,
   toggleMobileFocusPhonemePair,
 } from './src/daily-path-mobile';
+import { buildMobileTonightPlan } from './src/tonight-plan-mobile';
 import {
   OtpCodeInput,
   ParentGatePrompt,
@@ -125,6 +128,8 @@ export default function App() {
   const [editDailyGoalMinutes, setEditDailyGoalMinutes] = useState<number>(5);
   const [editFocusPairs, setEditFocusPairs] = useState<string[]>(['l/n']);
   const [profileSavedNotice, setProfileSavedNotice] = useState<string>('');
+  const [tonightGroupOverride, setTonightGroupOverride] =
+    useState<PhonemeContrastGroup10Type | null>(null);
 
   const scope = useRef(new RequestScope());
   const pendingWork = useRef(false);
@@ -149,12 +154,33 @@ export default function App() {
         : ['l/n'],
     );
     setProfileSavedNotice('');
+    setTonightGroupOverride(null);
   }, [
     child?.id,
     child?.learnerProfile,
     child?.dailyGoalMinutes,
     child?.focusPhonemePairs,
   ]);
+
+  const mobileTonightPlan = useMemo(
+    () =>
+      child
+        ? buildMobileTonightPlan({
+            ageBand: child.ageBand,
+            learnerProfile: editLearnerProfile,
+            pinnedPairs: editFocusPairs,
+            phonemeGroupMastery: progress?.phonemeGroupMastery,
+            focusGroupOverride: tonightGroupOverride,
+          })
+        : null,
+    [
+      child,
+      editFocusPairs,
+      editLearnerProfile,
+      progress?.phonemeGroupMastery,
+      tonightGroupOverride,
+    ],
+  );
 
   const filteredExercises = useMemo(
     () =>
@@ -269,6 +295,16 @@ export default function App() {
           .catch(() => undefined);
         return;
       }
+      if (childId && childConsentActive) {
+        void sharedMobilePendingTurnQueue
+          .flush({
+            api,
+            childId,
+            dataEpoch: childDataEpoch,
+            force: true,
+          })
+          .catch(() => undefined);
+      }
       void api
         .request('/children')
         .then(value => {
@@ -281,12 +317,13 @@ export default function App() {
         .catch(cause => {
           const code = cause instanceof Error ? cause.message : '';
           if (current() && (code === 'UNAUTHORIZED' || code === 'FORBIDDEN')) {
+            sharedMobilePendingTurnQueue.clearAll();
             setChildren([]);
             setChildId('');
           }
         });
     };
-  }, [api, token, childId, sessionRole]);
+  }, [api, token, childId, childConsentActive, childDataEpoch, sessionRole]);
 
   useEffect(() => {
     scope.current.resume();
@@ -299,6 +336,7 @@ export default function App() {
         setParentGateOpen(false);
         setCompanionHintOpen(false);
         setRevealPictureCompanion(false);
+        setTonightGroupOverride(null);
         setProgress(null);
         setRecommendations(null);
       } else {
@@ -545,6 +583,7 @@ export default function App() {
     setConsentConfirmed(false);
     setCompanionHintOpen(false);
     setRevealPictureCompanion(false);
+    setTonightGroupOverride(null);
     resetDeckFilters(exercises, true, true);
     await cancel.current?.();
     if (!current()) return;
@@ -557,6 +596,7 @@ export default function App() {
     if (!child) return;
     const current = scope.current.capture();
     if (!granted) {
+      sharedMobilePendingTurnQueue.clearChild(child.id);
       setRevocationPending(child.id);
       setChildren(rows =>
         rows.map(row =>
@@ -598,6 +638,7 @@ export default function App() {
   }
 
   async function logout() {
+    sharedMobilePendingTurnQueue.clearAll();
     const cleanup = cancel.current;
     cancel.current = null;
     setToken('');
@@ -623,6 +664,7 @@ export default function App() {
     setParentGateOpen(false);
     setCompanionHintOpen(false);
     setRevealPictureCompanion(false);
+    setTonightGroupOverride(null);
     setAssentDeclinedMap({});
     setAllowCloseOption(true);
     setOtpStep(null);
@@ -1604,6 +1646,7 @@ export default function App() {
                       key={`${child.id}-${child.dataEpoch}-daily-path`}
                       api={api}
                       childId={child.id}
+                      childDataEpoch={child.dataEpoch}
                       childNickname={child.nickname}
                       childAgeBand={child.ageBand}
                       apiBaseUrl={API_BASE}
@@ -1622,6 +1665,7 @@ export default function App() {
                     key={`${child.id}-${child.dataEpoch}`}
                     api={api}
                     childId={child.id}
+                    childDataEpoch={child.dataEpoch}
                     childNickname={child.nickname}
                     childAgeBand={child.ageBand}
                     apiBaseUrl={API_BASE}
@@ -1694,6 +1738,23 @@ export default function App() {
 
             {showAdultControls && child?.consentActive && (
               <>
+                {mobileTonightPlan && (
+                  <MobileTonightPlanCard
+                    plan={mobileTonightPlan}
+                    selectedGroupOverride={tonightGroupOverride}
+                    onSelectGroup={setTonightGroupOverride}
+                    disabled={pending}
+                    onOpenDailyPath={() => {
+                      void perform(async () => {
+                        const current = scope.current.capture();
+                        await cancel.current?.();
+                        if (!current()) return;
+                        setAdultSectionUnlocked(false);
+                        setActivityTab('DAILY_PATH');
+                      });
+                    }}
+                  />
+                )}
                 <View style={styles.card}>
                   <Text style={styles.title}>Nhật ký luyện (dành cho người lớn)</Text>
                   <Button title="Tải lại nhật ký" secondary onPress={refresh} />
@@ -1848,11 +1909,13 @@ export default function App() {
                             onPress: () => {
                               void perform(async () => {
                                 const current = scope.current.capture();
+                                sharedMobilePendingTurnQueue.clearChild(child.id);
                                 setProgress(null);
                                 setRecommendations(null);
                                 await cancel.current?.();
                                 if (!current()) return;
                                 await api.request('/children/' + child.id, 'DELETE');
+                                sharedMobilePendingTurnQueue.clearChild(child.id);
                                 if (!current()) return;
                                 setChildren(rows => rows.filter(row => row.id !== child.id));
                                 setChildId('');

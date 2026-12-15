@@ -1,11 +1,13 @@
 import {
   CANONICAL_PHONEME_GROUPS_10,
   CompleteDailyTurnInput,
+  CompleteDailyTurnResponse,
   UpdateChildProfileInput,
   deriveCodaMinimalFoil,
   deriveLnMinimalFoil,
   normalizeVietnameseText,
   type CompleteDailyTurnInputType,
+  type CompleteDailyTurnResponseType,
   type DailyMasteryLevelType,
   type DailyPathResponseType,
   type DailyPathTurnType,
@@ -570,3 +572,784 @@ export function buildMobileChildProfileUpdatePayload(params: {
     focusPhonemePairs: cleanPairs.length > 0 ? cleanPairs : ['l/n'],
   });
 }
+
+export const MOBILE_DAILY_TURN_ATTEMPT_TIMEOUT_MS = 4500;
+export const MOBILE_PENDING_TURN_MAX_QUEUE = 64;
+export const MOBILE_PENDING_TURN_TTL_MS = 2 * 3_600_000;
+export const MOBILE_PENDING_TURN_BACKOFF_MS: readonly [number, number, number, number, number] = [
+  2000,
+  4000,
+  8000,
+  16000,
+  30000,
+];
+
+const MOBILE_TERMINAL_PURGE_ERROR_CODES: ReadonlySet<string> = new Set([
+  'CONSENT_REQUIRED',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+]);
+
+const MOBILE_NON_RETRYABLE_4XX_ERROR_CODES: ReadonlySet<string> = new Set([
+  'INVALID_INPUT',
+  'VALIDATION_ERROR',
+  'NOT_FOUND',
+  'CHILD_NOT_FOUND',
+  'EXERCISE_UNAVAILABLE',
+  'PAYLOAD_TOO_LARGE',
+  'SPECIALIST_USE_WEB',
+]);
+
+export interface MobileDailyTurnApi {
+  request(
+    path: string,
+    method?: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+    signal?: AbortSignal,
+  ): Promise<unknown>;
+}
+
+export function extractMobileDailyTurnErrorCode(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.name === 'ZodError') {
+      return 'INVALID_SERVER_RESPONSE';
+    }
+    if (error.name === 'AbortError' || error.name === 'TimeoutError') {
+      return 'NETWORK_UNAVAILABLE';
+    }
+    const trimmed = error.message.trim();
+    if (/^[A-Z0-9_]+$/.test(trimmed)) {
+      return trimmed;
+    }
+    return 'NETWORK_UNAVAILABLE';
+  }
+  if (typeof error === 'string' && /^[A-Z0-9_]+$/.test(error.trim())) {
+    return error.trim();
+  }
+  return 'NETWORK_UNAVAILABLE';
+}
+
+export function isRetryableMobileDailyTurnError(error: unknown): boolean {
+  if (error instanceof Error && error.name === 'ZodError') {
+    return false;
+  }
+  const code = extractMobileDailyTurnErrorCode(error);
+  if (MOBILE_TERMINAL_PURGE_ERROR_CODES.has(code)) {
+    return false;
+  }
+  if (MOBILE_NON_RETRYABLE_4XX_ERROR_CODES.has(code)) {
+    return false;
+  }
+  return true;
+}
+
+export function computeMobilePendingTurnBackoffMs(failedAttemptCount: number): number {
+  const idx = Math.min(
+    Math.max(0, Math.trunc(failedAttemptCount) - 1),
+    MOBILE_PENDING_TURN_BACKOFF_MS.length - 1,
+  );
+  return MOBILE_PENDING_TURN_BACKOFF_MS[idx] ?? 30000;
+}
+
+export interface MobilePendingDailyTurnEntry {
+  readonly dedupeKey: string;
+  readonly childId: string;
+  readonly dataEpoch: number;
+  readonly payload: CompleteDailyTurnInputType;
+  readonly enqueuedAtMs: number;
+  readonly lastAttemptAtMs: number;
+  readonly nextRetryAtMs: number;
+  readonly attempts: number;
+}
+
+export interface MobileSubmitDailyTurnParams {
+  readonly api: MobileDailyTurnApi;
+  readonly childId: string;
+  readonly dataEpoch?: number | null;
+  readonly payload: CompleteDailyTurnInputType;
+  readonly timeoutMs?: number;
+  readonly nowMs?: number;
+  readonly onBackgroundSynced?: (
+    response: CompleteDailyTurnResponseType,
+    entry: MobilePendingDailyTurnEntry,
+  ) => void;
+}
+
+export type MobileSubmitDailyTurnResult =
+  | {
+      readonly status: 'SYNCED';
+      readonly response: CompleteDailyTurnResponseType;
+      readonly pendingCount: number;
+    }
+  | {
+      readonly status: 'QUEUED';
+      readonly pendingCount: number;
+      readonly errorCode: string;
+    }
+  | {
+      readonly status: 'DROPPED_TERMINAL';
+      readonly code: string;
+      readonly pendingCount: number;
+    };
+
+export interface MobileFlushDailyTurnsParams {
+  readonly api: MobileDailyTurnApi;
+  readonly childId?: string;
+  readonly dataEpoch?: number | null;
+  readonly force?: boolean;
+  readonly nowMs?: number;
+  readonly timeoutMs?: number;
+  readonly onSynced?: (
+    response: CompleteDailyTurnResponseType,
+    entry: MobilePendingDailyTurnEntry,
+  ) => void;
+}
+
+export interface MobilePendingTurnFlushResult {
+  readonly syncedCount: number;
+  readonly remainingCount: number;
+  readonly droppedCount: number;
+  readonly lastResponse: CompleteDailyTurnResponseType | null;
+  readonly stoppedByBackoff: boolean;
+  readonly lastErrorCode: string | null;
+}
+
+function normalizeQueueDataEpoch(dataEpoch: number | null | undefined): number {
+  return typeof dataEpoch === 'number' && Number.isFinite(dataEpoch)
+    ? Math.max(0, Math.trunc(dataEpoch))
+    : 0;
+}
+
+export class MobilePendingDailyTurnQueue {
+  private readonly entries: MobilePendingDailyTurnEntry[] = [];
+  private readonly listeners = new Set<() => void>();
+  private flushingPromise: Promise<MobilePendingTurnFlushResult> | null = null;
+  private activeFlushChildId: string | undefined = undefined;
+  private activeFlushForce = false;
+  private activeFlushCallbacks: Array<{
+    readonly childId?: string;
+    readonly onSynced?: (
+      response: CompleteDailyTurnResponseType,
+      entry: MobilePendingDailyTurnEntry,
+    ) => void;
+  }> = [];
+  private pendingFollowUpFlush: MobileFlushDailyTurnsParams | null = null;
+  private clearAllGen = 0;
+  private readonly childClearGen = new Map<string, number>();
+  private readonly minValidEpochByChild = new Map<string, number>();
+  private readonly inFlight = new Set<{
+    readonly childId: string;
+    readonly dataEpoch: number;
+    readonly ctrl: AbortController;
+  }>();
+  private autoKeySeq = 0;
+  private readonly maxQueueSize: number;
+  private readonly ttlMs: number;
+
+  constructor(options?: { readonly maxQueueSize?: number; readonly ttlMs?: number }) {
+    this.maxQueueSize = Math.max(1, Math.trunc(options?.maxQueueSize ?? MOBILE_PENDING_TURN_MAX_QUEUE));
+    this.ttlMs = Math.max(1000, Math.trunc(options?.ttlMs ?? MOBILE_PENDING_TURN_TTL_MS));
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    this.listeners.forEach(fn => {
+      try {
+        fn();
+      } catch {
+        // Keep queue notifications isolated from subscriber exceptions
+      }
+    });
+  }
+
+  snapshot(childId?: string): readonly MobilePendingDailyTurnEntry[] {
+    if (!childId) {
+      return this.entries.map(item => ({ ...item }));
+    }
+    return this.entries.filter(item => item.childId === childId).map(item => ({ ...item }));
+  }
+
+  getPendingCount(childId?: string, dataEpoch?: number | null): number {
+    if (!childId) {
+      return this.entries.length;
+    }
+    const filterEpoch =
+      typeof dataEpoch === 'number' && Number.isFinite(dataEpoch)
+        ? normalizeQueueDataEpoch(dataEpoch)
+        : null;
+    let count = 0;
+    for (const entry of this.entries) {
+      if (entry.childId !== childId) continue;
+      if (filterEpoch !== null && entry.dataEpoch !== filterEpoch) continue;
+      count += 1;
+    }
+    return count;
+  }
+
+  getNextRetryDelayMs(childId?: string, nowMs?: number): number | null {
+    const head = this.entries.find(item => !childId || item.childId === childId);
+    if (!head) return null;
+    const currentNow = typeof nowMs === 'number' ? nowMs : Date.now();
+    return Math.max(0, head.nextRetryAtMs - currentNow);
+  }
+
+  clearChild(childId: string): number {
+    if (!childId) return 0;
+    this.childClearGen.set(childId, (this.childClearGen.get(childId) ?? 0) + 1);
+    for (const active of [...this.inFlight]) {
+      if (active.childId === childId) {
+        active.ctrl.abort();
+        this.inFlight.delete(active);
+      }
+    }
+    let removed = 0;
+    for (let i = this.entries.length - 1; i >= 0; i -= 1) {
+      if (this.entries[i]?.childId === childId) {
+        this.entries.splice(i, 1);
+        removed += 1;
+      }
+    }
+    if (removed > 0) {
+      this.notify();
+    }
+    return removed;
+  }
+
+  clearAll(): number {
+    this.clearAllGen += 1;
+    this.childClearGen.clear();
+    this.minValidEpochByChild.clear();
+    this.pendingFollowUpFlush = null;
+    for (const active of [...this.inFlight]) {
+      active.ctrl.abort();
+    }
+    this.inFlight.clear();
+    const removed = this.entries.length;
+    if (removed > 0) {
+      this.entries.length = 0;
+      this.notify();
+    }
+    return removed;
+  }
+
+  purgeStaleEpoch(childId: string, activeDataEpoch: number): number {
+    if (!childId) return 0;
+    const cleanEpoch = normalizeQueueDataEpoch(activeDataEpoch);
+    const prevMin = this.minValidEpochByChild.get(childId) ?? 0;
+    if (cleanEpoch > prevMin) {
+      this.minValidEpochByChild.set(childId, cleanEpoch);
+    }
+    for (const active of [...this.inFlight]) {
+      if (active.childId === childId && active.dataEpoch !== cleanEpoch) {
+        active.ctrl.abort();
+        this.inFlight.delete(active);
+      }
+    }
+    let removed = 0;
+    for (let i = this.entries.length - 1; i >= 0; i -= 1) {
+      const item = this.entries[i];
+      if (item && item.childId === childId && item.dataEpoch !== cleanEpoch) {
+        this.entries.splice(i, 1);
+        removed += 1;
+      }
+    }
+    if (removed > 0) {
+      this.notify();
+    }
+    return removed;
+  }
+
+  pruneExpired(nowMs: number = Date.now()): number {
+    let removed = 0;
+    for (let i = this.entries.length - 1; i >= 0; i -= 1) {
+      const item = this.entries[i];
+      if (item && nowMs - item.enqueuedAtMs >= this.ttlMs) {
+        this.entries.splice(i, 1);
+        removed += 1;
+      }
+    }
+    if (removed > 0) {
+      this.notify();
+    }
+    return removed;
+  }
+
+  private removeByDedupeKey(dedupeKey: string): boolean {
+    const idx = this.entries.findIndex(item => item.dedupeKey === dedupeKey);
+    if (idx === -1) return false;
+    this.entries.splice(idx, 1);
+    this.notify();
+    return true;
+  }
+
+  private upsertEntry(params: {
+    readonly dedupeKey: string;
+    readonly childId: string;
+    readonly dataEpoch: number;
+    readonly payload: CompleteDailyTurnInputType;
+    readonly nowMs: number;
+  }): void {
+    this.pruneExpired(params.nowMs);
+    const existingIdx = this.entries.findIndex(item => item.dedupeKey === params.dedupeKey);
+    if (existingIdx !== -1) {
+      const prev = this.entries[existingIdx]!;
+      const attempts = prev.attempts + 1;
+      this.entries[existingIdx] = {
+        ...prev,
+        payload: params.payload,
+        lastAttemptAtMs: params.nowMs,
+        attempts,
+        nextRetryAtMs: params.nowMs + computeMobilePendingTurnBackoffMs(attempts),
+      };
+      this.notify();
+      return;
+    }
+
+    while (this.entries.length >= this.maxQueueSize) {
+      this.entries.shift();
+    }
+    this.entries.push({
+      dedupeKey: params.dedupeKey,
+      childId: params.childId,
+      dataEpoch: params.dataEpoch,
+      payload: params.payload,
+      enqueuedAtMs: params.nowMs,
+      lastAttemptAtMs: params.nowMs,
+      nextRetryAtMs: params.nowMs + computeMobilePendingTurnBackoffMs(1),
+      attempts: 1,
+    });
+    this.notify();
+  }
+
+  private isTurnInvalidated(params: {
+    readonly childId: string;
+    readonly epoch: number;
+    readonly hasExplicitEpoch: boolean;
+    readonly snapClearAllGen: number;
+    readonly snapChildGen: number;
+    readonly snapMinEpoch: number;
+  }): boolean {
+    if (this.clearAllGen !== params.snapClearAllGen) return true;
+    if ((this.childClearGen.get(params.childId) ?? 0) !== params.snapChildGen) return true;
+    const liveMinEpoch = this.minValidEpochByChild.get(params.childId) ?? 0;
+    if (liveMinEpoch !== params.snapMinEpoch && params.epoch < liveMinEpoch) return true;
+    if (params.hasExplicitEpoch && params.epoch < liveMinEpoch) return true;
+    return false;
+  }
+
+  private async sendTurnAttempt(params: {
+    readonly api: MobileDailyTurnApi;
+    readonly childId: string;
+    readonly dataEpoch: number;
+    readonly payload: CompleteDailyTurnInputType;
+    readonly timeoutMs?: number;
+  }): Promise<CompleteDailyTurnResponseType> {
+    const effectiveTimeoutMs = Math.max(
+      50,
+      Math.trunc(params.timeoutMs ?? MOBILE_DAILY_TURN_ATTEMPT_TIMEOUT_MS),
+    );
+    const ctrl = new AbortController();
+    const flightRecord = {
+      childId: params.childId,
+      dataEpoch: params.dataEpoch,
+      ctrl,
+    };
+    this.inFlight.add(flightRecord);
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        ctrl.abort();
+        reject(new Error('NETWORK_UNAVAILABLE'));
+      }, effectiveTimeoutMs);
+    });
+    try {
+      const raw = await Promise.race([
+        params.api.request(
+          `/children/${params.childId}/daily-turn`,
+          'POST',
+          params.payload,
+          undefined,
+          ctrl.signal,
+        ),
+        timeoutPromise,
+      ]);
+      return CompleteDailyTurnResponse.parse(raw);
+    } catch (err) {
+      if (timedOut) {
+        throw new Error('NETWORK_UNAVAILABLE');
+      }
+      throw err;
+    } finally {
+      this.inFlight.delete(flightRecord);
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  async submitOrEnqueue(params: MobileSubmitDailyTurnParams): Promise<MobileSubmitDailyTurnResult> {
+    const startNow = typeof params.nowMs === 'number' ? params.nowMs : Date.now();
+    const hasExplicitEpoch =
+      typeof params.dataEpoch === 'number' && Number.isFinite(params.dataEpoch);
+    const epoch = normalizeQueueDataEpoch(params.dataEpoch);
+
+    this.pruneExpired(startNow);
+    if (hasExplicitEpoch) {
+      const liveMinEpoch = this.minValidEpochByChild.get(params.childId) ?? 0;
+      if (epoch < liveMinEpoch) {
+        return {
+          status: 'DROPPED_TERMINAL',
+          code: 'CONSENT_REQUIRED',
+          pendingCount: 0,
+        };
+      }
+      this.purgeStaleEpoch(params.childId, epoch);
+    }
+
+    const snapClearAllGen = this.clearAllGen;
+    const snapChildGen = this.childClearGen.get(params.childId) ?? 0;
+    const snapMinEpoch = this.minValidEpochByChild.get(params.childId) ?? 0;
+
+    const idemKey =
+      typeof params.payload.idempotencyKey === 'string' &&
+      params.payload.idempotencyKey.trim().length > 0
+        ? params.payload.idempotencyKey.trim()
+        : `auto_${++this.autoKeySeq}`;
+    const dedupeKey = `${params.childId}:${epoch}:${idemKey}`;
+
+    try {
+      const response = await this.sendTurnAttempt({
+        api: params.api,
+        childId: params.childId,
+        dataEpoch: epoch,
+        payload: params.payload,
+        timeoutMs: params.timeoutMs,
+      });
+      if (
+        this.isTurnInvalidated({
+          childId: params.childId,
+          epoch,
+          hasExplicitEpoch,
+          snapClearAllGen,
+          snapChildGen,
+          snapMinEpoch,
+        })
+      ) {
+        this.removeByDedupeKey(dedupeKey);
+        return {
+          status: 'DROPPED_TERMINAL',
+          code: 'CONSENT_REQUIRED',
+          pendingCount: 0,
+        };
+      }
+      this.removeByDedupeKey(dedupeKey);
+      const remaining = this.getPendingCount(params.childId, hasExplicitEpoch ? epoch : undefined);
+      if (remaining > 0) {
+        void this.flush({
+          api: params.api,
+          childId: params.childId,
+          dataEpoch: params.dataEpoch,
+          force: true,
+          nowMs: params.nowMs,
+          timeoutMs: params.timeoutMs,
+          onSynced: params.onBackgroundSynced,
+        }).catch(() => undefined);
+      }
+      return {
+        status: 'SYNCED',
+        response,
+        pendingCount: this.getPendingCount(params.childId, hasExplicitEpoch ? epoch : undefined),
+      };
+    } catch (err) {
+      if (
+        this.isTurnInvalidated({
+          childId: params.childId,
+          epoch,
+          hasExplicitEpoch,
+          snapClearAllGen,
+          snapChildGen,
+          snapMinEpoch,
+        })
+      ) {
+        this.removeByDedupeKey(dedupeKey);
+        return {
+          status: 'DROPPED_TERMINAL',
+          code: 'CONSENT_REQUIRED',
+          pendingCount: 0,
+        };
+      }
+      const failNow = typeof params.nowMs === 'number' ? params.nowMs : Date.now();
+      const code = extractMobileDailyTurnErrorCode(err);
+      if (MOBILE_TERMINAL_PURGE_ERROR_CODES.has(code)) {
+        this.clearChild(params.childId);
+        return {
+          status: 'DROPPED_TERMINAL',
+          code,
+          pendingCount: 0,
+        };
+      }
+      if (!isRetryableMobileDailyTurnError(err)) {
+        this.removeByDedupeKey(dedupeKey);
+        return {
+          status: 'DROPPED_TERMINAL',
+          code,
+          pendingCount: this.getPendingCount(params.childId, hasExplicitEpoch ? epoch : undefined),
+        };
+      }
+      this.upsertEntry({
+        dedupeKey,
+        childId: params.childId,
+        dataEpoch: epoch,
+        payload: params.payload,
+        nowMs: failNow,
+      });
+      return {
+        status: 'QUEUED',
+        pendingCount: this.getPendingCount(params.childId, hasExplicitEpoch ? epoch : undefined),
+        errorCode: code,
+      };
+    }
+  }
+
+  private notifyFlushSynced(
+    response: CompleteDailyTurnResponseType,
+    entry: MobilePendingDailyTurnEntry,
+  ): void {
+    for (const listener of [...this.activeFlushCallbacks]) {
+      if (listener.childId && listener.childId !== entry.childId) continue;
+      try {
+        listener.onSynced?.(response, entry);
+      } catch {
+        // Isolate subscriber exceptions so flush continues cleanly
+      }
+    }
+  }
+
+  async flush(params: MobileFlushDailyTurnsParams): Promise<MobilePendingTurnFlushResult> {
+    const initNow = typeof params.nowMs === 'number' ? params.nowMs : Date.now();
+    const hasExplicitEpoch =
+      typeof params.dataEpoch === 'number' && Number.isFinite(params.dataEpoch);
+    const activeEpoch = normalizeQueueDataEpoch(params.dataEpoch);
+
+    this.pruneExpired(initNow);
+    if (params.childId && hasExplicitEpoch) {
+      this.purgeStaleEpoch(params.childId, activeEpoch);
+    }
+
+    if (this.flushingPromise !== null) {
+      if (params.onSynced) {
+        this.activeFlushCallbacks.push({
+          childId: params.childId,
+          onSynced: params.onSynced,
+        });
+      }
+      const needsFollowUp =
+        (Boolean(params.force) && !this.activeFlushForce) ||
+        (Boolean(this.activeFlushChildId) &&
+          (!params.childId || params.childId !== this.activeFlushChildId));
+      if (needsFollowUp) {
+        const prev = this.pendingFollowUpFlush;
+        const mergedChildId =
+          prev === null
+            ? params.childId && this.activeFlushChildId && params.childId !== this.activeFlushChildId
+              ? undefined
+              : params.childId
+            : !prev.childId || !params.childId || prev.childId !== params.childId
+              ? undefined
+              : params.childId;
+        this.pendingFollowUpFlush = {
+          api: params.api,
+          childId: mergedChildId,
+          dataEpoch: mergedChildId ? params.dataEpoch ?? prev?.dataEpoch : undefined,
+          force: Boolean(prev?.force || params.force),
+          nowMs: params.nowMs ?? prev?.nowMs,
+          timeoutMs: params.timeoutMs ?? prev?.timeoutMs,
+        };
+      }
+      return this.flushingPromise;
+    }
+
+    this.activeFlushChildId = params.childId;
+    this.activeFlushForce = Boolean(params.force);
+    this.activeFlushCallbacks = params.onSynced
+      ? [{ childId: params.childId, onSynced: params.onSynced }]
+      : [];
+    this.pendingFollowUpFlush = null;
+
+    const runPromise = (async (): Promise<MobilePendingTurnFlushResult> => {
+      let aggregate = await this.executeFlushLoop(params, hasExplicitEpoch, activeEpoch);
+      while (this.pendingFollowUpFlush !== null) {
+        const nextParams = this.pendingFollowUpFlush;
+        this.pendingFollowUpFlush = null;
+        this.activeFlushChildId = nextParams.childId;
+        this.activeFlushForce = Boolean(nextParams.force);
+        const nextHasEpoch =
+          typeof nextParams.dataEpoch === 'number' && Number.isFinite(nextParams.dataEpoch);
+        const nextEpoch = normalizeQueueDataEpoch(nextParams.dataEpoch);
+        const nextRes = await this.executeFlushLoop(nextParams, nextHasEpoch, nextEpoch);
+        aggregate = {
+          syncedCount: aggregate.syncedCount + nextRes.syncedCount,
+          remainingCount: nextRes.remainingCount,
+          droppedCount: aggregate.droppedCount + nextRes.droppedCount,
+          lastResponse: nextRes.lastResponse ?? aggregate.lastResponse,
+          stoppedByBackoff: nextRes.stoppedByBackoff,
+          lastErrorCode: nextRes.lastErrorCode ?? aggregate.lastErrorCode,
+        };
+      }
+      return aggregate;
+    })();
+
+    const tracked = runPromise.finally(() => {
+      if (this.flushingPromise === tracked) {
+        this.flushingPromise = null;
+        this.activeFlushChildId = undefined;
+        this.activeFlushForce = false;
+        this.activeFlushCallbacks = [];
+        this.pendingFollowUpFlush = null;
+      }
+    });
+    this.flushingPromise = tracked;
+    return tracked;
+  }
+
+  private async executeFlushLoop(
+    params: MobileFlushDailyTurnsParams,
+    hasExplicitEpoch: boolean,
+    activeEpoch: number,
+  ): Promise<MobilePendingTurnFlushResult> {
+    let syncedCount = 0;
+    let droppedCount = 0;
+    let lastResponse: CompleteDailyTurnResponseType | null = null;
+    let stoppedByBackoff = false;
+    let lastErrorCode: string | null = null;
+
+    while (true) {
+      const stepNow = typeof params.nowMs === 'number' ? params.nowMs : Date.now();
+      this.pruneExpired(stepNow);
+      if (params.childId && hasExplicitEpoch) {
+        this.purgeStaleEpoch(params.childId, activeEpoch);
+      }
+
+      const head = this.entries.find(
+        item => !params.childId || item.childId === params.childId,
+      );
+      if (!head) {
+        break;
+      }
+
+      if (!params.force && syncedCount === 0 && stepNow < head.nextRetryAtMs) {
+        stoppedByBackoff = true;
+        break;
+      }
+
+      const snapClearAllGen = this.clearAllGen;
+      const snapChildGen = this.childClearGen.get(head.childId) ?? 0;
+      const snapMinEpoch = this.minValidEpochByChild.get(head.childId) ?? 0;
+
+      try {
+        const response = await this.sendTurnAttempt({
+          api: params.api,
+          childId: head.childId,
+          dataEpoch: head.dataEpoch,
+          payload: head.payload,
+          timeoutMs: params.timeoutMs,
+        });
+        if (
+          this.isTurnInvalidated({
+            childId: head.childId,
+            epoch: head.dataEpoch,
+            hasExplicitEpoch: true,
+            snapClearAllGen,
+            snapChildGen,
+            snapMinEpoch,
+          })
+        ) {
+          this.removeByDedupeKey(head.dedupeKey);
+          continue;
+        }
+        const liveIdx = this.entries.findIndex(
+          item => item.dedupeKey === head.dedupeKey && item.dataEpoch === head.dataEpoch,
+        );
+        if (liveIdx !== -1) {
+          this.entries.splice(liveIdx, 1);
+          this.notify();
+          syncedCount += 1;
+          lastResponse = response;
+          this.notifyFlushSynced(response, head);
+        }
+      } catch (err) {
+        if (
+          this.isTurnInvalidated({
+            childId: head.childId,
+            epoch: head.dataEpoch,
+            hasExplicitEpoch: true,
+            snapClearAllGen,
+            snapChildGen,
+            snapMinEpoch,
+          })
+        ) {
+          this.removeByDedupeKey(head.dedupeKey);
+          continue;
+        }
+        const failNow = typeof params.nowMs === 'number' ? params.nowMs : Date.now();
+        const code = extractMobileDailyTurnErrorCode(err);
+        lastErrorCode = code;
+
+        if (MOBILE_TERMINAL_PURGE_ERROR_CODES.has(code)) {
+          droppedCount += this.clearChild(head.childId);
+          if (params.childId) {
+            break;
+          }
+          continue;
+        }
+
+        if (!isRetryableMobileDailyTurnError(err)) {
+          if (this.removeByDedupeKey(head.dedupeKey)) {
+            droppedCount += 1;
+          }
+          continue;
+        }
+
+        const liveIdx = this.entries.findIndex(
+          item => item.dedupeKey === head.dedupeKey && item.dataEpoch === head.dataEpoch,
+        );
+        if (liveIdx !== -1) {
+          const currentEntry = this.entries[liveIdx]!;
+          const nextAttempts = currentEntry.attempts + 1;
+          this.entries[liveIdx] = {
+            ...currentEntry,
+            attempts: nextAttempts,
+            lastAttemptAtMs: failNow,
+            nextRetryAtMs: failNow + computeMobilePendingTurnBackoffMs(nextAttempts),
+          };
+          this.notify();
+        }
+        stoppedByBackoff = true;
+        break;
+      }
+    }
+
+    return {
+      syncedCount,
+      remainingCount: this.getPendingCount(
+        params.childId,
+        hasExplicitEpoch ? activeEpoch : undefined,
+      ),
+      droppedCount,
+      lastResponse,
+      stoppedByBackoff,
+      lastErrorCode,
+    };
+  }
+}
+
+export const sharedMobilePendingTurnQueue = new MobilePendingDailyTurnQueue();

@@ -40,6 +40,7 @@ import {
   type GameVoiceTurnResponseType,
 } from '@speakup/contracts';
 import { API_BASE, removeRecording } from '../api';
+import { sharedMobilePendingTurnQueue } from '../daily-path-mobile';
 import { hasMobileMessage, message as mobileMessage } from '../messages';
 import {
   MOBILE_PHONOLOGICAL_PAIR_CHIPS,
@@ -226,6 +227,7 @@ export interface MobileSpeechGamesHubProps {
   selectedStage?: string | null;
   api?: Gateway;
   childId?: string;
+  childDataEpoch?: number;
   childNickname?: string;
   childAgeBand?: string;
   apiBaseUrl?: string;
@@ -248,6 +250,7 @@ export function MobileSpeechGamesHub({
   selectedStage = null,
   api,
   childId,
+  childDataEpoch,
   childNickname,
   childAgeBand,
   apiBaseUrl,
@@ -391,10 +394,19 @@ export function MobileSpeechGamesHub({
             ? reduceGameTurn(prev, { type: 'PAUSE', nowMs: Date.now() })
             : prev,
         );
+      } else if (api && childId) {
+        void sharedMobilePendingTurnQueue
+          .flush({
+            api,
+            childId,
+            dataEpoch: childDataEpoch,
+            force: true,
+          })
+          .catch(() => undefined);
       }
     });
     return () => sub.remove();
-  }, [stopAllMedia]);
+  }, [api, childDataEpoch, childId, stopAllMedia]);
 
   const persistSession = useCallback(
     async (finalState: ReturnType<typeof createGameTurnMachine>, explicitKey?: string) => {
@@ -415,6 +427,16 @@ export function MobileSpeechGamesHub({
       }
       try {
         await onSaveSession(payload);
+        if (api && childId) {
+          await sharedMobilePendingTurnQueue
+            .flush({
+              api,
+              childId,
+              dataEpoch: childDataEpoch,
+              force: true,
+            })
+            .catch(() => undefined);
+        }
         postedKeysRef.current.add(sessionKey);
         if (clientKeyRef.current === sessionKey) {
           setSessionSaved(true);
@@ -428,7 +450,7 @@ export function MobileSpeechGamesHub({
         inFlightKeysRef.current.delete(sessionKey);
       }
     },
-    [onSaveSession, selectedStage],
+    [api, childDataEpoch, childId, onSaveSession, selectedStage],
   );
 
   useEffect(() => {
@@ -514,8 +536,13 @@ export function MobileSpeechGamesHub({
         detectedConfusionPair: parsed.detectedConfusionPair,
         durationSeconds: elapsedTurnSec,
       });
-      void api
-        .request(`/children/${childId}/daily-turn`, 'POST', dailyTurnPayload)
+      void sharedMobilePendingTurnQueue
+        .submitOrEnqueue({
+          api,
+          childId,
+          dataEpoch: childDataEpoch,
+          payload: dailyTurnPayload,
+        })
         .catch(() => undefined);
       setLastVoiceTurn({
         exerciseId: target.exerciseId,
@@ -553,7 +580,7 @@ export function MobileSpeechGamesHub({
         }
       }
     }
-  }, [api, childId, soloRecorder]);
+  }, [api, childDataEpoch, childId, soloRecorder]);
 
   const startVoiceAiRecording = useCallback(async () => {
     if (voiceSubmittingRef.current || meteringActiveRef.current) return;
@@ -2008,6 +2035,7 @@ export function MobileSpeechGamesHub({
 export function MobileSpeechGamesPanel({
   api,
   childId,
+  childDataEpoch,
   childNickname,
   childAgeBand,
   apiBaseUrl,
@@ -2017,6 +2045,7 @@ export function MobileSpeechGamesPanel({
 }: {
   api: Gateway;
   childId: string;
+  childDataEpoch?: number;
   childNickname?: string;
   childAgeBand?: string;
   apiBaseUrl?: string;
@@ -2246,6 +2275,7 @@ export function MobileSpeechGamesPanel({
           selectedStage={stageFilter}
           api={api}
           childId={childId}
+          childDataEpoch={childDataEpoch}
           childNickname={childNickname}
           childAgeBand={childAgeBand}
           apiBaseUrl={apiBaseUrl}
@@ -2255,6 +2285,14 @@ export function MobileSpeechGamesPanel({
           onActiveGameChange={setGameInProgress}
           onSaveSession={async payload => {
             await api.request(`/children/${childId}/game-sessions`, 'POST', payload);
+            await sharedMobilePendingTurnQueue
+              .flush({
+                api,
+                childId,
+                dataEpoch: childDataEpoch,
+                force: true,
+              })
+              .catch(() => undefined);
             onSessionSaved?.();
           }}
         />

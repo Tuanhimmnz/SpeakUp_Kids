@@ -762,7 +762,7 @@ export class Practice {
 export function generateClientUUID(
   cryptoSource: {
     randomUUID?: () => string;
-    getRandomValues?: (array: Uint8Array) => Uint8Array;
+    getRandomValues?: (array: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>;
   } | null = typeof globalThis.crypto !== 'undefined' ? globalThis.crypto : null,
 ): string {
   if (typeof cryptoSource?.randomUUID === 'function') {
