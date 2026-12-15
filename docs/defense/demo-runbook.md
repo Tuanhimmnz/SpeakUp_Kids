@@ -1,6 +1,6 @@
-# Kịch bản Demo Trực tiếp 5–7 Phút và Phương án Dự phòng (`G6-02`)
+# Kịch bản Demo Trực tiếp 5–7 Phút và Phương án Dự phòng (`G6-02` · `v2.2.0`)
 
-Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**Live Demo 5–7 phút**) trước Hội đồng Bảo vệ Đồ án, bám sát Mục 12 của [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Thiết kế hệ thống](../architecture/system-design.md) và [Hợp đồng tích hợp](../contracts/integration.md).
+Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**Live Demo 5–7 phút** trên kiến trúc sản xuất thực tế **`v2.2.0`** — `0` chế độ demo/sandbox, tài khoản `ADMIN` tạo qua `npm run admin:create` và tài khoản Phụ huynh xác minh Email OTP thật) trước Hội đồng Bảo vệ Đồ án, bám sát Mục 12 của [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Thiết kế hệ thống](../architecture/system-design.md) và [Hợp đồng tích hợp](../contracts/integration.md).
 
 ---
 
@@ -34,7 +34,7 @@ flowchart LR
 ### Bước 1 (0:00 – 0:45): Định vị sản phẩm, Tạo hồ sơ & Cấp đồng ý (`AUDIO_PRACTICE`)
 - **Màn hình hiển thị**: Cửa sổ Phụ huynh (`http://localhost:3000`).
 - **Thao tác**:
-  1. Đăng nhập tài khoản Phụ huynh (`guardian-demo@example.test`), tạo hồ sơ mới với biệt danh tổng hợp `"Bé Minh (Hồ sơ Demo)"`, nhóm tuổi `"4-6"`.
+  1. Đăng nhập tài khoản Phụ huynh đã xác minh Email OTP thật trên `/workspace` (`0` tài khoản demo giả lập), tạo hồ sơ mới với biệt danh tổng hợp `"Bé Minh"`, nhóm tuổi `"4-6"`.
   2. Thử nhấn tạo phiên luyện khi `consentActive = false` để Hội đồng thấy hệ thống chặn ngay (`CONSENT_REQUIRED` `409`).
   3. Nhấn nút **Cấp đồng ý thu âm (`audio-practice-v1`)** -> chỉ ra `dataEpoch` tăng từ `0` lên `1`.
 - **Điểm nhấn với Hội đồng**:
@@ -98,11 +98,12 @@ flowchart LR
      - Ở cửa sổ Chuyên viên, nhấn tải lại báo cáo/review -> bị từ chối ngay lập tức và giao diện xóa sạch dữ liệu trên màn hình.
      - Dispatcher chạy `CleanupTask`: xóa object trên S3Proxy và xác nhận `HEAD 404`.
 
-### Bước 8 (6:00 – 6:45): Đấu trường 3 Game 4D Giọng Nói Thật (`VOICE_AI_LIVE`), Master Admin CMS Tổng 360° & Phòng Thử Giọng `/voice-lab`
-- **Màn hình hiển thị**: Chuyển sang Đấu trường 3 Game 4D trên `/`, không gian Quản trị viên Tổng `/workspace/admin` và `/voice-lab`.
+### Bước 8 (6:00 – 6:45): Lộ trình `/hoc`, 5 Game Giọng Nói Hợp Nhất ONNX (`G1..G5`), `/phu-huynh` & Phòng Thu Mẫu `/quan-tri/thu-mau`
+- **Màn hình hiển thị**: Chuyển sang `/hoc`, `/mua-chu`, `/phu-huynh`, `/quan-tri/thu-mau`, không gian Quản trị viên Tổng `/workspace/admin` và `/voice-lab`.
 - **Thao tác**:
-  1. Mở **Đấu trường 3 Game Giọng nói 4D** (mặc định **`VOICE_AI_LIVE`**, `0` cổng `ParentGate` làm gián đoạn): nói trực tiếp vào micro để điều khiển **`G1` Phi Đội Nón Lá 4D** (nâng tàu theo năng lượng & `F0`), **`G2` Vườn Pha Lê 6 Thanh** (`MPM/NSDF 85–520 Hz` + chuẩn hóa bán âm thích nghi người nói), **`G3` Truyện Kể Tương Tác 4D** (căn chỉnh từng âm tiết Needleman–Wunsch) và bấm nút **Gương giọng nói 1 chạm (`Mẫu → Bé`)** nghe đối chiếu tức thì.
-  2. Chuyển nhanh sang **Master Admin CMS Tổng 360° (`/workspace/admin`, tinh gọn 3 vai trò `PARENT`, `CONTENT_EDITOR`, `ADMIN`)**: mở hồ sơ 360° của bé (truy vấn gộp `O(1)` bảo toàn `dataEpoch`), nghe lại bản thu qua proxy `no-store` có kiểm toán `AuditEvent`, ghim bài ưu tiên theo 5 Bậc và kiểm tra Phòng Thử Giọng `/voice-lab` (14 mẫu phủ trọn 5 Bậc + não bộ 10k 6 đầu Zero-PII).
+  1. Mở **`/hoc` & 5 Game Giọng nói Hợp nhất ONNX (`wav2vec2-vi-north-pron-v2` `int8`, `P50 = 29,87 ms` / `46,43 ms`)**: thử nhanh `/mua-chu` (Adaptive `WordRain 2.0`), **`G1` Phi Đội Nón Lá 4D**, **`G2` Vườn Pha Lê 6 Thanh** (`MPM/NSDF 85–520 Hz`), **`G3` Truyện Kể Tương Tác 4D** và bấm **So sánh chậm `0,8×` (`Mẫu → Con`)**.
+  2. Trên **`/phu-huynh`** (`0` `%`): bấm **nghe giọng mẫu miền Bắc `16 kHz` 1 chạm + chuyển công tắc chậm `0,8×`** ngay trên thẻ *Gợi ý 5 phút tối nay cùng con*, ghim `1–3` nhóm âm và mở Phiếu in tuần A4 gấp đôi không PII.
+  3. Chuyển nhanh sang **`/quan-tri/thu-mau` & Master Admin CMS Tổng 360° (`/workspace/admin`, tinh gọn 3 vai trò `PARENT`, `CONTENT_EDITOR`, `ADMIN`)**: lọc cặp từ chưa thu + nghe giọng mẫu miền Bắc + xem Auto-QC `16 kHz` PCM & xuất gói `60/20/20`, mở hồ sơ 360° của bé (truy vấn gộp `O(1)` bảo toàn `dataEpoch` & hàng rào đọc 30 ngày) và kiểm tra `/voice-lab` (`8` nhóm âm vị).
 
 ---
 

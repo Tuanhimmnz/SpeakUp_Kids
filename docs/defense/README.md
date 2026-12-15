@@ -1,6 +1,6 @@
-# Gói Tài liệu Bảo vệ Đồ án Tốt nghiệp — SpeakUp Kids (`G6-02` · V33)
+# Gói Tài liệu Bảo vệ Đồ án Tốt nghiệp — SpeakUp Kids (`G6-02` · `v2.2.0`)
 
-Chào mừng Hội đồng Chấm Đồ án Tốt nghiệp, Giảng viên Hướng dẫn và Người phản biện. Thư mục `docs/defense/` tập hợp toàn bộ tài liệu điều phối buổi bảo vệ cho hệ thống **SpeakUp Kids — Hệ thống hỗ trợ luyện nói tiếng Việt 5 Bậc tại nhà tích hợp PhoWhisper cục bộ, Trò chơi giọng nói 4D và Quản trị tổng 360°**.
+Chào mừng Hội đồng Chấm Đồ án Tốt nghiệp, Giảng viên Hướng dẫn và Người phản biện. Thư mục `docs/defense/` tập hợp toàn bộ tài liệu điều phối buổi bảo vệ cho hệ thống **SpeakUp Kids (`v2.2.0`) — Nền tảng luyện nói tương tác và theo dõi tiến bộ tiếng Việt 5 Bậc tại gia đình tích hợp bộ chấm âm vị Bắc Bộ `wav2vec2-vi-north-pron-v2` (`int8` ONNX), `PhoWhisper` dự phòng, 5 Trò chơi Giọng nói `60fps` và Quản trị tổng 360°**.
 
 > [!IMPORTANT]
 > **Tuyên bố định vị và trung thực học thuật**:
@@ -12,7 +12,7 @@ Chào mừng Hội đồng Chấm Đồ án Tốt nghiệp, Giảng viên Hướ
 
 | STT | Tài liệu / Tạo tác | Mục đích sử dụng trong buổi bảo vệ |
 |---|---|---|
-| 1 | [README.md](README.md) *(tài liệu này)* | Tổng quan gói bảo vệ V33, bản đồ liên kết tài liệu cốt lõi và Checklist chuẩn bị theo mốc thời gian (`T-7 ngày`, `T-1 ngày`, `T-15 phút`). |
+| 1 | [README.md](README.md) *(tài liệu này)* | Tổng quan gói bảo vệ `v2.2.0`, bản đồ liên kết tài liệu cốt lõi và Checklist chuẩn bị theo mốc thời gian (`T-7 ngày`, `T-1 ngày`, `T-15 phút`). |
 | 2 | [demo-runbook.md](demo-runbook.md) | Kịch bản demo trực tiếp **5–7 phút (8 bước khép kín)** bao phủ Giáo trình 5 Bậc, Phòng Khẩu Hình 4D, 3 Game 4D `VOICE_AI_LIVE` (`G1 · G2 · G3`), hàng rào `dataEpoch`, `/voice-lab` và Master Admin CMS Tổng 360°, kèm Phương án dự phòng **B1** & **B2**. |
 | 3 | [slides-outline.md](slides-outline.md) | Đề cương chi tiết **15 slides (Widescreen `16:9`)** thuyết trình trước Hội đồng, đồng bộ 1:1 với tệp trình chiếu `docs/thesis-report/Slide_Bao_Ve_Do_An_SpeakUp_Kids_V32_15_Slides.pptx`. |
 | 4 | [defense-qa.md](defense-qa.md) | Bộ **câu hỏi phản biện chuyên sâu** dự kiến từ Hội đồng (đạo đức sản phẩm, gióng hàng âm tiết NFC Needleman–Wunsch, khóa `FOR UPDATE` + `dataEpoch`, chống hồi sinh sau `pg_restore`, tinh chỉnh GPU `PhoWhisper` + Silero VAD 1-pass, đường ống DSP `MPM/NSDF`, 3 Game 4D, truy vấn `O(1)` Admin CMS 360° và cơ chế ẩn mặc định kết quả khi bé đang luyện) kèm dẫn chứng mã nguồn. |
@@ -24,8 +24,8 @@ Chào mừng Hội đồng Chấm Đồ án Tốt nghiệp, Giảng viên Hướ
 ## 2. Tài liệu Kỹ thuật & Bằng chứng Nền tảng Liên quan
 
 - **Đề cương, ADR và Từ điển thuật ngữ**: [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [ADR 0017 — CMS 360°, 5 Bậc & 3 Game 4D](../adr/0017-v30-unified-cms-5stage-and-4d-voice-games.md), [GLOSSARY.md](../../GLOSSARY.md).
-- **Kiến trúc và Hợp đồng**: [Thiết kế hệ thống](../architecture/system-design.md), [Định nghĩa Metrics & Gợi ý](../architecture/metrics.md), [Lưu trữ, Sao lưu & Chống hồi sinh](../architecture/backup-retention.md), [Hợp đồng tích hợp](../contracts/integration.md), [OpenAPI 90 operations](../contracts/generated/openapi.json).
-- **Chất lượng, Thực nghiệm AI và Kế hoạch**: [Truy vết yêu cầu `R-01`–`R-15`](../quality/traceability.md), [Báo cáo Benchmark ASR & GPU](../ai/benchmark-report.md), [Chiến lược kiểm thử](../quality/test-strategy.md), [Quy trình khả dụng người lớn](../quality/adult-usability-protocol.md), [Backlog trạng thái chuẩn](../plan/backlog.md), [Kế hoạch hoàn thiện V33](../plan/completion-plan.md).
+- **Kiến trúc và Hợp đồng**: [Thiết kế hệ thống](../architecture/system-design.md), [Định nghĩa Metrics & Gợi ý](../architecture/metrics.md), [Lưu trữ, Sao lưu & Chống hồi sinh](../architecture/backup-retention.md), [Hợp đồng tích hợp](../contracts/integration.md), [OpenAPI 98 operations](../contracts/generated/openapi.json).
+- **Chất lượng, Thực nghiệm AI và Kế hoạch**: [Truy vết yêu cầu `R-01`–`R-15`](../quality/traceability.md), [Báo cáo Đánh giá ONNX `eval-final`](../ai/eval-final.md), [Báo cáo Benchmark ASR & GPU](../ai/benchmark-report.md), [Chiến lược kiểm thử](../quality/test-strategy.md), [Quy trình khả dụng người lớn](../quality/adult-usability-protocol.md), [Backlog trạng thái chuẩn](../plan/backlog.md), [Kế hoạch hoàn thiện `v2.2.0`](../plan/completion-plan.md).
 - **Hướng dẫn vận hành**: [README gốc](../../README.md), [Sổ tay Android](../android-runbook.md), [Sổ tay Chuyên viên](../specialist-runbook.md), [Sổ tay Gợi ý bài luyện](../recommendations-runbook.md), [Trạng thái dự án](../project-status.md).
 
 ---
@@ -41,9 +41,11 @@ Chào mừng Hội đồng Chấm Đồ án Tốt nghiệp, Giảng viên Hướ
   - Mở kiểm tra bố cục in của `docs/thesis-report/Do_An_Tot_Nghiep_SpeakUp_Kids_V31_Full_6_Chuong.docx` và trình chiếu thử toàn màn hình `docs/thesis-report/Slide_Bao_Ve_Do_An_SpeakUp_Kids_V32_15_Slides.pptx`.
 
 ### 3.2. Mốc `T-1 ngày` (Một ngày trước buổi bảo vệ)
-- [ ] **Chạy kiểm chứng tổng thể `19/19` cổng toàn kho mã**:
+- [ ] **Chạy kiểm chứng tổng thể toàn kho mã (`326` Monorepo · `62` Mobile · `110` Speech Python · `2.606` Bài)**:
   ```powershell
-  node scripts/verify-checkpoint.mjs
+  npm test
+  npm run test:mobile
+  npx tsx scripts/audit-content.ts --strict
   npm run validate:docs
   npm run check:prepush
   ```
@@ -56,10 +58,10 @@ Chào mừng Hội đồng Chấm Đồ án Tốt nghiệp, Giảng viên Hướ
   2. Dịch vụ Mailpit OTP nội bộ (`127.0.0.1:1025` SMTP / `127.0.0.1:8025` Web): `npx tsx scripts/dev-mailpit.ts`
   3. Dịch vụ Speech ASR Python (`127.0.0.1:8001`, Silero VAD 1-pass + `14` mô hình `PhoWhisper` WiSE-FT ghim SHA-256 + `SPEECH_VAD_OFF_FALLBACK=1`): `$env:SPEECH_MODEL='phowhisper-base-vi-5stage-v4'; $env:SPEECH_VAD_OFF_FALLBACK='1'; .\.venv\Scripts\python.exe -m uvicorn app:app --app-dir services/speech --host 127.0.0.1 --port 8001`
   4. Dịch vụ Trợ lý AI Người lớn Zero-PII (`127.0.0.1:8002`, Gemini Hybrid + `speakup-vi-10k-brain-v1` 6 đầu STE-FP16): `.\.venv\Scripts\python.exe -m uvicorn app:app --app-dir services/ai --host 127.0.0.1 --port 8002`
-  5. Backend NestJS API (`127.0.0.1:4000`, `90` OpenAPI operations): `npm run dev:api`
+  5. Backend NestJS API (`127.0.0.1:4000`, `98` OpenAPI operations, `0` demo mode): `npm run dev:api`
   6. Node Queue Worker (`concurrency = 1`): `npm run dev:worker`
-  7. Giao diện Web Production (`http://localhost:3000`, bao gồm `/`, `/library`, `/voice-lab`, `/defense-demo`, `/workspace/guardian`, `/workspace/admin`): `npm run start:web`
-- [ ] **Chạy kiểm tra tự động toàn bộ `17/17` cổng sẵn sàng ngay tại bàn bảo vệ (`< 10 giây`)**:
+  7. Giao diện Web Production (`http://localhost:3000`, bao gồm `/`, `/hoc`, `/mua-chu`, `/phu-huynh`, `/quan-tri/thu-mau`, `/library`, `/voice-lab`, `/about`, `/workspace`): `npm run start:web`
+- [ ] **Chạy kiểm tra tự động toàn bộ `19/19` cổng sẵn sàng ngay tại bàn bảo vệ (`< 10 giây`)**:
   ```powershell
   npx tsx scripts/defense-preflight.ts
   ```
