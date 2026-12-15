@@ -407,11 +407,74 @@ const REGIONAL_VARIANTS_MAP: Record<string, Array<{ variant: string; region: str
       reason: "Phương ngữ Nam Bộ thường gọi 'tàu hỏa' là 'xe lửa'.",
     },
   ],
+  'tàu hoả': [
+    {
+      variant: 'xe lửa',
+      region: 'miền Nam',
+      reason: "Phương ngữ Nam Bộ thường gọi 'tàu hỏa' là 'xe lửa'.",
+    },
+  ],
   'xe lửa': [
     {
       variant: 'tàu hỏa',
       region: 'miền Bắc',
       reason: "Phương ngữ Bắc Bộ thường gọi 'xe lửa' là 'tàu hỏa'.",
+    },
+  ],
+  'cái chăn': [
+    {
+      variant: 'cái mền',
+      region: 'miền Nam',
+      reason: "Phương ngữ Nam Bộ thường gọi 'cái chăn' là 'cái mền'.",
+    },
+  ],
+  'cái mền': [
+    {
+      variant: 'cái chăn',
+      region: 'miền Bắc',
+      reason: "Phương ngữ Bắc Bộ thường gọi 'cái mền' là 'cái chăn'.",
+    },
+  ],
+  'đôi tất': [
+    {
+      variant: 'đôi vớ',
+      region: 'miền Nam',
+      reason: "Phương ngữ Nam Bộ thường gọi 'đôi tất' là 'đôi vớ'.",
+    },
+  ],
+  'đôi vớ': [
+    {
+      variant: 'đôi tất',
+      region: 'miền Bắc',
+      reason: "Phương ngữ Bắc Bộ thường gọi 'đôi vớ' là 'đôi tất'.",
+    },
+  ],
+  'quả ổi': [
+    {
+      variant: 'trái ổi',
+      region: 'miền Nam',
+      reason: "Phương ngữ Nam Bộ gọi 'quả ổi' là 'trái ổi'.",
+    },
+  ],
+  'trái ổi': [
+    {
+      variant: 'quả ổi',
+      region: 'miền Bắc',
+      reason: "Phương ngữ Bắc Bộ gọi 'trái ổi' là 'quả ổi'.",
+    },
+  ],
+  'rau mùi': [
+    {
+      variant: 'ngò rí',
+      region: 'miền Nam',
+      reason: "Phương ngữ Nam Bộ gọi 'rau mùi' là 'ngò rí'.",
+    },
+  ],
+  'ngò rí': [
+    {
+      variant: 'rau mùi',
+      region: 'miền Bắc',
+      reason: "Phương ngữ Bắc Bộ gọi 'ngò rí' là 'rau mùi'.",
     },
   ],
 };
@@ -1337,7 +1400,9 @@ function slugifyVietnamese(text: string): string {
 const NON_FRUIT_QUA_STEMS = new Set(['thật', 'quyết', 'cảnh', 'nhiên', 'báo', 'tình', 'lời', 'đất']);
 const NON_FRUIT_TRAI_STEMS = new Set(['phải', 'lại', 'ngược', 'đất', 'lẽ', 'ý', 'phép', 'tang']);
 
-function suggestRegionalVariants(targetText: string): Array<{ variant: string; region: string; reason: string }> {
+export function suggestRegionalVariants(
+  targetText: string,
+): Array<{ variant: string; region: string; reason: string }> {
   const normalized = normalizeVietnameseText(targetText).toLocaleLowerCase('vi-VN');
   const direct = REGIONAL_VARIANTS_MAP[normalized];
   if (direct) {
@@ -1922,6 +1987,48 @@ export function answerAiHelpQuery(rawInput: unknown, options?: AiGatewayOptions)
   );
 }
 
+export type FinalCodaPairFilter = 'n/ng' | 't/c' | 'm/p';
+
+const CODA_META_QUESTION_LOWER_RE =
+  /(?<![\p{L}\p{N}\p{M}])(?:âm cuối|phu am cuoi|phụ âm cuối|am cuoi|đuôi|duoi)\s+(?:là\s+gì|la\s+gi|gì|nào|nao)(?![\p{L}\p{N}\p{M}])/u;
+const CODA_META_QUESTION_STRIPPED_RE = /\b(?:phu\s+)?am\s+cuoi\s+(?:la\s+gi|gi|nao)\b/u;
+
+const CODA_SLASH_N_NG_RE =
+  /(?<![a-z])-?n\s*\/\s*-?ng(?![a-z])|(?<![a-z])-?ng\s*\/\s*-?n(?![a-z])/u;
+const CODA_SLASH_T_C_RE =
+  /(?<![a-z])-?t\s*\/\s*-?c(?![a-z])|(?<![a-z])-?c\s*\/\s*-?t(?![a-z])/u;
+const CODA_SLASH_M_P_RE =
+  /(?<![a-z])-?m\s*\/\s*-?p(?![a-z])|(?<![a-z])-?p\s*\/\s*-?m(?![a-z])/u;
+
+const CODA_CONTEXT_N_NG_RE =
+  /\b(?:(?:phu\s+)?am\s+cuoi|van\s+cuoi|duoi|cap\s+(?:am\s+)?cuoi)(?:\s*(?::|la))?\s*(?:-?n(?:\s*(?:\/|-|,|\s+va\s+|\s+)\s*-?ng)?|-?ng(?:\s*(?:\/|-|,|\s+va\s+|\s+)\s*-?n)?|nng)(?![a-z])|\bcap\s+-?n[\s,-]+-?ng(?![a-z])/u;
+const CODA_CONTEXT_T_C_RE =
+  /\b(?:(?:phu\s+)?am\s+cuoi|van\s+cuoi|duoi|cap\s+(?:am\s+)?cuoi)(?:\s*(?::|la))?\s*(?:-?t(?:\s*(?:\/|-|,|\s+va\s+|\s+)\s*-?c)?|-?c(?:\s*(?:\/|-|,|\s+va\s+|\s+)\s*-?t)?|tc)(?![a-z])|\bcap\s+-?t[\s,-]+-?c(?![a-z])/u;
+const CODA_CONTEXT_M_P_RE =
+  /\b(?:(?:phu\s+)?am\s+cuoi|van\s+cuoi|duoi|cap\s+(?:am\s+)?cuoi)(?:\s*(?::|la))?\s*(?:-?m(?:\s*(?:\/|-|,|\s+va\s+|\s+)\s*-?p)?|-?p(?:\s*(?:\/|-|,|\s+va\s+|\s+)\s*-?m)?|mp)(?![a-z])|\bcap\s+-?m[\s,-]+-?p(?![a-z])/u;
+
+export function parseFinalCodaPairQuery(rawQuery: string): FinalCodaPairFilter | null {
+  const normalized = normalizeVietnameseText(rawQuery);
+  const lowered = normalized.toLocaleLowerCase('vi-VN');
+  const stripped = stripVietnameseDiacritics(normalized).toLowerCase();
+
+  if (CODA_META_QUESTION_LOWER_RE.test(lowered) || CODA_META_QUESTION_STRIPPED_RE.test(stripped)) {
+    return null;
+  }
+
+  if (CODA_SLASH_N_NG_RE.test(stripped) || CODA_CONTEXT_N_NG_RE.test(stripped)) {
+    return 'n/ng';
+  }
+  if (CODA_SLASH_T_C_RE.test(stripped) || CODA_CONTEXT_T_C_RE.test(stripped)) {
+    return 't/c';
+  }
+  if (CODA_SLASH_M_P_RE.test(stripped) || CODA_CONTEXT_M_P_RE.test(stripped)) {
+    return 'm/p';
+  }
+
+  return null;
+}
+
 export function suggestAiLibraryFilters(rawInput: unknown, options?: AiGatewayOptions) {
   const normalizedInput = typeof rawInput === 'string' ? { query: rawInput } : rawInput;
   const input = parseStrict(AiFilterSuggestInput, normalizedInput);
@@ -1967,24 +2074,32 @@ export function suggestAiLibraryFilters(rawInput: unknown, options?: AiGatewayOp
             /am dau(?:\s*(?::|la))?\s+['"]?(ngh|ng|nh|ch|tr|th|kh|ph|gh|gi|qu|[a-z])['"]?(?:\s|$|,|\.|\?|!|;)/u,
           )
         : null);
+  const codaPair = parseFinalCodaPairQuery(normalizedQuery);
   const normalizedInitial = initialMatch?.[1] === 'q' ? 'qu' : initialMatch?.[1];
   if (normalizedInitial && VIETNAMESE_INITIALS.has(normalizedInitial)) {
     initial = normalizedInitial;
-  } else if (/\bl\s*\/\s*n\b|\bcap\s+l\s+n\b|\bcặp\s+l[\s,]*n\b/u.test(stripped)) {
-    initial = 'l';
-  } else if (/\btr\s*\/\s*ch\b|\bcap\s+tr\s+ch\b|\bcặp\s+tr[\s,]*ch\b/u.test(stripped)) {
-    initial = 'tr';
-  } else if (/\bs\s*\/\s*x\b|\bcap\s+s\s+x\b|\bcặp\s+s[\s,]*x\b/u.test(stripped)) {
-    initial = 's';
-  } else if (/\br\s*\/\s*d(?:\s*\/\s*gi)?\b/u.test(stripped)) {
-    initial = 'r';
-  } else if (/\bng\s*\/\s*ngh\b/u.test(stripped)) {
-    initial = 'ng';
-  } else if (/\bc\s*\/\s*k(?:\s*\/\s*qu?)?\b|\bcap\s+c\s+k(?:\s+qu?)?\b|\bcặp\s+c[\s,]*k(?:[\s,]*qu?)?\b/u.test(stripped)) {
-    initial = 'c';
+  } else if (!codaPair) {
+    if (/\bl\s*\/\s*n\b|\bcap\s+l\s+n\b|\bcặp\s+l[\s,]*n\b/u.test(stripped)) {
+      initial = 'l';
+    } else if (/\btr\s*\/\s*ch\b|\bcap\s+tr\s+ch\b|\bcặp\s+tr[\s,]*ch\b/u.test(stripped)) {
+      initial = 'tr';
+    } else if (/\bs\s*\/\s*x\b|\bcap\s+s\s+x\b|\bcặp\s+s[\s,]*x\b/u.test(stripped)) {
+      initial = 's';
+    } else if (/\br\s*\/\s*d(?:\s*\/\s*gi)?\b/u.test(stripped)) {
+      initial = 'r';
+    } else if (/\bng\s*\/\s*ngh\b/u.test(stripped)) {
+      initial = 'ng';
+    } else if (
+      /\bc\s*\/\s*k(?:\s*\/\s*qu?)?\b|\bcap\s+c\s+k(?:\s+qu?)?\b|\bcặp\s+c[\s,]*k(?:[\s,]*qu?)?\b/u.test(
+        stripped,
+      )
+    ) {
+      initial = 'c';
+    }
   }
 
   let tone: string | null = null;
+  let isHoiNgaPairShorthand = false;
   for (const candidateTone of VIETNAMESE_TONES) {
     const strippedTone = stripVietnameseDiacritics(candidateTone).toLowerCase();
     if (
@@ -1996,6 +2111,20 @@ export function suggestAiLibraryFilters(rawInput: unknown, options?: AiGatewayOp
     ) {
       tone = candidateTone;
       break;
+    }
+  }
+  if (!tone) {
+    if (
+      /(?<![\p{L}\p{N}\p{M}])(?:hỏi\s*(?:\/|-|,|\s+và\s+|\s+)\s*ngã|ngã\s*(?:\/|-|,|\s+và\s+)\s*hỏi)(?![\p{L}\p{N}\p{M}])/u.test(
+        lowered,
+      ) ||
+      (!hasDiacritics &&
+        /\b(?:hoi\s*(?:\/|-|,|\s+va\s+|\s+)\s*nga|nga\s*(?:\/|-|,|\s+va\s+)\s*hoi)\b/u.test(
+          stripped,
+        ))
+    ) {
+      tone = 'hỏi';
+      isHoiNgaPairShorthand = true;
     }
   }
 
@@ -2062,7 +2191,8 @@ export function suggestAiLibraryFilters(rawInput: unknown, options?: AiGatewayOp
   if (contentUnit) parts.push(`đơn vị ${contentUnit}`);
   if (syllableCount !== null) parts.push(`${syllableCount} âm tiết`);
   if (initial) parts.push(`âm đầu '${initial}'`);
-  if (tone) parts.push(`thanh ${tone}`);
+  if (codaPair) parts.push(`cặp âm cuối -${codaPair.replace('/', '/-')}`);
+  if (tone) parts.push(isHoiNgaPairShorthand ? `thanh ${tone} (cặp hỏi/ngã)` : `thanh ${tone}`);
   if (topic && topicLabel) parts.push(`chủ đề ${topicLabel} ('${topic}')`);
 
   const deterministicExplanation =

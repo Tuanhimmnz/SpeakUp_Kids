@@ -305,27 +305,49 @@ export function buildRecommendations(
     : [];
   const hasActiveCodaFocus = activeFocusPairs.some(p => CODA_FOCUS_PAIR_SET.has(p));
 
+  type PreindexedEligibleObservation = ReturnType<typeof effectiveObservation> & {
+    sessionId: string;
+    createdAt: Date;
+  };
+  const eligibleObservationsByExerciseVersion = new Map<string, PreindexedEligibleObservation[]>();
+  const fromUtcMs = fromUtc.getTime();
+  const toUtcMs = generatedAt.getTime();
+
+  for (const session of sessions) {
+    const snapshot = safeParseExerciseSnapshot(session.snapshot);
+    if (!snapshot) continue;
+    const key = `${snapshot.id}:${snapshot.version}`;
+    for (const attempt of session.attempts) {
+      const attemptMs = attempt.createdAt.getTime();
+      if (!Number.isFinite(attemptMs) || attemptMs < fromUtcMs || attemptMs > toUtcMs) {
+        continue;
+      }
+      const observation = effectiveObservation(attempt);
+      if (!observation.eligible) continue;
+      let bucket = eligibleObservationsByExerciseVersion.get(key);
+      if (!bucket) {
+        bucket = [];
+        eligibleObservationsByExerciseVersion.set(key, bucket);
+      }
+      bucket.push({
+        ...observation,
+        sessionId: session.id,
+        createdAt: attempt.createdAt,
+      });
+    }
+  }
+
+  for (const bucket of eligibleObservationsByExerciseVersion.values()) {
+    bucket.sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+  }
+
   const sortedItems = availablePool
     .flatMap(entry => {
       const exercise = safeParseExerciseSnapshot(entry);
       if (!exercise) return [];
       const { approvalTier, slug } = entry;
-      const observations = sessions
-        .flatMap(session => {
-          const snapshot = safeParseExerciseSnapshot(session.snapshot);
-          if (!snapshot || snapshot.id !== exercise.id || snapshot.version !== exercise.version) {
-            return [];
-          }
-          return session.attempts
-            .filter(attempt => attempt.createdAt >= fromUtc && attempt.createdAt <= generatedAt)
-            .map(attempt => ({
-              ...effectiveObservation(attempt),
-              sessionId: session.id,
-              createdAt: attempt.createdAt,
-            }));
-        })
-        .filter(observation => observation.eligible)
-        .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+      const observations =
+        eligibleObservationsByExerciseVersion.get(`${exercise.id}:${exercise.version}`) ?? [];
       const misses = observations.filter(observation => observation.decision === 'NOT_MATCHED');
       const planIndex = plan?.exerciseIds.indexOf(exercise.id) ?? -1;
       const pinned = plan?.pinnedExerciseId === exercise.id;
