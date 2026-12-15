@@ -714,3 +714,224 @@ export function selectCompanionDisplayTips(
 
   return [...observationTips, ...focusedTips, ...baselineTips].slice(0, limit);
 }
+
+export type ProsodyPaceBand = 'SLOW' | 'NATURAL' | 'FAST';
+export type ToneContourShapeTag =
+  | 'LEVEL'
+  | 'FALLING'
+  | 'RISING'
+  | 'DIPPING_HOI'
+  | 'BROKEN_NGA'
+  | 'LOW_GLOTTAL_NANG'
+  | 'UNVOICED_SHORT';
+export type ProsodyStageContext = 'WORD_WARMUP' | 'PHRASE_CARRIER' | 'DIALOGUE_STORY';
+
+export interface BuildParentProsodyAndPacingTipInput {
+  audience?: PhonologicalHintAudience | string;
+  targetText?: string | null;
+  curriculumStage?: string | null;
+  syllableCount?: number | null;
+  paceBand?: ProsodyPaceBand | string | null;
+  syllablesPerSecond?: number | null;
+  interSyllablePauseMsMax?: number | null;
+  pitchSpanSemitones?: number | null;
+  voicedRatio?: number | null;
+  syllableContourShapes?: readonly (ToneContourShapeTag | string)[] | null;
+  dialectMode?: CompanionDialectMode | string | null;
+  learnerProfile?: CompanionLearnerProfile | string | null;
+}
+
+export interface ParentProsodyAndPacingTip {
+  audience: PhonologicalHintAudience;
+  calibrated: false;
+  nonDiagnostic: true;
+  disclaimer: typeof PHONOLOGICAL_HINT_DISCLAIMER;
+  stageContext: ProsodyStageContext;
+  isMultiWordPhraseOrStory: boolean;
+  resolvedSyllableCount: number;
+  paceBand: ProsodyPaceBand;
+  tip: string;
+  headlineTip: string;
+  coReadingTips: string[];
+}
+
+function resolveProsodyPaceBand(
+  paceBand: string | null | undefined,
+  syllablesPerSecond: number | null | undefined,
+  voicedRatio: number | null | undefined,
+): ProsodyPaceBand {
+  if (typeof voicedRatio === 'number' && Number.isFinite(voicedRatio) && voicedRatio <= 0.05) {
+    return 'SLOW';
+  }
+  const norm = typeof paceBand === 'string' ? paceBand.trim().toUpperCase() : '';
+  if (norm === 'SLOW' || norm === 'NATURAL' || norm === 'FAST') {
+    return norm;
+  }
+  if (typeof syllablesPerSecond === 'number' && Number.isFinite(syllablesPerSecond)) {
+    if (syllablesPerSecond < 1.65) return 'SLOW';
+    if (syllablesPerSecond > 4.85) return 'FAST';
+  }
+  return 'NATURAL';
+}
+
+/**
+ * Builds warm, non-clinical Stage 4–5 phrase & interactive-story co-reading guidance
+ * exclusively for adult companions (`ADULT_COMPANION_ONLY`, 0 `%`, 0 emojis).
+ */
+export function buildParentProsodyAndPacingTip(
+  input: BuildParentProsodyAndPacingTipInput,
+): ParentProsodyAndPacingTip {
+  if (input.audience !== undefined && input.audience !== 'ADULT_COMPANION_ONLY') {
+    throw new Error('PHONOLOGICAL_HINTS_ADULT_COMPANION_ONLY');
+  }
+
+  const cleanTarget =
+    typeof input.targetText === 'string' ? stripPunctuationForAnalysis(input.targetText) : '';
+  const analyzedCount = cleanTarget ? analyzeVietnameseText(cleanTarget).syllableCount : 0;
+  const fallbackCount =
+    typeof input.syllableCount === 'number' && Number.isFinite(input.syllableCount)
+      ? Math.max(0, Math.trunc(input.syllableCount))
+      : 0;
+  const resolvedSyllableCount = analyzedCount > 0 ? analyzedCount : fallbackCount;
+
+  const rawStage =
+    typeof input.curriculumStage === 'string' ? input.curriculumStage.trim().toUpperCase() : '';
+  let stageContext: ProsodyStageContext;
+  if (rawStage === 'STAGE_5_DIALOGUE_STORY' || resolvedSyllableCount >= 5) {
+    stageContext = 'DIALOGUE_STORY';
+  } else if (rawStage === 'STAGE_4_PHRASE_CARRIER' || resolvedSyllableCount >= 2) {
+    stageContext = 'PHRASE_CARRIER';
+  } else {
+    stageContext = 'WORD_WARMUP';
+  }
+  const isMultiWordPhraseOrStory = stageContext !== 'WORD_WARMUP';
+
+  const paceBand = resolveProsodyPaceBand(
+    input.paceBand,
+    input.syllablesPerSecond,
+    input.voicedRatio,
+  );
+  const pauseMax =
+    typeof input.interSyllablePauseMsMax === 'number' &&
+    Number.isFinite(input.interSyllablePauseMsMax)
+      ? Math.max(0, input.interSyllablePauseMsMax)
+      : 0;
+  const pitchSpan =
+    typeof input.pitchSpanSemitones === 'number' && Number.isFinite(input.pitchSpanSemitones)
+      ? Math.max(0, input.pitchSpanSemitones)
+      : null;
+
+  const coReadingTips: string[] = [];
+  const pushTip = (raw: string) => {
+    const safe = assertCompanionTextSafe(raw);
+    if (!coReadingTips.includes(safe)) {
+      coReadingTips.push(safe);
+    }
+  };
+
+  if (paceBand === 'FAST') {
+    if (isMultiWordPhraseOrStory) {
+      pushTip(
+        'Bé đang hào hứng nên lướt cụm từ hơi nhanh: người lớn cùng đọc đồng thanh chậm lại, gõ nhẹ nhịp tay ở mỗi cụm hai đến ba tiếng và mở mẫu 0.8x trước khi vào câu chuyện.',
+      );
+    } else {
+      pushTip(
+        'Bé bật tiếng khá nhanh: người lớn làm mẫu chậm từng nhịp và mời bé ngân trọn vần trước khi chuyển sang từ mới.',
+      );
+    }
+  } else if (paceBand === 'SLOW') {
+    if (isMultiWordPhraseOrStory) {
+      pushTip(
+        'Nhịp đọc cụm từ đang thong thả: người lớn có thể đọc mẫu nối liền hai tiếng một cụm như kể chuyện thủ thỉ để bé bắt nhịp hơi tự nhiên hơn.',
+      );
+    } else {
+      pushTip(
+        'Nhịp nói đang chậm rãi: người lớn mở mẫu 0.8x rồi cùng bé nói to rõ với hơi thở đều đặn.',
+      );
+    }
+  } else if (stageContext === 'DIALOGUE_STORY') {
+    pushTip(
+      'Nhịp kể chuyện của bé đang đều đặn và tự nhiên: người lớn có thể phân vai hỏi đáp nối câu để buổi đọc truyện thêm sinh động.',
+    );
+  } else if (stageContext === 'PHRASE_CARRIER') {
+    pushTip(
+      'Nhịp nối cụm từ của bé vừa vặn và êm tai: người lớn tiếp tục đồng hành vỗ nhịp nhẹ theo từng cụm từ quen thuộc.',
+    );
+  } else {
+    pushTip(
+      'Nhịp phát âm từng tiếng của bé vừa vặn và rõ nét: người lớn khích lệ bé giữ nhịp thở thoải mái như hiện tại.',
+    );
+  }
+
+  if (pauseMax >= 420 && isMultiWordPhraseOrStory) {
+    pushTip(
+      'Giữa các tiếng có khoảng nghỉ hơi dài: phụ huynh có thể chỉ tay lướt mượt dưới từng cụm hai tiếng trên tranh truyện để bé nối hơi liền mạch hơn.',
+    );
+  }
+
+  if (pitchSpan !== null && isMultiWordPhraseOrStory) {
+    if (pitchSpan < 2.2) {
+      pushTip(
+        'Đường nét cao độ đang khá phẳng: khi đọc câu chuyện, người lớn thử nhấn giọng trầm bổng giàu biểu cảm và vẽ đường sóng tay mềm mại để bé cảm nhận giai điệu sáu thanh.',
+      );
+    } else if (pitchSpan >= 4.5 && stageContext === 'DIALOGUE_STORY') {
+      pushTip(
+        'Giọng đọc có độ trầm bổng sinh động rất hợp với kể chuyện phân vai: người lớn có thể đặt thêm một câu hỏi mở về bức tranh để bé hào hứng trò chuyện tiếp.',
+      );
+    }
+  }
+
+  if (Array.isArray(input.syllableContourShapes) && input.syllableContourShapes.length > 0) {
+    const shapes = new Set(input.syllableContourShapes.map(s => String(s).trim().toUpperCase()));
+    if (shapes.has('UNVOICED_SHORT')) {
+      pushTip(
+        'Một vài tiếng trong cụm còn hơi nhỏ hơi: người lớn nhắc bé giữ khoảng cách gần micro và hít nhẹ trước khi đọc cả cụm từ.',
+      );
+    } else if (shapes.has('DIPPING_HOI') || shapes.has('BROKEN_NGA')) {
+      pushTip(
+        'Trong cụm từ có tiếng mang đường nét uốn lượn hỏi hoặc ngã: người lớn có thể mở mẫu chậm 0.8x và cùng bé ngân nhẹ nhịp uốn giữa cụm từ.',
+      );
+    }
+  }
+
+  if (stageContext === 'DIALOGUE_STORY') {
+    pushTip(
+      'Gợi ý đọc truyện tương tác Giai đoạn 5: người lớn đọc câu dẫn trước, mời bé chọn nhánh truyện yêu thích rồi cùng mở rộng thêm một câu miêu tả nhân vật theo cách gọi thân thuộc của gia đình.',
+    );
+  } else if (stageContext === 'PHRASE_CARRIER') {
+    pushTip(
+      'Gợi ý nối cụm từ Giai đoạn 4: người lớn đọc mẫu cả cụm gắn với đồ vật thật quanh nhà để âm đang làm quen hòa tự nhiên vào lời nói hằng ngày.',
+    );
+  }
+
+  const normLearner =
+    typeof input.learnerProfile === 'string' ? input.learnerProfile.trim().toUpperCase() : '';
+  if (normLearner === 'ETHNIC_MINORITY' && isMultiWordPhraseOrStory) {
+    pushTip(
+      'Khi nối nhiều tiếng liên tiếp, người lớn giúp bé giữ trọn âm khép cuối ở tiếng đứng trước rồi mới chuyển nhẹ sang tiếng kế tiếp, luôn khen ngợi sự mạnh dạn của bé.',
+    );
+  }
+
+  const normDialect =
+    typeof input.dialectMode === 'string' ? input.dialectMode.trim().toUpperCase() : '';
+  if ((normDialect === 'CENTRAL_HOME' || normDialect === 'SOUTH_HOME') && isMultiWordPhraseOrStory) {
+    pushTip(
+      'Trong sinh hoạt đọc truyện tại nhà, ngữ điệu vùng miền của gia đình luôn được trân trọng; mẫu 0.8x chỉ đóng vai trò trò chơi lắng nghe bổ trợ cho giờ học trên lớp.',
+    );
+  }
+
+  const headlineTip = coReadingTips[0]!;
+  return {
+    audience: 'ADULT_COMPANION_ONLY',
+    calibrated: false,
+    nonDiagnostic: true,
+    disclaimer: PHONOLOGICAL_HINT_DISCLAIMER,
+    stageContext,
+    isMultiWordPhraseOrStory,
+    resolvedSyllableCount,
+    paceBand,
+    tip: headlineTip,
+    headlineTip,
+    coReadingTips,
+  };
+}

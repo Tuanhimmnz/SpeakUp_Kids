@@ -12,7 +12,13 @@ from typing import Any, Literal, Mapping, Sequence
 
 import numpy as np
 
-from .f0_contour import UtteranceF0Track
+from .f0_contour import (
+    TONE_CONTOUR_SHAPES,
+    ToneContourShape,
+    UtteranceF0Track,
+    _classify_syllable_contour_slices,
+    classify_syllable_f0_contour_shape,
+)
 
 PaceBand = Literal["SLOW", "NATURAL", "FAST"]
 
@@ -29,7 +35,7 @@ _HINT_NATURAL_PACE = "Nhịp nói của con rất vừa vặn và rõ ràng, mì
 
 @dataclass(frozen=True)
 class UtteranceProsodySummary:
-    """Additive utterance-level speaking-rate, pause, voicing, and pitch-range summary."""
+    """Additive utterance-level speaking-rate, pause, voicing, pitch-range, and 6-tone contour summary."""
 
     syllables_per_second: float
     pace_band: PaceBand
@@ -37,6 +43,7 @@ class UtteranceProsodySummary:
     voiced_ratio: float
     pitch_span_semitones: float
     rhythm_coach_hint_vi: str
+    syllable_contour_shapes: tuple[ToneContourShape, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -46,6 +53,7 @@ class UtteranceProsodySummary:
             "voicedRatio": round(float(self.voiced_ratio), 4),
             "pitchSpanSemitones": round(float(self.pitch_span_semitones), 2),
             "rhythmCoachHintVi": self.rhythm_coach_hint_vi,
+            "syllableContourShapes": list(self.syllable_contour_shapes),
         }
 
 
@@ -68,6 +76,84 @@ def _extract_syllable_span_ms(item: Any) -> tuple[float, float] | None:
     return s_ms, e_ms
 
 
+def _linear_quantile_sorted(sorted_vals: list[float], q: float) -> float:
+    n = len(sorted_vals)
+    pos = q * float(n - 1)
+    lo_i = int(pos)
+    hi_i = lo_i + 1 if lo_i + 1 < n else lo_i
+    return sorted_vals[lo_i] + (pos - float(lo_i)) * (sorted_vals[hi_i] - sorted_vals[lo_i])
+
+
+def _derive_syllable_contour_shapes(
+    raw_spans: Sequence[tuple[float, float] | None],
+    f0_list: list[float],
+    v_list: list[bool],
+    per_list: list[float],
+    rms_list: list[float],
+    ref_f0_hz: float,
+    first_v_idx: int,
+    last_v_idx: int,
+) -> tuple[ToneContourShape, ...]:
+    n_syl = len(raw_spans)
+    if n_syl == 0:
+        return ()
+    T = len(f0_list)
+    valid_spans = [sp for sp in raw_spans if sp is not None]
+    if T <= 0 or first_v_idx < 0 or not valid_spans:
+        return tuple("UNVOICED_SHORT" for _ in range(n_syl))
+
+    first_s_ms = valid_spans[0][0]
+    last_e_ms = valid_spans[-1][1]
+    track_dur_ms = float(T) * 20.0
+    in_track_bounds = (
+        last_e_ms <= track_dur_ms + 25.0
+        and first_s_ms < float(last_v_idx + 1) * 20.0
+        and last_e_ms > float(first_v_idx) * 20.0
+    )
+    if in_track_bounds:
+        base_ms = 0.0
+        frame_ms = 20.0
+    else:
+        anchor_start_f = max(0, first_v_idx - 1)
+        anchor_end_f = min(T, last_v_idx + 2)
+        span_ms_tot = max(20.0, last_e_ms - first_s_ms)
+        voiced_frames_span = max(1.0, float(anchor_end_f - anchor_start_f))
+        if abs(span_ms_tot - voiced_frames_span * 20.0) <= 80.0:
+            frame_ms = 20.0
+        else:
+            raw_f_ms = span_ms_tot / voiced_frames_span
+            frame_ms = 14.5 if raw_f_ms < 14.5 else (21.0 if raw_f_ms > 21.0 else raw_f_ms)
+        base_ms = first_s_ms - float(anchor_start_f) * frame_ms
+
+    inv_frame_ms = 1.0 / frame_ms
+    out: list[ToneContourShape] = []
+    for sp in raw_spans:
+        if sp is None:
+            out.append("UNVOICED_SHORT")
+            continue
+        s_ms, e_ms = sp
+        fs = int(round((s_ms - base_ms) * inv_frame_ms))
+        if fs < 0:
+            fs = 0
+        elif fs >= T:
+            fs = T - 1
+        fe = int(round((e_ms - base_ms) * inv_frame_ms))
+        if fe <= fs:
+            fe = fs + 1
+        elif fe > T:
+            fe = T
+        out.append(
+            _classify_syllable_contour_slices(
+                f0_list[fs:fe],
+                v_list[fs:fe],
+                per_list[fs:fe],
+                rms_list[fs:fe],
+                ref_f0_hz,
+            )
+        )
+    return tuple(out)
+
+
 def compute_utterance_prosody_summary(
     syl_scores: Sequence[Any] | None,
     f0_track: UtteranceF0Track | None,
@@ -78,6 +164,7 @@ def compute_utterance_prosody_summary(
     safe_dur = max(0.0, safe_dur)
     items = list(syl_scores) if syl_scores is not None else []
     n_syl = len(items)
+    unvoiced_shapes: tuple[ToneContourShape, ...] = tuple("UNVOICED_SHORT" for _ in range(n_syl))
 
     if f0_track is None or n_syl == 0 or int(f0_track.f0_hz.size) == 0:
         return UtteranceProsodySummary(
@@ -87,28 +174,46 @@ def compute_utterance_prosody_summary(
             voiced_ratio=0.0,
             pitch_span_semitones=0.0,
             rhythm_coach_hint_vi=_HINT_NO_VOICE,
+            syllable_contour_shapes=unvoiced_shapes,
         )
 
-    T = int(f0_track.f0_hz.size)
-    v_mask = np.asarray(f0_track.voiced, dtype=bool) & np.isfinite(f0_track.f0_hz) & (f0_track.f0_hz > 0.0)
-    n_voiced = int(np.count_nonzero(v_mask))
-    voiced_ratio = float(np.clip(float(n_voiced) / float(max(1, T)), 0.0, 1.0))
+    f0_list = f0_track.f0_hz.tolist()
+    v_list = f0_track.voiced.tolist()
+    T = len(f0_list)
+    isfinite = math.isfinite
+
+    vf: list[float] = []
+    first_v_idx = -1
+    last_v_idx = -1
+    for i in range(T):
+        if v_list[i]:
+            f = float(f0_list[i])
+            if isfinite(f) and f > 0.0:
+                if first_v_idx < 0:
+                    first_v_idx = i
+                last_v_idx = i
+                vf.append(f)
+
+    n_voiced = len(vf)
+    voiced_ratio = min(1.0, max(0.0, float(n_voiced) / float(max(1, T))))
 
     if n_voiced >= 2:
-        vf = f0_track.f0_hz[v_mask].astype(np.float64)
         if n_voiced >= 6:
-            lo_hz = float(np.percentile(vf, 5))
-            hi_hz = float(np.percentile(vf, 95))
+            vf_sorted = sorted(vf)
+            lo_hz = _linear_quantile_sorted(vf_sorted, 0.05)
+            hi_hz = _linear_quantile_sorted(vf_sorted, 0.95)
         else:
-            lo_hz = float(np.min(vf))
-            hi_hz = float(np.max(vf))
+            lo_hz = min(vf)
+            hi_hz = max(vf)
         pitch_span_st = max(0.0, 12.0 * math.log2(max(hi_hz, 1.0) / max(lo_hz, 1.0)))
     else:
         pitch_span_st = 0.0
 
+    raw_spans: list[tuple[float, float] | None] = []
     spans: list[tuple[float, float]] = []
     for it in items:
         sp = _extract_syllable_span_ms(it)
+        raw_spans.append(sp)
         if sp is not None:
             spans.append(sp)
 
@@ -134,9 +239,22 @@ def compute_utterance_prosody_summary(
             voiced_ratio=0.0,
             pitch_span_semitones=0.0,
             rhythm_coach_hint_vi=_HINT_NO_VOICE,
+            syllable_contour_shapes=unvoiced_shapes,
         )
 
-    sps = float(np.clip(float(n_syl) / max(0.10, active_span_s), 0.0, 12.0))
+    contour_shapes = _derive_syllable_contour_shapes(
+        raw_spans,
+        f0_list,
+        v_list,
+        f0_track.periodicity.tolist(),
+        f0_track.rms.tolist(),
+        f0_track.ref_f0_hz,
+        first_v_idx,
+        last_v_idx,
+    )
+
+    raw_sps = float(n_syl) / max(0.10, active_span_s)
+    sps = 0.0 if raw_sps < 0.0 else (12.0 if raw_sps > 12.0 else raw_sps)
     if sps < SLOW_PACE_MAX_SPS:
         pace_band: PaceBand = "SLOW"
     elif sps > FAST_PACE_MIN_SPS:
@@ -160,6 +278,7 @@ def compute_utterance_prosody_summary(
         voiced_ratio=voiced_ratio,
         pitch_span_semitones=pitch_span_st,
         rhythm_coach_hint_vi=hint,
+        syllable_contour_shapes=contour_shapes,
     )
 
 

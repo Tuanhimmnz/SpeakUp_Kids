@@ -14,8 +14,10 @@ Extracts:
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import os
 import threading
+from typing import Literal
 
 import numpy as np
 
@@ -51,6 +53,25 @@ F0_FEATURE_NAMES: tuple[str, ...] = (
     "glottal_drop",
 )
 F0_FEATURE_DIM = 5
+
+ToneContourShape = Literal[
+    "LEVEL",
+    "FALLING",
+    "RISING",
+    "DIPPING_HOI",
+    "BROKEN_NGA",
+    "LOW_GLOTTAL_NANG",
+    "UNVOICED_SHORT",
+]
+TONE_CONTOUR_SHAPES: tuple[ToneContourShape, ...] = (
+    "LEVEL",
+    "FALLING",
+    "RISING",
+    "DIPPING_HOI",
+    "BROKEN_NGA",
+    "LOW_GLOTTAL_NANG",
+    "UNVOICED_SHORT",
+)
 
 
 def wav2vec2_num_frames(num_samples: int) -> int:
@@ -826,4 +847,153 @@ def extract_syllable_tone_cues(
         voiced_frames=n_v,
         first_half_slope_st=round(first_half_slope_st, 4),
         second_half_rise_st=round(second_half_rise_st, 4),
+    )
+
+
+def _classify_syllable_contour_slices(
+    f0_sub: list[float],
+    v_sub: list[bool],
+    raw_per: list[float],
+    raw_rms: list[float],
+    ref_f0_hz: float,
+) -> ToneContourShape:
+    """Zero-allocation slice classifier shared by ``classify_syllable_f0_contour_shape`` and ``prosody.py``."""
+    span_len = len(f0_sub)
+    if span_len < 3:
+        return "UNVOICED_SHORT"
+
+    isfinite = math.isfinite
+    log2 = math.log2
+    ref_raw = float(ref_f0_hz)
+    ref_hz = ref_raw if (isfinite(ref_raw) and ref_raw > 50.0) else 210.0
+    inv_ref = 1.0 / ref_hz
+
+    v_idx: list[int] = []
+    st_vals: list[float] = []
+    for i in range(span_len):
+        if v_sub[i]:
+            f = float(f0_sub[i])
+            if isfinite(f) and f > 0.0:
+                v_idx.append(i)
+                st_vals.append(12.0 * log2((f if f > 1.0 else 1.0) * inv_ref))
+
+    n_v = len(v_idx)
+    if n_v < 3:
+        return "UNVOICED_SHORT"
+
+    head_end = max(1, (n_v + 2) // 3)
+    tail_start = max(0, (2 * n_v) // 3)
+    head_mean = sum(st_vals[:head_end]) / float(head_end)
+    tail_slice = st_vals[tail_start:]
+    tail_len = len(tail_slice)
+    tail_mean = sum(tail_slice) / float(tail_len)
+    end_minus_start_st = tail_mean - head_mean
+    mean_st = sum(st_vals) / float(n_v)
+
+    tr_s = max(0, int(0.18 * n_v))
+    tr_e = max(tr_s + 1, int(math.ceil(0.78 * n_v)))
+    trough_idx = tr_s
+    trough_st = st_vals[tr_s]
+    for j in range(tr_s + 1, tr_e):
+        val = st_vals[j]
+        if val < trough_st:
+            trough_st = val
+            trough_idx = j
+
+    tail_peak_st = 0.5 * (max(tail_slice) + tail_mean) if tail_len >= 2 else tail_slice[-1]
+    late_rise_st = tail_peak_st - trough_st
+    initial_dip_st = head_mean - trough_st
+
+    per_sub: list[float] = []
+    rms_sub: list[float] = []
+    pk_rms = 0.0
+    for i in range(span_len):
+        p_val = float(raw_per[i])
+        per_sub.append(p_val if isfinite(p_val) else 0.0)
+        r_val = float(raw_rms[i])
+        r_clean = r_val if (isfinite(r_val) and r_val > 0.0) else 0.0
+        rms_sub.append(r_clean)
+        if r_clean > pk_rms:
+            pk_rms = r_clean
+    inv_pk_rms = 1.0 / (pk_rms + 1e-6)
+    q_in = [(rms_sub[i] * inv_pk_rms) * per_sub[i] for i in range(span_len)]
+
+    has_interior_gap = (v_idx[-1] - v_idx[0] + 1 - n_v) >= 1
+    has_glottal_break = has_interior_gap and late_rise_st >= 0.90
+    if not has_glottal_break and span_len >= 4:
+        m0 = max(1, span_len // 4)
+        m1 = min(span_len - 1, max(m0 + 1, (3 * span_len) // 4))
+        p_edge = min(max(per_sub[:m0]), max(per_sub[m1:]))
+        p_mid_min = min(per_sub[m0:m1])
+        q_edge = min(max(q_in[:m0]), max(q_in[m1:]))
+        q_mid_min = min(q_in[m0:m1])
+        if (p_mid_min < 0.58 and (p_edge - p_mid_min) >= 0.16) or (
+            p_mid_min < 0.68 and (q_edge - q_mid_min) >= 0.34
+        ):
+            has_glottal_break = True
+
+    if has_glottal_break and (late_rise_st >= 1.05 or end_minus_start_st >= 0.75):
+        return "BROKEN_NGA"
+
+    if initial_dip_st >= 0.85 and late_rise_st >= 1.10 and 0 < trough_idx < (n_v - 1):
+        return "DIPPING_HOI"
+
+    pk_in = 0
+    pk_q = q_in[0]
+    for i in range(1, span_len):
+        qv = q_in[i]
+        if qv > pk_q:
+            pk_q = qv
+            pk_in = i
+    tail_drop_in = pk_q - q_in[-1]
+    steep_3_in = pk_q - q_in[min(span_len - 1, pk_in + 3)]
+    if late_rise_st < 0.80 and end_minus_start_st <= -1.00 and (
+        (steep_3_in >= 0.48 and n_v <= 10)
+        or (n_v <= 7 and (mean_st <= -0.75 or tail_drop_in >= 0.35))
+        or (tail_drop_in >= 0.58 and per_sub[-1] < 0.55)
+    ):
+        return "LOW_GLOTTAL_NANG"
+
+    if end_minus_start_st >= 1.05 or (late_rise_st >= 1.35 and initial_dip_st < 0.85):
+        return "RISING"
+
+    if end_minus_start_st <= -0.95:
+        return "FALLING"
+
+    return "LEVEL"
+
+
+def classify_syllable_f0_contour_shape(
+    track: UtteranceF0Track | None,
+    start_frame: int,
+    end_frame: int,
+) -> ToneContourShape:
+    """Derive a non-verdict 6-tone biofeedback contour shape tag from ``track`` over ``[start_frame, end_frame)``.
+
+    Tags correspond to Northern Vietnamese tonal trajectories without modifying pronunciation verdicts:
+      - ``LEVEL``: steady modal contour (``ngang`` [33])
+      - ``FALLING``: smooth modal low-falling contour (``huyền`` [21])
+      - ``RISING``: modal upward-rising contour (``sắc`` [35])
+      - ``DIPPING_HOI``: smooth concave dipping-rising contour (``hỏi`` [313])
+      - ``BROKEN_NGA``: mid-rime laryngealized / glottal-break rising contour (``ngã`` [32ʔ4])
+      - ``LOW_GLOTTAL_NANG``: short or abruptly cut-off low-falling contour (``nặng`` [21ʔ])
+      - ``UNVOICED_SHORT``: fewer than 3 valid voiced frames in the span
+    """
+    if track is None:
+        return "UNVOICED_SHORT"
+    T = int(track.f0_hz.size)
+    if T <= 0 or int(end_frame) <= int(start_frame):
+        return "UNVOICED_SHORT"
+
+    s = max(0, min(T - 1, int(start_frame)))
+    e = max(s + 1, min(T, int(end_frame)))
+    if (e - s) < 3:
+        return "UNVOICED_SHORT"
+
+    return _classify_syllable_contour_slices(
+        track.f0_hz[s:e].tolist(),
+        track.voiced[s:e].tolist(),
+        track.periodicity[s:e].tolist(),
+        track.rms[s:e].tolist(),
+        track.ref_f0_hz,
     )
