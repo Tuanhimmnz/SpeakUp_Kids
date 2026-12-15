@@ -10,8 +10,10 @@ import { promisify } from 'node:util';
 import { PrismaClient } from '@prisma/client';
 import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright-core';
 import {
+  AiFilterSuggestResponse,
   DailyPathResponse,
   PronunciationScoreResponse,
+  RecommendationResponse,
   VoiceSampleExportManifestResponse,
 } from '@speakup/contracts';
 import {
@@ -758,6 +760,55 @@ async function main(): Promise<void> {
           quickJson.prosody.syllableContourShapes.every(tag => validContourShapes.has(tag)),
         `Expected 1-to-1 prosody.syllableContourShapes tags on :8001 /pronunciation/quick, got ${JSON.stringify(quickJson.prosody.syllableContourShapes)}`,
       );
+
+      // v2.7.0: Verify zero-PyAV 48 kHz 32-bit IEEE float WAV fast-path on live :8001 /pronunciation/quick
+      const pcmSampleCount = Math.floor((laWavBytes.length - 44) / 2);
+      const float48Wav = Buffer.alloc(44 + pcmSampleCount * 4);
+      float48Wav.write('RIFF', 0, 'ascii');
+      float48Wav.writeUInt32LE(36 + pcmSampleCount * 4, 4);
+      float48Wav.write('WAVE', 8, 'ascii');
+      float48Wav.write('fmt ', 12, 'ascii');
+      float48Wav.writeUInt32LE(16, 16);
+      float48Wav.writeUInt16LE(3, 20); // WAVE_FORMAT_IEEE_FLOAT (3)
+      float48Wav.writeUInt16LE(1, 22); // 1 channel (mono)
+      float48Wav.writeUInt32LE(48_000, 24); // 48 kHz
+      float48Wav.writeUInt32LE(48_000 * 4, 28); // byteRate
+      float48Wav.writeUInt16LE(4, 32); // blockAlign
+      float48Wav.writeUInt16LE(32, 34); // 32-bit float
+      float48Wav.write('data', 36, 'ascii');
+      float48Wav.writeUInt32LE(pcmSampleCount * 4, 40);
+      for (let i = 0; i < pcmSampleCount; i += 1) {
+        const s16 = laWavBytes.readInt16LE(44 + i * 2);
+        float48Wav.writeFloatLE(s16 / 32768, 44 + i * 4);
+      }
+
+      const float48Form = new FormData();
+      float48Form.append('file', new Blob([new Uint8Array(float48Wav)], { type: 'audio/wav' }), 'la-48k-f32.wav');
+      float48Form.append('candidates', JSON.stringify(['lá', 'nón']));
+      float48Form.append('learner_profile', 'NORTH_STANDARD');
+      const float48Probe = await fetch(`${SPEECH_BASE}/pronunciation/quick`, {
+        method: 'POST',
+        body: float48Form,
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(
+        float48Probe.status,
+        200,
+        `Expected :8001 /pronunciation/quick to accept 48 kHz 32-bit float WAV (HTTP 200), got ${float48Probe.status}`,
+      );
+      const float48Json = (await float48Probe.json()) as {
+        modelId?: string;
+        verdict?: string;
+        prosody?: { syllableContourShapes?: string[] };
+      };
+      assert.equal(float48Json.modelId, 'wav2vec2-vi-north-pron-v2');
+      assert.equal(float48Json.verdict, 'CORRECT');
+      assert.ok(
+        Array.isArray(float48Json.prosody?.syllableContourShapes) &&
+          float48Json.prosody.syllableContourShapes.length === 1 &&
+          float48Json.prosody.syllableContourShapes.every(tag => validContourShapes.has(tag)),
+        'Expected 48 kHz 32-bit IEEE float WAV fast-path to emit valid prosody.syllableContourShapes',
+      );
     }
 
     // 5. Start NestJS API (:4000)
@@ -1138,6 +1189,46 @@ async function main(): Promise<void> {
           assert.ok(i > 0 && initialEthnicPath.todayLesson.turns[i - 1]?.turnKind === 'LISTEN_SELECT');
         }
       }
+
+      // v2.7.0: Verify O(E + S) 12-slot GET /children/:id/recommendations & POST /ai/filter-suggest shorthand/coda intelligence
+      const recRes = await fetch(`${API_BASE}/children/${ethnicChild.id}/recommendations`, {
+        headers: { Authorization: `Bearer ${capturedAuthToken}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(recRes.status, 200, `Expected HTTP 200 on /recommendations, got ${recRes.status}`);
+      const parsedRec = RecommendationResponse.parse(await recRes.json());
+      assert.equal(parsedRec.items.length, 12, `Expected 12-slot recommendation schedule, got ${parsedRec.items.length}`);
+
+      const suggestToneRes = await fetch(`${API_BASE}/ai/filter-suggest`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${capturedAuthToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query: 'cặp hỏi ngã' }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.ok(
+        suggestToneRes.ok,
+        `Expected 2xx on POST /ai/filter-suggest ("cặp hỏi ngã"), got ${suggestToneRes.status}`,
+      );
+      const parsedToneSuggest = AiFilterSuggestResponse.parse(await suggestToneRes.json());
+      assert.equal(parsedToneSuggest.filters.tone, 'hỏi');
+
+      const suggestCodaRes = await fetch(`${API_BASE}/ai/filter-suggest`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${capturedAuthToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query: 'âm cuối -n/-ng' }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.ok(
+        suggestCodaRes.ok,
+        `Expected 2xx on POST /ai/filter-suggest ("âm cuối -n/-ng"), got ${suggestCodaRes.status}`,
+      );
+      AiFilterSuggestResponse.parse(await suggestCodaRes.json());
 
       // Verify real POST /v1/children/:id/pronunciation-score backed by Python wav2vec2-vi-north-pron-v2 ONNX
       const livePronScoreRes = await fetch(

@@ -4,12 +4,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CURRICULUM_STAGES,
   CURRICULUM_STAGE_META,
+  analyzeVietnameseSyllable,
+  deriveCodaMinimalFoil,
   inferCurriculumStage,
   matchesPhonologicalPairGroup,
   type CurriculumStageType,
   type ExerciseSnapshot,
   type PhonologicalPairGroup,
 } from '@speakup/contracts';
+import { preloadAudioUrls } from './audio-preloader';
 import { PopIcon, type PopIconName } from './icons';
 import { MascotChichSvg } from './mascot-chich-svg';
 import { resolveMediaHref } from './media-url';
@@ -85,6 +88,91 @@ function safeStationTitle(item: ExerciseSnapshot, _index: number): string {
     return 'Chọn từ nói to';
   }
   return item.targetText || item.title;
+}
+
+const BESPOKE_ADVENTURE_IMAGE_PREFIXES = [
+  '/illustrations/ln-v1/',
+  '/illustrations/v37-diverse/',
+  '/illustrations/v39-expanded/',
+  '/illustrations/v40-mega/',
+] as const;
+
+export function hasAdventureBespokeIllustration(promptImage?: string | null): boolean {
+  if (!promptImage) return false;
+  return BESPOKE_ADVENTURE_IMAGE_PREFIXES.some(prefix => promptImage.startsWith(prefix));
+}
+
+function hasSyllableWithCodaGroup(
+  rawText: string | null | undefined,
+  codaGroup: 'n/ng' | 't/c' | 'm/p',
+): boolean {
+  if (!rawText) return false;
+  const tokens = rawText
+    .normalize('NFC')
+    .toLocaleLowerCase('vi-VN')
+    .replace(/[^\p{L}\p{M}\s]+/gu, ' ')
+    .split(/\s+/u)
+    .filter(Boolean);
+  for (const tok of tokens) {
+    const syl = analyzeVietnameseSyllable(tok);
+    const rhyme = syl.rhyme || tok;
+    const coda = /(ch|ng|nh|c|m|n|p|t)$/u.exec(rhyme)?.[1] ?? '';
+    if (codaGroup === 'n/ng' && (coda === 'n' || coda === 'ng')) return true;
+    if (codaGroup === 't/c' && (coda === 't' || coda === 'c')) return true;
+    if (codaGroup === 'm/p' && (coda === 'm' || coda === 'p')) return true;
+  }
+  return false;
+}
+
+export function matchesAdventureFocusPair(
+  item: Pick<ExerciseSnapshot, 'targetText' | 'minimalPairText' | 'phonologicalPair'>,
+  rawPair: string,
+): boolean {
+  const pair = rawPair.trim().toLocaleLowerCase('vi-VN').replace(/^-/, '').replace(/\/-/g, '/');
+  if (!pair) return false;
+  const itemPair = (item.phonologicalPair ?? '')
+    .trim()
+    .toLocaleLowerCase('vi-VN')
+    .replace(/^-/, '')
+    .replace(/\/-/g, '/');
+  if (itemPair && itemPair === pair) return true;
+
+  if (pair === 'n/ng' || pair === 't/c' || pair === 'm/p') {
+    if (deriveCodaMinimalFoil(item.targetText)?.codaPair === pair) return true;
+    return (
+      hasSyllableWithCodaGroup(item.targetText, pair) ||
+      hasSyllableWithCodaGroup(item.minimalPairText, pair)
+    );
+  }
+  return matchesPhonologicalPairGroup(item.targetText, pair as PhonologicalPairGroup);
+}
+
+export function scoreAdventureStationItem(
+  ex: ExerciseSnapshot,
+  focusList: readonly string[],
+): number {
+  let score = 0;
+  for (const pair of focusList) {
+    if (matchesAdventureFocusPair(ex, pair)) {
+      score += 10;
+      break;
+    }
+  }
+  if (ex.minimalPairText) score += 5;
+  if (hasAdventureBespokeIllustration(ex.promptImage)) score += 4;
+  return score;
+}
+
+export function collectAdventureVisibleStationAudioUrls(
+  apiUrl: string,
+  visibleStations: readonly Pick<ExerciseSnapshot, 'modelAudio'>[],
+): string[] {
+  const seen = new Set<string>();
+  for (const station of visibleStations.slice(0, 4)) {
+    const resolved = resolveMediaHref(apiUrl, station.modelAudio);
+    if (resolved) seen.add(resolved);
+  }
+  return Array.from(seen);
 }
 
 import { resolveApiBaseUrl } from './api-url';
@@ -186,24 +274,9 @@ export function AdventureMapView({
     const focusList = (focusPhonemePairs ?? []).filter(Boolean);
     if (focusList.length > 0) {
       for (const stageKey of CURRICULUM_STAGES) {
-        buckets[stageKey].sort((a, b) => {
-          const scoreItem = (ex: ExerciseSnapshot) => {
-            let s = 0;
-            for (const pair of focusList) {
-              if (
-                ex.phonologicalPair === pair ||
-                matchesPhonologicalPairGroup(ex.targetText, pair as PhonologicalPairGroup)
-              ) {
-                s += 10;
-                break;
-              }
-            }
-            if (ex.minimalPairText) s += 5;
-            if (ex.promptImage?.startsWith('/illustrations/ln-v1/')) s += 4;
-            return s;
-          };
-          return scoreItem(b) - scoreItem(a);
-        });
+        buckets[stageKey].sort(
+          (a, b) => scoreAdventureStationItem(b, focusList) - scoreAdventureStationItem(a, focusList),
+        );
       }
     }
     return buckets;
@@ -215,10 +288,18 @@ export function AdventureMapView({
   const totalStationPages = Math.max(1, Math.ceil(activeStations.length / STATIONS_PER_PAGE));
   const safeStationPage = Math.min(stationPage, totalStationPages - 1);
   const stationPageStart = safeStationPage * STATIONS_PER_PAGE;
-  const visibleStations = activeStations.slice(
-    stationPageStart,
-    stationPageStart + STATIONS_PER_PAGE,
+  const visibleStations = useMemo(
+    () => activeStations.slice(stationPageStart, stationPageStart + STATIONS_PER_PAGE),
+    [activeStations, stationPageStart],
   );
+
+  useEffect(() => {
+    const urls = collectAdventureVisibleStationAudioUrls(apiUrl, visibleStations);
+    if (urls.length > 0) {
+      preloadAudioUrls(urls);
+    }
+  }, [apiUrl, visibleStations]);
+
   const currentStationVisible = visibleStations.some(item => item.id === selectedExerciseId);
   const activeCoord = STAGE_COORDS[selectedStage];
   const activeX = activeCoord.cx;

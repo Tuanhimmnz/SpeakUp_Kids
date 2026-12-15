@@ -10,6 +10,7 @@ export interface OnboardingChild {
   consentActive: boolean;
   dataEpoch: number;
   focusPhonemePairs?: string[];
+  learnerProfile?: 'NORTH_STANDARD' | 'ETHNIC_MINORITY';
 }
 
 export const ONBOARDING_SOUND_GOALS: ReadonlyArray<{
@@ -18,6 +19,7 @@ export const ONBOARDING_SOUND_GOALS: ReadonlyArray<{
   label: string;
   icon: PopIconName;
   testId: string;
+  isCodaGroup?: boolean;
 }> = [
   {
     id: 'l-n',
@@ -48,11 +50,49 @@ export const ONBOARDING_SOUND_GOALS: ReadonlyArray<{
     testId: 'onboarding.goal.r-d-gi',
   },
   {
+    id: 'ng-ngh',
+    pairValue: 'ng/ngh',
+    label: 'NG / NGH',
+    icon: 'layers',
+    testId: 'onboarding.goal.ng-ngh',
+  },
+  {
+    id: 'c-k-q',
+    pairValue: 'c/k/q',
+    label: 'C / K / Q',
+    icon: 'book',
+    testId: 'onboarding.goal.c-k-q',
+  },
+  {
     id: 'hoi-nga',
     pairValue: 'hỏi/ngã',
     label: 'Dấu hỏi / ngã',
     icon: 'music',
     testId: 'onboarding.goal.hoi-nga',
+  },
+  {
+    id: 'n-ng',
+    pairValue: 'n/ng',
+    label: '-N / -NG',
+    icon: 'volume-wave',
+    testId: 'onboarding.goal.n-ng',
+    isCodaGroup: true,
+  },
+  {
+    id: 't-c',
+    pairValue: 't/c',
+    label: '-T / -C',
+    icon: 'mic',
+    testId: 'onboarding.goal.t-c',
+    isCodaGroup: true,
+  },
+  {
+    id: 'm-p',
+    pairValue: 'm/p',
+    label: '-M / -P',
+    icon: 'heart',
+    testId: 'onboarding.goal.m-p',
+    isCodaGroup: true,
   },
   {
     id: 'unknown',
@@ -65,13 +105,19 @@ export const ONBOARDING_SOUND_GOALS: ReadonlyArray<{
 
 export function formatFocusPairBadgeVi(pairs?: readonly string[] | null): string {
   if (!pairs || pairs.length === 0) return 'Âm tổng hợp';
-  const labels = pairs.map(pair => {
+  const labels = pairs.map(rawPair => {
+    const pair = rawPair.trim().toLocaleLowerCase('vi-VN').replace(/^-/, '').replace(/\/-/g, '/');
     if (pair === 'l/n') return 'L / N · Nón Lá';
     if (pair === 'tr/ch') return 'TR / CH';
     if (pair === 's/x') return 'S / X';
     if (pair === 'r/d/gi') return 'R / D / GI';
+    if (pair === 'ng/ngh') return 'NG / NGH';
+    if (pair === 'c/k/q') return 'C / K / Q';
     if (pair === 'hỏi/ngã') return 'Dấu hỏi / ngã';
-    return pair.toUpperCase();
+    if (pair === 'n/ng') return 'Âm cuối -N / -NG';
+    if (pair === 't/c') return 'Âm cuối -T / -C';
+    if (pair === 'm/p') return 'Âm cuối -M / -P';
+    return rawPair.toUpperCase();
   });
   return labels.slice(0, 2).join(' · ');
 }
@@ -83,6 +129,7 @@ export function OnboardingWizard({
   busy,
   consentBusy,
   unconfirmedRevocations,
+  defaultLearnerProfile = 'NORTH_STANDARD',
   onSelectChild,
   onChangeNickname,
   onCreateChild,
@@ -97,6 +144,7 @@ export function OnboardingWizard({
   busy: boolean;
   consentBusy: boolean;
   unconfirmedRevocations: Set<string>;
+  defaultLearnerProfile?: 'NORTH_STANDARD' | 'ETHNIC_MINORITY';
   onSelectChild: (id: string) => void;
   onChangeNickname: (val: string) => void;
   onCreateChild: (
@@ -114,7 +162,7 @@ export function OnboardingWizard({
 }) {
   const [ageBand, setAgeBand] = useState<'4-6' | '7-8'>('4-6');
   const [learnerProfile, setLearnerProfile] = useState<'NORTH_STANDARD' | 'ETHNIC_MINORITY'>(
-    'NORTH_STANDARD',
+    defaultLearnerProfile,
   );
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState<5 | 10 | 15>(10);
   const [selectedGoalPairs, setSelectedGoalPairs] = useState<string[]>(['l/n']);
@@ -377,12 +425,20 @@ export function OnboardingWizard({
               <span>Con hay gặp khó ở âm nào?</span>
               <small className="field-hint">Có thể đổi bất cứ lúc nào</small>
             </span>
+            {learnerProfile === 'ETHNIC_MINORITY' && (
+              <small className="field-hint" data-testid="onboarding.coda-priority-note">
+                Gợi ý lộ trình tăng cường: nên ưu tiên thêm âm cuối -N / -NG, -T / -C, -M / -P để bé khép tiếng rõ ràng.
+              </small>
+            )}
             <div className="onboarding-goal-grid">
               {ONBOARDING_SOUND_GOALS.map(goal => {
                 const isSelected =
                   goal.pairValue === null
                     ? goalUnknown
                     : !goalUnknown && selectedGoalPairs.includes(goal.pairValue);
+                const highlightCoda = Boolean(
+                  learnerProfile === 'ETHNIC_MINORITY' && goal.isCodaGroup,
+                );
                 return (
                   <button
                     key={goal.id}
@@ -391,10 +447,19 @@ export function OnboardingWizard({
                     aria-pressed={isSelected}
                     disabled={busy}
                     data-testid={goal.testId}
+                    data-coda-recommended={highlightCoda ? 'true' : undefined}
                     onClick={() => toggleCreateGoalPair(goal.pairValue)}
                   >
                     <PopIcon name={goal.icon} size={16} />
                     <span>{goal.label}</span>
+                    {highlightCoda && (
+                      <span
+                        className="badge badge-info"
+                        data-testid={`onboarding.coda-recommend.${goal.id}`}
+                      >
+                        Nên ưu tiên
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -429,6 +494,9 @@ export function OnboardingWizard({
                   goal.pairValue === null
                     ? currentPairs.length === 0
                     : currentPairs.includes(goal.pairValue);
+                const highlightCoda = Boolean(
+                  child.learnerProfile === 'ETHNIC_MINORITY' && goal.isCodaGroup,
+                );
                 return (
                   <button
                     key={`existing-${goal.id}`}
@@ -437,10 +505,12 @@ export function OnboardingWizard({
                     aria-pressed={isSelected}
                     disabled={busy}
                     data-testid={`onboarding.child-goal.${goal.id}`}
+                    data-coda-recommended={highlightCoda ? 'true' : undefined}
                     onClick={() => toggleExistingChildGoalPair(goal.pairValue)}
                   >
                     <PopIcon name={goal.icon} size={16} />
                     <span>{goal.label}</span>
+                    {highlightCoda && <span className="badge badge-info">Nên ưu tiên</span>}
                   </button>
                 );
               })}

@@ -7,12 +7,16 @@ import {
   normalizeVietnameseText,
   type GameContentItemType,
 } from '@speakup/contracts';
+import { preloadAudioUrls } from '../../_ui/audio-preloader';
 import { resolveMediaHref } from '../../_ui/media-url';
 import { PopIcon } from '../../_ui/icons';
 import { MascotChichSvg } from '../../_ui/mascot-chich-svg';
 
 export const LN_LISTENING_TOTAL_TRIALS = 10;
 export const LN_LISTENING_BADGE_THRESHOLD = 9;
+export const LN_LISTENING_CORRECT_ADVANCE_MS = 520;
+export const LN_LISTENING_LEARNING_ADVANCE_MS = 1150;
+export const LN_LISTENING_REDUCED_MOTION_LEARNING_ADVANCE_MS = 1750;
 
 export type LnCloudSide = 'N' | 'L';
 
@@ -196,6 +200,89 @@ export function scoreLnListeningTap(
   };
 }
 
+export function computeLnListeningAutoAdvanceDelayMs(
+  isCorrect: boolean,
+  reducedMotion: boolean,
+): number {
+  if (isCorrect) return LN_LISTENING_CORRECT_ADVANCE_MS;
+  return reducedMotion
+    ? LN_LISTENING_REDUCED_MOTION_LEARNING_ADVANCE_MS
+    : LN_LISTENING_LEARNING_ADVANCE_MS;
+}
+
+export function collectLnListeningPreloadAudioUrls(
+  apiUrl: string,
+  trials: readonly LnListeningTrial[],
+  currentIndex: number,
+): string[] {
+  const seen = new Set<string>();
+  const push = (rawPath: string | null | undefined) => {
+    const resolved = resolveMediaHref(apiUrl, rawPath);
+    if (resolved) seen.add(resolved);
+  };
+  for (const idx of [currentIndex, currentIndex + 1]) {
+    const trial = trials[idx];
+    if (!trial) continue;
+    push(trial.nOption.audio);
+    push(trial.lOption.audio);
+  }
+  return Array.from(seen);
+}
+
+export type LnListeningKeyAction =
+  | 'PICK_N'
+  | 'PICK_L'
+  | 'REPLAY_NORMAL'
+  | 'REPLAY_SLOW'
+  | 'NEXT_TRIAL';
+
+export function resolveLnListeningKeyAction(input: {
+  readonly key: string;
+  readonly code?: string;
+  readonly ctrlKey?: boolean;
+  readonly altKey?: boolean;
+  readonly metaKey?: boolean;
+  readonly repeat?: boolean;
+  readonly defaultPrevented?: boolean;
+  readonly hasVerdict: boolean;
+  readonly isComplete: boolean;
+  readonly target?: unknown;
+}): LnListeningKeyAction | null {
+  if (
+    input.isComplete ||
+    input.ctrlKey ||
+    input.altKey ||
+    input.metaKey ||
+    input.repeat ||
+    input.defaultPrevented
+  ) {
+    return null;
+  }
+  const el = input.target as
+    | { tagName?: string; isContentEditable?: boolean; disabled?: boolean }
+    | null
+    | undefined;
+  const tag = typeof el?.tagName === 'string' ? el.tagName.toUpperCase() : '';
+  if (el?.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    return null;
+  }
+  if (!input.hasVerdict) {
+    if (input.key === '1' || input.key === 'ArrowLeft') return 'PICK_N';
+    if (input.key === '2' || input.key === 'ArrowRight') return 'PICK_L';
+  }
+  if (input.key === 'r' || input.key === 'R') return 'REPLAY_NORMAL';
+  if (input.key === 's' || input.key === 'S') return 'REPLAY_SLOW';
+  if (
+    input.hasVerdict &&
+    (input.key === 'Enter' || input.key === ' ' || input.code === 'Space')
+  ) {
+    const isEnabledInteractive =
+      (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') && el?.disabled !== true;
+    return isEnabledInteractive ? null : 'NEXT_TRIAL';
+  }
+  return null;
+}
+
 export interface LnListeningRoundProps {
   apiUrl: string;
   items: readonly GameContentItemType[];
@@ -291,6 +378,15 @@ export function LnListeningRound({
     [activePromptOption.audio, apiUrl, stopPromptAudio]
   );
 
+  // Preload current + next trial N/L cloud audio URLs for zero-latency discrimination playback
+  useEffect(() => {
+    if (isComplete) return;
+    const urls = collectLnListeningPreloadAudioUrls(apiUrl, trials, currentIndex);
+    if (urls.length > 0) {
+      preloadAudioUrls(urls);
+    }
+  }, [apiUrl, currentIndex, isComplete, trials]);
+
   // Deterministically play the current trial's prompt audio when the trial starts (zero microphone access!)
   useEffect(() => {
     if (isComplete) {
@@ -303,16 +399,19 @@ export function LnListeningRound({
     };
   }, [currentIndex, isComplete, playTrialAudio, stopPromptAudio]);
 
-  const handlePickCloud = (side: LnCloudSide) => {
-    if (pickedSide !== null || isComplete) return;
-    clearAutoAdvanceTimer();
-    const outcome = scoreLnListeningTap(currentTrial, side);
-    const nextCorrect = correctCountRef.current + (outcome.isCorrect ? 1 : 0);
-    correctCountRef.current = nextCorrect;
-    setPickedSide(side);
-    setVerdict(outcome);
-    setCorrectCount(nextCorrect);
-  };
+  const handlePickCloud = useCallback(
+    (side: LnCloudSide) => {
+      if (pickedSide !== null || isComplete) return;
+      clearAutoAdvanceTimer();
+      const outcome = scoreLnListeningTap(currentTrial, side);
+      const nextCorrect = correctCountRef.current + (outcome.isCorrect ? 1 : 0);
+      correctCountRef.current = nextCorrect;
+      setPickedSide(side);
+      setVerdict(outcome);
+      setCorrectCount(nextCorrect);
+    },
+    [clearAutoAdvanceTimer, currentTrial, isComplete, pickedSide],
+  );
 
   const handleNextTrial = useCallback(() => {
     if (pickedSide === null) return;
@@ -340,12 +439,12 @@ export function LnListeningRound({
     setCurrentIndex(nextIdx);
   }, [clearAutoAdvanceTimer, currentIndex, onCompleteRound, pickedSide, stopPromptAudio, trials.length]);
 
-  // Auto-advance in 520ms on correct tap (1150ms on learning cue), cancelled cleanly on manual click or unmount
+  // Auto-advance in 520ms on correct tap (1150ms on learning cue, 1750ms under reducedMotion), cancelled cleanly on manual click or unmount
   useEffect(() => {
     if (!verdict || pickedSide === null || isComplete) {
       return;
     }
-    const delayMs = verdict.isCorrect ? 520 : 1150;
+    const delayMs = computeLnListeningAutoAdvanceDelayMs(verdict.isCorrect, reducedMotion);
     const timerId = setTimeout(() => {
       autoAdvanceTimerRef.current = null;
       handleNextTrial();
@@ -357,7 +456,34 @@ export function LnListeningRound({
         autoAdvanceTimerRef.current = null;
       }
     };
-  }, [currentIndex, handleNextTrial, isComplete, pickedSide, verdict]);
+  }, [currentIndex, handleNextTrial, isComplete, pickedSide, reducedMotion, verdict]);
+
+  useEffect(() => {
+    if (isComplete || typeof window === 'undefined') return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const action = resolveLnListeningKeyAction({
+        key: ev.key,
+        code: ev.code,
+        ctrlKey: ev.ctrlKey,
+        altKey: ev.altKey,
+        metaKey: ev.metaKey,
+        repeat: ev.repeat,
+        defaultPrevented: ev.defaultPrevented,
+        hasVerdict: Boolean(verdict && pickedSide !== null),
+        isComplete,
+        target: ev.target,
+      });
+      if (!action) return;
+      ev.preventDefault();
+      if (action === 'PICK_N') handlePickCloud('N');
+      else if (action === 'PICK_L') handlePickCloud('L');
+      else if (action === 'REPLAY_NORMAL') playTrialAudio(1);
+      else if (action === 'REPLAY_SLOW') playTrialAudio(0.8);
+      else if (action === 'NEXT_TRIAL') handleNextTrial();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleNextTrial, handlePickCloud, isComplete, pickedSide, playTrialAudio, verdict]);
 
   const handleReplayRound = () => {
     clearAutoAdvanceTimer();
