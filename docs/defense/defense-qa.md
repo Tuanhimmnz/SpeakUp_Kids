@@ -1,6 +1,6 @@
-# Bộ 18 Câu hỏi Phản biện Chuyên sâu và Đáp án Kỹ thuật (`G6-02` · Kiến trúc Sản xuất `v2.0.0`)
+# Bộ 18 Câu hỏi Phản biện Chuyên sâu và Đáp án Kỹ thuật (`G6-02` · Kiến trúc Sản xuất `v2.1.0`)
 
-- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống **SpeakUp Kids `v2.0.0`**)
+- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống **SpeakUp Kids `v2.1.0`**)
 - **Sinh viên thực hiện**: **Dương Trọng Tuấn** (MSV `1771020715`, Lớp `CNTT 17-08`, Khoa CNTT — Trường Đại học Đại Nam) · GVHD: **ThS. Lê Tuấn Anh**
 
 Tài liệu này chuẩn bị câu trả lời súc tích, chính xác về mặt kỹ thuật kèm dẫn chứng mã nguồn và bằng chứng kiểm thử đã theo dõi trong Git cho **18 câu hỏi phản biện chuyên sâu nhất** dự kiến từ Hội đồng Chấm Đồ án Tốt nghiệp (xem thêm bộ câu hỏi tóm tắt theo mạch 6 chương tại [Chương 6 Thuyết minh](../thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md)).
@@ -14,7 +14,7 @@ Tài liệu này chuẩn bị câu trả lời súc tích, chính xác về mặ
    - Trẻ 4–8 tuổi gặp khó khăn trong phát triển ngôn ngữ rất nhạy cảm với nhãn phán xét kiểu *"Đạt 42% / Sai rồi"*, còn phụ huynh dễ hiểu lầm một con số phần trăm chưa qua thẩm định lâm sàng trẻ em (IRB) là chẩn đoán âm ngữ trị liệu.
    - Do đó, toàn bộ bề mặt học tập `/hoc`, trò chơi `/mua-chu` và Góc Phụ huynh `/phu-huynh` cam kết **`0` ký hiệu `%`** và **`0` từ ngữ chê trách** (được kiểm tra tự động qua `scanChildSurfaceTextForForbiddenTerms`).
 2. **Phân định trung thực hai tầng mô hình (`childConsentFieldDataUsed = false`)**:
-   - **Bộ chấm âm vị chính `wav2vec2-vi-north-pron-v2` (`int8` ONNX · `DSP v2.1`)**: Chỉ hiệu chuẩn ngưỡng quyết định GOP & DSP-Fused Competitor LLR v2.1 trên tập giữ lại bất giao người đọc và bất giao họ từ `val_eval` (`calibrated: true` trong [registry.json](../../models/registry.json), kiểm soát trần khen nhầm `falsePraiseRate = 1.59% <= 15%`, chỉ `1/63` ca trên tập `test_eval` đóng băng mù) nhằm xuất **phản hồi định tính 3 phần âm tiết (`Âm đầu · Vần & Âm cuối · Thanh điệu`: `GOOD` / `RETRY` / `UNCLEAR`)** và hướng dẫn khẩu hình cụ thể, tuyệt đối không xuất điểm `%`.
+   - **Bộ chấm âm vị chính `wav2vec2-vi-north-pron-v2` (`int8` ONNX · `DSP v2.1` + Cổng A/B Tập Mù `v2.2`)**: Chỉ hiệu chuẩn ngưỡng quyết định GOP & DSP-Fused Competitor LLR v2.1 trên tập giữ lại bất giao người đọc và bất giao họ từ `val_eval` (`calibrated: true`, `calibration.json` `SHA-256 = 30e483c2...` trong [registry.json](../../models/registry.json), kiểm soát trần khen nhầm `falsePraiseRate = 1.59% <= 15%`, chỉ `1/63` ca trên tập `test_eval` đóng băng mù; bác bỏ trung thực các bộ ngưỡng quá khớp `val_eval` ở cổng A/B mù đơn lần để chống rò rỉ tập `test`) nhằm xuất **phản hồi định tính 3 phần âm tiết (`Âm đầu · Vần & Âm cuối · Thanh điệu`: `GOOD` / `RETRY` / `UNCLEAR`)** và hướng dẫn khẩu hình SVG cụ thể, tuyệt đối không xuất điểm `%`.
    - **Nhánh chép lời tự do dự phòng `PhoWhisper` (`faster-whisper`)**: Trong gói `@speakup/contracts` (`packages/contracts/src/index.ts`), xác suất token BPE người lớn chưa hiệu chuẩn luôn giữ trung thực `recognitionConfidence: null` và `Evaluation.calibrated: false`, chỉ trả về trạng thái hành động thận trọng (`TARGET_MATCHED`, `NEEDS_REVIEW`, `RECORD_AGAIN`).
 - **Dẫn chứng**: [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Báo cáo `eval-final`](../ai/eval-final.md), [registry.json](../../models/registry.json), [speech-http.json](../evidence/speech-http.json).
 
@@ -90,7 +90,7 @@ Hệ thống giải quyết bài toán đua đồng thời (Race Condition) này
 
 **Trả lời kỹ thuật**:
 1. **Tối ưu hóa đồ thị ONNX `int8` cho đường nóng thời gian thực (`/hoc` & `/mua-chu`)**:
-   - Bộ chấm chính `wav2vec2-vi-north-pron-v2` được lượng tử hóa động `MatMul/Gemm` sang `QUInt8` (`121.3 MB`, giữ `fp32` cho 7 tầng CNN sóng âm 1D) và chạy thuần trên `onnxruntime` CPU (`0` phụ thuộc `torch`) với `ORT_SEQUENTIAL`, tắt `allow_spinning`, gộp lô `tone_session` và căn chỉnh Viterbi vector hóa trên NumPy.
+   - Bộ chấm chính `wav2vec2-vi-north-pron-v2` được lượng tử hóa động `MatMul/Gemm` sang `QUInt8` (`121.3 MB`, giữ `fp32` cho 7 tầng CNN sóng âm 1D) và chạy thuần trên `onnxruntime` CPU (`0` phụ thuộc `torch`, `105/105` unit tests Python) với `ORT_SEQUENTIAL`, tắt `allow_spinning`, gộp lô `tone_session`, căn chỉnh Viterbi vector hóa cùng quy hoạch động tiến CTC theo lô **`ctc_forward_log_likelihood_batch`** và cắt tỉa ứng viên Tầng 1 (`Levenshtein <= 2`) trên `/pronunciation/quick` (**tăng tốc `3.4×–3.9×`** dưới tải đa ứng viên với `0.0000` sai lệch điểm số).
    - Nhờ đó, trên CPU 4 luồng cục bộ, `/pronunciation/score` đạt **`P50 = 29.87 ms` (`P95 = 42.55 ms`)** và `/pronunciation/quick` (bắt 3 thẻ từ rơi `/mua-chu`) đạt **`P50 = 46.43 ms` (`P95 = 51.45 ms`)** — nhanh gấp **`8.8×–13.6×`** so với giải mã `PhoWhisper`.
 2. **Tuần tự hóa `concurrency = 1` & Chống tràn hàng đợi (`Backpressure`) cho luồng chép lời bất đồng bộ**:
    - Với các tác vụ chép lời `faster-whisper` nặng trên BullMQ Worker (`apps/api/src/worker.ts`), việc đặt `concurrency = 1` ngăn tranh chấp bộ nhớ đệm L3 và tránh OOM trên VPS/máy trạm nhỏ.
@@ -116,8 +116,8 @@ Hệ thống tách biệt rõ **Quota đánh giá hợp lệ của bài tập (`
 1. **Nguyên lý Quan sát có hiệu lực duy nhất (`Effective Observation` & Idempotent Review)**:
    - Trên Góc Phụ huynh `/phu-huynh`, thao tác phụ huynh nghe lại và xác nhận một lượt thu `UNCLEAR` được thiết kế **bất biến và lũy đẳng (`idempotent`)**, tránh tạo bản ghi trùng khi bấm nhiều lần.
    - Với luồng hiệu đính nhiều phiên bản (`ReviewRevision` đánh số `1..100`), truy vấn cho `/report` và `/recommendations` chỉ lấy bản ghi có `revision` cao nhất (`orderBy: { revision: 'desc' }, take: 1`) và hợp nhất qua hàm `effectiveObservation(attempt)` trong `apps/api/src/progress.ts`. Mỗi `attemptId` chỉ sinh đúng **tối đa 1 quan sát có hiệu lực**, tuyệt đối không làm phình mẫu số hay cộng trùng tử số.
-2. **Xử lý múi giờ IANA chính xác trong PostgreSQL**:
-   - Thay vì cộng cứng `+7` giờ bằng JavaScript, hệ thống xác thực tên múi giờ IANA (mặc định `Asia/Ho_Chi_Minh`) qua `Intl.DateTimeFormat` và giao cho PostgreSQL tính ranh giới nửa đêm địa phương bằng biểu thức `AT TIME ZONE`: `date_trunc('day', now() AT TIME ZONE $timeZone)`, chính xác ngay cả qua các biên đổi giờ mùa hè (23h/25h).
+2. **Xử lý múi giờ IANA chính xác trong PostgreSQL & Biểu đồ 7 Ngày `DailyProgress`**:
+   - Thay vì cộng cứng `+7` giờ bằng JavaScript, hệ thống xác thực tên múi giờ IANA (mặc định `Asia/Ho_Chi_Minh`) qua `Intl.DateTimeFormat` và giao cho PostgreSQL tính ranh giới nửa đêm địa phương bằng biểu thức `AT TIME ZONE`: `date_trunc('day', now() AT TIME ZONE $timeZone)`, đồng thời neo chuỗi 7 ngày gần nhất `recentDays` của `DailyProgress` trên `/phu-huynh` chính xác theo lịch `Asia/Ho_Chi_Minh`.
 - **Dẫn chứng**: [Định nghĩa Metrics](../architecture/metrics.md), `apps/api/src/platform.ts`, `apps/api/src/progress.ts`, [specialist-review.json](../evidence/specialist-review.json), [recommendations.json](../evidence/recommendations.json).
 
 ---
@@ -126,7 +126,7 @@ Hệ thống tách biệt rõ **Quota đánh giá hợp lệ của bài tập (`
 
 **Trả lời kỹ thuật**:
 Đồ án thiết kế quy trình lai (**Hybrid Zero-Cost iOS Pipeline**) được quy định tại [ADR 0007](../adr/0007-github-private-ios-ci.md) và [Kế hoạch hoàn thiện](../plan/completion-plan.md):
-1. **Kiểm tra tĩnh và sinh dự án tại chỗ trên Windows**: Chạy `npm run typecheck:mobile`, `npm run test:mobile` (`53/53 PASS`) và `npx expo prebuild --platform ios --no-install` ngay trên Windows để kiểm tra toàn bộ cấu hình plugin `withLocalPrivacy.cjs` và `Info.plist` trước khi tốn phút CI.
+1. **Kiểm tra tĩnh và sinh dự án tại chỗ trên Windows**: Chạy `npm run typecheck:mobile`, `npm run test:mobile` (`57/57 PASS`, đồng bộ trọn vẹn `Lộ trình hôm nay` và 10 nhóm âm vị) và `npx expo prebuild --platform ios --no-install` ngay trên Windows để kiểm tra toàn bộ cấu hình plugin `withLocalPrivacy.cjs` và `Info.plist` trước khi tốn phút CI.
 2. **Chốt chặn bảo mật trước khi đẩy mã (`npm run check:prepush`)**: Script `scripts/prepush-check.mjs` tự động quét toàn bộ Git index và tệp mới, chặn tuyệt đối mọi file âm thanh (`.wav`, `.m4a`, `.webm`, `.mp3`), file nhị phân (`.apk`, `.ipa`), file `.env` và mọi mẫu khóa bí mật.
 3. **Biên dịch không ký (`Unsigned Build`) trên GitHub Actions macOS**: Đẩy mã nguồn sạch lên kho GitHub và kích hoạt thủ công (`workflow_dispatch`) workflow `.github/workflows/ios-unsigned.yml` với cờ `CODE_SIGNING_ALLOWED=NO`, không cần chứng chỉ Apple trả phí trên đám mây.
 4. **Ký cục bộ bằng Sideloadly**: Tải artifact `.ipa` không ký về máy Windows, dùng Sideloadly kết hợp Apple ID cá nhân miễn phí để ký và cài qua cáp USB lên iPhone (đã bật `Developer Mode`).
@@ -190,12 +190,12 @@ Hệ thống tách biệt rõ **Quota đánh giá hợp lệ của bài tập (`
 
 **Trả lời kỹ thuật**:
 1. **Duy trì động lực bền vững không gây áp lực điểm số (`/hoc`)**:
-   - Mỗi phiên học hằng ngày trên `/hoc` chỉ kéo dài 5–10 phút với **3 nhiệm vụ nhỏ mỗi ngày (Daily Micro-Quests)**, **Gương phản chiếu thính giác giọng tự thân** (`Nghe lại giọng con` & `So sánh chậm 0,8× (Mẫu → Con)`), và *Giỏ thẻ nhớ lâu* **5 Hộp ôn tập ngắt quãng Leitner (`1 / 2 / 4 / 7 / 14` ngày)**.
+   - Mỗi phiên học hằng ngày trên `/hoc` chỉ kéo dài 5–10 phút với **3 nhiệm vụ nhỏ mỗi ngày (Daily Micro-Quests)**, **Gương khẩu hình tại máy RAM-only** (*Gương khẩu hình tại máy — không lưu/gửi hình*), **Gương phản chiếu thính giác giọng tự thân** (`Nghe lại giọng con` & `So sánh chậm 0,8× (Mẫu → Con)`), vòng mini cuối bài ***Ôn lại từ chưa tròn* (`+5 XP`)** và *Giỏ thẻ nhớ lâu* **5 Hộp ôn tập ngắt quãng Leitner (`1 / 2 / 4 / 7 / 14` ngày)**.
    - Cơ chế **Chuỗi ngày Nhân văn (`Humane Streak`)** cấp sẵn khiên bảo lưu tuần (`streakFreezes`) để trẻ nghỉ ốm hoặc bận cuối tuần không bị "mất trắng chuỗi ngày" gây nản chí.
-   - Phản hồi sau mỗi lượt thu tô màu trực quan **3 thành phần âm tiết (`Âm đầu · Vần & Âm cuối · Thanh điệu`)** kèm gợi ý đặt lưỡi/môi cụ thể thay vì hiển thị điểm `%`.
-2. **Thích nghi chuyên biệt cho trẻ dân tộc thiểu số (`ETHNIC_MINORITY`) & Đồng hành trên `/phu-huynh`**:
+   - Phản hồi sau mỗi lượt thu tô màu trực quan **3 thành phần âm tiết (`Âm đầu · Vần & Âm cuối · Thanh điệu`)** kèm **SVG giải phẫu mặt cắt dọc lưỡi – vòm mềm – môi** (tách bạch rõ âm tắc miệng `-p/-t/-c` đóng kín vòm mềm với âm mũi `-m/-n/-ng` mở vòm mềm, đường nét thanh `hỏi` võng xuống rồi lên `Cả → Cà… a↑` và thanh `ngã` gãy `Sữa → Sựa-á`) thay vì hiển thị điểm `%`.
+2. **Thích nghi chuyên biệt cho trẻ dân tộc thiểu số (`ETHNIC_MINORITY`) & Đồng hành Không Màn hình trên `/phu-huynh`**:
    - Khi chọn hồ sơ **`ETHNIC_MINORITY`**, lộ trình `/hoc` tự động đảo ưu tiên sang **6 Thanh điệu Bắc Bộ & Phụ âm cuối khép vần (`-p/-t/-c/-m/-n/-ng`)**, mở **Bước 1 Nghe-Chọn ở tốc độ chậm `0.8×`** và cung cấp **Ghi chú hỗ trợ tiếng mẹ đẻ vùng cao Zero-PII** (*Chung vùng cao phía Bắc*, *Tày – Nùng*, *Thái – Mường*, *H'Mông – Dao* kèm kỹ thuật *"Giữ khẩu hình"* khép âm cuối & cử chỉ tay 6 thanh điệu).
-   - Trên `/phu-huynh`, cha mẹ theo dõi **4 bậc thành thạo tiếng Việt** trên lưới 10 nhóm âm vị, bấm **ghim `1–3` nhóm âm trọng tâm** đồng bộ thẳng sang `/hoc` và `/mua-chu`, nghe chậm **`0.8×`** các lượt `UNCLEAR` và in **Phiếu Tóm tắt Tuần chuẩn A4** để phối hợp cùng giáo viên.
+   - Trên `/phu-huynh`, cha mẹ xem biểu đồ **`DailyProgress` 7 ngày (`recentDays` theo `Asia/Ho_Chi_Minh`)**, thẻ hướng dẫn thực hành không màn hình ***Gợi ý 5 phút tối nay cùng con***, theo dõi **4 bậc thành thạo tiếng Việt** trên lưới 10 nhóm âm vị, bấm **ghim `1–3` nhóm âm trọng tâm** đồng bộ thẳng sang `/hoc` và `/mua-chu`, nghe chậm **`0.8×`** các lượt `UNCLEAR` và in **Phiếu Tóm tắt Tuần chuẩn A4 gấp đôi hoàn toàn không chứa PII** (`0` biệt danh trẻ, `0` nhãn dân tộc nhạy cảm) để phối hợp an toàn cùng giáo viên.
 - **Dẫn chứng**: `apps/web/app/hoc/`, `apps/web/app/phu-huynh/`, `packages/contracts/src/ui-guardrails.ts`, [Hợp đồng tích hợp](../contracts/integration.md).
 
 ---
@@ -203,8 +203,8 @@ Hệ thống tách biệt rõ **Quota đánh giá hợp lệ của bài tập (`
 ## Câu 16 (Trò chơi 60fps `/mua-chu`, Master Admin CMS 360° & Vận hành Sản xuất Không Demo): Hệ thống đảm bảo hiệu năng 60fps cho trò chơi giọng nói và quản trị an toàn ở môi trường sản xuất HTTPS thực tế như thế nào?
 
 **Trả lời kỹ thuật**:
-1. **Tổ hợp 5 Game Giọng nói 60fps Hợp nhất ONNX (`/mua-chu` Adaptive `WordRain 2.0`, `/non-la-jump` + 3 Game 4D `G1/G2/G3`)**:
-   - Trò chơi **`/mua-chu` (Adaptive `WordRain 2.0`)** dựng trên HTML5 Canvas `60fps`, nạp động thẻ đến hạn ôn tập & nhóm âm ghim từ PostgreSQL (`GET /v1/children/:id/review-queue`), cắt các đoạn giọng nói ngắn `<= 1.5s` gửi về `/pronunciation/quick` (`wav2vec2-vi-north-pron-v2` ONNX `int8`, **`P50 = 46.43 ms`**, `P95 = 51.45 ms`) để bắt nổ tức thì thẻ từ đang rơi và cập nhật hộp Leitner, kèm công tắc tắt chuông, `prefers-reduced-motion` và vòng ôn giỏ thẻ.
+1. **Tổ hợp 5 Game Giọng nói 60fps Hợp nhất ONNX (`G1..G5`: `/mua-chu` Adaptive `WordRain 2.0`, `/non-la-jump` + 3 Game 4D `G1/G2/G3`)**:
+   - Trò chơi **`/mua-chu` (Adaptive `WordRain 2.0`)** dựng trên HTML5 Canvas `60fps`, nạp động thẻ đến hạn ôn tập & nhóm âm ghim từ PostgreSQL (`GET /v1/children/:id/review-queue`), cắt các đoạn giọng nói ngắn `<= 1.5s` gửi về `/pronunciation/quick` (`wav2vec2-vi-north-pron-v2` ONNX `int8`, **`P50 = 46.43 ms`**, `P95 = 51.45 ms`) để bắt nổ tức thì thẻ từ đang rơi và cập nhật hộp Leitner; **`/non-la-jump`** tích hợp cổng đồng ý thu âm bắt buộc + **5 bộ bài cặp tối thiểu đơn âm**; toàn bộ 5 trò chơi áp dụng **trần chống cày điểm phía máy chủ (`<= 150 XP` & `<= 20 phút`/ngày/nguồn kèm giới hạn `60 req/phút`)**.
    - Bộ thu `VoiceTurnRecorder` (`apps/web/app/components/speech-games/voice-turn-recorder.ts`) dùng vòng đệm tiền ghi **`PcmPreRollRingBuffer` `350 ms`** giữ trọn phụ âm đầu, ước lượng cao độ **McLeod Pitch Method (`NSDF 85–520 Hz`)** chuẩn hóa bán âm thích nghi người nói và truyền telemetry qua `useRef` (`0 Hz` React churn khi nghỉ).
 2. **Kiến trúc Sản xuất Zero-Demo, Master Admin CMS 360° Truy vấn `O(1)` & HTTPS VPS**:
    - Toàn bộ các tuyến và tài khoản demo/sandbox giả lập (như `/defense-demo`) đã được loại bỏ hoàn toàn (`0` demo endpoints trong `openapi.json`); tài khoản `ADMIN` được khởi tạo an toàn qua CLI `npm run admin:create` kèm xác thực OTP/TOTP 2FA.
