@@ -1626,3 +1626,109 @@ export function createMobileMicPreflightController(
     start,
   };
 }
+
+// ============================================================================
+// Mobile Guardian Unclear-Attempt Review Playback & 0.8x Slow-Listening Helpers
+// ============================================================================
+
+export type MobileUnclearReviewPlaybackRate = 0.8 | 1.0;
+
+export interface MobileUnclearAttemptHistoryEntry {
+  readonly attemptId: string;
+  readonly sessionId: string;
+  readonly exerciseTitle: string;
+  readonly targetText?: string | undefined;
+  readonly hasAudio?: boolean | undefined;
+  readonly createdAt: string;
+  readonly jobStatus: string;
+  readonly automaticFeedback: string | null;
+  readonly effectiveDecision: string | null;
+  readonly effectiveRevision: number;
+}
+
+export function extractMobileGuardianUnclearAttempts(
+  history: readonly MobileUnclearAttemptHistoryEntry[] | null | undefined,
+  resolvedIds: ReadonlySet<string> = new Set(),
+): MobileUnclearAttemptHistoryEntry[] {
+  if (!Array.isArray(history) || history.length === 0) {
+    return [];
+  }
+  return history.filter(item => {
+    if (!item || !item.attemptId || resolvedIds.has(item.attemptId)) {
+      return false;
+    }
+    if (item.jobStatus !== 'COMPLETED') {
+      return false;
+    }
+    return (item.effectiveDecision ?? item.automaticFeedback) === 'NEEDS_REVIEW';
+  });
+}
+
+export function resolveMobileUnclearDefaultPlaybackRate(
+  learnerProfile?: string | null,
+): MobileUnclearReviewPlaybackRate {
+  return learnerProfile === 'ETHNIC_MINORITY' ? 0.8 : 1.0;
+}
+
+export function toggleMobileUnclearPlaybackRate(
+  current: MobileUnclearReviewPlaybackRate,
+): MobileUnclearReviewPlaybackRate {
+  return current === 0.8 ? 1.0 : 0.8;
+}
+
+export function applyMobileUnclearPlayerPlaybackRate(
+  player:
+    | {
+        setPlaybackRate?: (rate: number, quality?: 'low' | 'medium' | 'high') => void;
+        playbackRate?: number;
+      }
+    | null
+    | undefined,
+  rate: MobileUnclearReviewPlaybackRate,
+): MobileUnclearReviewPlaybackRate {
+  if (player) {
+    try {
+      if (typeof player.setPlaybackRate === 'function') {
+        player.setPlaybackRate(rate, 'high');
+      } else {
+        player.playbackRate = rate;
+      }
+    } catch {
+      try {
+        player.playbackRate = rate;
+      } catch {}
+    }
+  }
+  return rate;
+}
+
+export function buildMobileAttemptAudioStreamSource(
+  attemptId: string | null | undefined,
+  token: string | null | undefined,
+  apiBaseUrl: string = DEFAULT_API_BASE,
+): { readonly uri: string; readonly headers: Record<string, string> } | null {
+  const cleanAttemptId = (attemptId ?? '').trim();
+  const cleanToken = (token ?? '').trim();
+  if (!cleanAttemptId || !cleanToken) {
+    return null;
+  }
+  const cleanBase = (apiBaseUrl || DEFAULT_API_BASE).trim().replace(/\/+$/, '');
+  return {
+    uri: `${cleanBase}/attempts/${encodeURIComponent(cleanAttemptId)}/audio`,
+    headers: {
+      Authorization: `Bearer ${cleanToken}`,
+    },
+  };
+}
+
+export function buildMobileUnclearReviewPutPayload(
+  decision: 'TARGET_MATCHED' | 'NOT_MATCHED',
+): { readonly decision: 'TARGET_MATCHED' | 'NOT_MATCHED'; readonly reason: string } {
+  return {
+    decision,
+    reason:
+      decision === 'TARGET_MATCHED'
+        ? 'Phụ huynh đã nghe lại bản thu tại nhà và xác nhận con đọc rõ từ mục tiêu.'
+        : 'Phụ huynh đã nghe lại bản thu tại nhà và đưa từ này vào danh sách cần ôn lại.',
+  };
+}

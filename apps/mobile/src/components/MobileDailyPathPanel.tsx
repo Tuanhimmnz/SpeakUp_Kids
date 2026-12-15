@@ -35,6 +35,9 @@ import {
   buildMobileDailyTurnPayload,
   buildMobileLessonTurnIdempotencyKey,
   buildMobileMistakeRepairTurnPayload,
+  buildMobileNonLaJumpQuickEndpoint,
+  buildMobileNonLaJumpRound,
+  buildMobileNonLaJumpTurnPayload,
   buildMobileWordRainQuickEndpoint,
   buildMobileWordRainRound,
   buildMobileWordRainTapTurnPayload,
@@ -43,10 +46,12 @@ import {
   formatMobileLessonTurnCountTabLabel,
   formatMobileStreakAndGoalSummary,
   resolveMobileDefaultPlaybackRate,
+  resolveMobileNonLaJumpQuickVoiceOutcome,
   resolveMobileWordRainQuickVoiceOutcome,
   sharedMobilePendingTurnQueue,
   toggleMobilePlaybackRate,
   type MobileAudioPlaybackRate,
+  type MobileNonLaJumpAction,
 } from '../daily-path-mobile';
 import { hasMobileMessage, message as mobileMessage } from '../messages';
 import {
@@ -61,7 +66,7 @@ import {
 } from './speech-games-logic';
 import { MOBILE_AA_COLORS, MascotBanner } from './ui-kit';
 
-type DailyPathSubMode = 'LESSON' | 'WORD_RAIN';
+type DailyPathSubMode = 'LESSON' | 'WORD_RAIN' | 'NON_LA_JUMP';
 
 export interface MobileDailyPathPanelProps {
   api: Gateway;
@@ -99,6 +104,7 @@ export function MobileDailyPathPanel({
   const [isRecordingVoice, setIsRecordingVoice] = useState<boolean>(false);
   const [isRecordingRepairVoice, setIsRecordingRepairVoice] = useState<boolean>(false);
   const [isRecordingWordRainVoice, setIsRecordingWordRainVoice] = useState<boolean>(false);
+  const [isRecordingNonLaVoice, setIsRecordingNonLaVoice] = useState<boolean>(false);
   const [playbackRate, setPlaybackRate] = useState<MobileAudioPlaybackRate>(() =>
     resolveMobileDefaultPlaybackRate({ childAgeBand }),
   );
@@ -108,6 +114,12 @@ export function MobileDailyPathPanel({
   const [wordRainCaughtCount, setWordRainCaughtCount] = useState<number>(0);
   const [wordRainBanner, setWordRainBanner] = useState<string>(
     'Lắng nghe giọng mẫu rồi chạm hoặc mở micro đọc đón giọt chữ đang rơi nhé!',
+  );
+  const [nonLaJumpRoundIdx, setNonLaJumpRoundIdx] = useState<number>(0);
+  const [nonLaJumpClearedCount, setNonLaJumpClearedCount] = useState<number>(0);
+  const [nonLaJumpStreak, setNonLaJumpStreak] = useState<number>(0);
+  const [nonLaJumpBanner, setNonLaJumpBanner] = useState<string>(
+    'Nghe giọng mẫu rồi mở micro đọc to từ mục tiêu hoặc chạm Nhảy / Cúi vượt đường làng nhé!',
   );
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(() =>
     sharedMobilePendingTurnQueue.getPendingCount(childId, childDataEpoch),
@@ -130,10 +142,15 @@ export function MobileDailyPathPanel({
   const wordRainRunIdRef = useRef<string>(
     `wr_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`,
   );
+  const nonLaJumpRunIdRef = useRef<string>(
+    `nlj_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`,
+  );
   const turnStartedAtRef = useRef<number>(Date.now());
   const repairTurnStartedAtRef = useRef<number>(Date.now());
   const wordRainRoundStartedAtRef = useRef<number>(Date.now());
+  const nonLaJumpRoundStartedAtRef = useRef<number>(Date.now());
   const lastTappedWordRainRoundRef = useRef<number>(-1);
+  const lastActedNonLaJumpRoundRef = useRef<number>(-1);
 
   const recorder = useAudioRecorder({
     ...RecordingPresets.HIGH_QUALITY,
@@ -174,6 +191,7 @@ export function MobileDailyPathPanel({
       setIsRecordingVoice(false);
       setIsRecordingRepairVoice(false);
       setIsRecordingWordRainVoice(false);
+      setIsRecordingNonLaVoice(false);
     }
     await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
   }, [recorder]);
@@ -283,7 +301,9 @@ export function MobileDailyPathPanel({
         turnStartedAtRef.current = Date.now();
         repairTurnStartedAtRef.current = Date.now();
         wordRainRoundStartedAtRef.current = Date.now();
+        nonLaJumpRoundStartedAtRef.current = Date.now();
         lastTappedWordRainRoundRef.current = -1;
+        lastActedNonLaJumpRoundRef.current = -1;
         setDailyPath(parsed);
         setTurnIndex(0);
         setRepairQueue([]);
@@ -377,7 +397,7 @@ export function MobileDailyPathPanel({
             learnerProfile: dailyPath?.learnerProfile,
             childAgeBand,
             slowPlaybackDefault:
-              subMode === 'WORD_RAIN'
+              subMode === 'WORD_RAIN' || subMode === 'NON_LA_JUMP'
                 ? dailyPath?.learnerProfile === 'ETHNIC_MINORITY'
                 : activeTurn?.exercise.slowPlaybackDefault,
           });
@@ -414,6 +434,15 @@ export function MobileDailyPathPanel({
         roundIndex: wordRainRoundIdx,
       }),
     [dailyPath, wordRainRoundIdx],
+  );
+
+  const nonLaJumpRound = useMemo(
+    () =>
+      buildMobileNonLaJumpRound({
+        dailyPath,
+        roundIndex: nonLaJumpRoundIdx,
+      }),
+    [dailyPath, nonLaJumpRoundIdx],
   );
 
   const finishLessonCycleToTurnZero = useCallback(() => {
@@ -1040,6 +1069,181 @@ export function MobileDailyPathPanel({
     wordRainRoundIdx,
   ]);
 
+  const handleNonLaJumpActionTap = useCallback(
+    (chosenAction: MobileNonLaJumpAction) => {
+      const roundIdxSnapshot = nonLaJumpRoundIdx;
+      if (lastActedNonLaJumpRoundRef.current === roundIdxSnapshot) return;
+      lastActedNonLaJumpRoundRef.current = roundIdxSnapshot;
+      const cleared = chosenAction === nonLaJumpRound.requiredAction;
+      const elapsedSeconds = Math.min(
+        30,
+        Math.max(1, Math.round((Date.now() - nonLaJumpRoundStartedAtRef.current) / 1000)),
+      );
+      if (cleared) {
+        setNonLaJumpClearedCount(prev => prev + 1);
+        setNonLaJumpStreak(prev => prev + 1);
+        setNonLaJumpBanner(
+          `${nonLaJumpRound.actionVerbVi} gọn gàng! Từ mục tiêu: “${nonLaJumpRound.requiredPhrase}”.`,
+        );
+      } else {
+        setNonLaJumpStreak(0);
+        setNonLaJumpBanner(
+          `Mình nhớ ${nonLaJumpRound.actionVerbVi.toLocaleLowerCase('vi-VN')} với tiếng “${nonLaJumpRound.requiredPhrase}” ở chặng tiếp theo nhé!`,
+        );
+      }
+      const payload = buildMobileNonLaJumpTurnPayload({
+        runId: nonLaJumpRunIdRef.current,
+        roundIndex: roundIdxSnapshot,
+        targetExerciseId: nonLaJumpRound.targetExerciseId,
+        requiredPhrase: nonLaJumpRound.requiredPhrase,
+        phonemeGroup: nonLaJumpRound.phonemeGroup,
+        clearedObstacle: cleared,
+        foilHeard: false,
+        elapsedSeconds,
+      });
+      nonLaJumpRoundStartedAtRef.current = Date.now();
+      setNonLaJumpRoundIdx(prev => prev + 1);
+      void sharedMobilePendingTurnQueue
+        .submitOrEnqueue({
+          api,
+          childId,
+          dataEpoch: childDataEpoch,
+          payload,
+          onBackgroundSynced: applySyncedTurnStats,
+        })
+        .then(outcome => {
+          if (!unmountedRef.current && outcome.status === 'SYNCED') {
+            applySyncedTurnStats(outcome.response);
+          }
+        })
+        .catch(() => undefined);
+    },
+    [api, applySyncedTurnStats, childDataEpoch, childId, nonLaJumpRound, nonLaJumpRoundIdx],
+  );
+
+  const toggleNonLaJumpVoiceRecording = useCallback(async () => {
+    if (submitting) return;
+    if (isRecordingNonLaVoice) {
+      setSubmitting(true);
+      setErrorMsg('');
+      const roundSnapshot = nonLaJumpRound;
+      const roundIdxSnapshot = nonLaJumpRoundIdx;
+      let recordedUri: string | null = null;
+      try {
+        const status = recorder.getStatus();
+        if (status.isRecording || status.canRecord) {
+          await recorder.stop();
+        }
+        recordedUri = recorder.uri ?? recorder.getStatus().url ?? null;
+        setIsRecordingNonLaVoice(false);
+        await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+        if (!recordedUri) {
+          setNonLaJumpBanner('Micro chưa nghe kịp — bé mở micro và đọc to từ vượt đường làng nhé!');
+          return;
+        }
+        const quickEndpoint = buildMobileNonLaJumpQuickEndpoint(childId, roundSnapshot);
+        const rawQuick = await api.request(quickEndpoint, 'POST', {
+          recordingUri: recordedUri,
+        });
+        if (unmountedRef.current) return;
+        const voiceOutcome = resolveMobileNonLaJumpQuickVoiceOutcome(rawQuick, roundSnapshot);
+        if (lastActedNonLaJumpRoundRef.current !== roundIdxSnapshot) {
+          lastActedNonLaJumpRoundRef.current = roundIdxSnapshot;
+          const elapsedSeconds = Math.min(
+            30,
+            Math.max(1, Math.round((Date.now() - nonLaJumpRoundStartedAtRef.current) / 1000)),
+          );
+          if (voiceOutcome.clearedObstacle) {
+            setNonLaJumpClearedCount(prev => prev + 1);
+            setNonLaJumpStreak(prev => prev + 1);
+          } else {
+            setNonLaJumpStreak(0);
+          }
+          setNonLaJumpBanner(voiceOutcome.bannerVi);
+          const payload = buildMobileNonLaJumpTurnPayload({
+            runId: nonLaJumpRunIdRef.current,
+            roundIndex: roundIdxSnapshot,
+            targetExerciseId: roundSnapshot.targetExerciseId,
+            requiredPhrase: roundSnapshot.requiredPhrase,
+            phonemeGroup: roundSnapshot.phonemeGroup,
+            clearedObstacle: voiceOutcome.clearedObstacle,
+            foilHeard: voiceOutcome.foilHeard,
+            elapsedSeconds,
+          });
+          nonLaJumpRoundStartedAtRef.current = Date.now();
+          setNonLaJumpRoundIdx(prev => prev + 1);
+          void sharedMobilePendingTurnQueue
+            .submitOrEnqueue({
+              api,
+              childId,
+              dataEpoch: childDataEpoch,
+              payload,
+              onBackgroundSynced: applySyncedTurnStats,
+            })
+            .then(outcome => {
+              if (!unmountedRef.current && outcome.status === 'SYNCED') {
+                applySyncedTurnStats(outcome.response);
+              }
+            })
+            .catch(() => undefined);
+        }
+      } catch (err) {
+        if (!unmountedRef.current) {
+          const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
+          setErrorMsg(
+            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
+          );
+        }
+      } finally {
+        if (recordedUri) {
+          try {
+            removeRecording(recordedUri);
+          } catch {}
+        }
+        if (!unmountedRef.current) {
+          setSubmitting(false);
+        }
+      }
+      return;
+    }
+
+    stopAudio();
+    try {
+      const perm = await AudioModule.getRecordingPermissionsAsync();
+      const granted =
+        perm.granted || (await AudioModule.requestRecordingPermissionsAsync()).granted;
+      if (!granted) {
+        setErrorMsg('MIC_PERMISSION_DENIED');
+        return;
+      }
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+        shouldPlayInBackground: false,
+        interruptionMode: 'doNotMix',
+      });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setIsRecordingNonLaVoice(true);
+      setNonLaJumpBanner('Micro đang lắng nghe — đọc xong từ vượt chướng ngại bé bấm Gửi nhé!');
+    } catch {
+      await stopRecorderCleanly();
+      setErrorMsg('RECORDER_ERROR');
+    }
+  }, [
+    api,
+    applySyncedTurnStats,
+    childDataEpoch,
+    childId,
+    isRecordingNonLaVoice,
+    nonLaJumpRound,
+    nonLaJumpRoundIdx,
+    recorder,
+    stopAudio,
+    stopRecorderCleanly,
+    submitting,
+  ]);
+
   const listenSelectChoices = useMemo(() => {
     if (!activeTurn) return [];
     const target = activeTurn.exercise.targetText;
@@ -1280,6 +1484,38 @@ export function MobileDailyPathPanel({
           </Text>
         </Pressable>
         <Pressable
+          testID="mobile.dailyPath.mode.NON_LA_JUMP"
+          accessibilityRole="button"
+          accessibilityState={{ selected: subMode === 'NON_LA_JUMP' }}
+          onPress={() => {
+            stopAudio();
+            void stopRecorderCleanly();
+            nonLaJumpRoundStartedAtRef.current = Date.now();
+            setSubMode('NON_LA_JUMP');
+          }}
+          style={{
+            minHeight: 48,
+            paddingHorizontal: 14,
+            borderRadius: tokens.radius.md,
+            backgroundColor:
+              subMode === 'NON_LA_JUMP'
+                ? MOBILE_AA_COLORS.brandTealSolid
+                : tokens.hsl(tokens.themes.child.surfaceRaised),
+            justifyContent: 'center',
+            flexGrow: 1,
+            alignItems: 'center',
+          }}
+        >
+          <Text
+            style={{
+              fontWeight: '700',
+              color: subMode === 'NON_LA_JUMP' ? '#FFFFFF' : tokens.hsl(tokens.themes.child.text),
+            }}
+          >
+            Nhảy Nón Lá
+          </Text>
+        </Pressable>
+        <Pressable
           testID="mobile.dailyPath.speedToggle"
           accessibilityRole="button"
           accessibilityLabel={playbackRate === 0.8 ? 'Tốc độ mẫu chậm 0,8×' : 'Tốc độ mẫu nhịp 1,0×'}
@@ -1425,6 +1661,154 @@ export function MobileDailyPathPanel({
                 </Text>
               </Pressable>
             ))}
+          </View>
+        </View>
+      ) : subMode === 'NON_LA_JUMP' ? (
+        <View
+          testID="mobile.nonLaJump.panel"
+          style={{
+            padding: 16,
+            borderRadius: tokens.radius.lg,
+            backgroundColor: '#ECFDF5',
+            borderWidth: 1,
+            borderColor: '#A7F3D0',
+            gap: 12,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 6,
+            }}
+          >
+            <Text style={{ fontWeight: '800', fontSize: 18, color: '#064E3B' }}>
+              Nhảy Nón Lá · Vượt đường làng
+            </Text>
+            <Text
+              testID="mobile.nonLaJump.clearedCount"
+              style={{ fontWeight: '700', color: '#0F766E' }}
+            >
+              Chặng vượt qua: {nonLaJumpClearedCount} · Chuỗi: {nonLaJumpStreak}
+            </Text>
+          </View>
+
+          <Text style={{ color: '#0F172A' }}>{nonLaJumpBanner}</Text>
+
+          <View
+            style={{
+              padding: 12,
+              borderRadius: tokens.radius.md,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#6EE7B7',
+              gap: 4,
+            }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F766E' }}>
+              Chướng ngại phía trước: {nonLaJumpRound.obstacleLabelVi} ({nonLaJumpRound.actionVerbVi})
+            </Text>
+            <Text
+              testID="mobile.nonLaJump.requiredPhrase"
+              style={{ fontSize: 24, fontWeight: '800', color: '#064E3B' }}
+            >
+              {nonLaJumpRound.requiredPhrase}
+            </Text>
+            <Text style={{ fontSize: 13, color: '#334155' }}>
+              Nhóm âm: {nonLaJumpRound.phonemeGroup} · {nonLaJumpRound.articulatoryHint}
+            </Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {nonLaJumpRound.modelAudio && (
+              <Pressable
+                testID="mobile.nonLaJump.playAudio"
+                accessibilityRole="button"
+                onPress={() => void playModelAudioPath(nonLaJumpRound.modelAudio)}
+                style={{
+                  minHeight: 50,
+                  borderRadius: tokens.radius.md,
+                  backgroundColor: MOBILE_AA_COLORS.brandSkySolid,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  paddingHorizontal: 16,
+                  flexGrow: 1,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                  Nghe mẫu từ vượt đường làng
+                </Text>
+              </Pressable>
+            )}
+            <Pressable
+              testID="mobile.nonLaJump.recordVoice"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: submitting }}
+              disabled={submitting}
+              onPress={() => void toggleNonLaJumpVoiceRecording()}
+              style={{
+                minHeight: 50,
+                borderRadius: tokens.radius.md,
+                backgroundColor: '#B43413',
+                justifyContent: 'center',
+                alignItems: 'center',
+                paddingHorizontal: 16,
+                flexGrow: 1,
+                opacity: submitting ? 0.6 : 1,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                {isRecordingNonLaVoice
+                  ? 'Đang nghe giọng · Bấm vượt chặng'
+                  : 'Mở micro đọc vượt chướng ngại'}
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Pressable
+              testID="mobile.nonLaJump.action.JUMP"
+              accessibilityRole="button"
+              onPress={() => handleNonLaJumpActionTap('JUMP')}
+              style={{
+                minHeight: 60,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                borderRadius: tokens.radius.lg,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1.5,
+                borderColor: MOBILE_AA_COLORS.brandTealSolid,
+                justifyContent: 'center',
+                alignItems: 'center',
+                flexGrow: 1,
+              }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: '800', color: '#064E3B' }}>
+                Chạm Nhảy · {nonLaJumpRound.jumpPhrase}
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="mobile.nonLaJump.action.DUCK"
+              accessibilityRole="button"
+              onPress={() => handleNonLaJumpActionTap('DUCK')}
+              style={{
+                minHeight: 60,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                borderRadius: tokens.radius.lg,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1.5,
+                borderColor: '#0284C7',
+                justifyContent: 'center',
+                alignItems: 'center',
+                flexGrow: 1,
+              }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: '800', color: '#0C4A6E' }}>
+                Chạm Cúi · {nonLaJumpRound.duckPhrase}
+              </Text>
+            </Pressable>
           </View>
         </View>
       ) : (

@@ -10,6 +10,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  createAudioPlayer,
+  setAudioModeAsync,
+  type AudioPlayer,
+} from 'expo-audio';
 import { useFonts } from 'expo-font';
 import {
   AdminOverviewResponse,
@@ -48,6 +53,7 @@ import {
 } from './src/daily-path-mobile';
 import { buildMobileTonightPlan } from './src/tonight-plan-mobile';
 import {
+  MOBILE_AA_COLORS,
   OtpCodeInput,
   ParentGatePrompt,
   PasswordStrengthMeter,
@@ -58,14 +64,22 @@ import { hasMobileMessage, message } from './src/messages';
 import {
   MOBILE_PHONOLOGICAL_PAIR_CHIPS,
   MOBILE_STAGE_CHIPS,
+  applyMobileUnclearPlayerPlaybackRate,
   buildFilteredMobileDeck,
+  buildMobileAttemptAudioStreamSource,
   buildMobileCompanionHintForAdult,
+  buildMobileUnclearReviewPutPayload,
+  extractMobileGuardianUnclearAttempts,
   isMobileAdminOrStudioRole,
   resolveMobileChildStageBadge,
+  resolveMobileUnclearDefaultPlaybackRate,
+  toggleMobileUnclearPlaybackRate,
   type ExerciseModeFilter,
   type ExercisePairFilter,
   type ExerciseStageFilter,
   type ExerciseUnitFilter,
+  type MobileUnclearAttemptHistoryEntry,
+  type MobileUnclearReviewPlaybackRate,
 } from './src/practice';
 import { PracticePanel } from './src/PracticePanel';
 import { RequestScope } from './src/request-scope';
@@ -130,12 +144,49 @@ export default function App() {
   const [profileSavedNotice, setProfileSavedNotice] = useState<string>('');
   const [tonightGroupOverride, setTonightGroupOverride] =
     useState<PhonemeContrastGroup10Type | null>(null);
+  const [unclearPlaybackRate, setUnclearPlaybackRate] =
+    useState<MobileUnclearReviewPlaybackRate>(1.0);
+  const [playingUnclearAttemptId, setPlayingUnclearAttemptId] = useState<string | null>(null);
+  const [confirmingUnclearAttemptId, setConfirmingUnclearAttemptId] = useState<string | null>(
+    null,
+  );
+  const [resolvedUnclearIds, setResolvedUnclearIds] = useState<string[]>([]);
 
   const scope = useRef(new RequestScope());
   const pendingWork = useRef(false);
   const reportRequest = useRef(0);
   const resumeRef = useRef<() => void>(() => undefined);
   const cancel = useRef<(() => Promise<void>) | null>(null);
+  const unclearPlayerRef = useRef<AudioPlayer | null>(null);
+  const unclearPlayerSubRef = useRef<{ remove: () => void } | null>(null);
+  const unclearPlayerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unclearPlaySeqRef = useRef<number>(0);
+  const unclearPlaybackRateRef = useRef<MobileUnclearReviewPlaybackRate>(1.0);
+  unclearPlaybackRateRef.current = unclearPlaybackRate;
+
+  const stopUnclearReviewAudio = useCallback(() => {
+    unclearPlaySeqRef.current += 1;
+    if (unclearPlayerTimerRef.current !== null) {
+      clearTimeout(unclearPlayerTimerRef.current);
+      unclearPlayerTimerRef.current = null;
+    }
+    if (unclearPlayerSubRef.current) {
+      try {
+        unclearPlayerSubRef.current.remove();
+      } catch {}
+      unclearPlayerSubRef.current = null;
+    }
+    if (unclearPlayerRef.current) {
+      try {
+        unclearPlayerRef.current.pause();
+      } catch {}
+      try {
+        unclearPlayerRef.current.remove();
+      } catch {}
+      unclearPlayerRef.current = null;
+    }
+    setPlayingUnclearAttemptId(null);
+  }, []);
 
   const api = useMemo(() => gateway(token), [token]);
   const child = children.find(entry => entry.id === childId);
@@ -155,11 +206,17 @@ export default function App() {
     );
     setProfileSavedNotice('');
     setTonightGroupOverride(null);
+    setResolvedUnclearIds([]);
+    const nextUnclearRate = resolveMobileUnclearDefaultPlaybackRate(child.learnerProfile);
+    unclearPlaybackRateRef.current = nextUnclearRate;
+    setUnclearPlaybackRate(nextUnclearRate);
+    stopUnclearReviewAudio();
   }, [
     child?.id,
     child?.learnerProfile,
     child?.dailyGoalMinutes,
     child?.focusPhonemePairs,
+    stopUnclearReviewAudio,
   ]);
 
   const mobileTonightPlan = useMemo(
@@ -280,6 +337,128 @@ export default function App() {
       });
   }, [api, childId, childConsentActive, childDataEpoch]);
 
+  const unclearReviewItems = useMemo(
+    () =>
+      extractMobileGuardianUnclearAttempts(
+        progress?.history,
+        new Set(resolvedUnclearIds),
+      ),
+    [progress?.history, resolvedUnclearIds],
+  );
+
+  const handleToggleUnclearSpeed = useCallback(() => {
+    setUnclearPlaybackRate(prev => {
+      const nextRate = toggleMobileUnclearPlaybackRate(prev);
+      unclearPlaybackRateRef.current = nextRate;
+      applyMobileUnclearPlayerPlaybackRate(unclearPlayerRef.current, nextRate);
+      return nextRate;
+    });
+  }, []);
+
+  const handlePlayUnclearAttempt = useCallback(
+    async (entry: MobileUnclearAttemptHistoryEntry) => {
+      if (playingUnclearAttemptId === entry.attemptId) {
+        stopUnclearReviewAudio();
+        return;
+      }
+      const source = buildMobileAttemptAudioStreamSource(
+        entry.attemptId,
+        token,
+        API_BASE,
+      );
+      if (!source) {
+        return;
+      }
+      stopUnclearReviewAudio();
+      const seq = unclearPlaySeqRef.current;
+      setPlayingUnclearAttemptId(entry.attemptId);
+      try {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+          shouldPlayInBackground: false,
+        });
+      } catch {}
+      if (unclearPlaySeqRef.current !== seq) {
+        return;
+      }
+      try {
+        const player = createAudioPlayer(source, { updateInterval: 150 });
+        unclearPlayerRef.current = player;
+        const rate = unclearPlaybackRateRef.current;
+        applyMobileUnclearPlayerPlaybackRate(player, rate);
+        try {
+          player.setPlaybackRate(rate, 'high');
+        } catch {}
+        const sub = player.addListener('playbackStatusUpdate', status => {
+          if (unclearPlaySeqRef.current !== seq) return;
+          const err = (status as { error?: string | null }).error;
+          if (status.didJustFinish || (typeof err === 'string' && err.length > 0)) {
+            stopUnclearReviewAudio();
+          }
+        });
+        unclearPlayerSubRef.current = sub;
+        unclearPlayerTimerRef.current = setTimeout(() => {
+          if (unclearPlaySeqRef.current === seq) {
+            stopUnclearReviewAudio();
+          }
+        }, 8000);
+        player.play();
+      } catch {
+        if (unclearPlaySeqRef.current === seq) {
+          stopUnclearReviewAudio();
+        }
+      }
+    },
+    [playingUnclearAttemptId, stopUnclearReviewAudio, token],
+  );
+
+  const handleConfirmUnclearAttempt = useCallback(
+    async (
+      entry: MobileUnclearAttemptHistoryEntry,
+      decision: 'TARGET_MATCHED' | 'NOT_MATCHED',
+    ) => {
+      if (confirmingUnclearAttemptId) return;
+      const current = scope.current.capture();
+      setConfirmingUnclearAttemptId(entry.attemptId);
+      setError('');
+      if (playingUnclearAttemptId === entry.attemptId) {
+        stopUnclearReviewAudio();
+      }
+      try {
+        const nextRev = Math.max(1, entry.effectiveRevision + 1);
+        await api.request(
+          '/attempts/' +
+            encodeURIComponent(entry.attemptId) +
+            '/reviews/' +
+            String(nextRev),
+          'PUT',
+          buildMobileUnclearReviewPutPayload(decision),
+        );
+        if (!current()) return;
+        setResolvedUnclearIds(prev =>
+          prev.includes(entry.attemptId) ? prev : [...prev, entry.attemptId],
+        );
+        refresh();
+      } catch (cause) {
+        if (current()) {
+          setError(cause instanceof Error ? cause.message : 'REVIEW_FAILED');
+        }
+      } finally {
+        if (current()) {
+          setConfirmingUnclearAttemptId(null);
+        }
+      }
+    },
+    [
+      api,
+      confirmingUnclearAttemptId,
+      playingUnclearAttemptId,
+      refresh,
+      stopUnclearReviewAudio,
+    ],
+  );
+
   useEffect(() => {
     resumeRef.current = () => {
       if (!token) return;
@@ -329,6 +508,7 @@ export default function App() {
     scope.current.resume();
     const listener = AppState.addEventListener('change', state => {
       if (state !== 'active') {
+        stopUnclearReviewAudio();
         scope.current.suspend();
         pendingWork.current = false;
         setPending(false);
@@ -346,10 +526,11 @@ export default function App() {
     });
     const currentScope = scope.current;
     return () => {
+      stopUnclearReviewAudio();
       currentScope.suspend();
       listener.remove();
     };
-  }, []);
+  }, [stopUnclearReviewAudio]);
 
   useEffect(() => {
     let mounted = true;
@@ -575,6 +756,7 @@ export default function App() {
   }
 
   async function select(nextId: string) {
+    stopUnclearReviewAudio();
     const current = scope.current.capture();
     setProgress(null);
     setRecommendations(null);
@@ -594,6 +776,7 @@ export default function App() {
 
   async function consent(granted: boolean) {
     if (!child) return;
+    stopUnclearReviewAudio();
     const current = scope.current.capture();
     if (!granted) {
       sharedMobilePendingTurnQueue.clearChild(child.id);
@@ -638,6 +821,7 @@ export default function App() {
   }
 
   async function logout() {
+    stopUnclearReviewAudio();
     sharedMobilePendingTurnQueue.clearAll();
     const cleanup = cancel.current;
     cancel.current = null;
@@ -1781,6 +1965,202 @@ export default function App() {
                         {progress.totals.technicalExcluded} lỗi kỹ thuật / bản ghi bị loại. Các lượt
                         này không nằm trong mẫu số đánh giá trẻ.
                       </Text>
+                      <View
+                        testID="mobile.adult.unclearReviewSection"
+                        style={{
+                          marginTop: 8,
+                          marginBottom: 8,
+                          padding: 12,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: '#D6E4E3',
+                          backgroundColor: '#FAF7F2',
+                          gap: 8,
+                        }}
+                      >
+                        <Text style={[styles.body, { fontWeight: '700' }]}>
+                          Nghe lại các lượt máy chưa nghe rõ ({unclearReviewItems.length})
+                        </Text>
+                        <Pressable
+                          testID="mobile.adult.unclearSpeedToggle"
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            unclearPlaybackRate === 0.8
+                              ? 'Đang bật nghe chậm 0,8× cho bản thu cần xem lại'
+                              : 'Đang bật tốc độ 1,0× cho bản thu cần xem lại'
+                          }
+                          accessibilityState={{ selected: unclearPlaybackRate === 0.8 }}
+                          onPress={handleToggleUnclearSpeed}
+                          style={{
+                            minHeight: 48,
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: MOBILE_AA_COLORS.brandTealSolid,
+                            backgroundColor:
+                              unclearPlaybackRate === 0.8
+                                ? MOBILE_AA_COLORS.brandTealSolid
+                                : '#FFFFFF',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontWeight: '700',
+                              fontSize: 14,
+                              color:
+                                unclearPlaybackRate === 0.8
+                                  ? '#FFFFFF'
+                                  : MOBILE_AA_COLORS.brandTealSolid,
+                            }}
+                          >
+                            {unclearPlaybackRate === 0.8
+                              ? 'Tốc độ nghe lại: Chậm 0,8×'
+                              : 'Tốc độ nghe lại: Nhịp 1,0×'}
+                          </Text>
+                        </Pressable>
+                        {unclearReviewItems.length > 0 ? (
+                          unclearReviewItems.slice(0, 6).map(entry => {
+                            const isPlayingThis = playingUnclearAttemptId === entry.attemptId;
+                            const isConfirmingThis = confirmingUnclearAttemptId === entry.attemptId;
+                            const audioUnavailable = entry.hasAudio === false;
+                            return (
+                              <View
+                                key={'unclear-' + entry.attemptId}
+                                testID={'mobile.adult.unclearItem.' + entry.attemptId}
+                                style={{
+                                  padding: 10,
+                                  borderRadius: 10,
+                                  borderWidth: 1,
+                                  borderColor: '#E2E8F0',
+                                  backgroundColor: '#FFFFFF',
+                                  gap: 8,
+                                }}
+                              >
+                                <Text style={[styles.body, { fontWeight: '700' }]}>
+                                  {entry.exerciseTitle}
+                                  {entry.targetText ? ' · Từ mục tiêu: ' + entry.targetText : ''}
+                                </Text>
+                                <Pressable
+                                  testID={'mobile.adult.unclearPlay.' + entry.attemptId}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={
+                                    isPlayingThis
+                                      ? 'Dừng phát bản thu của bé'
+                                      : 'Nghe lại bản thu của bé'
+                                  }
+                                  disabled={audioUnavailable || isConfirmingThis}
+                                  onPress={() => {
+                                    void handlePlayUnclearAttempt(entry);
+                                  }}
+                                  style={{
+                                    minHeight: 48,
+                                    paddingHorizontal: 12,
+                                    paddingVertical: 10,
+                                    borderRadius: 10,
+                                    borderWidth: 1,
+                                    borderColor: MOBILE_AA_COLORS.brandSkySolid,
+                                    backgroundColor: isPlayingThis
+                                      ? MOBILE_AA_COLORS.brandSkySolid
+                                      : '#FFFFFF',
+                                    justifyContent: 'center',
+                                    alignItems: 'center',
+                                    opacity: audioUnavailable || isConfirmingThis ? 0.55 : 1,
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontWeight: '700',
+                                      fontSize: 14,
+                                      color: isPlayingThis
+                                        ? '#FFFFFF'
+                                        : MOBILE_AA_COLORS.brandSkySolid,
+                                    }}
+                                  >
+                                    {audioUnavailable
+                                      ? 'Bản thu không còn lưu âm thanh'
+                                      : isPlayingThis
+                                        ? 'Đang phát bản thu · Bấm để dừng'
+                                        : unclearPlaybackRate === 0.8
+                                          ? 'Nghe lại bản thu (chậm 0,8×)'
+                                          : 'Nghe lại bản thu (1,0×)'}
+                                  </Text>
+                                </Pressable>
+                                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                                  <Pressable
+                                    testID={'mobile.adult.unclearConfirmClear.' + entry.attemptId}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Xác nhận con đã đọc rõ từ mục tiêu"
+                                    disabled={Boolean(confirmingUnclearAttemptId)}
+                                    onPress={() => {
+                                      void handleConfirmUnclearAttempt(entry, 'TARGET_MATCHED');
+                                    }}
+                                    style={{
+                                      flexGrow: 1,
+                                      minHeight: 48,
+                                      paddingHorizontal: 12,
+                                      paddingVertical: 10,
+                                      borderRadius: 10,
+                                      backgroundColor: MOBILE_AA_COLORS.brandTealSolid,
+                                      justifyContent: 'center',
+                                      alignItems: 'center',
+                                      opacity: confirmingUnclearAttemptId ? 0.6 : 1,
+                                    }}
+                                  >
+                                    <Text
+                                      style={{
+                                        fontWeight: '700',
+                                        fontSize: 14,
+                                        color: '#FFFFFF',
+                                      }}
+                                    >
+                                      Con đã đọc rõ
+                                    </Text>
+                                  </Pressable>
+                                  <Pressable
+                                    testID={'mobile.adult.unclearConfirmReview.' + entry.attemptId}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Đưa từ này vào danh sách ôn tập lại"
+                                    disabled={Boolean(confirmingUnclearAttemptId)}
+                                    onPress={() => {
+                                      void handleConfirmUnclearAttempt(entry, 'NOT_MATCHED');
+                                    }}
+                                    style={{
+                                      flexGrow: 1,
+                                      minHeight: 48,
+                                      paddingHorizontal: 12,
+                                      paddingVertical: 10,
+                                      borderRadius: 10,
+                                      borderWidth: 1,
+                                      borderColor: MOBILE_AA_COLORS.stateTechInk,
+                                      backgroundColor: '#FFFFFF',
+                                      justifyContent: 'center',
+                                      alignItems: 'center',
+                                      opacity: confirmingUnclearAttemptId ? 0.6 : 1,
+                                    }}
+                                  >
+                                    <Text
+                                      style={{
+                                        fontWeight: '700',
+                                        fontSize: 14,
+                                        color: MOBILE_AA_COLORS.stateTechInk,
+                                      }}
+                                    >
+                                      Đưa vào ôn tập lại
+                                    </Text>
+                                  </Pressable>
+                                </View>
+                              </View>
+                            );
+                          })
+                        ) : (
+                          <Text style={styles.small}>
+                            Hiện không có lượt thu nào đang chờ phụ huynh nghe lại.
+                          </Text>
+                        )}
+                      </View>
                       {progress.history.slice(0, 6).map(entry => (
                         <View key={entry.attemptId} style={styles.history}>
                           <Text style={styles.body}>

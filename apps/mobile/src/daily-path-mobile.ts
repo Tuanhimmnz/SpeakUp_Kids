@@ -756,6 +756,390 @@ export async function scoreMobileWordRainVoiceRecording(params: {
   }
 }
 
+export type MobileNonLaJumpAction = 'JUMP' | 'DUCK';
+export type MobileNonLaObstacleVariant =
+  | 'coc_tre'
+  | 'day_den_long'
+  | 'ganh_hang_rong'
+  | 'cong_lang';
+
+export interface MobileNonLaJumpRound {
+  readonly roundIndex: number;
+  readonly targetExerciseId?: string;
+  readonly obstacleVariant: MobileNonLaObstacleVariant;
+  readonly obstacleLabelVi: string;
+  readonly actionVerbVi: string;
+  readonly requiredAction: MobileNonLaJumpAction;
+  readonly requiredPhrase: string;
+  readonly foilPhrase: string;
+  readonly jumpPhrase: string;
+  readonly duckPhrase: string;
+  readonly phonemeGroup: string;
+  readonly modelAudio: string | null;
+  readonly promptImage: string | null;
+  readonly articulatoryHint: string;
+  readonly slowPlaybackDefault: boolean;
+}
+
+const MOBILE_NON_LA_OBSTACLE_ROTATION: readonly {
+  readonly variant: MobileNonLaObstacleVariant;
+  readonly action: MobileNonLaJumpAction;
+  readonly obstacleLabelVi: string;
+  readonly actionVerbVi: string;
+}[] = [
+  {
+    variant: 'coc_tre',
+    action: 'JUMP',
+    obstacleLabelVi: 'Cọc tre bờ ruộng',
+    actionVerbVi: 'Nhảy vượt cọc tre',
+  },
+  {
+    variant: 'day_den_long',
+    action: 'DUCK',
+    obstacleLabelVi: 'Dây đèn lồng hội làng',
+    actionVerbVi: 'Cúi luồn dưới dây đèn',
+  },
+  {
+    variant: 'ganh_hang_rong',
+    action: 'JUMP',
+    obstacleLabelVi: 'Đòn gánh tre đầu ngõ',
+    actionVerbVi: 'Nhảy qua đòn gánh',
+  },
+  {
+    variant: 'cong_lang',
+    action: 'DUCK',
+    obstacleLabelVi: 'Mái ngói cổng làng',
+    actionVerbVi: 'Cúi nhẹ qua cổng làng',
+  },
+];
+
+interface NonLaJumpSeedCandidate {
+  readonly exerciseId?: string;
+  readonly requiredPhrase: string;
+  readonly foilPhrase: string;
+  readonly phonemeGroup: string;
+  readonly modelAudio: string | null;
+  readonly promptImage: string | null;
+  readonly articulatoryHint: string;
+  readonly slowPlaybackDefault: boolean;
+}
+
+const FALLBACK_MOBILE_NON_LA_JUMP_SEEDS: readonly NonLaJumpSeedCandidate[] = [
+  {
+    requiredPhrase: 'nón lá',
+    foilPhrase: 'lón lá',
+    phonemeGroup: 'l/n',
+    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-non-la.wav',
+    promptImage: '/illustrations/ln-v1/ln-cai-non.svg',
+    articulatoryHint: 'Đặt đầu lưỡi chạm lợi trên và ngân nhẹ qua mũi cho tiếng nón.',
+    slowPlaybackDefault: false,
+  },
+  {
+    requiredPhrase: 'làng xóm',
+    foilPhrase: 'nàng xóm',
+    phonemeGroup: 'l/n',
+    modelAudio: '/audio/curriculum-v30/v30-s2-l-n-lang-xom.wav',
+    promptImage: '/illustrations/ln-v1/ln-lang-que.svg',
+    articulatoryHint: 'Bật nhẹ đầu lưỡi cho hơi thoát qua hai bên lưỡi ở tiếng làng.',
+    slowPlaybackDefault: false,
+  },
+  {
+    requiredPhrase: 'ngôi sao',
+    foilPhrase: 'ngôi xao',
+    phonemeGroup: 's/x',
+    modelAudio: '/audio/v37-diverse/v37-mp-sx-ngoi-sao.wav',
+    promptImage: null,
+    articulatoryHint: 'Cong nhẹ đầu lưỡi thổi luồng hơi ấm cho âm S ở tiếng sao.',
+    slowPlaybackDefault: false,
+  },
+  {
+    requiredPhrase: 'cây tre',
+    foilPhrase: 'ô che',
+    phonemeGroup: 'tr/ch',
+    modelAudio: '/audio/v37-diverse/v37-mp-trch-cay-tre.wav',
+    promptImage: null,
+    articulatoryHint: 'Uốn nhẹ đầu lưỡi hướng vòm trên cho tiếng tre.',
+    slowPlaybackDefault: false,
+  },
+  {
+    requiredPhrase: 'cái bàn',
+    foilPhrase: 'cây bàng',
+    phonemeGroup: 'n/ng',
+    modelAudio: '/audio/v39-expanded/v39-mp-001-cai-ban.wav',
+    promptImage: null,
+    articulatoryHint: 'Khép nhẹ đầu lưỡi chạm lợi trên ở cuối tiếng bàn (-n).',
+    slowPlaybackDefault: true,
+  },
+  {
+    requiredPhrase: 'cổ áo',
+    foilPhrase: 'cỗ Tết',
+    phonemeGroup: 'hỏi/ngã',
+    modelAudio: '/audio/v40-mega/v40-mp-162-co-ao.wav',
+    promptImage: null,
+    articulatoryHint: 'Hạ giọng trầm mềm rồi nâng nhẹ cuối âm cho thanh hỏi: cổ áo.',
+    slowPlaybackDefault: true,
+  },
+];
+
+export function buildMobileNonLaJumpRound(params?: {
+  readonly turns?: readonly DailyPathTurnType[] | null;
+  readonly dailyPath?: Pick<DailyPathResponseType, 'learnerProfile' | 'todayLesson'> | null;
+  readonly learnerProfile?: LearnerProfileType | string | null;
+  readonly roundIndex?: number;
+}): MobileNonLaJumpRound {
+  const roundIndex = Math.max(0, Math.trunc(params?.roundIndex ?? 0));
+  const learnerProfile: LearnerProfileType =
+    params?.learnerProfile === 'ETHNIC_MINORITY' ||
+    params?.dailyPath?.learnerProfile === 'ETHNIC_MINORITY'
+      ? 'ETHNIC_MINORITY'
+      : 'NORTH_STANDARD';
+  const rawTurns = params?.turns ?? params?.dailyPath?.todayLesson.turns ?? [];
+
+  const pool: NonLaJumpSeedCandidate[] =
+    rawTurns.length > 0
+      ? rawTurns.map((turn, idx) => {
+          const ex = turn.exercise;
+          const nextTurnIdx = wrapIndex(idx + 1, rawTurns.length);
+          const fallbackIdx = wrapIndex(idx, FALLBACK_MOBILE_NON_LA_JUMP_SEEDS.length);
+          const neighborTarget =
+            rawTurns[nextTurnIdx]?.exercise.targetText ??
+            FALLBACK_MOBILE_NON_LA_JUMP_SEEDS[fallbackIdx]!.foilPhrase;
+          const foilPhrase = resolveDistinctFoilWord(
+            ex.targetText,
+            ex.minimalPairText,
+            neighborTarget,
+          );
+          return {
+            exerciseId: ex.id,
+            requiredPhrase: normalizeVietnameseText(ex.targetText),
+            foilPhrase,
+            phonemeGroup: ex.phonologicalPair || 'l/n',
+            modelAudio: ex.modelAudio,
+            promptImage: ex.promptImage,
+            articulatoryHint: ex.articulatoryHint,
+            slowPlaybackDefault:
+              learnerProfile === 'ETHNIC_MINORITY' || Boolean(ex.slowPlaybackDefault),
+          };
+        })
+      : learnerProfile === 'ETHNIC_MINORITY'
+        ? [
+            ...FALLBACK_MOBILE_NON_LA_JUMP_SEEDS.filter(s => s.slowPlaybackDefault),
+            ...FALLBACK_MOBILE_NON_LA_JUMP_SEEDS.filter(s => !s.slowPlaybackDefault),
+          ]
+        : [...FALLBACK_MOBILE_NON_LA_JUMP_SEEDS];
+
+  const chosen =
+    pool[wrapIndex(roundIndex, pool.length)] ?? FALLBACK_MOBILE_NON_LA_JUMP_SEEDS[0]!;
+  const obstacleSpec =
+    MOBILE_NON_LA_OBSTACLE_ROTATION[
+      wrapIndex(roundIndex, MOBILE_NON_LA_OBSTACLE_ROTATION.length)
+    ] ?? MOBILE_NON_LA_OBSTACLE_ROTATION[0]!;
+
+  const jumpPhrase =
+    obstacleSpec.action === 'JUMP' ? chosen.requiredPhrase : chosen.foilPhrase;
+  const duckPhrase =
+    obstacleSpec.action === 'DUCK' ? chosen.requiredPhrase : chosen.foilPhrase;
+
+  return {
+    roundIndex,
+    ...(chosen.exerciseId ? { targetExerciseId: chosen.exerciseId } : {}),
+    obstacleVariant: obstacleSpec.variant,
+    obstacleLabelVi: obstacleSpec.obstacleLabelVi,
+    actionVerbVi: obstacleSpec.actionVerbVi,
+    requiredAction: obstacleSpec.action,
+    requiredPhrase: chosen.requiredPhrase,
+    foilPhrase: chosen.foilPhrase,
+    jumpPhrase,
+    duckPhrase,
+    phonemeGroup: chosen.phonemeGroup,
+    modelAudio: chosen.modelAudio,
+    promptImage: chosen.promptImage,
+    articulatoryHint: chosen.articulatoryHint,
+    slowPlaybackDefault: chosen.slowPlaybackDefault,
+  };
+}
+
+export interface BuildMobileNonLaJumpTurnPayloadOptions {
+  readonly runId: string;
+  readonly roundIndex: number;
+  readonly targetExerciseId?: string | null;
+  readonly requiredPhrase: string;
+  readonly phonemeGroup: string;
+  readonly clearedObstacle: boolean;
+  readonly foilHeard?: boolean;
+  readonly elapsedSeconds: number;
+}
+
+export function buildMobileNonLaJumpTurnPayload(
+  options: BuildMobileNonLaJumpTurnPayloadOptions,
+): CompleteDailyTurnInputType {
+  const cleanRunId = options.runId.trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'nlj_run';
+  const cleanRoundIdx = Math.max(0, Math.trunc(options.roundIndex));
+  const idempotencyKey = `${cleanRunId}_nlj_${cleanRoundIdx}`.slice(0, 128);
+  const rawElapsed =
+    typeof options.elapsedSeconds === 'number' && Number.isFinite(options.elapsedSeconds)
+      ? options.elapsedSeconds
+      : 2;
+  const durationSeconds = Math.min(30, Math.max(1, Math.round(rawElapsed)));
+
+  if (options.clearedObstacle) {
+    return buildMobileDailyTurnPayload({
+      ...(options.targetExerciseId ? { exerciseId: options.targetExerciseId } : {}),
+      word: options.requiredPhrase,
+      targetText: options.requiredPhrase,
+      phonemeGroup: options.phonemeGroup,
+      verdict: 'CORRECT',
+      durationSeconds,
+      xpEarned: 10,
+      source: 'NON_LA_JUMP',
+      lessonCompleted: false,
+      idempotencyKey,
+    });
+  }
+
+  const missVerdict: PronunciationVerdictType = options.foilHeard ? 'CONFUSED' : 'UNCLEAR';
+  return buildMobileDailyTurnPayload({
+    ...(options.targetExerciseId ? { exerciseId: options.targetExerciseId } : {}),
+    word: options.requiredPhrase,
+    targetText: options.requiredPhrase,
+    phonemeGroup: options.phonemeGroup,
+    ...(missVerdict === 'CONFUSED' ? { confusedGroup: options.phonemeGroup } : {}),
+    verdict: missVerdict,
+    durationSeconds,
+    xpEarned: 0,
+    source: 'NON_LA_JUMP',
+    lessonCompleted: false,
+    idempotencyKey,
+  });
+}
+
+export function buildMobileNonLaJumpQuickEndpoint(
+  childId: string,
+  round: Pick<MobileNonLaJumpRound, 'requiredPhrase' | 'foilPhrase'>,
+): string {
+  const rawPhrases = [round.requiredPhrase, round.foilPhrase];
+  const candidates: string[] = [];
+  for (const raw of rawPhrases) {
+    const norm = normalizeVietnameseText(raw);
+    if (!norm || norm.length > 160 || !analyzeVietnameseText(norm).valid) {
+      continue;
+    }
+    if (!candidates.includes(norm)) {
+      candidates.push(norm);
+    }
+  }
+  const cleanRequired = normalizeVietnameseText(round.requiredPhrase);
+  if (candidates.length === 0 && cleanRequired) {
+    candidates.push(cleanRequired);
+  }
+  const cleanChildId = encodeURIComponent(childId.trim());
+  const candidatesQuery = encodeURIComponent(JSON.stringify(candidates));
+  const targetQuery = cleanRequired ? `&targetText=${encodeURIComponent(cleanRequired)}` : '';
+  return `/children/${cleanChildId}/pronunciation-quick?candidates=${candidatesQuery}${targetQuery}`;
+}
+
+export interface MobileNonLaJumpQuickVoiceOutcome {
+  readonly verdict: PronunciationVerdictType;
+  readonly clearedObstacle: boolean;
+  readonly foilHeard: boolean;
+  readonly matchedTarget: string | null;
+  readonly bannerVi: string;
+}
+
+export function resolveMobileNonLaJumpQuickVoiceOutcome(
+  rawResponse: unknown,
+  round: Pick<
+    MobileNonLaJumpRound,
+    'requiredPhrase' | 'foilPhrase' | 'actionVerbVi' | 'obstacleLabelVi' | 'articulatoryHint'
+  >,
+): MobileNonLaJumpQuickVoiceOutcome {
+  const requiredKey = canonicalWordKey(round.requiredPhrase);
+  const parsed = PronunciationScoreResponse.safeParse(rawResponse);
+  const rec =
+    rawResponse && typeof rawResponse === 'object'
+      ? (rawResponse as Record<string, unknown>)
+      : null;
+
+  const overallVerdict: PronunciationVerdictType = parsed.success
+    ? parsed.data.overallVerdict
+    : rec?.overallVerdict === 'CORRECT' || rec?.overallVerdict === 'CONFUSED'
+      ? rec.overallVerdict
+      : 'UNCLEAR';
+
+  const matchedTarget: string | null = parsed.success
+    ? parsed.data.matchedTarget
+    : typeof rec?.matchedTarget === 'string'
+      ? rec.matchedTarget
+      : null;
+
+  const rawCoachHint: string | null = parsed.success
+    ? parsed.data.coachingHint
+    : typeof rec?.coachingHint === 'string'
+      ? rec.coachingHint
+      : null;
+
+  const matchedKey = matchedTarget ? canonicalWordKey(matchedTarget) : '';
+  const clearedObstacle =
+    overallVerdict === 'CORRECT' && (!matchedKey || matchedKey === requiredKey);
+  const foilHeard =
+    !clearedObstacle &&
+    (overallVerdict === 'CONFUSED' || (Boolean(matchedKey) && matchedKey !== requiredKey));
+
+  if (clearedObstacle) {
+    return {
+      verdict: 'CORRECT',
+      clearedObstacle: true,
+      foilHeard: false,
+      matchedTarget: matchedTarget ?? round.requiredPhrase,
+      bannerVi: `${round.actionVerbVi} mượt mà! Bé đọc “${round.requiredPhrase}” rất sáng rõ!`,
+    };
+  }
+
+  if (foilHeard) {
+    const fallbackBanner = `Sắp qua được ${round.obstacleLabelVi.toLocaleLowerCase('vi-VN')} rồi! Mình đọc rõ “${round.requiredPhrase}”: ${round.articulatoryHint}`;
+    return {
+      verdict: 'CONFUSED',
+      clearedObstacle: false,
+      foilHeard: true,
+      matchedTarget,
+      bannerVi: sanitizeWordRainCoachBanner(rawCoachHint, fallbackBanner),
+    };
+  }
+
+  return {
+    verdict: 'UNCLEAR',
+    clearedObstacle: false,
+    foilHeard: false,
+    matchedTarget: null,
+    bannerVi: `Chích chưa nghe trọn “${round.requiredPhrase}” — bé ghé gần micro hoặc chạm nút vượt chướng ngại nhé!`,
+  };
+}
+
+export async function scoreMobileNonLaJumpVoiceRecording(params: {
+  readonly api: MobileDailyTurnApi;
+  readonly childId: string;
+  readonly recordedUri: string;
+  readonly round: Pick<
+    MobileNonLaJumpRound,
+    'requiredPhrase' | 'foilPhrase' | 'actionVerbVi' | 'obstacleLabelVi' | 'articulatoryHint'
+  >;
+  readonly removeRecordingFn: (uri: string) => void;
+}): Promise<MobileNonLaJumpQuickVoiceOutcome> {
+  try {
+    const endpoint = buildMobileNonLaJumpQuickEndpoint(params.childId, params.round);
+    const raw = await params.api.request(endpoint, 'POST', {
+      recordingUri: params.recordedUri,
+    });
+    return resolveMobileNonLaJumpQuickVoiceOutcome(raw, params.round);
+  } finally {
+    if (params.recordedUri) {
+      try {
+        params.removeRecordingFn(params.recordedUri);
+      } catch {}
+    }
+  }
+}
+
 export function toggleMobileFocusPhonemePair(
   currentPairs: readonly string[] | null | undefined,
   pair: PhonemeContrastGroup10Type,
