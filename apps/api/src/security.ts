@@ -263,18 +263,88 @@ export function decryptTotpSecret(stored: string, masterKey: string): string {
   return decrypted.toString('utf8');
 }
 
+interface QuotaWindowEntry {
+  timestamps: number[];
+  head: number;
+  windowMs: number;
+  expiresAt: number;
+}
+
 export class LoginRateLimiter {
-  private readonly buckets = new Map<string, { failures: number; windowResetAt: number; lockedUntil: number }>();
-  private readonly quotaWindows = new Map<string, number[]>();
+  private readonly lockedBuckets = new Map<
+    string,
+    { failures: number; windowResetAt: number; lockedUntil: number }
+  >();
+  private readonly failureBuckets = new Map<
+    string,
+    { failures: number; windowResetAt: number }
+  >();
+  private readonly quotaWindows = new Map<string, QuotaWindowEntry>();
+  private readonly openQuotaKeys = new Set<string>();
 
   constructor(
     private readonly maxFailures = 5,
     private readonly windowMs = 15 * 60 * 1000,
     private readonly lockDurationMs = 15 * 60 * 1000,
+    private readonly maxKeys = 10_000,
   ) {}
 
   private key(email: string, ip: string): string {
     return hashOpaqueToken(`${email.trim().toLowerCase()}|${ip.trim()}`);
+  }
+
+  private sweepExpiredAuthBuckets(now: number, maxSteps = 8): void {
+    let lockSteps = 0;
+    for (const [oldKey, bucket] of this.lockedBuckets.entries()) {
+      if (bucket.lockedUntil > now) break;
+      this.lockedBuckets.delete(oldKey);
+      lockSteps += 1;
+      if (lockSteps >= maxSteps) break;
+    }
+    let failSteps = 0;
+    for (const [oldKey, bucket] of this.failureBuckets.entries()) {
+      if (bucket.windowResetAt > now) break;
+      this.failureBuckets.delete(oldKey);
+      failSteps += 1;
+      if (failSteps >= maxSteps) break;
+    }
+  }
+
+  private sweepExpiredQuotaBuckets(now: number, maxSteps = 4): void {
+    const total = this.quotaWindows.size;
+    const limit = Math.min(total, maxSteps);
+    for (let step = 0; step < limit; step += 1) {
+      const headIter = this.quotaWindows.entries().next();
+      if (headIter.done) break;
+      const [oldKey, entry] = headIter.value;
+      if (entry.expiresAt <= now) {
+        this.quotaWindows.delete(oldKey);
+        this.openQuotaKeys.delete(oldKey);
+      } else if (entry.windowMs > 60_000 && this.quotaWindows.size > 1) {
+        this.quotaWindows.delete(oldKey);
+        this.quotaWindows.set(oldKey, entry);
+      } else {
+        break;
+      }
+    }
+  }
+
+  getStats(): {
+    readonly activeLockouts: number;
+    readonly failureBuckets: number;
+    readonly totalAuthBuckets: number;
+    readonly quotaBuckets: number;
+    readonly openQuotaBuckets: number;
+    readonly maxKeys: number;
+  } {
+    return {
+      activeLockouts: this.lockedBuckets.size,
+      failureBuckets: this.failureBuckets.size,
+      totalAuthBuckets: this.lockedBuckets.size + this.failureBuckets.size,
+      quotaBuckets: this.quotaWindows.size,
+      openQuotaBuckets: this.openQuotaKeys.size,
+      maxKeys: this.maxKeys,
+    };
   }
 
   consumeQuota(
@@ -284,85 +354,146 @@ export class LoginRateLimiter {
     windowMs = 60_000,
     now = Date.now(),
   ): void {
+    this.sweepExpiredQuotaBuckets(now, 4);
     const k = this.key(emailOrBucket, ip ?? '127.0.0.1');
     const cutoff = now - windowMs;
     const existing = this.quotaWindows.get(k);
-    const active = existing ? existing.filter(ts => ts > cutoff) : [];
-    if (active.length >= maxRequests) {
-      this.quotaWindows.set(k, active);
-      throw new ApiError('RATE_LIMITED', 429, 'Too many requests, try again later');
+
+    if (existing) {
+      while (
+        existing.head < existing.timestamps.length &&
+        existing.timestamps[existing.head]! <= cutoff
+      ) {
+        existing.head += 1;
+      }
+      if (existing.head >= 32 && existing.head * 2 >= existing.timestamps.length) {
+        existing.timestamps = existing.timestamps.slice(existing.head);
+        existing.head = 0;
+      }
+      const activeCount = existing.timestamps.length - existing.head;
+      if (activeCount >= maxRequests) {
+        existing.windowMs = windowMs;
+        existing.expiresAt =
+          (existing.timestamps[existing.timestamps.length - 1] ?? now) + windowMs;
+        this.openQuotaKeys.delete(k);
+        throw new ApiError('RATE_LIMITED', 429, 'Too many requests, try again later');
+      }
+      existing.timestamps.push(now);
+      existing.windowMs = windowMs;
+      existing.expiresAt = now + windowMs;
+      this.quotaWindows.delete(k);
+      this.quotaWindows.set(k, existing);
+      this.openQuotaKeys.delete(k);
+      if (activeCount + 1 < maxRequests) {
+        this.openQuotaKeys.add(k);
+      }
+      return;
     }
-    if (!existing && this.quotaWindows.size >= 10_000) {
-      for (const [oldKey, timestamps] of this.quotaWindows.entries()) {
-        if (timestamps.every(ts => ts <= cutoff)) {
-          this.quotaWindows.delete(oldKey);
-        }
+
+    if (this.quotaWindows.size >= this.maxKeys) {
+      this.sweepExpiredQuotaBuckets(now, 16);
+      while (this.quotaWindows.size >= this.maxKeys && this.openQuotaKeys.size > 0) {
+        const oldestOpenKey = this.openQuotaKeys.values().next().value;
+        if (oldestOpenKey === undefined) break;
+        this.openQuotaKeys.delete(oldestOpenKey);
+        this.quotaWindows.delete(oldestOpenKey);
       }
-      if (this.quotaWindows.size >= 10_000) {
-        for (const [oldKey, timestamps] of this.quotaWindows.entries()) {
-          const activeCount = timestamps.filter(ts => ts > cutoff).length;
-          if (activeCount < maxRequests) {
-            this.quotaWindows.delete(oldKey);
-            if (this.quotaWindows.size < 10_000) break;
-          }
-        }
-      }
-      if (this.quotaWindows.size >= 10_000) {
+      if (this.quotaWindows.size >= this.maxKeys) {
         throw new ApiError('RATE_LIMITED', 429, 'Too many requests, try again later');
       }
     }
-    active.push(now);
-    this.quotaWindows.set(k, active);
+
+    if (maxRequests <= 0) {
+      throw new ApiError('RATE_LIMITED', 429, 'Too many requests, try again later');
+    }
+
+    const created: QuotaWindowEntry = {
+      timestamps: [now],
+      head: 0,
+      windowMs,
+      expiresAt: now + windowMs,
+    };
+    this.quotaWindows.set(k, created);
+    if (1 < maxRequests) {
+      this.openQuotaKeys.add(k);
+    }
   }
 
   check(email: string, ip = '127.0.0.1', now = Date.now()): void {
+    this.sweepExpiredAuthBuckets(now, 4);
     const k = this.key(email, ip);
-    const entry = this.buckets.get(k);
-    if (!entry) return;
-    if (entry.lockedUntil > now) {
-      throw new ApiError('RATE_LIMITED', 429);
+    const locked = this.lockedBuckets.get(k);
+    if (locked) {
+      if (locked.lockedUntil > now) {
+        throw new ApiError('RATE_LIMITED', 429);
+      }
+      this.lockedBuckets.delete(k);
     }
-    if (entry.windowResetAt <= now) {
-      this.buckets.delete(k);
+    const fail = this.failureBuckets.get(k);
+    if (fail && fail.windowResetAt <= now) {
+      this.failureBuckets.delete(k);
     }
   }
 
   recordFailure(email: string, ip = '127.0.0.1', now = Date.now()): void {
+    this.sweepExpiredAuthBuckets(now, 8);
     const k = this.key(email, ip);
-    const current = this.buckets.get(k);
-    if (current && current.lockedUntil > now) {
-      return;
+    const locked = this.lockedBuckets.get(k);
+    if (locked) {
+      if (locked.lockedUntil > now) {
+        return;
+      }
+      this.lockedBuckets.delete(k);
     }
+
+    const current = this.failureBuckets.get(k);
     if (!current || current.windowResetAt <= now) {
-      if (!current && this.buckets.size >= 10_000) {
-        for (const [oldKey, bucket] of this.buckets.entries()) {
-          if (bucket.lockedUntil <= now && bucket.windowResetAt <= now) {
-            this.buckets.delete(oldKey);
-          }
-        }
-        if (this.buckets.size >= 10_000) {
-          for (const [oldKey, bucket] of this.buckets.entries()) {
-            if (bucket.lockedUntil <= now) {
-              this.buckets.delete(oldKey);
-              if (this.buckets.size < 10_000) break;
+      if (current) {
+        this.failureBuckets.delete(k);
+      }
+      if (this.lockedBuckets.size + this.failureBuckets.size >= this.maxKeys) {
+        this.sweepExpiredAuthBuckets(now, 32);
+        if (this.lockedBuckets.size + this.failureBuckets.size >= this.maxKeys) {
+          if (this.failureBuckets.size > 0) {
+            const oldestKey = this.failureBuckets.keys().next().value;
+            if (oldestKey !== undefined) {
+              this.failureBuckets.delete(oldestKey);
             }
+          } else {
+            throw new ApiError('RATE_LIMITED', 429);
           }
-        }
-        if (this.buckets.size >= 10_000) {
-          throw new ApiError('RATE_LIMITED', 429);
         }
       }
-      this.buckets.set(k, { failures: 1, windowResetAt: now + this.windowMs, lockedUntil: 0 });
+      if (1 >= this.maxFailures) {
+        this.lockedBuckets.set(k, {
+          failures: 1,
+          windowResetAt: now + this.windowMs,
+          lockedUntil: now + this.lockDurationMs,
+        });
+      } else {
+        this.failureBuckets.set(k, {
+          failures: 1,
+          windowResetAt: now + this.windowMs,
+        });
+      }
       return;
     }
+
     current.failures += 1;
     if (current.failures >= this.maxFailures) {
-      current.lockedUntil = now + this.lockDurationMs;
+      this.failureBuckets.delete(k);
+      this.lockedBuckets.set(k, {
+        failures: current.failures,
+        windowResetAt: current.windowResetAt,
+        lockedUntil: now + this.lockDurationMs,
+      });
     }
   }
 
   recordSuccess(email: string, ip = '127.0.0.1'): void {
-    this.buckets.delete(this.key(email, ip));
+    const k = this.key(email, ip);
+    this.failureBuckets.delete(k);
+    this.lockedBuckets.delete(k);
   }
 }
 
