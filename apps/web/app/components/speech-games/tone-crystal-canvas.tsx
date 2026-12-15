@@ -151,6 +151,231 @@ export function sampleVietnameseToneContour(
   return evaluateSingleToneHeight(tone, localU);
 }
 
+export interface TargetMelodyRibbonPoint {
+  readonly u: number;
+  readonly x: number;
+  readonly y: number;
+  readonly heightNorm: number;
+}
+
+export interface TargetMelodyRibbonSegment {
+  readonly index: number;
+  readonly tone: VietnameseTone;
+  readonly toneLabel: string;
+  readonly contourDesc: string;
+  readonly color: string;
+  readonly startX: number;
+  readonly endX: number;
+  readonly points: readonly TargetMelodyRibbonPoint[];
+  readonly hasGlottalBreakMarker: boolean;
+  readonly glottalBreakPoint: { readonly x: number; readonly y: number } | null;
+  readonly hasLowGlottalDropAnchor: boolean;
+  readonly lowGlottalDropPoint: { readonly x: number; readonly y: number } | null;
+}
+
+export function buildTargetMelodyGuideRibbon(params: {
+  readonly tones: readonly VietnameseTone[];
+  readonly railLeft: number;
+  readonly railRight: number;
+  readonly topY: number;
+  readonly bottomY: number;
+  readonly samplesPerSegment?: number;
+}): readonly TargetMelodyRibbonSegment[] {
+  const activeTones: readonly VietnameseTone[] =
+    params.tones.length > 0 ? params.tones : ['ngang'];
+  const count = activeTones.length;
+  const railSpan = Math.max(1, params.railRight - params.railLeft);
+  const segSpan = railSpan / count;
+  const heightSpan = Math.max(1, params.bottomY - params.topY);
+  const samples = Math.max(8, Math.min(64, Math.floor(params.samplesPerSegment ?? 24)));
+  const toY = (normH: number): number =>
+    params.bottomY - Math.max(0.08, Math.min(0.95, normH)) * heightSpan;
+
+  return activeTones.map((tone, segIndex) => {
+    const meta = TONE_DISPLAY_META[tone];
+    const startX = params.railLeft + segIndex * segSpan;
+    const endX = startX + segSpan;
+    const points: TargetMelodyRibbonPoint[] = [];
+    for (let step = 0; step <= samples; step += 1) {
+      const localU = step / samples;
+      const heightNorm = evaluateSingleToneHeight(tone, localU);
+      points.push({
+        u: localU,
+        x: startX + localU * segSpan,
+        y: toY(heightNorm),
+        heightNorm,
+      });
+    }
+
+    const hasGlottalBreakMarker = tone === 'ngã';
+    const glottalBreakPoint = hasGlottalBreakMarker
+      ? {
+          x: startX + 0.42 * segSpan,
+          y: toY(evaluateSingleToneHeight('ngã', 0.42)),
+        }
+      : null;
+
+    const hasLowGlottalDropAnchor = tone === 'nặng';
+    const lowGlottalDropPoint = hasLowGlottalDropAnchor
+      ? {
+          x: startX + 0.88 * segSpan,
+          y: toY(evaluateSingleToneHeight('nặng', 0.88)),
+        }
+      : null;
+
+    return {
+      index: segIndex,
+      tone,
+      toneLabel: meta.label,
+      contourDesc: meta.contourDesc,
+      color: meta.color,
+      startX,
+      endX,
+      points,
+      hasGlottalBreakMarker,
+      glottalBreakPoint,
+      hasLowGlottalDropAnchor,
+      lowGlottalDropPoint,
+    };
+  });
+}
+
+export function buildTargetMelodySvgPath(
+  tones: readonly VietnameseTone[],
+  width = 68,
+  height = 18
+): string {
+  const padX = 3;
+  const padY = 3;
+  const innerW = Math.max(8, width - padX * 2);
+  const innerH = Math.max(6, height - padY * 2);
+  const steps = 20;
+  const cmds: string[] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const u = i / steps;
+    const normH = sampleVietnameseToneContour(tones, u);
+    const clamped = Math.max(0.12, Math.min(0.94, normH));
+    const x = Math.round((padX + u * innerW) * 10) / 10;
+    const y = Math.round((padY + (1 - (clamped - 0.12) / 0.82) * innerH) * 10) / 10;
+    cmds.push(`${i === 0 ? 'M' : 'L'} ${x} ${y}`);
+  }
+  return cmds.join(' ');
+}
+
+export function renderTargetMelodyGuideRibbon(
+  ctx: CanvasRenderingContext2D,
+  segments: readonly TargetMelodyRibbonSegment[],
+  options: { readonly reducedMotion: boolean; readonly paused: boolean; readonly tick: number }
+): void {
+  if (segments.length === 0) return;
+  const staticMode = options.reducedMotion || options.paused;
+
+  for (const seg of segments) {
+    if (seg.points.length < 2) continue;
+    const traceSegment = () => {
+      ctx.beginPath();
+      seg.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+    };
+
+    // 1. Subtle translucent outer melody comfort ribbon
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = seg.color;
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    traceSegment();
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Soft inner luminous core rail
+    ctx.save();
+    ctx.globalAlpha = 0.26;
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.82)';
+    ctx.lineWidth = 9.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    traceSegment();
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Canonical Northern tone contour centerline (static when reducedMotion is active)
+    ctx.save();
+    ctx.strokeStyle = seg.color;
+    ctx.lineWidth = 4.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (!staticMode) {
+      ctx.setLineDash([10, 6]);
+      ctx.lineDashOffset = -((options.tick * 0.45) % 16);
+    } else {
+      ctx.setLineDash([]);
+    }
+    traceSegment();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+    ctx.restore();
+
+    // 4. Directional pitch-flow chevron near upper-third of segment
+    const arrowIdx = Math.min(seg.points.length - 2, Math.max(1, Math.floor(seg.points.length * 0.76)));
+    const pPrev = seg.points[arrowIdx - 1];
+    const pTip = seg.points[arrowIdx + 1];
+    if (pPrev && pTip) {
+      const angle = Math.atan2(pTip.y - pPrev.y, pTip.x - pPrev.x);
+      ctx.save();
+      ctx.translate(pTip.x, pTip.y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(-6, -4.5);
+      ctx.lineTo(1.5, 0);
+      ctx.lineTo(-6, 4.5);
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. Canonical Northern tone landmarks (zero digits / zero text)
+    if (seg.glottalBreakPoint) {
+      const gx = seg.glottalBreakPoint.x;
+      const gy = seg.glottalBreakPoint.y;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 6.5);
+      ctx.lineTo(gx + 6.5, gy);
+      ctx.lineTo(gx, gy + 6.5);
+      ctx.lineTo(gx - 6.5, gy);
+      ctx.closePath();
+      ctx.fillStyle = '#fff1f2';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = seg.color;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (seg.lowGlottalDropPoint) {
+      const nx = seg.lowGlottalDropPoint.x;
+      const ny = seg.lowGlottalDropPoint.y;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(nx, ny, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = seg.color;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#fff7ed';
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
 interface PitchTrailPoint {
   progress: number;
   heightNorm: number;
@@ -232,9 +457,11 @@ export function renderSyllableBoundaryGuides(
   ctx.font = '700 12.5px Nunito, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  const ordinalSyllableWords = ['đầu', 'hai', 'ba', 'tư', 'năm', 'sáu'] as const;
   for (let idx = 0; idx < count; idx++) {
     const syl = expectedSyllables[idx] ?? '';
-    const label = hideTargetText ? `Tiếng ${idx + 1}` : `${idx + 1} · ${syl}`;
+    const beatWord = ordinalSyllableWords[idx] ?? 'tiếp';
+    const label = hideTargetText ? `Tiếng ${beatWord}` : syl;
     const centerX = guideStartX + guideWidth * ((idx + 0.5) / count);
     const pillW = Math.max(76, Math.min(148, label.length * 7.8 + 24));
     const pillH = 22;
@@ -682,27 +909,19 @@ export function ToneCrystalCanvas({
         hideTargetText: p.hideTargetText,
       });
 
-      // 1. Draw Reference Tone Crystal Rail (Đường ray Pha lê Mẫu)
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-      ctx.lineWidth = 14;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      for (let step = 0; step <= 64; step++) {
-        const t = step / 64;
-        const x = railLeft + t * railSpan;
-        const y = toCanvasY(sampleVietnameseToneContour(p.detectedTones, t));
-        if (step === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-
-      ctx.strokeStyle = p.primaryMeta.color;
-      ctx.lineWidth = 5;
-      ctx.setLineDash([10, 6]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
+      // 1. Draw 6-Tone Canonical Target Melody Guide Ribbon (Dải giai điệu mẫu 6 thanh)
+      const melodySegments = buildTargetMelodyGuideRibbon({
+        tones: p.detectedTones,
+        railLeft,
+        railRight,
+        topY,
+        bottomY,
+      });
+      renderTargetMelodyGuideRibbon(ctx, melodySegments, {
+        reducedMotion: p.reducedMotion,
+        paused: p.paused,
+        tick,
+      });
 
       // Giọt Sương Sao 6.5s gentle energy cycle (0 loss/game-over; freezes decay & locks onto comet while speaking!)
       const dewCycleDurationSec = 6.5;
@@ -760,7 +979,12 @@ export function ToneCrystalCanvas({
         const bob = p.reducedMotion || p.paused ? 0 : Math.sin(tick * 0.07 + i) * 3.5;
         const cy = toCanvasY(sampleVietnameseToneContour(p.detectedTones, ct)) + bob;
         const isCollected = allCollected || riderProgressRef.current >= ct - 0.03;
-        drawCrystalDiamond(ctx, cx, cy, isCollected ? 12 : 10, isCollected, p.primaryMeta.color);
+        const segIdx = Math.min(
+          melodySegments.length - 1,
+          Math.max(0, Math.floor(ct * melodySegments.length))
+        );
+        const gemColor = melodySegments[segIdx]?.color ?? p.primaryMeta.color;
+        drawCrystalDiamond(ctx, cx, cy, isCollected ? 12 : 10, isCollected, gemColor);
       }
 
       // 4. Draw Live Child Voice Pitch Ribbon (Vệt Sáng Giọng Bé)
@@ -879,6 +1103,10 @@ export function ToneCrystalCanvas({
     () => Array.from(new Set(detectedTones)),
     [detectedTones]
   );
+  const melodySvgPath = useMemo(
+    () => buildTargetMelodySvgPath(detectedTones, 68, 18),
+    [detectedTones]
+  );
 
   return (
     <div className="sg-g2-crystal-stage" data-testid="g2-crystal-stage">
@@ -889,6 +1117,29 @@ export function ToneCrystalCanvas({
             {detectedTones.map(t => TONE_DISPLAY_META[t].label).join(' + ')} ·{' '}
             {primaryMeta.contourDesc}
           </span>
+        </span>
+        <span
+          className="sg-g2-pitch-pill"
+          data-testid="g2-target-melody-ribbon"
+          data-tones={detectedTones.join(',')}
+          data-reduced-motion={reducedMotion ? 'reduce' : 'no-preference'}
+        >
+          <svg
+            width="68"
+            height="18"
+            viewBox="0 0 68 18"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d={melodySvgPath}
+              stroke={primaryMeta.color}
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span>Dải giai điệu mẫu</span>
         </span>
         <div className="sg-g2-tone-legend" aria-label="Thanh điệu mục tiêu của lượt chơi">
           {activeToneKeys.map(toneKey => (

@@ -39,6 +39,7 @@ import { GuardianDashboard, type GuardianDashboardSection } from './guardian-das
 import { PopIcon, type PopIconName } from './icons';
 import {
   AdminConsole,
+  pauseAndResetWorkspaceAudioElements,
   type AdminChildCreatePayload,
   type AdminChildDetail360Data,
   type AdminChildPlanPayload,
@@ -327,12 +328,39 @@ export function AdultWorkspaceView({
   }
 
   useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        pauseAndResetWorkspaceAudioElements(document);
+        clearAudioUrl();
+      }
+    };
+    const handlePageHide = () => {
+      pauseAndResetWorkspaceAudioElements(
+        typeof document !== 'undefined' ? document : null,
+      );
+      clearAudioUrl();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', handlePageHide);
+    }
     return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', handlePageHide);
+      }
       generation.current += 1;
       contentQueueGeneration.current += 1;
       adminChildrenGenRef.current += 1;
       adminChild360GenRef.current += 1;
       cmdkAiGenRef.current += 1;
+      pauseAndResetWorkspaceAudioElements(
+        typeof document !== 'undefined' ? document : null,
+      );
       clearAudioUrl();
       clearAdminAttemptAudioUrls();
     };
@@ -383,6 +411,10 @@ export function AdultWorkspaceView({
 
   useEffect(() => {
     resetCmdkAiState();
+    pauseAndResetWorkspaceAudioElements(
+      typeof document !== 'undefined' ? document : null,
+    );
+    clearAudioUrl();
   }, [person?.role, workspaceViewMode]);
 
   useEffect(() => {

@@ -10,6 +10,7 @@ import {
   type GameTurnPhase,
   type GameVoiceTurnResponseType,
 } from '@speakup/contracts';
+import { preloadAudioUrls } from '../../_ui/audio-preloader';
 import { resolveMediaHref } from '../../_ui/media-url';
 import { PopIcon } from '../../_ui/icons';
 import { isKeyboardEditableOrInteractiveTarget } from './stage-shortcuts-and-hints';
@@ -19,7 +20,71 @@ export interface StoryBranchChoice {
   readonly label: string;
   readonly targetText: string;
   readonly promptImage?: string | null;
+  readonly modelAudio?: string | null;
   readonly outcomeText: string;
+}
+
+export interface StoryBranchAssetPreloadPlan {
+  readonly audioUrls: readonly string[];
+  readonly imageUrls: readonly string[];
+}
+
+export function collectStoryBranchAssetPreloadUrls(params: {
+  readonly apiUrl: string;
+  readonly currentTarget: Pick<
+    GameTargetItem,
+    | 'targetText'
+    | 'modelAudio'
+    | 'promptImage'
+    | 'minimalPairText'
+    | 'minimalPairAudio'
+    | 'minimalPairImage'
+    | 'southernModelAudio'
+  >;
+  readonly branches: readonly StoryBranchChoice[];
+}): StoryBranchAssetPreloadPlan {
+  const audioSet = new Set<string>();
+  const imageSet = new Set<string>();
+
+  const pushAudio = (rawPath: string | null | undefined) => {
+    const resolved = resolveMediaHref(params.apiUrl, rawPath);
+    if (resolved) audioSet.add(resolved);
+  };
+  const pushImage = (rawPath: string | null | undefined) => {
+    const resolved = resolveMediaHref(params.apiUrl, rawPath);
+    if (resolved) imageSet.add(resolved);
+  };
+
+  pushAudio(params.currentTarget.modelAudio);
+  pushImage(params.currentTarget.promptImage);
+
+  if (params.branches.length > 0) {
+    const normPrimary = normalizeStoryMatchText(params.currentTarget.targetText);
+    const normPair = normalizeStoryMatchText(params.currentTarget.minimalPairText);
+
+    for (const branch of params.branches) {
+      pushAudio(branch.modelAudio);
+      pushImage(branch.promptImage);
+      const normBranch = normalizeStoryMatchText(branch.targetText);
+      if (normBranch && normBranch === normPrimary) {
+        pushAudio(params.currentTarget.modelAudio);
+        pushAudio(params.currentTarget.southernModelAudio);
+      }
+      if (normBranch && normPair && normBranch === normPair) {
+        pushAudio(params.currentTarget.minimalPairAudio);
+        pushImage(params.currentTarget.minimalPairImage);
+      }
+    }
+
+    pushAudio(params.currentTarget.minimalPairAudio);
+    pushAudio(params.currentTarget.southernModelAudio);
+    pushImage(params.currentTarget.minimalPairImage);
+  }
+
+  return {
+    audioUrls: Array.from(audioSet),
+    imageUrls: Array.from(imageSet),
+  };
 }
 
 export function normalizeStoryMatchText(raw: string | null | undefined): string {
@@ -63,6 +128,7 @@ export function resolveEffectiveStoryBranches(
         label: 'Nhánh A · Qua cầu sen',
         targetText: target.targetText,
         promptImage: target.promptImage ?? null,
+        modelAudio: target.modelAudio,
         outcomeText:
           'Chim Chích nhảy qua cầu lá sen hồng, mở cổng làng đón ánh trăng vàng!',
       },
@@ -71,6 +137,7 @@ export function resolveEffectiveStoryBranches(
         label: 'Nhánh B · Ghé bến tre',
         targetText: altTarget,
         promptImage: target.minimalPairImage ?? target.promptImage ?? null,
+        modelAudio: target.minimalPairAudio ?? target.modelAudio,
         outcomeText:
           'Chim Chích ghé bến tre xanh rì, thắp đèn đom đóm sáng rực dòng suối!',
       },
@@ -670,6 +737,37 @@ export function StoryQuestStage({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [effectiveBranches.length, paused, phase, selectBranchAtIndex]);
+
+  const preloadedBranchImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
+
+  useEffect(() => {
+    if (paused || phase === 'PAUSED' || isSpeaking) return;
+    const assets = collectStoryBranchAssetPreloadUrls({
+      apiUrl,
+      currentTarget,
+      branches: effectiveBranches,
+    });
+    if (assets.audioUrls.length > 0) {
+      preloadAudioUrls(assets.audioUrls);
+    }
+    if (typeof window !== 'undefined' && typeof Image !== 'undefined') {
+      for (const imgUrl of assets.imageUrls) {
+        if (preloadedBranchImagesRef.current.has(imgUrl)) continue;
+        if (preloadedBranchImagesRef.current.size >= 32) {
+          const oldest = preloadedBranchImagesRef.current.keys().next().value;
+          if (oldest) preloadedBranchImagesRef.current.delete(oldest);
+        }
+        try {
+          const img = new Image();
+          img.decoding = 'async';
+          img.src = imgUrl;
+          preloadedBranchImagesRef.current.set(imgUrl, img);
+        } catch {
+          // Ignore image constructor failures in headless environments.
+        }
+      }
+    }
+  }, [apiUrl, currentTarget, effectiveBranches, isSpeaking, paused, phase]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof Image === 'undefined') return;

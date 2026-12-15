@@ -47,6 +47,10 @@ import { SyllableTrainMicroDrill } from './syllable-train-drill';
 import { OneShotConfetti, Sheet, runWithViewTransition } from './pop-primitives';
 import { CONTENT_UNIT_SHORT_LABELS, getExerciseTopicMeta } from './vietnamese-voice-catalog';
 import { ChimChichVoiceHelper, LiveAudioSpectrum } from './voice-visualizer';
+import {
+  buildThreeBeatPhraseRhythmPlan,
+  resolveActivePhraseRhythmBeat,
+} from './child-practice-rhythm';
 
 const CHILD_EDITORIAL_TITLE_PREFIX_RX =
   /^\s*(?:Âm\s*(?:cuối|đầu)[^:]*|Luyện\s+(?:nói|từ(?:\s+đơn|\s+ghép)?|cụm\s+từ|câu(?:\s+ngắn)?|âm|thanh)[^:]*|Cặp\s+(?:đối\s+lập|tối\s+thiểu|âm|thanh)[^:]*|Truyện\s+(?:kể|nhánh)[^:]*|Nhóm\s+âm[^:]*|Thanh\s+(?:hỏi|ngã|điệu)[^:]*|Đối\s+âm[^:]*|Từ\s+(?:vựng\s+chủ\s+đề|đơn|ghép)[^:]*|Khởi\s+động(?:\s+âm)?[^:]*|Câu\s+(?:vần\s+giao\s+tiếp|mẫu)[^:]*|Hội\s+thoại(?:\s+lễ\s+phép)?[^:]*|Song\s+(?:ngữ|giọng)[^:]*|Bài\s+luyện[^:]*|Đố\s+tranh[^:]*|Nghe\s*(?:&|và)?\s*nhắc\s+lại|Nghe\s+mẫu|Gọi\s+tên(?:\s+(?:tranh|qua\s+tranh))?|Chọn\s+từ(?:\s+nói)?):\s*/iu;
@@ -372,6 +376,7 @@ export function ChildPracticeView({
   localRecordedAudioUrl = null,
   recentRecordings = [],
   playbackRate = 1,
+  reducedMotion,
   modelAudioElement = null,
   recordingStream = null,
   apiUrl,
@@ -414,6 +419,7 @@ export function ChildPracticeView({
   localRecordedAudioUrl?: string | null;
   recentRecordings?: readonly SessionRecordedClip[];
   playbackRate?: 0.8 | 1;
+  reducedMotion?: boolean;
   modelAudioElement?: HTMLAudioElement | null;
   recordingStream?: MediaStream | null;
   apiUrl?: string;
@@ -1424,6 +1430,67 @@ export function ChildPracticeView({
   const activeStageKey = resolveExerciseCurriculumStage(exercise);
   const activeStageMeta = CURRICULUM_STAGE_META[activeStageKey];
   const hideChildAnswer = Boolean(exercise && shouldHideTargetTextInChildMode(exercise.interactionMode));
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [rhythmElapsedMs, setRhythmElapsedMs] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const syncMotion = () => {
+      const docAttr =
+        typeof document !== 'undefined' &&
+        document.documentElement?.getAttribute('data-reduced-motion') === 'reduce';
+      setPrefersReducedMotion(Boolean(docAttr || mq?.matches));
+    };
+    syncMotion();
+    mq?.addEventListener?.('change', syncMotion);
+    return () => {
+      mq?.removeEventListener?.('change', syncMotion);
+    };
+  }, []);
+
+  const effectiveReducedMotion = reducedMotion ?? prefersReducedMotion;
+  const phraseRhythmPlan = useMemo(
+    () =>
+      buildThreeBeatPhraseRhythmPlan({
+        targetText: effectiveTargetText,
+        contentUnit: exercise?.contentUnit ?? null,
+        hideTargetText: hideChildAnswer,
+        playbackRate,
+      }),
+    [effectiveTargetText, exercise?.contentUnit, hideChildAnswer, playbackRate],
+  );
+  const isRhythmCadenceActive = Boolean(
+    phraseRhythmPlan && (playingModelAudio || stage === 'RECORDING'),
+  );
+
+  useEffect(() => {
+    if (!isRhythmCadenceActive || effectiveReducedMotion || !phraseRhythmPlan) {
+      setRhythmElapsedMs(0);
+      return;
+    }
+    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    setRhythmElapsedMs(0);
+    const intervalId = setInterval(() => {
+      if (!mountedRef.current) return;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      setRhythmElapsedMs(Math.max(0, now - startedAt));
+    }, 180);
+    return () => clearInterval(intervalId);
+  }, [effectiveReducedMotion, exercise?.id, isRhythmCadenceActive, phraseRhythmPlan]);
+
+  const activeRhythmBeat = useMemo(
+    () =>
+      phraseRhythmPlan
+        ? resolveActivePhraseRhythmBeat({
+            isPlayingOrRecording: isRhythmCadenceActive,
+            reducedMotion: effectiveReducedMotion,
+            elapsedMs: rhythmElapsedMs,
+            beatIntervalMs: phraseRhythmPlan.beatIntervalMs,
+          })
+        : null,
+    [effectiveReducedMotion, isRhythmCadenceActive, phraseRhythmPlan, rhythmElapsedMs],
+  );
   const resolvedArticulatoryCue = useMemo(() => {
     if (!exercise || hideChildAnswer) return null;
     const customCue = exercise.articulatoryCue;
@@ -1790,6 +1857,30 @@ export function ChildPracticeView({
                 selectedChoiceOption={selectedChoiceOption}
                 onSelectChoiceOption={setSelectedChoiceOption}
               />
+
+              {phraseRhythmPlan && (
+                <div
+                  className="practice-rate-pills"
+                  role="group"
+                  aria-label="Nhịp ba phách đọc cụm từ"
+                  data-testid="child-practice.phrase-rhythm-cue"
+                  data-reduced-motion={effectiveReducedMotion ? 'reduce' : 'no-preference'}
+                >
+                  {phraseRhythmPlan.beats.map(beat => {
+                    const isBeatActive = activeRhythmBeat === beat.beatIndex;
+                    return (
+                      <span
+                        key={beat.beatKey}
+                        className={isBeatActive ? 'badge badge-done' : 'lesson-meta-chip'}
+                        data-testid={`child-practice.phrase-rhythm-beat-${beat.beatKey}`}
+                        data-active={isBeatActive ? 'true' : 'false'}
+                      >
+                        {beat.beatLabel} · {beat.syllableChunk}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
 
               <MascotBadge state={mascotState} message={mascotCompanionGreeting} />
             </div>

@@ -718,10 +718,12 @@ async function main(): Promise<void> {
       const quickJson = (await quickProbe.json()) as {
         modelId?: string;
         verdict?: string;
+        syllables?: unknown[];
         prosody?: {
           paceBand?: string;
           syllablesPerSecond?: number;
           rhythmCoachHintVi?: string;
+          syllableContourShapes?: string[];
         };
       };
       assert.equal(
@@ -730,7 +732,7 @@ async function main(): Promise<void> {
         `Expected wav2vec2-vi-north-pron-v2 ONNX scorer on :8001, got ${quickJson.modelId}`,
       );
       assert.equal(quickJson.verdict, 'CORRECT');
-      // v2.5.0: Verify additive zero-overhead utterance prosody telemetry (0 "%" leaks)
+      // v2.5.0 + v2.6.0: Verify additive zero-overhead utterance prosody & 1-to-1 6-tone F0 contour shape tags (0 "%" leaks)
       assert.ok(quickJson.prosody, 'Expected additive prosody telemetry object on :8001 /pronunciation/quick');
       assert.ok(
         ['SLOW', 'NATURAL', 'FAST'].includes(String(quickJson.prosody.paceBand ?? '')),
@@ -740,6 +742,21 @@ async function main(): Promise<void> {
         String(quickJson.prosody.rhythmCoachHintVi ?? '').includes('%'),
         false,
         'prosody.rhythmCoachHintVi must contain 0 "%" characters',
+      );
+      const validContourShapes = new Set([
+        'LEVEL',
+        'FALLING',
+        'RISING',
+        'DIPPING_HOI',
+        'BROKEN_NGA',
+        'LOW_GLOTTAL_NANG',
+        'UNVOICED_SHORT',
+      ]);
+      assert.ok(
+        Array.isArray(quickJson.prosody.syllableContourShapes) &&
+          quickJson.prosody.syllableContourShapes.length === (quickJson.syllables?.length ?? 1) &&
+          quickJson.prosody.syllableContourShapes.every(tag => validContourShapes.has(tag)),
+        `Expected 1-to-1 prosody.syllableContourShapes tags on :8001 /pronunciation/quick, got ${JSON.stringify(quickJson.prosody.syllableContourShapes)}`,
       );
     }
 
@@ -1869,6 +1886,23 @@ async function main(): Promise<void> {
         `Expected 200 on 7-8yo /daily-path after consent re-grant, got ${reenabled78PathRes.status}`,
       );
 
+      // v2.6.0: Verify URL-synced shareable /library filters (?q=la -> hydrates searchInput & renders share-filter-status)
+      await page.goto(`${WEB_BASE}/library?q=la`, { waitUntil: 'networkidle' });
+      const shareFilterStatus = page.getByTestId('library.share-filter-status');
+      await shareFilterStatus.waitFor({ state: 'visible', timeout: 15_000 });
+      assert.equal(
+        await page.getByTestId('library.search-input').inputValue(),
+        'la',
+        'Expected /library?q=la to hydrate library.search-input with "la"',
+      );
+      const shareFilterText = await shareFilterStatus.innerText();
+      assert.equal(shareFilterText.includes('%'), false, 'library.share-filter-status must contain 0 "%"');
+      assert.equal(
+        /\p{Extended_Pictographic}/u.test(shareFilterText),
+        false,
+        'library.share-filter-status must contain 0 emojis',
+      );
+
       // Verify /library -> /hoc?exerciseId=...&target=... direct 3-part phoneme bridge & v2.5.0 contrast pair + "/" shortcut
       await page.goto(`${WEB_BASE}/library`, { waitUntil: 'networkidle' });
       await page.getByTestId('library.card-grid').waitFor({ state: 'visible', timeout: 15_000 });
@@ -1980,13 +2014,30 @@ async function main(): Promise<void> {
       await adminPage.getByTestId('workspace.shortcut.thu-mau').waitFor({ state: 'visible', timeout: 15_000 });
       assert.ok(adminToken.length > 20, 'Admin accessToken must be issued after 2FA OTP');
 
-      // v2.5.0: Verify /workspace Content Queue missing-media filter & Operations masked CSV export controls
+      // v2.5.0 + v2.6.0: Verify /workspace Content Queue missing-media filter, keyboard triage ("X"), & Operations masked CSV exports
       await adminPage.getByTestId('admin.cms.tab.queue').click();
       const missingMediaBtn = adminPage.getByTestId('admin.filter-missing-media');
-      await missingMediaBtn.waitFor({ state: 'visible', timeout: 10_000 });
+      await adminPage
+        .locator('[data-testid="admin.filter-missing-media"]:not([disabled])')
+        .waitFor({ state: 'visible', timeout: 15_000 });
       assert.ok(
         (await missingMediaBtn.innerText()).includes('Chỉ bài thiếu tranh / âm thanh'),
         'Expected admin.filter-missing-media label on /workspace Content Queue',
+      );
+      await adminPage.getByTestId('admin.queue-keyboard-hint').waitFor({ state: 'visible', timeout: 10_000 });
+      await adminPage.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      assert.equal(await missingMediaBtn.getAttribute('aria-pressed'), 'false');
+      await adminPage.keyboard.press('x');
+      assert.equal(
+        await missingMediaBtn.getAttribute('aria-pressed'),
+        'true',
+        'Expected pressing "X" outside inputs to toggle admin.filter-missing-media ON',
+      );
+      await adminPage.keyboard.press('x');
+      assert.equal(
+        await missingMediaBtn.getAttribute('aria-pressed'),
+        'false',
+        'Expected pressing "X" again to toggle admin.filter-missing-media OFF',
       );
 
       await adminPage.getByTestId('admin.cms.tab.ops').click();

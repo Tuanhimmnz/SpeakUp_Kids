@@ -507,6 +507,111 @@ function triggerUtf8CsvDownload(filename: string, csvContent: string): void {
   }
 }
 
+export function pauseAndResetWorkspaceAudioElements(
+  root?: { querySelectorAll?: (selector: string) => Iterable<unknown> } | null,
+): number {
+  const scope = root ?? (typeof document !== 'undefined' ? document : null);
+  if (!scope || typeof scope.querySelectorAll !== 'function') return 0;
+  let pausedCount = 0;
+  for (const rawNode of scope.querySelectorAll('audio')) {
+    const media = rawNode as {
+      pause?: () => void;
+      currentTime?: number;
+    };
+    if (typeof media.pause === 'function') {
+      try {
+        media.pause();
+      } catch {
+        // Ignore headless media pause race
+      }
+    }
+    if (typeof media.currentTime === 'number') {
+      try {
+        media.currentTime = 0;
+      } catch {
+        // Ignore read-only currentTime before metadata loads
+      }
+    }
+    pausedCount += 1;
+  }
+  return pausedCount;
+}
+
+export type StudioQueueShortcutAction =
+  | 'NEXT_ITEM'
+  | 'PREV_ITEM'
+  | 'TOGGLE_PREVIEW_AUDIO'
+  | 'TOGGLE_MISSING_MEDIA_FILTER';
+
+export function isFormTypingShortcutTarget(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const el = target as {
+    tagName?: string;
+    isContentEditable?: boolean;
+    getAttribute?: (name: string) => string | null;
+    closest?: (selector: string) => unknown;
+  };
+  if (el.isContentEditable) return true;
+  const contentEditableAttr = el.getAttribute?.('contenteditable');
+  if (contentEditableAttr === '' || contentEditableAttr === 'true') return true;
+  const tag = (el.tagName ?? '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    return true;
+  }
+  if (
+    typeof el.closest === 'function' &&
+    el.closest(
+      'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="combobox"]',
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isNativeSpaceInteractiveTarget(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const el = target as {
+    tagName?: string;
+    closest?: (selector: string) => unknown;
+  };
+  const tag = (el.tagName ?? '').toUpperCase();
+  if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY' || tag === 'AUDIO') {
+    return true;
+  }
+  if (
+    typeof el.closest === 'function' &&
+    el.closest('button, a, summary, audio, [role="button"], [role="tab"]')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function resolveStudioQueueTriageShortcut(event: {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  defaultPrevented?: boolean;
+  target?: unknown;
+}): StudioQueueShortcutAction | null {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
+    return null;
+  }
+  if (isFormTypingShortcutTarget(event.target)) {
+    return null;
+  }
+  if (event.key === 'j' || event.key === 'J') return 'NEXT_ITEM';
+  if (event.key === 'k' || event.key === 'K') return 'PREV_ITEM';
+  if (event.key === 'x' || event.key === 'X') return 'TOGGLE_MISSING_MEDIA_FILTER';
+  if (event.key === ' ' || event.key === 'Spacebar') {
+    if (isNativeSpaceInteractiveTarget(event.target)) return null;
+    return 'TOGGLE_PREVIEW_AUDIO';
+  }
+  return null;
+}
+
 function parseBatchNumberFromKey(batchKey: string): number {
   const match = /(\d+)/.exec(batchKey);
   if (!match) return 1;
@@ -691,6 +796,8 @@ export function AdminConsole({
   );
   const [playingPreviewId, setPlayingPreviewId] = useState<string | null>(null);
   const [previewAudioError, setPreviewAudioError] = useState('');
+  const [focusedQueueIndex, setFocusedQueueIndex] = useState(0);
+  const consoleRootRef = useRef<HTMLDivElement | null>(null);
   const previewControllerRef = useRef<SamplePlaybackController | null>(null);
   if (!previewControllerRef.current) {
     previewControllerRef.current = createSamplePlaybackController({
@@ -707,16 +814,19 @@ export function AdminConsole({
 
   function stopPreviewAudio(releaseElement = false) {
     previewControllerRef.current?.invalidate({ releaseElement });
+    pauseAndResetWorkspaceAudioElements(consoleRootRef.current);
   }
 
   useEffect(() => {
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) {
         previewControllerRef.current?.invalidate({ releaseElement: true });
+        pauseAndResetWorkspaceAudioElements(consoleRootRef.current);
       }
     };
     const onPageHide = () => {
       previewControllerRef.current?.invalidate({ releaseElement: true });
+      pauseAndResetWorkspaceAudioElements(consoleRootRef.current);
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pagehide', onPageHide);
@@ -724,6 +834,7 @@ export function AdminConsole({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);
       previewControllerRef.current?.invalidate({ releaseElement: true, silent: true });
+      pauseAndResetWorkspaceAudioElements(consoleRootRef.current);
     };
   }, []);
 
@@ -732,8 +843,15 @@ export function AdminConsole({
     setPreviewAudioError('');
     setShowFullFlow(false);
     setLocalPageIndex(0);
+    setFocusedQueueIndex(0);
     setStudioSubtab('all');
   }, [activeSection]);
+
+  useEffect(() => {
+    stopPreviewAudio(true);
+    setPreviewAudioError('');
+    setFocusedQueueIndex(0);
+  }, [studioSubtab]);
 
   // --- Module 2: Children Dossier States ---
   const [childSearchInput, setChildSearchInput] = useState('');
@@ -1434,6 +1552,10 @@ export function AdminConsole({
     return prioritizedQueue.slice(start, start + queueSliceSize);
   }, [prioritizedQueue, localPageIndex, queueSliceSize]);
 
+  const safeFocusedQueueIndex =
+    visibleQueue.length > 0 ? Math.min(focusedQueueIndex, visibleQueue.length - 1) : 0;
+  const activeTriageItem = visibleQueue[safeFocusedQueueIndex] ?? null;
+
   const hasNextPage =
     (localPageIndex + 1) * queueSliceSize < prioritizedQueue.length || Boolean(contentNextCursor);
   const hasPrevPage = localPageIndex > 0 || Boolean(canPrevContentPage);
@@ -1442,6 +1564,7 @@ export function AdminConsole({
     stopPreviewAudio(true);
     setPreviewAudioError('');
     setSelectedIds([]);
+    setFocusedQueueIndex(0);
     if ((localPageIndex + 1) * queueSliceSize < prioritizedQueue.length) {
       setLocalPageIndex(prev => prev + 1);
       return;
@@ -1456,6 +1579,7 @@ export function AdminConsole({
     stopPreviewAudio(true);
     setPreviewAudioError('');
     setSelectedIds([]);
+    setFocusedQueueIndex(0);
     if (localPageIndex > 0) {
       setLocalPageIndex(prev => Math.max(0, prev - 1));
       return;
@@ -1471,6 +1595,7 @@ export function AdminConsole({
     setPreviewAudioError('');
     setSelectedIds([]);
     setLocalPageIndex(0);
+    setFocusedQueueIndex(0);
     onFilterQueue({
       pack: next?.pack !== undefined ? next.pack : packFilter,
       topic: next?.topic !== undefined ? next.topic : topicFilter,
@@ -1765,6 +1890,49 @@ export function AdminConsole({
   const showStudioQueue = studioSubtab === 'all' || studioSubtab === 'queue';
   const showStudioBatches = studioSubtab === 'all' || studioSubtab === 'batches';
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !showContent || !showStudioQueue || queueBusy) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const action = resolveStudioQueueTriageShortcut(event);
+      if (!action) return;
+      if (action === 'NEXT_ITEM') {
+        if (visibleQueue.length === 0) return;
+        event.preventDefault();
+        setFocusedQueueIndex(prev => Math.min(visibleQueue.length - 1, prev + 1));
+        return;
+      }
+      if (action === 'PREV_ITEM') {
+        if (visibleQueue.length === 0) return;
+        event.preventDefault();
+        setFocusedQueueIndex(prev => Math.max(0, prev - 1));
+        return;
+      }
+      if (action === 'TOGGLE_MISSING_MEDIA_FILTER') {
+        event.preventDefault();
+        stopPreviewAudio(true);
+        setPreviewAudioError('');
+        setSelectedIds([]);
+        setLocalPageIndex(0);
+        setFocusedQueueIndex(0);
+        setOnlyMissingMedia(prev => !prev);
+        return;
+      }
+      if (action === 'TOGGLE_PREVIEW_AUDIO') {
+        if (!activeTriageItem) return;
+        event.preventDefault();
+        previewAudio(activeTriageItem);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showContent, showStudioQueue, queueBusy, visibleQueue, activeTriageItem, playingPreviewId]);
+
+  useEffect(() => {
+    pauseAndResetWorkspaceAudioElements(consoleRootRef.current);
+  }, [dossierTab, selectedChild360?.child.id]);
+
   const selectedStageMeta = CURRICULUM_STAGE_META[newCurriculumStage];
   const selectedPairCue =
     DEFAULT_ARTICULATORY_CUES_BY_PAIR[newPhonologicalPair] ??
@@ -1773,7 +1941,7 @@ export function AdminConsole({
   const resolvedDraftImagePreview = newImage.trim() ? resolveMediaHref(apiUrl, newImage) : '';
 
   return (
-    <div className="admin-console-stack" data-testid="admin.console.root">
+    <div className="admin-console-stack" data-testid="admin.console.root" ref={consoleRootRef}>
       {/* Top Admin Command Bar */}
       {handleSectionChange && (
         <section
@@ -3734,6 +3902,7 @@ export function AdminConsole({
                       setPreviewAudioError('');
                       setSelectedIds([]);
                       setLocalPageIndex(0);
+                      setFocusedQueueIndex(0);
                       setOnlyMissingMedia(prev => !prev);
                     }}
                     data-testid="admin.filter-missing-media"
@@ -3744,6 +3913,9 @@ export function AdminConsole({
                       {missingMediaQueueCount > 0 ? ` (${missingMediaQueueCount})` : ''}
                     </span>
                   </button>
+                  <span className="badge badge-info" data-testid="admin.queue-keyboard-hint">
+                    Phím tắt: J/K chuyển bài · Space nghe/dừng · X lọc thiếu tư liệu
+                  </span>
                   {onlyMissingMedia && (
                     <span className="badge badge-review">
                       Đang lọc {prioritizedQueue.length} bài cần bổ sung tranh hoặc âm thanh
@@ -3993,8 +4165,9 @@ export function AdminConsole({
                           : 'Không có bài luyện nào khớp bộ lọc hiện tại.'}
                     </p>
                   ) : (
-                    visibleQueue.map(item => {
+                    visibleQueue.map((item, itemIdx) => {
                       const isChecked = selectedIds.includes(item.id);
+                      const isTriageActive = itemIdx === safeFocusedQueueIndex;
                       const mediaCheck = hasRealReviewableMedia(item);
                       const resolvedImg = resolveMediaHref(apiUrl, item.promptImage);
                       return (
@@ -4002,6 +4175,8 @@ export function AdminConsole({
                           className="studio-item-card studio-queue-item adult-history-row"
                           key={item.id}
                           data-testid={`admin.content-review.item.${item.id}`}
+                          data-triage-active={isTriageActive ? 'true' : undefined}
+                          onClick={() => setFocusedQueueIndex(itemIdx)}
                         >
                           <div className="studio-item-main">
                             {canApproveContent && (

@@ -133,6 +133,111 @@ export const PAIR_FILTERS: ReadonlyArray<{
   { key: 'm/p', label: '-m / -p' },
 ];
 
+export interface LibraryExtendedShareUrlState {
+  readonly page: number;
+  readonly topic: 'ALL' | ContentTopic;
+  readonly stage: StageFilterMode;
+  readonly pair: LibraryPairFilterMode;
+  readonly q: string;
+}
+
+const PAIR_PARAM_ALIAS_MAP: Readonly<Record<string, LibraryPairFilterMode>> = {
+  'l/n': 'l/n',
+  'n/l': 'l/n',
+  'tr/ch': 'tr/ch',
+  'ch/tr': 'tr/ch',
+  's/x': 's/x',
+  'x/s': 's/x',
+  'r/d/gi': 'r/d/gi',
+  'd/gi/r': 'r/d/gi',
+  'gi/d/r': 'r/d/gi',
+  'ng/ngh': 'ng/ngh',
+  'ngh/ng': 'ng/ngh',
+  'c/k/q': 'c/k/q',
+  'hỏi/ngã': 'hỏi/ngã',
+  'ngã/hỏi': 'hỏi/ngã',
+  'hoi/nga': 'hỏi/ngã',
+  'nga/hoi': 'hỏi/ngã',
+  'n/ng': 'n/ng',
+  'ng/n': 'n/ng',
+  't/c': 't/c',
+  'c/t': 't/c',
+  'm/p': 'm/p',
+  'p/m': 'm/p',
+};
+
+export function normalizeLibraryPairParam(
+  raw: string | null | undefined,
+): LibraryPairFilterMode {
+  if (!raw) return 'ALL';
+  const cleaned = normalizeVietnameseText(raw)
+    .toLocaleLowerCase('vi-VN')
+    .trim()
+    .replace(/_/g, '/')
+    .replace(/\s*\/\s*/g, '/')
+    .replace(/^-/g, '')
+    .replace(/\/-/g, '/');
+  if (!cleaned || cleaned === 'all') return 'ALL';
+  return PAIR_PARAM_ALIAS_MAP[cleaned] ?? 'ALL';
+}
+
+export function sanitizeLibrarySearchQueryParam(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+export function parseLibraryExtendedUrlParams(search: string): LibraryExtendedShareUrlState {
+  const base = parseLibraryUrlState(search);
+  try {
+    const params = new URLSearchParams(search);
+    const pair = normalizeLibraryPairParam(params.get('pair'));
+    const q = sanitizeLibrarySearchQueryParam(params.get('q'));
+    return {
+      page: base.page,
+      topic: base.topic,
+      stage: base.stage ?? 'ALL',
+      pair,
+      q,
+    };
+  } catch {
+    return {
+      page: base.page,
+      topic: base.topic,
+      stage: base.stage ?? 'ALL',
+      pair: 'ALL',
+      q: '',
+    };
+  }
+}
+
+export function buildLibraryShareableUrlHref(
+  currentHref: string,
+  state: LibraryExtendedShareUrlState,
+): string {
+  const baseHref = buildLibraryHrefWithUrlState(currentHref, {
+    page: state.page,
+    topic: state.topic,
+    stage: state.stage,
+  });
+  const url = new URL(baseHref, 'http://localhost');
+  if (state.pair !== 'ALL') {
+    url.searchParams.set('pair', state.pair);
+  } else {
+    url.searchParams.delete('pair');
+  }
+  const cleanQ = sanitizeLibrarySearchQueryParam(state.q);
+  if (cleanQ.length > 0) {
+    url.searchParams.set('q', cleanQ);
+  } else {
+    url.searchParams.delete('q');
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 const CURRICULUM_STAGE_FILTERS: ReadonlyArray<readonly [StageFilterMode, string, string]> = [
   ['ALL', 'Tất cả 5 Bậc', 'all'],
   ['STAGE_1_ARTICULATION', 'Bậc 1', 'stage_1'],
@@ -460,32 +565,44 @@ export function VoiceLibraryShowcase({
   initialExercises = [],
   apiUrl = DEFAULT_API_URL,
   autoFetch = false,
+  initialSearch,
 }: {
   initialExercises?: ExerciseSnapshot[];
   apiUrl?: string;
   autoFetch?: boolean;
+  initialSearch?: string;
 }) {
+  const initialParsedUrl = useMemo(
+    () => (initialSearch ? parseLibraryExtendedUrlParams(initialSearch) : null),
+    [initialSearch],
+  );
   const [exercises, setExercises] = useState<ExerciseSnapshot[]>(initialExercises);
   const [loading, setLoading] = useState<boolean>(autoFetch && initialExercises.length === 0);
   const [hasFetched, setHasFetched] = useState<boolean>(!autoFetch);
-  const [urlHydrated, setUrlHydrated] = useState<boolean>(false);
+  const [urlHydrated, setUrlHydrated] = useState<boolean>(() => Boolean(initialParsedUrl));
   const [loadError, setLoadError] = useState('');
   const [retrySeq, setRetrySeq] = useState<number>(0);
   const [unitFilter, setUnitFilter] = useState<'ALL' | ContentUnitType>('ALL');
   const [modeFilter, setModeFilter] = useState<'ALL' | InteractionModeType>('ALL');
-  const [topicFilter, setTopicFilter] = useState<'ALL' | ContentTopic>('ALL');
-  const [stageFilter, setStageFilter] = useState<StageFilterMode>('ALL');
+  const [topicFilter, setTopicFilter] = useState<'ALL' | ContentTopic>(
+    () => initialParsedUrl?.topic ?? 'ALL',
+  );
+  const [stageFilter, setStageFilter] = useState<StageFilterMode>(
+    () => initialParsedUrl?.stage ?? 'ALL',
+  );
   const [catalogScope, setCatalogScope] = useState<LibraryScopeMode>('recorded');
   const [sortMode, setSortMode] = useState<ExerciseSortModeType>('featured');
-  const [pairFilter, setPairFilter] = useState<LibraryPairFilterMode>('ALL');
+  const [pairFilter, setPairFilter] = useState<LibraryPairFilterMode>(
+    () => initialParsedUrl?.pair ?? 'ALL',
+  );
   const [dualDialectOnly, setDualDialectOnly] = useState(false);
   const [studyDeckSeed, setStudyDeckSeed] = useState(0);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => initialParsedUrl?.q ?? '');
   const [playbackRate, setPlaybackRate] = useState<0.8 | 1>(1);
   const [revealPictureAnswers, setRevealPictureAnswers] = useState(false);
   const [showAllTopics, setShowAllTopics] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(() => initialParsedUrl?.page ?? 1);
   const [userExpandedDock, setUserExpandedDock] = useState(false);
   const [detailSheetOpen, setDetailSheetOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string>('');
@@ -617,15 +734,18 @@ export function VoiceLibraryShowcase({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const applyFromLocation = () => {
-      const parsed = parseLibraryUrlState(window.location.search);
-      const nextStage: StageFilterMode = parsed.stage ?? 'ALL';
+      const parsed = parseLibraryExtendedUrlParams(window.location.search);
       prevFilterKeyRef.current = buildLibraryFilterKey({
         ...latestFilterStateRef.current,
         topicFilter: parsed.topic,
-        stageFilter: nextStage,
+        stageFilter: parsed.stage,
+        pairFilter: parsed.pair,
+        searchQuery: parsed.q,
       });
       setTopicFilter(parsed.topic);
-      setStageFilter(nextStage);
+      setStageFilter(parsed.stage);
+      setPairFilter(parsed.pair);
+      setSearchQuery(parsed.q);
       setCurrentPage(parsed.page);
       setUrlHydrated(true);
     };
@@ -883,10 +1003,12 @@ export function VoiceLibraryShowcase({
   useEffect(() => {
     if (typeof window === 'undefined' || !isDataReady) return;
     try {
-      const nextHref = buildLibraryHrefWithUrlState(window.location.href, {
+      const nextHref = buildLibraryShareableUrlHref(window.location.href, {
         page: safePage,
         topic: topicFilter,
         stage: stageFilter,
+        pair: pairFilter,
+        q: searchQuery,
       });
       const currentRelative = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (nextHref !== currentRelative) {
@@ -895,7 +1017,7 @@ export function VoiceLibraryShowcase({
     } catch {
       // Ignore replaceState failures in non-browser test runners.
     }
-  }, [isDataReady, safePage, stageFilter, topicFilter]);
+  }, [isDataReady, pairFilter, safePage, searchQuery, stageFilter, topicFilter]);
 
   const visibleExercises = useMemo(() => {
     const startIdx = (safePage - 1) * PAGE_SIZE;
@@ -1914,6 +2036,20 @@ export function VoiceLibraryShowcase({
                 >
                   Bộ xáo 8 thẻ (hiện toàn bộ) <span aria-hidden="true">×</span>
                 </button>
+              )}
+              {(stageFilter !== 'ALL' ||
+                pairFilter !== 'ALL' ||
+                topicFilter !== 'ALL' ||
+                Boolean(searchQuery.trim())) && (
+                <span
+                  className="lesson-meta-chip"
+                  data-testid="library.share-filter-status"
+                  data-stage={stageFilter}
+                  data-pair={pairFilter}
+                  data-query={searchQuery.trim()}
+                >
+                  Đã đồng bộ đường dẫn bộ lọc
+                </span>
               )}
             </div>
           )}
