@@ -385,7 +385,7 @@ for (const operation of operations) {
   }
   if (path === '/children/{id}/game-content' && method === 'get') {
     parameters.push({ in: 'query', name: 'game', required: false, schema: { type: 'string', enum: ['G1', 'G2', 'G3'] } });
-    parameters.push({ in: 'query', name: 'pair', required: false, schema: { type: 'string', enum: ['ALL', 'l/n', 'tr/ch', 's/x', 'r/d/gi', 'ng/ngh', 'c/k/q', 'hỏi/ngã'] } });
+    parameters.push({ in: 'query', name: 'pair', required: false, schema: { type: 'string', enum: ['ALL', 'l/n', 'tr/ch', 's/x', 'r/d/gi', 'ng/ngh', 'c/k/q', 'hỏi/ngã', 'n/ng', 't/c', 'm/p', 'final_coda', 'tone'] } });
     parameters.push({ in: 'query', name: 'lnTier', required: false, schema: { type: 'string', enum: ['L0_DISCRIMINATION', 'L1_WORD', 'L2_MINIMAL_PAIR', 'L3_PHRASE'] } });
     parameters.push({ in: 'query', name: 'stage', required: false, schema: { type: 'string', enum: ['STAGE_1_ARTICULATION', 'STAGE_2_SYLLABLE_TONE', 'STAGE_3_WORD_POSITION', 'STAGE_4_PHRASE_CARRIER', 'STAGE_5_DIALOGUE_STORY'] } });
     parameters.push({ in: 'query', name: 'exerciseIds', required: false, schema: { type: 'string', maxLength: 600 } });

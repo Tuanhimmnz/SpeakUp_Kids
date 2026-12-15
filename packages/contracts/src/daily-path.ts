@@ -131,6 +131,17 @@ export const EthnicMinorityBreakdown = z
   .strict();
 export type EthnicMinorityBreakdownType = z.infer<typeof EthnicMinorityBreakdown>;
 
+export const DailyStreakDayPoint = z
+  .object({
+    date: z.string().regex(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/),
+    minutes: z.number().int().nonnegative(),
+    xp: z.number().int().nonnegative(),
+    lessonsCompleted: z.number().int().nonnegative(),
+    goalMet: z.boolean(),
+  })
+  .strict();
+export type DailyStreakDayPointType = z.infer<typeof DailyStreakDayPoint>;
+
 export const DailyStreakSummary = z
   .object({
     learnerProfile: LearnerProfile,
@@ -143,6 +154,7 @@ export const DailyStreakSummary = z
     freezeUsedRecently: z.boolean(),
     dueReviewCount: z.number().int().nonnegative(),
     masteredBox5Count: z.number().int().nonnegative(),
+    recentDays: z.array(DailyStreakDayPoint).max(31).optional(),
   })
   .strict();
 export type DailyStreakSummaryType = z.infer<typeof DailyStreakSummary>;
@@ -184,7 +196,9 @@ export const CompleteDailyTurnInput = z
     durationSeconds: z.number().nonnegative().max(600).optional(),
     xpEarned: z.number().int().min(0).max(200).optional(),
     confusedGroup: z.string().max(40).optional(),
-    source: z.enum(['DAILY_LESSON', 'WORD_RAIN']).default('DAILY_LESSON'),
+    source: z
+      .enum(['DAILY_LESSON', 'WORD_RAIN', 'SPEECH_GAME', 'NON_LA_JUMP'])
+      .default('DAILY_LESSON'),
     lessonCompleted: z.boolean().optional(),
     idempotencyKey: z.string().trim().min(1).max(128).optional(),
     unitId: z.string().trim().min(1).max(80).optional(),
@@ -192,17 +206,17 @@ export const CompleteDailyTurnInput = z
   .strict()
   .superRefine((val, ctx) => {
     if (!val.exerciseId) {
-      if (val.source !== 'WORD_RAIN') {
+      if (val.source === 'DAILY_LESSON') {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['exerciseId'],
-          message: 'exerciseId is required unless source is WORD_RAIN',
+          message: 'exerciseId is required when source is DAILY_LESSON',
         });
       } else if (!val.word && !val.targetText) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['word'],
-          message: 'word or targetText is required for WORD_RAIN daily turn without exerciseId',
+          message: 'word or targetText is required for game daily turn without exerciseId',
         });
       }
     }

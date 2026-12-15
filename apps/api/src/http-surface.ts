@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { raw, type Request, type Response } from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { randomUUID } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -1206,8 +1206,34 @@ export function configureHttpSurface(
     legacyHeaders: false,
     handler,
   });
+  const dailyTurnLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 60,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req: Request) => {
+      if (
+        resolvedPlatform?.jwtSecret &&
+        typeof req.headers.authorization === 'string' &&
+        req.headers.authorization.startsWith('Bearer ')
+      ) {
+        try {
+          const claims = authenticateClaims(req.headers.authorization, resolvedPlatform.jwtSecret);
+          return `user:${claims.userId}`;
+        } catch {
+          // Fall back to IP bucket when token validation fails
+        }
+      }
+      return `ip:${ipKeyGenerator(req.ip ?? '127.0.0.1')}`;
+    },
+    handler,
+  });
   const rawAudioParser = raw({ type: () => true, limit: '4mb' });
   app.use('/v1/children', (req: Request, res: Response, next: (e?: unknown) => void) => {
+    if (req.method === 'POST' && /\/daily-turn(?:\?|$)/.test(req.url)) {
+      dailyTurnLimiter(req, res, next);
+      return;
+    }
     if (
       req.method === 'POST' &&
       /\/(?:game-voice-turn|pronunciation-score|pronunciation-quick)(?:\?|$)/.test(req.url) &&

@@ -86,6 +86,11 @@ export const GamePairFocus = z.enum([
   'ng/ngh',
   'c/k/q',
   'hỏi/ngã',
+  'n/ng',
+  't/c',
+  'm/p',
+  'final_coda',
+  'tone',
 ]);
 export type GamePairFocusValue = z.infer<typeof GamePairFocus>;
 export type GamePairFocusType = GamePairFocusValue;

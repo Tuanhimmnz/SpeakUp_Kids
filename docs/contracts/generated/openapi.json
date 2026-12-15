@@ -13537,7 +13537,12 @@
                 "r/d/gi",
                 "ng/ngh",
                 "c/k/q",
-                "hỏi/ngã"
+                "hỏi/ngã",
+                "n/ng",
+                "t/c",
+                "m/p",
+                "final_coda",
+                "tone"
               ]
             }
           },
@@ -34864,7 +34869,9 @@
             "type": "string",
             "enum": [
               "DAILY_LESSON",
-              "WORD_RAIN"
+              "WORD_RAIN",
+              "SPEECH_GAME",
+              "NON_LA_JUMP"
             ],
             "default": "DAILY_LESSON"
           },
@@ -40743,6 +40750,42 @@
               "masteredBox5Count": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "recentDays": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "minutes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "xp": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "lessonsCompleted": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "goalMet": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "minutes",
+                    "xp",
+                    "lessonsCompleted",
+                    "goalMet"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 31
               }
             },
             "required": [

@@ -224,8 +224,12 @@ export function resolveDisplayedStreakState(params: {
   ) {
     freezeUsedRecently = true;
   }
-  if (!freezeUsedRecently && params.recentGoalDays && params.recentGoalDays.length >= 2) {
-    const sorted = [...new Set(params.recentGoalDays)].sort();
+  const recentGoalDaySet = new Set<string>(params.recentGoalDays ?? []);
+  if (params.lastStreakDate && curStreak >= 1) {
+    recentGoalDaySet.add(params.lastStreakDate);
+  }
+  if (!freezeUsedRecently && recentGoalDaySet.size >= 2) {
+    const sorted = [...recentGoalDaySet].sort();
     for (let i = 1; i < sorted.length; i += 1) {
       const gap = diffCalendarDays(sorted[i - 1]!, sorted[i]!);
       const recency = diffCalendarDays(sorted[i]!, params.todayDayStr);
@@ -1344,6 +1348,14 @@ export interface DailyProgressDbDelegate {
 }
 
 const subMinuteRemainderCache = new Map<string, number>();
+export const GAME_DAILY_TURN_MAX_XP_PER_TURN = 15;
+export const GAME_DAILY_TURN_MAX_SECONDS_PER_TURN = 30;
+export const GAME_DAILY_TURN_MAX_XP_PER_SOURCE_DAY = 150;
+export const GAME_DAILY_TURN_MAX_SECONDS_PER_SOURCE_DAY = 20 * 60;
+const gameSourceDailyAllowanceCache = new Map<
+  string,
+  { xpCredited: number; secondsCredited: number }
+>();
 const DAILY_TURN_IDEMPOTENCY_MAX = 4096;
 const DAILY_TURN_IDEMPOTENCY_TTL_MS = 24 * 3_600_000;
 const dailyTurnIdempotencyCache = new Map<
@@ -1399,20 +1411,81 @@ export function clearChildDailyPathCaches(childId: string): void {
   for (const k of dailyTurnIdempotencyCache.keys()) {
     if (k.startsWith(prefix)) dailyTurnIdempotencyCache.delete(k);
   }
+  for (const k of gameSourceDailyAllowanceCache.keys()) {
+    if (k.startsWith(prefix)) gameSourceDailyAllowanceCache.delete(k);
+  }
 }
 
-function consumeDurationIntoMinutes(key: string, durationSeconds: number): number {
-  const cleanSec = Math.max(0, durationSeconds);
+export function getGameSourceDailyUsageForKey(key: string): {
+  xpCredited: number;
+  secondsCredited: number;
+} {
+  return gameSourceDailyAllowanceCache.get(key) ?? { xpCredited: 0, secondsCredited: 0 };
+}
+
+function commitGameSourceDailyUsage(
+  key: string,
+  usage: { xpCredited: number; secondsCredited: number },
+  todayStr: string,
+): void {
+  gameSourceDailyAllowanceCache.set(key, {
+    xpCredited: Math.max(0, Math.trunc(usage.xpCredited)),
+    secondsCredited: Math.max(0, Math.trunc(usage.secondsCredited)),
+  });
+  if (gameSourceDailyAllowanceCache.size > 2048) {
+    const todaySegment = `:${todayStr}:`;
+    for (const existingKey of gameSourceDailyAllowanceCache.keys()) {
+      if (!existingKey.includes(todaySegment)) {
+        gameSourceDailyAllowanceCache.delete(existingKey);
+      }
+    }
+    while (gameSourceDailyAllowanceCache.size > 8192) {
+      const firstKey = gameSourceDailyAllowanceCache.keys().next().value;
+      if (firstKey === undefined || firstKey === key) break;
+      gameSourceDailyAllowanceCache.delete(firstKey);
+    }
+  }
+}
+
+export function previewSubMinuteRemainder(
+  key: string,
+  durationSeconds: number,
+): { addedMinutes: number; nextRemainder: number } {
+  const cleanSec = Math.max(0, Number.isFinite(durationSeconds) ? durationSeconds : 0);
   const prevRem = subMinuteRemainderCache.get(key) ?? 0;
   const totalSec = prevRem + cleanSec;
-  const wholeMinutes = Math.floor(totalSec / 60);
-  const nextRem = totalSec - wholeMinutes * 60;
-  if (subMinuteRemainderCache.size >= 8192 && !subMinuteRemainderCache.has(key)) {
-    const firstKey = subMinuteRemainderCache.keys().next().value;
-    if (firstKey !== undefined) subMinuteRemainderCache.delete(firstKey);
+  const addedMinutes = Math.floor(totalSec / 60);
+  const nextRemainder = totalSec - addedMinutes * 60;
+  return { addedMinutes, nextRemainder };
+}
+
+export function commitSubMinuteRemainder(
+  key: string,
+  nextRemainder: number,
+  todayStr: string,
+): void {
+  subMinuteRemainderCache.set(key, Math.max(0, nextRemainder));
+  if (subMinuteRemainderCache.size > 2048) {
+    const todaySuffix = `:${todayStr}`;
+    for (const existingKey of subMinuteRemainderCache.keys()) {
+      if (!existingKey.endsWith(todaySuffix)) {
+        subMinuteRemainderCache.delete(existingKey);
+      }
+    }
+    while (subMinuteRemainderCache.size > 8192) {
+      const firstKey = subMinuteRemainderCache.keys().next().value;
+      if (firstKey === undefined || firstKey === key) break;
+      subMinuteRemainderCache.delete(firstKey);
+    }
   }
-  subMinuteRemainderCache.set(key, nextRem);
-  return wholeMinutes;
+}
+
+export function getSubMinuteRemainderForKey(key: string): number {
+  return subMinuteRemainderCache.get(key) ?? 0;
+}
+
+export function getSubMinuteRemainderCacheSize(): number {
+  return subMinuteRemainderCache.size;
 }
 
 export async function findDailyProgressForDay(
@@ -1618,6 +1691,8 @@ export async function recordChildDailyTurn(params: {
   };
   rawInput: unknown;
   skipReviewItem?: boolean;
+  deferRemainderCommit?: boolean;
+  onRemainderReady?: (commitFn: () => void) => void;
   now?: Date;
 }): Promise<CompleteDailyTurnResponseType> {
   const input: CompleteDailyTurnInputType = CompleteDailyTurnInput.parse(params.rawInput);
@@ -1626,14 +1701,53 @@ export async function recordChildDailyTurn(params: {
   const dayDate = parseUtcDayDate(dayStr);
 
   const dailyGoalMinutes = normalizeDailyGoalMinutes(params.child.dailyGoalMinutes);
+  const isGameTurnSource =
+    input.source === 'WORD_RAIN' ||
+    input.source === 'SPEECH_GAME' ||
+    input.source === 'NON_LA_JUMP';
   const defaultXp =
     input.verdict === 'CORRECT' ? 15 : input.verdict === 'CONFUSED' ? 10 : 5;
-  const xpDelta = input.xpEarned ?? defaultXp;
-  const defaultSec = input.source === 'WORD_RAIN' ? 15 : 45;
-  const durationSeconds = input.durationSeconds ?? defaultSec;
+  const rawXpDelta = Math.max(0, Math.trunc(input.xpEarned ?? defaultXp));
+  const defaultSec = isGameTurnSource ? 15 : 45;
+  const rawDurationSeconds = Math.max(0, Math.trunc(input.durationSeconds ?? defaultSec));
+
+  // R5 P1-2: Prevent XP / streak farming from game sources (WORD_RAIN / SPEECH_GAME / NON_LA_JUMP):
+  // - Force lessonCompleted = false so game turns cannot bypass dailyGoalMinutes
+  // - Clamp per-turn xpEarned <= 15 and durationSeconds <= 30
+  // - Enforce per-child, per-VN-day, per-game-source ceiling (<= 150 XP and <= 20 minutes / 1200s);
+  //   beyond the ceiling, still record the turn / advance ReviewItem, but credit 0 XP / 0 duration.
+  const effectiveLessonCompleted = isGameTurnSource ? false : Boolean(input.lessonCompleted);
+  let xpDelta = rawXpDelta;
+  let durationSeconds = rawDurationSeconds;
+  let sourceDayKey: string | null = null;
+  let nextSourceDayUsage: { xpCredited: number; secondsCredited: number } | null = null;
+
+  if (isGameTurnSource) {
+    const clampedTurnXp = Math.min(GAME_DAILY_TURN_MAX_XP_PER_TURN, rawXpDelta);
+    const clampedTurnSec = Math.min(GAME_DAILY_TURN_MAX_SECONDS_PER_TURN, rawDurationSeconds);
+    sourceDayKey = `${params.child.id}:${dayStr}:${input.source}`;
+    const used = gameSourceDailyAllowanceCache.get(sourceDayKey) ?? {
+      xpCredited: 0,
+      secondsCredited: 0,
+    };
+    const remainingXp = Math.max(0, GAME_DAILY_TURN_MAX_XP_PER_SOURCE_DAY - used.xpCredited);
+    const remainingSec = Math.max(
+      0,
+      GAME_DAILY_TURN_MAX_SECONDS_PER_SOURCE_DAY - used.secondsCredited,
+    );
+    xpDelta = Math.min(clampedTurnXp, remainingXp);
+    durationSeconds = Math.min(clampedTurnSec, remainingSec);
+    nextSourceDayUsage = {
+      xpCredited: used.xpCredited + xpDelta,
+      secondsCredited: used.secondsCredited + durationSeconds,
+    };
+  }
 
   const remKey = `${params.child.id}:${dayStr}`;
-  const minutesDelta = consumeDurationIntoMinutes(remKey, durationSeconds);
+  const { addedMinutes: minutesDelta, nextRemainder } = previewSubMinuteRemainder(
+    remKey,
+    durationSeconds,
+  );
 
   const existingProgress = await findDailyProgressForDay(
     params.tx.dailyProgress,
@@ -1649,8 +1763,8 @@ export async function recordChildDailyTurn(params: {
 
   const todayXp = prevXp + xpDelta;
   const todayMinutes = prevMinutes + minutesDelta;
-  const lessonsCompleted = prevLessons + (input.lessonCompleted ? 1 : 0);
-  const goalMet = prevGoalMet || Boolean(input.lessonCompleted) || todayMinutes >= dailyGoalMinutes;
+  const lessonsCompleted = prevLessons + (effectiveLessonCompleted ? 1 : 0);
+  const goalMet = prevGoalMet || effectiveLessonCompleted || todayMinutes >= dailyGoalMinutes;
 
   const dpDelegate = params.tx.dailyProgress;
   if (dpDelegate?.upsert) {
@@ -1765,6 +1879,18 @@ export async function recordChildDailyTurn(params: {
     });
     nextStreakDays = displayed.streakDays;
     nextStreakFreezes = displayed.streakFreezes;
+  }
+
+  const commitRemainder = () => {
+    commitSubMinuteRemainder(remKey, nextRemainder, dayStr);
+    if (isGameTurnSource && sourceDayKey && nextSourceDayUsage) {
+      commitGameSourceDailyUsage(sourceDayKey, nextSourceDayUsage, dayStr);
+    }
+  };
+  if (params.deferRemainderCommit) {
+    params.onRemainderReady?.(commitRemainder);
+  } else {
+    commitRemainder();
   }
 
   return CompleteDailyTurnResponse.parse({

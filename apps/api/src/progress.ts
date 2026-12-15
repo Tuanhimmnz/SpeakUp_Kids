@@ -28,6 +28,14 @@ import {
   type StoryBranchOptionType,
 } from '@speakup/contracts';
 import { z } from 'zod';
+import {
+  formatUtcDayDate,
+  formatVnDay,
+  normalizeDailyGoalMinutes,
+  normalizeLearnerProfile,
+  resolveDisplayedStreakState,
+} from './daily-path.js';
+import { clampLeitnerBox } from './review.js';
 
 export type ReportAttempt = {
   id: string;
@@ -342,6 +350,7 @@ function resolveEvaluatedDecision(
 }
 
 function extractSnapshotPhonemeTarget(raw: unknown): {
+  id?: string | null;
   targetText: string;
   phonologicalPair?: string | null;
   minimalPairText?: string | null;
@@ -352,16 +361,217 @@ function extractSnapshotPhonemeTarget(raw: unknown): {
   const rec = raw as Record<string, unknown>;
   if (typeof rec.targetText !== 'string' || !rec.targetText.trim()) return null;
   return {
+    id: typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : null,
     targetText: rec.targetText,
     phonologicalPair: typeof rec.phonologicalPair === 'string' ? rec.phonologicalPair : null,
     minimalPairText: typeof rec.minimalPairText === 'string' ? rec.minimalPairText : null,
   };
 }
 
+export type ReportDailyProgressRowInput = {
+  day: Date | string;
+  minutes: number;
+  xp: number;
+  lessonsCompleted: number;
+  goalMet: boolean;
+};
+
+export function buildReportDailyStreakSummary(params: {
+  child: {
+    learnerProfile?: unknown;
+    dailyGoalMinutes?: unknown;
+    streakDays?: unknown;
+    streakFreezes?: unknown;
+    lastStreakDate?: Date | string | null;
+  };
+  reviewItems?: readonly {
+    box?: number | null;
+    dueAt?: Date | string | null;
+  }[];
+  progressRows?: readonly ReportDailyProgressRowInput[];
+  todayProgress?: ReportDailyProgressRowInput | null;
+  recentGoalDays?: readonly string[];
+  timeZone?: string;
+  now?: Date;
+}): z.infer<typeof DailyStreakSummary> {
+  const now = params.now ?? new Date();
+  // R5 P2-5: DailyProgress.day and ChildProfile.lastStreakDate are persisted on
+  // Asia/Ho_Chi_Minh calendar days, so streak summary MUST always use Asia/Ho_Chi_Minh
+  // day boundaries regardless of the report query's display timeZone.
+  const dayStr = formatVnDay(now, 'Asia/Ho_Chi_Minh');
+  const learnerProfile = normalizeLearnerProfile(params.child.learnerProfile);
+  const dailyGoalMinutes = normalizeDailyGoalMinutes(params.child.dailyGoalMinutes);
+  const lastStreakDayStr = formatUtcDayDate(params.child.lastStreakDate);
+
+  const byDate = new Map<
+    string,
+    {
+      date: string;
+      minutes: number;
+      xp: number;
+      lessonsCompleted: number;
+      goalMet: boolean;
+    }
+  >();
+  for (const row of params.progressRows ?? []) {
+    const date = formatUtcDayDate(row.day);
+    if (!date) continue;
+    const minutes = Math.max(0, Math.trunc(row.minutes ?? 0));
+    const xp = Math.max(0, Math.trunc(row.xp ?? 0));
+    const lessonsCompleted = Math.max(0, Math.trunc(row.lessonsCompleted ?? 0));
+    const goalMet = Boolean(row.goalMet);
+    const prev = byDate.get(date);
+    if (!prev) {
+      byDate.set(date, { date, minutes, xp, lessonsCompleted, goalMet });
+    } else {
+      byDate.set(date, {
+        date,
+        minutes: Math.max(prev.minutes, minutes),
+        xp: Math.max(prev.xp, xp),
+        lessonsCompleted: Math.max(prev.lessonsCompleted, lessonsCompleted),
+        goalMet: prev.goalMet || goalMet,
+      });
+    }
+  }
+
+  const recentDays = [...byDate.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-31);
+
+  const resolvedToday = params.todayProgress ?? byDate.get(dayStr) ?? null;
+  const resolvedGoalDays =
+    params.recentGoalDays ??
+    [...byDate.values()].filter(d => d.goalMet).map(d => d.date);
+
+  const streakView = resolveDisplayedStreakState({
+    streakDays: typeof params.child.streakDays === 'number' ? params.child.streakDays : 0,
+    streakFreezes:
+      typeof params.child.streakFreezes === 'number' ? params.child.streakFreezes : 1,
+    lastStreakDate: lastStreakDayStr,
+    todayDayStr: dayStr,
+    recentGoalDays: resolvedGoalDays,
+  });
+
+  const nowMs = now.getTime();
+  const reviewList = params.reviewItems ?? [];
+  const dueReviewCount = reviewList.filter(r => {
+    if (!r.dueAt) return false;
+    const d = r.dueAt instanceof Date ? r.dueAt : new Date(r.dueAt);
+    return !Number.isNaN(d.getTime()) && d.getTime() <= nowMs;
+  }).length;
+  const masteredBox5Count = reviewList.filter(r => clampLeitnerBox(r.box ?? 1) === 5).length;
+
+  const todayMinutes = Math.max(0, Math.trunc(resolvedToday?.minutes ?? 0));
+  const todayXp = Math.max(0, Math.trunc(resolvedToday?.xp ?? 0));
+  const goalMetToday = Boolean(resolvedToday?.goalMet) || todayMinutes >= dailyGoalMinutes;
+
+  return DailyStreakSummary.parse({
+    learnerProfile,
+    dailyGoalMinutes,
+    todayMinutes,
+    todayXp,
+    goalMetToday,
+    streakDays: streakView.streakDays,
+    streakFreezes: streakView.streakFreezes,
+    freezeUsedRecently: streakView.freezeUsedRecently,
+    dueReviewCount,
+    masteredBox5Count,
+    recentDays,
+  });
+}
+
+export type ReportReviewRowInput = {
+  exerciseId?: string;
+  box?: number | null;
+  reviewCount?: number | null;
+  totalReps?: number | null;
+  correctReps?: number | null;
+  lastVerdict?: string | null;
+  exercise?: {
+    id: string;
+    phonologicalPair?: string | null;
+    targetText: string;
+    minimalPairText?: string | null;
+  } | null;
+};
+
+export type PhonemeObservationInput = {
+  snapshot: unknown;
+  decision: 'TARGET_MATCHED' | 'NOT_MATCHED' | 'NEEDS_REVIEW' | null;
+  attempt?: { dataEpoch?: number };
+  dataEpoch?: number;
+};
+
+export function toReportReviewRowInput(row: {
+  exerciseId?: string;
+  box?: number | null;
+  reviewCount?: number | null;
+  totalReps?: number | null;
+  correctReps?: number | null;
+  lastVerdict?: string | null;
+  exercise?: {
+    id: string;
+    phonologicalPair?: string | null;
+    targetText: string;
+    minimalPairText?: string | null;
+  } | null;
+}): ReportReviewRowInput | null {
+  const ex = row.exercise;
+  const targetText = typeof ex?.targetText === 'string' ? ex.targetText.trim() : '';
+  const exId = (ex?.id || row.exerciseId || '').trim();
+  if (!targetText || !exId) return null;
+  const box = clampLeitnerBox(row.box ?? 1);
+  const reviewCount =
+    typeof row.reviewCount === 'number' && Number.isFinite(row.reviewCount)
+      ? Math.max(0, Math.trunc(row.reviewCount))
+      : 0;
+  // R5 P1-5: NEVER synthesize totalReps or correctReps from Leitner box (e.g. box - 1).
+  // Only preserve explicit observation-backed counters when both totalReps and correctReps
+  // are explicitly provided as finite numbers; raw ReviewItem rows have correctReps = null.
+  const hasExplicitObservedCounts =
+    typeof row.totalReps === 'number' &&
+    Number.isFinite(row.totalReps) &&
+    typeof row.correctReps === 'number' &&
+    Number.isFinite(row.correctReps);
+  const totalReps = hasExplicitObservedCounts ? Math.max(0, Math.trunc(row.totalReps!)) : 0;
+  const correctReps = hasExplicitObservedCounts
+    ? Math.min(totalReps, Math.max(0, Math.trunc(row.correctReps!)))
+    : null;
+  return {
+    exerciseId: exId,
+    box,
+    reviewCount,
+    totalReps,
+    correctReps,
+    lastVerdict: row.lastVerdict ?? null,
+    exercise: {
+      id: exId,
+      phonologicalPair: ex?.phonologicalPair ?? null,
+      targetText,
+      ...(ex?.minimalPairText !== undefined ? { minimalPairText: ex.minimalPairText } : {}),
+    },
+  };
+}
+
 export function buildPhonemeGroupMastery(
-  sessions: ReportSession[],
+  sessionsOrObservations: readonly (ReportSession | PhonemeObservationInput)[],
+  reviewRows?: readonly ReportReviewRowInput[],
+): PhonemeGroupMasteryItemType[];
+export function buildPhonemeGroupMastery(
+  sessionsOrObservations: readonly (ReportSession | PhonemeObservationInput)[],
   currentDataEpoch?: number,
+  reviewRows?: readonly ReportReviewRowInput[],
+): PhonemeGroupMasteryItemType[];
+export function buildPhonemeGroupMastery(
+  sessionsOrObservations: readonly (ReportSession | PhonemeObservationInput)[],
+  secondArg?: number | readonly ReportReviewRowInput[],
+  thirdArg?: readonly ReportReviewRowInput[],
 ): PhonemeGroupMasteryItemType[] {
+  const currentDataEpoch = typeof secondArg === 'number' ? secondArg : undefined;
+  const reviewRows: readonly ReportReviewRowInput[] = Array.isArray(secondArg)
+    ? secondArg
+    : (thirdArg ?? []);
+
   const counters = new Map<
     PhonemeContrastGroup10Type,
     { evaluatedTurns: number; matchedTurns: number; gentleRetryTurns: number }
@@ -372,29 +582,153 @@ export function buildPhonemeGroupMastery(
     ]),
   );
 
-  for (const session of sessions) {
-    const target = extractSnapshotPhonemeTarget(session.snapshot);
-    if (!target) continue;
-    for (const attempt of session.attempts) {
+  type ExerciseTurnAgg = {
+    target: {
+      targetText: string;
+      phonologicalPair?: string | null;
+      minimalPairText?: string | null;
+    };
+    evaluated: number;
+    matched: number;
+  };
+
+  const obsByExercise = new Map<string, ExerciseTurnAgg>();
+  let anonSeq = 0;
+
+  const recordObsDecision = (
+    target: {
+      id?: string | null;
+      targetText: string;
+      phonologicalPair?: string | null;
+      minimalPairText?: string | null;
+    },
+    decision: 'TARGET_MATCHED' | 'NOT_MATCHED' | 'NEEDS_REVIEW',
+  ) => {
+    const key = target.id && target.id.trim() ? target.id.trim() : `__anon_obs_${++anonSeq}`;
+    const prev = obsByExercise.get(key);
+    const matchedDelta = decision === 'TARGET_MATCHED' ? 1 : 0;
+    if (!prev) {
+      obsByExercise.set(key, {
+        target: {
+          targetText: target.targetText,
+          phonologicalPair: target.phonologicalPair ?? null,
+          minimalPairText: target.minimalPairText ?? null,
+        },
+        evaluated: 1,
+        matched: matchedDelta,
+      });
+    } else {
+      prev.evaluated += 1;
+      prev.matched += matchedDelta;
+      if (!prev.target.phonologicalPair && target.phonologicalPair) {
+        prev.target.phonologicalPair = target.phonologicalPair;
+      }
+      if (!prev.target.minimalPairText && target.minimalPairText) {
+        prev.target.minimalPairText = target.minimalPairText;
+      }
+    }
+  };
+
+  for (const entry of sessionsOrObservations) {
+    if (entry && typeof entry === 'object' && 'attempts' in entry && Array.isArray(entry.attempts)) {
+      const target = extractSnapshotPhonemeTarget(entry.snapshot);
+      if (!target) continue;
+      for (const attempt of entry.attempts) {
+        if (
+          currentDataEpoch !== undefined &&
+          attempt.dataEpoch !== undefined &&
+          attempt.dataEpoch !== currentDataEpoch
+        ) {
+          continue;
+        }
+        const decision = resolveEvaluatedDecision(attempt);
+        if (!decision) continue;
+        recordObsDecision(target, decision);
+      }
+    } else if (entry && typeof entry === 'object' && 'decision' in entry) {
+      const obs = entry as PhonemeObservationInput;
+      const obsEpoch = obs.dataEpoch ?? obs.attempt?.dataEpoch;
       if (
         currentDataEpoch !== undefined &&
-        attempt.dataEpoch !== undefined &&
-        attempt.dataEpoch !== currentDataEpoch
+        obsEpoch !== undefined &&
+        obsEpoch !== currentDataEpoch
       ) {
         continue;
       }
-      const decision = resolveEvaluatedDecision(attempt);
-      if (!decision) continue;
-      for (const group of CANONICAL_PHONEME_GROUPS_10) {
-        if (!matchesExercisePhonemeGroup10(target, group)) continue;
-        const stat = counters.get(group)!;
-        stat.evaluatedTurns += 1;
-        if (decision === 'TARGET_MATCHED') {
-          stat.matchedTurns += 1;
-        } else {
-          stat.gentleRetryTurns += 1;
-        }
+      if (!obs.decision) continue;
+      const target = extractSnapshotPhonemeTarget(obs.snapshot);
+      if (!target) continue;
+      recordObsDecision(target, obs.decision);
+    }
+  }
+
+  const revByExercise = new Map<string, ExerciseTurnAgg>();
+  for (const rawRow of reviewRows) {
+    // R5 P1-5: Skip any ReviewItem row lacking explicit real correctReps/totalReps
+    // so Leitner box levels never synthesize or inflate matchedTurns.
+    if (
+      typeof rawRow.totalReps !== 'number' ||
+      !Number.isFinite(rawRow.totalReps) ||
+      typeof rawRow.correctReps !== 'number' ||
+      !Number.isFinite(rawRow.correctReps)
+    ) {
+      continue;
+    }
+    const normalized = toReportReviewRowInput(rawRow);
+    if (!normalized || !normalized.exercise) continue;
+    const totalReps = normalized.totalReps ?? 0;
+    const correctReps = normalized.correctReps ?? 0;
+    if (totalReps <= 0) continue;
+    const exId = normalized.exercise.id;
+    const prev = revByExercise.get(exId);
+    if (!prev) {
+      revByExercise.set(exId, {
+        target: {
+          targetText: normalized.exercise.targetText,
+          phonologicalPair: normalized.exercise.phonologicalPair ?? null,
+          minimalPairText: normalized.exercise.minimalPairText ?? null,
+        },
+        evaluated: totalReps,
+        matched: Math.min(totalReps, correctReps),
+      });
+    } else {
+      prev.evaluated = Math.max(prev.evaluated, totalReps);
+      prev.matched = Math.min(prev.evaluated, Math.max(prev.matched, correctReps));
+      if (!prev.target.phonologicalPair && normalized.exercise.phonologicalPair) {
+        prev.target.phonologicalPair = normalized.exercise.phonologicalPair;
       }
+    }
+  }
+
+  const allExerciseKeys = new Set<string>([
+    ...obsByExercise.keys(),
+    ...revByExercise.keys(),
+  ]);
+
+  for (const exKey of allExerciseKeys) {
+    const obs = obsByExercise.get(exKey);
+    const rev = revByExercise.get(exKey);
+    const target = {
+      targetText: obs?.target.targetText ?? rev!.target.targetText,
+      phonologicalPair:
+        (obs?.target.phonologicalPair && obs.target.phonologicalPair !== 'other'
+          ? obs.target.phonologicalPair
+          : rev?.target.phonologicalPair) ??
+        obs?.target.phonologicalPair ??
+        null,
+      minimalPairText: obs?.target.minimalPairText ?? rev?.target.minimalPairText ?? null,
+    };
+    const evaluated = Math.max(obs?.evaluated ?? 0, rev?.evaluated ?? 0);
+    if (evaluated <= 0) continue;
+    const matched = Math.min(evaluated, Math.max(obs?.matched ?? 0, rev?.matched ?? 0));
+    const gentleRetry = Math.max(0, evaluated - matched);
+
+    for (const group of CANONICAL_PHONEME_GROUPS_10) {
+      if (!matchesExercisePhonemeGroup10(target, group)) continue;
+      const stat = counters.get(group)!;
+      stat.evaluatedTurns += evaluated;
+      stat.matchedTurns += matched;
+      stat.gentleRetryTurns += gentleRetry;
     }
   }
 
@@ -510,6 +844,7 @@ export function buildProgressReport(
   extra?: {
     ethnicMinorityBreakdown?: z.infer<typeof EthnicMinorityBreakdown> | null;
     dailyStreakSummary?: z.infer<typeof DailyStreakSummary>;
+    reviewRows?: readonly ReportReviewRowInput[];
   },
 ) {
   const format = new Intl.DateTimeFormat('en-CA', { timeZone: window.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -549,7 +884,12 @@ export function buildProgressReport(
   const targets = new Map<string, ParsedSnapshot>();
   for (const { snapshot } of parsedSessions) { targets.set(snapshot.id + ':' + snapshot.version, snapshot); }
   const dates = [...new Set(parsedSessions.map(({ session }) => format.format(session.createdAt)))].sort();
-  const phonemeGroupMastery = buildPhonemeGroupMastery(epochFilteredSessions, window.dataEpoch);
+  // R5 P1-5: Report phonemeGroupMastery reflects real window PracticeSession observations only
+  // (never inflated by cumulative Leitner ReviewItem box levels).
+  const phonemeGroupMastery = buildPhonemeGroupMastery(
+    observations,
+    window.dataEpoch,
+  );
   return ProgressReportResponse.parse({
     generatedAt: generatedAt.toISOString(), window, ruleVersion: 'progress-effective-v1', evaluationRuleVersion: 'transcript-exact-v1', calibrated: false,
     totals: { sessions: parsedSessions.length, observedAttempts: observations.length, eligibleObservations: eligible.length, matchedObservations: matched, unresolvedReviews: unresolved, technicalExcluded, otherExcluded: observations.length - eligible.length - unresolved - technicalExcluded, outageExcludedSessions, validRecordingSeconds: observations.reduce((total, item) => total + item.duration, 0) },

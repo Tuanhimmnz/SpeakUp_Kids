@@ -138,13 +138,14 @@ import {
 import { OtpAuthService, validatePasswordStrength } from './otp-auth-service.js';
 import {
   buildChildDailyPathResponse,
-  buildChildDailyStreakSummary,
   buildEthnicMinorityBreakdown,
   clearChildDailyPathCaches,
   findDailyProgressForDay,
   formatUtcDayDate,
   formatVnDay,
   getDailyTurnIdempotencyEntry,
+  isFinalConsonantFocusedExercise,
+  isToneFocusedExercise,
   normalizeDailyGoalMinutes,
   normalizeLearnerProfile,
   parseUtcDayDate,
@@ -175,7 +176,9 @@ import {
 } from './voice-samples.js';
 import {
   buildProgressReport,
+  buildReportDailyStreakSummary,
   effectiveObservation,
+  matchesExercisePhonemeGroup10,
   safeParseExerciseSnapshot,
   sanitizeOptionalStoryBranches,
   sortExercisesWithV39Featured,
@@ -1886,8 +1889,10 @@ export class Platform {
       const now = new Date();
       const reviewDelegate = (transaction as unknown as { reviewItem?: ReviewItemDbDelegate }).reviewItem;
       const dpDelegate = (transaction as unknown as { dailyProgress?: DailyProgressDbDelegate }).dailyProgress;
-      const dayStr = formatVnDay(now, timeZone);
-      const dayDate = parseUtcDayDate(dayStr);
+      // R5 P2-5: DailyProgress.day and lastStreakDate are always persisted on Asia/Ho_Chi_Minh
+      // calendar days, so streak summary MUST use Asia/Ho_Chi_Minh boundaries regardless of query.timeZone.
+      const streakDayStr = formatVnDay(now, 'Asia/Ho_Chi_Minh');
+      const streakDayDate = parseUtcDayDate(streakDayStr);
       const [reviewRows, progressRows] = await Promise.all([
         typeof reviewDelegate?.findMany === 'function'
           ? reviewDelegate.findMany({
@@ -1901,20 +1906,20 @@ export class Platform {
           ? dpDelegate.findMany({
               where: { childId: child.id },
               orderBy: { day: 'desc' },
-              take: 30,
+              take: 31,
             })
           : Promise.resolve([] as DailyProgressRowLike[]),
       ]);
       const todayProgress =
-        progressRows.find(p => formatUtcDayDate(p.day) === dayStr) ??
-        (await findDailyProgressForDay(dpDelegate, child.id, dayDate, dayStr));
+        progressRows.find(p => formatUtcDayDate(p.day) === streakDayStr) ??
+        (await findDailyProgressForDay(dpDelegate, child.id, streakDayDate, streakDayStr));
       const recentGoalDays = progressRows
         .filter(p => p.goalMet)
         .map(p => formatUtcDayDate(p.day))
         .filter((d): d is string => Boolean(d));
       const cRec = child as Record<string, unknown>;
       const childLearnerProfile = normalizeLearnerProfile(cRec.learnerProfile);
-      const dailyStreakSummary = buildChildDailyStreakSummary({
+      const dailyStreakSummary = buildReportDailyStreakSummary({
         child: {
           learnerProfile: childLearnerProfile,
           dailyGoalMinutes: cRec.dailyGoalMinutes,
@@ -1923,6 +1928,7 @@ export class Platform {
           lastStreakDate: cRec.lastStreakDate as Date | string | null | undefined,
         },
         reviewItems: reviewRows,
+        progressRows,
         todayProgress,
         recentGoalDays,
         now,
@@ -4824,13 +4830,27 @@ export class Platform {
 
       const CODA_PAIR_FILTERS: ReadonlySet<string> = new Set(['n/ng', 't/c', 'm/p']);
       const pairFilterStr: string | null = pairFilter ? String(pairFilter) : null;
-      const matchesRequestedPair = (r: { targetText: string; phonologicalPair?: string | null }) =>
-        pairFilterStr
-          ? r.phonologicalPair === pairFilterStr ||
-            (CODA_PAIR_FILTERS.has(pairFilterStr)
-              ? deriveCodaMinimalFoil(r.targetText)?.codaPair === pairFilterStr
-              : matchesPhonologicalPairGroup(r.targetText, pairFilter as never))
-          : true;
+      const matchesRequestedPair = (r: {
+        targetText: string;
+        phonologicalPair?: string | null;
+        minimalPairText?: string | null;
+      }): boolean => {
+        if (!pairFilterStr) return true;
+        const explicitPair = (r.phonologicalPair ?? '').trim().toLowerCase();
+        if (explicitPair === pairFilterStr) return true;
+        if (pairFilterStr === 'final_coda') {
+          return isFinalConsonantFocusedExercise(r);
+        }
+        if (pairFilterStr === 'tone') {
+          // R5 P2-6: pair=tone matches ONLY explicit tone-focused exercises (hỏi/ngã or tone minimal pairs),
+          // never arbitrary marked-tone words.
+          return isToneFocusedExercise(r);
+        }
+        if (CODA_PAIR_FILTERS.has(pairFilterStr)) {
+          return matchesExercisePhonemeGroup10(r, pairFilterStr as 'n/ng' | 't/c' | 'm/p');
+        }
+        return matchesPhonologicalPairGroup(r.targetText, pairFilter as never);
+      };
 
       const matchingPairTotal =
         pairFilter !== null
@@ -4880,8 +4900,12 @@ export class Platform {
             else if (pinnedId && b.id === pinnedId) scoreB += 50;
           }
           if (pairFilter) {
-            if (matchesRequestedPair(a)) scoreA += 8;
-            if (matchesRequestedPair(b)) scoreB += 8;
+            const explicitA = (a.phonologicalPair ?? '').trim().toLowerCase();
+            const explicitB = (b.phonologicalPair ?? '').trim().toLowerCase();
+            if (pairFilterStr && explicitA === pairFilterStr) scoreA += 16;
+            else if (matchesRequestedPair(a)) scoreA += 8;
+            if (pairFilterStr && explicitB === pairFilterStr) scoreB += 16;
+            else if (matchesRequestedPair(b)) scoreB += 8;
           }
           if (stageFilter) {
             if (inferCurriculumStage(a) === stageFilter) scoreA += 20;
@@ -5096,6 +5120,38 @@ export class Platform {
       const planItems = selectedPlan.map(row => toGameItem(row, 'PLAN'));
       const randomItems = selectedRandom.map(row => toGameItem(row, 'RANDOM'));
       let items = [...planItems, ...randomItems];
+      if (pairFilter && explicitIds.length === 0 && !enforceStrictPairPool) {
+        const rawRowById = new Map(
+          [...selectedPlan, ...selectedRandom].map(r => [r.id, r] as const),
+        );
+        const sparseLeadRank = (it: (typeof items)[number]): number => {
+          if (pinnedId && it.exerciseId === pinnedId) return 3;
+          const rawRow = rawRowById.get(it.exerciseId);
+          const explicitPair = (
+            (rawRow?.phonologicalPair as string | null | undefined) ??
+            it.phonologicalPair ??
+            ''
+          )
+            .trim()
+            .toLowerCase();
+          if (pairFilterStr && explicitPair === pairFilterStr) return 2;
+          if (
+            matchesRequestedPair({
+              targetText: it.targetText,
+              phonologicalPair:
+                (rawRow?.phonologicalPair as string | null | undefined) ?? it.phonologicalPair,
+              minimalPairText: it.minimalPairText,
+            })
+          ) {
+            return 1;
+          }
+          return 0;
+        };
+        items = items
+          .map((item, idx) => ({ item, idx, rank: sparseLeadRank(item) }))
+          .sort((a, b) => b.rank - a.rank || a.idx - b.idx)
+          .map(entry => entry.item);
+      }
       if (
         query.game === 'G3' &&
         explicitIds.length === 0 &&
@@ -5661,7 +5717,12 @@ export class Platform {
     });
   }
 
-  async gameSummary(childId: string, userId: string, rawQuery: unknown = {}) {
+  async gameSummary(
+    childId: string,
+    userId: string,
+    rawQuery: unknown = {},
+    nowOverride?: Date,
+  ) {
     const parsed = GameSummaryQuery.safeParse(rawQuery ?? {});
     if (!parsed.success) {
       throw new ApiError('INVALID_INPUT', 400);
@@ -5670,10 +5731,13 @@ export class Platform {
     return this.db.$transaction(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
-      const nowMs = Date.now();
+      const now = nowOverride ?? new Date();
+      const todayVnStr = formatVnDay(now, 'Asia/Ho_Chi_Minh');
+      const todayVnStartUtcMs = Date.parse(`${todayVnStr}T00:00:00.000+07:00`);
+      const untilVnUtcMs = todayVnStartUtcMs + 86_400_000;
       const windowMs = query.days * 86_400_000;
-      const sinceUtc = new Date(nowMs - windowMs);
-      const prevSinceUtc = new Date(nowMs - windowMs * 2);
+      const sinceUtc = new Date(untilVnUtcMs - windowMs);
+      const prevSinceUtc = new Date(untilVnUtcMs - windowMs * 2);
       const allWindowSessions = await transaction.gameSession.findMany({
         where: {
           childId: child.id,
@@ -7095,178 +7159,227 @@ export class Platform {
     return withSerializedChildDailyTurn(
       (this.db as unknown as object) ?? this,
       childId,
-      () =>
-        this.db.$transaction(async transaction => {
+      async () => {
+        const pendingRemainder: { commit: (() => void) | null } = { commit: null };
+        const turnResponse = await this.db.$transaction(async transaction => {
           const child = await this.requireGuardian(transaction, childId, userId);
           if (!child.consentActive) throw new ApiError('CONSENT_REQUIRED', 409);
           this.assertChildAssentIfRequired(child);
 
-      const idemCacheKey = cleanIdempotencyKey
-        ? `${child.id}:${child.dataEpoch}:${cleanIdempotencyKey}`
-        : null;
-      if (idemCacheKey) {
-        const cached = getDailyTurnIdempotencyEntry(idemCacheKey, now.getTime());
-        if (cached) {
-          return cached;
-        }
-        const sysAuditDelegate = (
-          transaction as unknown as {
-            systemAuditEvent?: {
-              findFirst?: (args: {
-                where: Record<string, unknown>;
-                orderBy?: unknown;
-              }) => Promise<{ reason?: string | null } | null>;
-            };
-          }
-        ).systemAuditEvent;
-        if (typeof sysAuditDelegate?.findFirst === 'function') {
-          const priorAudit = await sysAuditDelegate.findFirst({
-            where: {
-              action: 'DAILY_TURN_IDEMPOTENT',
-              targetType: 'ChildProfile',
-              targetId: idemCacheKey,
-            },
-            orderBy: { createdAt: 'desc' },
-          });
-          if (typeof priorAudit?.reason === 'string' && priorAudit.reason.trim().startsWith('{')) {
-            try {
-              const parsedPrior = CompleteDailyTurnResponse.safeParse(
-                JSON.parse(priorAudit.reason),
-              );
-              if (parsedPrior.success) {
-                setDailyTurnIdempotencyEntry(idemCacheKey, parsedPrior.data, now.getTime());
-                return parsedPrior.data;
+          const hashedIdemKey = cleanIdempotencyKey
+            ? createHash('sha256').update(cleanIdempotencyKey).digest('hex').slice(0, 32)
+            : null;
+          const idemAuditTargetId = hashedIdemKey
+            ? `${child.id}:${child.dataEpoch}:${hashedIdemKey}`
+            : null;
+          const legacyRawTargetId = cleanIdempotencyKey
+            ? `${child.id}:${child.dataEpoch}:${cleanIdempotencyKey}`
+            : null;
+
+          if (idemAuditTargetId) {
+            const cached = getDailyTurnIdempotencyEntry(idemAuditTargetId, now.getTime());
+            if (cached) {
+              return cached;
+            }
+            const sysAuditDelegate = (
+              transaction as unknown as {
+                systemAuditEvent?: {
+                  findFirst?: (args: {
+                    where: Record<string, unknown>;
+                    orderBy?: unknown;
+                  }) => Promise<{ reason?: string | null; createdAt?: Date | string | null } | null>;
+                };
               }
-            } catch {
-              // Ignore malformed audit reason and execute turn normally
+            ).systemAuditEvent;
+            if (typeof sysAuditDelegate?.findFirst === 'function') {
+              // R5 P0-1: Scope DAILY_TURN_IDEMPOTENT audit lookup strictly to the last 24h
+              // so old keys never replay forever, while also checking legacy raw-key targetId
+              // within the same 24h window for deploy-time retry safety.
+              const since24h = new Date(now.getTime() - 24 * 3_600_000);
+              const findRecentIdemAudit = async (targetId: string) => {
+                const found = await sysAuditDelegate.findFirst!({
+                  where: {
+                    action: 'DAILY_TURN_IDEMPOTENT',
+                    targetType: 'ChildProfile',
+                    targetId,
+                    createdAt: { gte: since24h },
+                  },
+                  orderBy: { createdAt: 'desc' },
+                });
+                if (!found) return null;
+                if (found.createdAt) {
+                  const createdMs =
+                    found.createdAt instanceof Date
+                      ? found.createdAt.getTime()
+                      : new Date(String(found.createdAt)).getTime();
+                  if (!Number.isNaN(createdMs) && createdMs < since24h.getTime()) {
+                    return null;
+                  }
+                }
+                return found;
+              };
+
+              let priorAudit = await findRecentIdemAudit(idemAuditTargetId);
+              if (!priorAudit && legacyRawTargetId && legacyRawTargetId !== idemAuditTargetId) {
+                priorAudit = await findRecentIdemAudit(legacyRawTargetId);
+              }
+              if (typeof priorAudit?.reason === 'string' && priorAudit.reason.trim().startsWith('{')) {
+                try {
+                  const parsedPrior = CompleteDailyTurnResponse.safeParse(
+                    JSON.parse(priorAudit.reason),
+                  );
+                  if (parsedPrior.success) {
+                    setDailyTurnIdempotencyEntry(idemAuditTargetId, parsedPrior.data, now.getTime());
+                    return parsedPrior.data;
+                  }
+                } catch {
+                  // Ignore malformed audit reason and execute turn normally
+                }
+              }
             }
           }
-        }
-      }
 
-      const parsedTurnInput = CompleteDailyTurnInput.parse(rawInput);
-      let effectiveRawInput: unknown = parsedTurnInput;
-      let skipReviewItem = false;
-      if (!parsedTurnInput.exerciseId && parsedTurnInput.source === 'WORD_RAIN') {
-        const wrParsed = parsedTurnInput;
-        const cleanWord = normalizeVietnameseText(
-          wrParsed.targetText ?? wrParsed.word ?? '',
-        ).trim();
-        const targetCandidate = cleanWord.toLocaleLowerCase('vi-VN');
-        const matchesExactWord = (row: { targetText?: unknown; title?: unknown }): boolean => {
-          const normTarget =
-            typeof row.targetText === 'string'
-              ? normalizeVietnameseText(row.targetText).toLocaleLowerCase('vi-VN')
-              : '';
-          if (normTarget && normTarget === targetCandidate) return true;
-          const normTitle =
-            typeof row.title === 'string'
-              ? normalizeVietnameseText(row.title).toLocaleLowerCase('vi-VN')
-              : '';
-          return Boolean(normTitle && normTitle === targetCandidate);
-        };
+          const parsedTurnInput = CompleteDailyTurnInput.parse(rawInput);
+          let effectiveRawInput: unknown = parsedTurnInput;
+          let skipReviewItem = false;
+          const isGameTurnSource =
+            parsedTurnInput.source === 'WORD_RAIN' ||
+            parsedTurnInput.source === 'SPEECH_GAME' ||
+            parsedTurnInput.source === 'NON_LA_JUMP';
+          if (!parsedTurnInput.exerciseId && isGameTurnSource) {
+            const gameParsed = parsedTurnInput;
+            const cleanWord = normalizeVietnameseText(
+              gameParsed.targetText ?? gameParsed.word ?? '',
+            ).trim();
+            const targetCandidate = cleanWord.toLocaleLowerCase('vi-VN');
+            const matchesExactWord = (row: { targetText?: unknown; title?: unknown }): boolean => {
+              const normTarget =
+                typeof row.targetText === 'string'
+                  ? normalizeVietnameseText(row.targetText).toLocaleLowerCase('vi-VN')
+                  : '';
+              if (normTarget && normTarget === targetCandidate) return true;
+              const normTitle =
+                typeof row.title === 'string'
+                  ? normalizeVietnameseText(row.title).toLocaleLowerCase('vi-VN')
+                  : '';
+              return Boolean(normTitle && normTitle === targetCandidate);
+            };
 
-        let matchedExercise: { id: string } | null = null;
-        if (
-          cleanWord.length > 0 &&
-          typeof (transaction.exercise as { findFirst?: unknown })?.findFirst === 'function'
-        ) {
-          const firstRow = await transaction.exercise.findFirst({
-            where: {
-              approved: true,
-              enabled: true,
-              OR: [
-                { targetText: { equals: cleanWord, mode: 'insensitive' } },
-                { title: { equals: cleanWord, mode: 'insensitive' } },
-              ],
-            },
-            orderBy: { id: 'asc' },
-          });
-          if (firstRow && matchesExactWord(firstRow)) {
-            matchedExercise = { id: firstRow.id };
+            let matchedExercise: { id: string } | null = null;
+            if (
+              cleanWord.length > 0 &&
+              typeof (transaction.exercise as { findFirst?: unknown })?.findFirst === 'function'
+            ) {
+              const firstRow = await transaction.exercise.findFirst({
+                where: {
+                  approved: true,
+                  enabled: true,
+                  OR: [
+                    { targetText: { equals: cleanWord, mode: 'insensitive' } },
+                    { title: { equals: cleanWord, mode: 'insensitive' } },
+                  ],
+                },
+                orderBy: { id: 'asc' },
+              });
+              if (firstRow && matchesExactWord(firstRow)) {
+                matchedExercise = { id: firstRow.id };
+              }
+            }
+
+            if (
+              !matchedExercise &&
+              cleanWord.length > 0 &&
+              typeof (transaction.exercise as { findMany?: unknown })?.findMany === 'function'
+            ) {
+              const rows = await transaction.exercise.findMany({
+                where: { approved: true, enabled: true },
+                select: { id: true, targetText: true, title: true },
+                take: 500,
+              });
+              const exactRow = rows.find(r => matchesExactWord(r));
+              if (exactRow) {
+                matchedExercise = { id: exactRow.id };
+              }
+            }
+
+            if (!matchedExercise) {
+              skipReviewItem = true;
+            }
+            effectiveRawInput = {
+              exerciseId: matchedExercise?.id ?? '00000000-0000-4000-8000-000000000000',
+              verdict: gameParsed.verdict,
+              ...(gameParsed.xpEarned !== undefined ? { xpEarned: gameParsed.xpEarned } : {}),
+              ...(gameParsed.durationSeconds !== undefined
+                ? { durationSeconds: gameParsed.durationSeconds }
+                : {}),
+              ...(gameParsed.lessonCompleted !== undefined
+                ? { lessonCompleted: gameParsed.lessonCompleted }
+                : {}),
+              ...(gameParsed.idempotencyKey !== undefined
+                ? { idempotencyKey: gameParsed.idempotencyKey }
+                : {}),
+              ...(gameParsed.unitId !== undefined ? { unitId: gameParsed.unitId } : {}),
+              ...(gameParsed.phonemeGroup && gameParsed.verdict === 'CONFUSED'
+                ? { confusedGroup: gameParsed.phonemeGroup }
+                : {}),
+              source: gameParsed.source,
+            };
           }
-        }
 
-        if (
-          !matchedExercise &&
-          cleanWord.length > 0 &&
-          typeof (transaction.exercise as { findMany?: unknown })?.findMany === 'function'
-        ) {
-          const rows = await transaction.exercise.findMany({
-            where: { approved: true, enabled: true },
-            select: { id: true, targetText: true, title: true },
-            take: 500,
-          });
-          const exactRow = rows.find(r => matchesExactWord(r));
-          if (exactRow) {
-            matchedExercise = { id: exactRow.id };
+          if (!skipReviewItem) {
+            const parsedExId = z
+              .object({ exerciseId: z.string().uuid() })
+              .passthrough()
+              .parse(effectiveRawInput).exerciseId;
+            if (typeof (transaction.exercise as { findUnique?: unknown })?.findUnique === 'function') {
+              const ex = await transaction.exercise.findUnique({ where: { id: parsedExId } });
+              if (!ex) throw new ApiError('NOT_FOUND', 404);
+            }
           }
-        }
 
-        if (!matchedExercise) {
-          skipReviewItem = true;
-        }
-        effectiveRawInput = {
-          exerciseId: matchedExercise?.id ?? '00000000-0000-4000-8000-000000000000',
-          verdict: wrParsed.verdict,
-          ...(wrParsed.xpEarned !== undefined ? { xpEarned: wrParsed.xpEarned } : {}),
-          ...(wrParsed.durationSeconds !== undefined ? { durationSeconds: wrParsed.durationSeconds } : {}),
-          ...(wrParsed.lessonCompleted !== undefined ? { lessonCompleted: wrParsed.lessonCompleted } : {}),
-          ...(wrParsed.idempotencyKey !== undefined ? { idempotencyKey: wrParsed.idempotencyKey } : {}),
-          ...(wrParsed.unitId !== undefined ? { unitId: wrParsed.unitId } : {}),
-          ...(wrParsed.phonemeGroup && wrParsed.verdict === 'CONFUSED'
-            ? { confusedGroup: wrParsed.phonemeGroup }
-            : {}),
-          source: 'WORD_RAIN' as const,
-        };
-      }
-
-      if (!skipReviewItem) {
-        const parsedExId = z
-          .object({ exerciseId: z.string().uuid() })
-          .passthrough()
-          .parse(effectiveRawInput).exerciseId;
-        if (typeof (transaction.exercise as { findUnique?: unknown })?.findUnique === 'function') {
-          const ex = await transaction.exercise.findUnique({ where: { id: parsedExId } });
-          if (!ex) throw new ApiError('NOT_FOUND', 404);
-        }
-      }
-
-      const cRec = child as Record<string, unknown>;
-      const turnResponse = await recordChildDailyTurn({
-        tx: transaction as unknown as Parameters<typeof recordChildDailyTurn>[0]['tx'],
-        child: {
-          id: child.id,
-          dailyGoalMinutes: cRec.dailyGoalMinutes,
-          streakDays: cRec.streakDays,
-          streakFreezes: cRec.streakFreezes,
-          lastStreakDate: cRec.lastStreakDate as Date | string | null | undefined,
-        },
-        rawInput: effectiveRawInput,
-        skipReviewItem,
-        now,
-      });
-
-      if (idemCacheKey) {
-        if (
-          typeof (transaction as { systemAuditEvent?: { create?: unknown } }).systemAuditEvent
-            ?.create === 'function'
-        ) {
-          await transaction.systemAuditEvent.create({
-            data: {
-              actorId: userId,
-              action: 'DAILY_TURN_IDEMPOTENT',
-              targetType: 'ChildProfile',
-              targetId: idemCacheKey,
-              reason: JSON.stringify(turnResponse),
+          const cRec = child as Record<string, unknown>;
+          const res = await recordChildDailyTurn({
+            tx: transaction as unknown as Parameters<typeof recordChildDailyTurn>[0]['tx'],
+            child: {
+              id: child.id,
+              dailyGoalMinutes: cRec.dailyGoalMinutes,
+              streakDays: cRec.streakDays,
+              streakFreezes: cRec.streakFreezes,
+              lastStreakDate: cRec.lastStreakDate as Date | string | null | undefined,
             },
+            rawInput: effectiveRawInput,
+            skipReviewItem,
+            deferRemainderCommit: true,
+            onRemainderReady: commitFn => {
+              pendingRemainder.commit = commitFn;
+            },
+            now,
           });
-        }
-        setDailyTurnIdempotencyEntry(idemCacheKey, turnResponse, now.getTime());
-      }
 
-      return turnResponse;
-    }),
+          if (idemAuditTargetId) {
+            if (
+              typeof (transaction as { systemAuditEvent?: { create?: unknown } }).systemAuditEvent
+                ?.create === 'function'
+            ) {
+              await transaction.systemAuditEvent.create({
+                data: {
+                  actorId: userId,
+                  action: 'DAILY_TURN_IDEMPOTENT',
+                  targetType: 'ChildProfile',
+                  targetId: idemAuditTargetId,
+                  reason: JSON.stringify(res),
+                },
+              });
+            }
+            setDailyTurnIdempotencyEntry(idemAuditTargetId, res, now.getTime());
+          }
+
+          return res;
+        });
+
+        pendingRemainder.commit?.();
+        return turnResponse;
+      },
     );
   }
 

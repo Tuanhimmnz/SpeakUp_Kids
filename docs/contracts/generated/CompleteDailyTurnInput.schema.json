@@ -49,7 +49,9 @@
       "type": "string",
       "enum": [
         "DAILY_LESSON",
-        "WORD_RAIN"
+        "WORD_RAIN",
+        "SPEECH_GAME",
+        "NON_LA_JUMP"
       ],
       "default": "DAILY_LESSON"
     },
