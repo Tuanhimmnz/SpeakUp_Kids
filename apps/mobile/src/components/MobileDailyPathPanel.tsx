@@ -22,6 +22,7 @@ import {
   mapErrorCodeToVietnameseMessage,
   type CompleteDailyTurnResponseType,
   type DailyPathResponseType,
+  type DailyPathTurnType,
   type PronunciationScoreResponseType,
   type PronunciationVerdictType,
 } from '@speakup/contracts';
@@ -29,15 +30,23 @@ import { API_BASE, removeRecording } from '../api';
 import {
   MOBILE_DAILY_MASTERY_LABELS,
   MOBILE_DAILY_TURN_KIND_LABELS,
+  MOBILE_MISTAKE_REPAIR_BONUS_XP,
+  appendUniqueMobileMissedTurn,
   buildMobileDailyTurnPayload,
   buildMobileLessonTurnIdempotencyKey,
+  buildMobileMistakeRepairTurnPayload,
+  buildMobileWordRainQuickEndpoint,
   buildMobileWordRainRound,
   buildMobileWordRainTapTurnPayload,
   formatMobileLessonCompletionBanner,
   formatMobileLessonIntroBanner,
   formatMobileLessonTurnCountTabLabel,
   formatMobileStreakAndGoalSummary,
+  resolveMobileDefaultPlaybackRate,
+  resolveMobileWordRainQuickVoiceOutcome,
   sharedMobilePendingTurnQueue,
+  toggleMobilePlaybackRate,
+  type MobileAudioPlaybackRate,
 } from '../daily-path-mobile';
 import { hasMobileMessage, message as mobileMessage } from '../messages';
 import {
@@ -88,10 +97,17 @@ export function MobileDailyPathPanel({
   const [asrVerdict, setAsrVerdict] = useState<PronunciationVerdictType | null>(null);
   const [asrTurnPersisted, setAsrTurnPersisted] = useState<boolean>(false);
   const [isRecordingVoice, setIsRecordingVoice] = useState<boolean>(false);
+  const [isRecordingRepairVoice, setIsRecordingRepairVoice] = useState<boolean>(false);
+  const [isRecordingWordRainVoice, setIsRecordingWordRainVoice] = useState<boolean>(false);
+  const [playbackRate, setPlaybackRate] = useState<MobileAudioPlaybackRate>(() =>
+    resolveMobileDefaultPlaybackRate({ childAgeBand }),
+  );
+  const [repairQueue, setRepairQueue] = useState<DailyPathTurnType[]>([]);
+  const [repairIndex, setRepairIndex] = useState<number>(0);
   const [wordRainRoundIdx, setWordRainRoundIdx] = useState<number>(0);
   const [wordRainCaughtCount, setWordRainCaughtCount] = useState<number>(0);
   const [wordRainBanner, setWordRainBanner] = useState<string>(
-    'Lắng nghe giọng mẫu rồi chạm đón đúng giọt chữ đang rơi nhé!',
+    'Lắng nghe giọng mẫu rồi chạm hoặc mở micro đọc đón giọt chữ đang rơi nhé!',
   );
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(() =>
     sharedMobilePendingTurnQueue.getPendingCount(childId, childDataEpoch),
@@ -102,13 +118,20 @@ export function MobileDailyPathPanel({
   const loadSeqRef = useRef<number>(0);
   const unmountedRef = useRef<boolean>(false);
   const playerRef = useRef<AudioPlayer | null>(null);
+  const playbackRateRef = useRef<MobileAudioPlaybackRate>(playbackRate);
+  playbackRateRef.current = playbackRate;
+  const missedTurnsRef = useRef<DailyPathTurnType[]>([]);
   const lessonRunIdRef = useRef<string>(
     `run_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`,
+  );
+  const repairRunIdRef = useRef<string>(
+    `rep_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`,
   );
   const wordRainRunIdRef = useRef<string>(
     `wr_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`,
   );
   const turnStartedAtRef = useRef<number>(Date.now());
+  const repairTurnStartedAtRef = useRef<number>(Date.now());
   const wordRainRoundStartedAtRef = useRef<number>(Date.now());
   const lastTappedWordRainRoundRef = useRef<number>(-1);
 
@@ -149,6 +172,8 @@ export function MobileDailyPathPanel({
     } catch {}
     if (!unmountedRef.current) {
       setIsRecordingVoice(false);
+      setIsRecordingRepairVoice(false);
+      setIsRecordingWordRainVoice(false);
     }
     await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
   }, [recorder]);
@@ -254,11 +279,15 @@ export function MobileDailyPathPanel({
         if (unmountedRef.current || loadSeqRef.current !== mySeq) return;
         const parsed = DailyPathResponse.parse(raw);
         lessonRunIdRef.current = `run_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`;
+        missedTurnsRef.current = [];
         turnStartedAtRef.current = Date.now();
+        repairTurnStartedAtRef.current = Date.now();
         wordRainRoundStartedAtRef.current = Date.now();
         lastTappedWordRainRoundRef.current = -1;
         setDailyPath(parsed);
         setTurnIndex(0);
+        setRepairQueue([]);
+        setRepairIndex(0);
         setLastPronunciation(null);
         setAsrVerdict(null);
         setAsrTurnPersisted(false);
@@ -283,7 +312,10 @@ export function MobileDailyPathPanel({
   }, [loadDailyPath, selectedUnitId]);
 
   const playModelAudioPath = useCallback(
-    async (audioPath: string | null | undefined) => {
+    async (
+      audioPath: string | null | undefined,
+      rateOverride?: MobileAudioPlaybackRate,
+    ) => {
       const resolvedUrl = resolveMobileAssetUrl(
         audioPath,
         apiBaseUrl ?? API_BASE,
@@ -301,6 +333,12 @@ export function MobileDailyPathPanel({
         if (unmountedRef.current) return;
         const player = createAudioPlayer({ uri: resolvedUrl }, { updateInterval: 200 });
         playerRef.current = player;
+        const rate: MobileAudioPlaybackRate = rateOverride ?? playbackRateRef.current;
+        try {
+          player.setPlaybackRate(rate, 'high');
+        } catch {
+          // Keep audio playback smooth on runtimes without pitch-corrected rate support
+        }
         player.play();
       } catch {
         stopAudio();
@@ -309,6 +347,19 @@ export function MobileDailyPathPanel({
     [apiBaseUrl, stopAudio, stopRecorderCleanly],
   );
 
+  const handleTogglePlaybackRate = useCallback(() => {
+    setPlaybackRate(prev => {
+      const rate = toggleMobilePlaybackRate(prev);
+      playbackRateRef.current = rate;
+      if (playerRef.current) {
+        try {
+          playerRef.current.setPlaybackRate(rate, 'high');
+        } catch {}
+      }
+      return rate;
+    });
+  }, []);
+
   const summaryView = useMemo(
     () => (dailyPath ? formatMobileStreakAndGoalSummary(dailyPath) : null),
     [dailyPath],
@@ -316,6 +367,31 @@ export function MobileDailyPathPanel({
 
   const turns = dailyPath?.todayLesson.turns ?? [];
   const activeTurn = turns[turnIndex] ?? null;
+  const activeRepairTurn = repairQueue[repairIndex] ?? null;
+
+  useEffect(() => {
+    const defaultRate: MobileAudioPlaybackRate =
+      repairQueue.length > 0
+        ? 0.8
+        : resolveMobileDefaultPlaybackRate({
+            learnerProfile: dailyPath?.learnerProfile,
+            childAgeBand,
+            slowPlaybackDefault:
+              subMode === 'WORD_RAIN'
+                ? dailyPath?.learnerProfile === 'ETHNIC_MINORITY'
+                : activeTurn?.exercise.slowPlaybackDefault,
+          });
+    playbackRateRef.current = defaultRate;
+    setPlaybackRate(defaultRate);
+  }, [
+    activeTurn?.exercise.id,
+    activeTurn?.exercise.slowPlaybackDefault,
+    childAgeBand,
+    dailyPath?.learnerProfile,
+    repairQueue.length,
+    subMode,
+  ]);
+
   const hideLessonTargetText =
     activeTurn?.turnKind === 'PICTURE_NAMING' ||
     (childAgeBand === '4-6' &&
@@ -326,6 +402,7 @@ export function MobileDailyPathPanel({
     () =>
       buildMobileThreePartSyllableFeedback(lastPronunciation, {
         hideTargetText: Boolean(hideLessonTargetText),
+        showOrthographyUnits: true,
       }),
     [hideLessonTargetText, lastPronunciation],
   );
@@ -339,17 +416,48 @@ export function MobileDailyPathPanel({
     [dailyPath, wordRainRoundIdx],
   );
 
+  const finishLessonCycleToTurnZero = useCallback(() => {
+    missedTurnsRef.current = [];
+    setRepairQueue([]);
+    setRepairIndex(0);
+    setLastPronunciation(null);
+    setAsrVerdict(null);
+    setAsrTurnPersisted(false);
+    turnStartedAtRef.current = Date.now();
+    lessonRunIdRef.current = `run_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`;
+    setBannerNotice(formatMobileLessonCompletionBanner(turns.length));
+    setTurnIndex(0);
+  }, [turns.length]);
+
   const advanceToNextLessonTurn = useCallback(
     (verdictForBanner: PronunciationVerdictType) => {
+      if (verdictForBanner !== 'CORRECT' && activeTurn) {
+        missedTurnsRef.current = appendUniqueMobileMissedTurn(
+          missedTurnsRef.current,
+          activeTurn,
+          2,
+        );
+      }
       const isLastTurn = turnIndex + 1 >= turns.length;
       setLastPronunciation(null);
       setAsrVerdict(null);
       setAsrTurnPersisted(false);
       turnStartedAtRef.current = Date.now();
       if (isLastTurn) {
-        lessonRunIdRef.current = `run_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`;
-        setBannerNotice(formatMobileLessonCompletionBanner(turns.length));
-        setTurnIndex(0);
+        const pendingRepairs = missedTurnsRef.current.slice(0, 2);
+        if (pendingRepairs.length > 0) {
+          repairRunIdRef.current = `rep_${generateClientUUID().replace(/-/g, '').slice(0, 16)}`;
+          repairTurnStartedAtRef.current = Date.now();
+          playbackRateRef.current = 0.8;
+          setPlaybackRate(0.8);
+          setRepairQueue(pendingRepairs);
+          setRepairIndex(0);
+          setBannerNotice(
+            `Mình cùng ôn lại từ chưa tròn (${pendingRepairs.length} từ) ở nhịp chậm 0,8× để nhận thêm +${MOBILE_MISTAKE_REPAIR_BONUS_XP} hạt nắng nhé!`,
+          );
+          return;
+        }
+        finishLessonCycleToTurnZero();
       } else {
         setBannerNotice(
           verdictForBanner === 'CORRECT'
@@ -359,7 +467,7 @@ export function MobileDailyPathPanel({
         setTurnIndex(prev => prev + 1);
       }
     },
-    [turnIndex, turns.length],
+    [activeTurn, finishLessonCycleToTurnZero, turnIndex, turns.length],
   );
 
   const persistLessonTurn = useCallback(
@@ -619,6 +727,319 @@ export function MobileDailyPathPanel({
     [api, applySyncedTurnStats, childDataEpoch, childId, wordRainRound, wordRainRoundIdx],
   );
 
+  const advanceOrFinishMistakeRepair = useCallback(() => {
+    repairTurnStartedAtRef.current = Date.now();
+    if (repairIndex + 1 >= repairQueue.length) {
+      finishLessonCycleToTurnZero();
+    } else {
+      setRepairIndex(prev => prev + 1);
+      setBannerNotice(
+        `Rất cố gắng! Mình ôn tiếp từ tiếp theo ở nhịp chậm 0,8× để nhận +${MOBILE_MISTAKE_REPAIR_BONUS_XP} hạt nắng nhé!`,
+      );
+    }
+  }, [finishLessonCycleToTurnZero, repairIndex, repairQueue.length]);
+
+  const submitMistakeRepairVerdict = useCallback(
+    async (verdict: PronunciationVerdictType) => {
+      if (!dailyPath || !activeRepairTurn || submitting) return;
+      setSubmitting(true);
+      setErrorMsg('');
+      try {
+        const elapsedSec = Math.min(
+          90,
+          Math.max(1, Math.round((Date.now() - repairTurnStartedAtRef.current) / 1000)),
+        );
+        const payload = buildMobileMistakeRepairTurnPayload({
+          repairRunId: repairRunIdRef.current,
+          repairIndex,
+          turn: activeRepairTurn,
+          verdict,
+          unitId: dailyPath.todayLesson.unitId,
+          durationSeconds: elapsedSec,
+        });
+        const outcome = await sharedMobilePendingTurnQueue.submitOrEnqueue({
+          api,
+          childId,
+          dataEpoch: childDataEpoch,
+          payload,
+          onBackgroundSynced: applySyncedTurnStats,
+        });
+        if (unmountedRef.current) return;
+        if (outcome.status === 'SYNCED') {
+          applySyncedTurnStats(outcome.response);
+          advanceOrFinishMistakeRepair();
+          return;
+        }
+        if (outcome.status === 'QUEUED') {
+          advanceOrFinishMistakeRepair();
+          return;
+        }
+        setErrorMsg(
+          hasMobileMessage(outcome.code)
+            ? mobileMessage(outcome.code)
+            : mapErrorCodeToVietnameseMessage(outcome.code),
+        );
+      } catch (err) {
+        if (!unmountedRef.current) {
+          const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
+          setErrorMsg(
+            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
+          );
+        }
+      } finally {
+        if (!unmountedRef.current) {
+          setSubmitting(false);
+        }
+      }
+    },
+    [
+      activeRepairTurn,
+      advanceOrFinishMistakeRepair,
+      api,
+      applySyncedTurnStats,
+      childDataEpoch,
+      childId,
+      dailyPath,
+      repairIndex,
+      submitting,
+    ],
+  );
+
+  const toggleRepairVoiceRecording = useCallback(async () => {
+    if (!activeRepairTurn || !dailyPath || submitting) return;
+    if (isRecordingRepairVoice) {
+      setSubmitting(true);
+      let recordedUri: string | null = null;
+      try {
+        const status = recorder.getStatus();
+        if (status.isRecording || status.canRecord) {
+          await recorder.stop();
+        }
+        recordedUri = recorder.uri ?? recorder.getStatus().url ?? null;
+        setIsRecordingRepairVoice(false);
+        await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+        if (!recordedUri) {
+          setBannerNotice('Micro chưa thu kịp tiếng nói — mình bấm thu lại gần micro hơn nhé!');
+          return;
+        }
+        const rawVoice = await api.request(
+          `/children/${childId}/game-voice-turn?exerciseId=${encodeURIComponent(activeRepairTurn.exercise.id)}&game=G1`,
+          'POST',
+          { recordingUri: recordedUri },
+        );
+        if (unmountedRef.current) return;
+        const parsedVoice = GameVoiceTurnResponse.parse(rawVoice);
+        const mappedVerdict: PronunciationVerdictType =
+          parsedVoice.pronunciationScore?.overallVerdict ??
+          mapMobileGameOutcomeToDailyTurn(
+            parsedVoice.outcome,
+            parsedVoice.focusVerdict ?? null,
+          ).verdict;
+        const elapsedSec = Math.min(
+          90,
+          Math.max(1, Math.round((Date.now() - repairTurnStartedAtRef.current) / 1000)),
+        );
+        const payload = buildMobileMistakeRepairTurnPayload({
+          repairRunId: repairRunIdRef.current,
+          repairIndex,
+          turn: activeRepairTurn,
+          verdict: mappedVerdict,
+          unitId: dailyPath.todayLesson.unitId,
+          durationSeconds: elapsedSec,
+        });
+        const outcome = await sharedMobilePendingTurnQueue.submitOrEnqueue({
+          api,
+          childId,
+          dataEpoch: childDataEpoch,
+          payload,
+          onBackgroundSynced: applySyncedTurnStats,
+        });
+        if (!unmountedRef.current && outcome.status === 'SYNCED') {
+          applySyncedTurnStats(outcome.response);
+        }
+        if (!unmountedRef.current) {
+          advanceOrFinishMistakeRepair();
+        }
+      } catch (err) {
+        if (!unmountedRef.current) {
+          const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
+          setErrorMsg(
+            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
+          );
+        }
+      } finally {
+        if (recordedUri) {
+          try {
+            removeRecording(recordedUri);
+          } catch {}
+        }
+        if (!unmountedRef.current) {
+          setSubmitting(false);
+        }
+      }
+      return;
+    }
+
+    stopAudio();
+    try {
+      const perm = await AudioModule.getRecordingPermissionsAsync();
+      const granted =
+        perm.granted || (await AudioModule.requestRecordingPermissionsAsync()).granted;
+      if (!granted) {
+        setErrorMsg('MIC_PERMISSION_DENIED');
+        return;
+      }
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+        shouldPlayInBackground: false,
+        interruptionMode: 'doNotMix',
+      });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setIsRecordingRepairVoice(true);
+      setBannerNotice('Micro đang lắng nghe — đọc xong từ ôn bé bấm Gửi giọng nhé!');
+    } catch {
+      await stopRecorderCleanly();
+      setErrorMsg('RECORDER_ERROR');
+    }
+  }, [
+    activeRepairTurn,
+    advanceOrFinishMistakeRepair,
+    api,
+    applySyncedTurnStats,
+    childDataEpoch,
+    childId,
+    dailyPath,
+    isRecordingRepairVoice,
+    recorder,
+    repairIndex,
+    stopAudio,
+    stopRecorderCleanly,
+    submitting,
+  ]);
+
+  const toggleWordRainVoiceRecording = useCallback(async () => {
+    if (submitting) return;
+    if (isRecordingWordRainVoice) {
+      setSubmitting(true);
+      setErrorMsg('');
+      const roundSnapshot = wordRainRound;
+      const roundIdxSnapshot = wordRainRoundIdx;
+      let recordedUri: string | null = null;
+      try {
+        const status = recorder.getStatus();
+        if (status.isRecording || status.canRecord) {
+          await recorder.stop();
+        }
+        recordedUri = recorder.uri ?? recorder.getStatus().url ?? null;
+        setIsRecordingWordRainVoice(false);
+        await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+        if (!recordedUri) {
+          setWordRainBanner('Micro chưa nghe kịp — bé bấm mở micro và đọc to giọt chữ nhé!');
+          return;
+        }
+        // POST /children/:id/pronunciation-quick?candidates=...
+        const quickEndpoint = buildMobileWordRainQuickEndpoint(childId, roundSnapshot);
+        const rawQuick = await api.request(quickEndpoint, 'POST', {
+          recordingUri: recordedUri,
+        });
+        if (unmountedRef.current) return;
+        const voiceOutcome = resolveMobileWordRainQuickVoiceOutcome(rawQuick, roundSnapshot);
+        if (lastTappedWordRainRoundRef.current !== roundIdxSnapshot) {
+          lastTappedWordRainRoundRef.current = roundIdxSnapshot;
+          const elapsedSeconds = Math.min(
+            30,
+            Math.max(1, Math.round((Date.now() - wordRainRoundStartedAtRef.current) / 1000)),
+          );
+          if (voiceOutcome.caughtTarget) {
+            setWordRainCaughtCount(prev => prev + 1);
+          }
+          setWordRainBanner(voiceOutcome.bannerVi);
+          const payload = buildMobileWordRainTapTurnPayload({
+            runId: wordRainRunIdRef.current,
+            roundIndex: roundIdxSnapshot,
+            targetExerciseId: roundSnapshot.targetExerciseId,
+            targetWord: roundSnapshot.targetWord,
+            phonemeGroup: roundSnapshot.phonemeGroup,
+            isTarget: voiceOutcome.caughtTarget,
+            foilHeard: voiceOutcome.foilHeard,
+            elapsedSeconds,
+          });
+          wordRainRoundStartedAtRef.current = Date.now();
+          setWordRainRoundIdx(prev => prev + 1);
+          void sharedMobilePendingTurnQueue
+            .submitOrEnqueue({
+              api,
+              childId,
+              dataEpoch: childDataEpoch,
+              payload,
+              onBackgroundSynced: applySyncedTurnStats,
+            })
+            .then(outcome => {
+              if (!unmountedRef.current && outcome.status === 'SYNCED') {
+                applySyncedTurnStats(outcome.response);
+              }
+            })
+            .catch(() => undefined);
+        }
+      } catch (err) {
+        if (!unmountedRef.current) {
+          const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
+          setErrorMsg(
+            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
+          );
+        }
+      } finally {
+        if (recordedUri) {
+          try {
+            removeRecording(recordedUri);
+          } catch {}
+        }
+        if (!unmountedRef.current) {
+          setSubmitting(false);
+        }
+      }
+      return;
+    }
+
+    stopAudio();
+    try {
+      const perm = await AudioModule.getRecordingPermissionsAsync();
+      const granted =
+        perm.granted || (await AudioModule.requestRecordingPermissionsAsync()).granted;
+      if (!granted) {
+        setErrorMsg('MIC_PERMISSION_DENIED');
+        return;
+      }
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+        shouldPlayInBackground: false,
+        interruptionMode: 'doNotMix',
+      });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setIsRecordingWordRainVoice(true);
+      setWordRainBanner('Micro đang lắng nghe — đọc xong giọt chữ bé bấm Gửi giọng nhé!');
+    } catch {
+      await stopRecorderCleanly();
+      setErrorMsg('RECORDER_ERROR');
+    }
+  }, [
+    api,
+    applySyncedTurnStats,
+    childDataEpoch,
+    childId,
+    isRecordingWordRainVoice,
+    recorder,
+    stopAudio,
+    stopRecorderCleanly,
+    submitting,
+    wordRainRound,
+    wordRainRoundIdx,
+  ]);
+
   const listenSelectChoices = useMemo(() => {
     if (!activeTurn) return [];
     const target = activeTurn.exercise.targetText;
@@ -799,6 +1220,8 @@ export function MobileDailyPathPanel({
           accessibilityRole="button"
           accessibilityState={{ selected: subMode === 'LESSON' }}
           onPress={() => {
+            stopAudio();
+            void stopRecorderCleanly();
             turnStartedAtRef.current = Date.now();
             setSubMode('LESSON');
           }}
@@ -829,6 +1252,8 @@ export function MobileDailyPathPanel({
           accessibilityRole="button"
           accessibilityState={{ selected: subMode === 'WORD_RAIN' }}
           onPress={() => {
+            stopAudio();
+            void stopRecorderCleanly();
             wordRainRoundStartedAtRef.current = Date.now();
             setSubMode('WORD_RAIN');
           }}
@@ -852,6 +1277,41 @@ export function MobileDailyPathPanel({
             }}
           >
             Mưa Chữ hứng giọt từ
+          </Text>
+        </Pressable>
+        <Pressable
+          testID="mobile.dailyPath.speedToggle"
+          accessibilityRole="button"
+          accessibilityLabel={playbackRate === 0.8 ? 'Tốc độ mẫu chậm 0,8×' : 'Tốc độ mẫu nhịp 1,0×'}
+          accessibilityState={{ selected: playbackRate === 0.8 }}
+          onPress={handleTogglePlaybackRate}
+          style={{
+            minHeight: 48,
+            paddingHorizontal: 14,
+            borderRadius: tokens.radius.md,
+            borderWidth: 1.5,
+            borderColor:
+              playbackRate === 0.8
+                ? MOBILE_AA_COLORS.brandTealSolid
+                : tokens.hsl(tokens.themes.child.border),
+            backgroundColor:
+              playbackRate === 0.8
+                ? '#CCFBF1'
+                : tokens.hsl(tokens.themes.child.surfaceRaised),
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <Text
+            style={{
+              fontWeight: '700',
+              color:
+                playbackRate === 0.8
+                  ? '#115E59'
+                  : tokens.hsl(tokens.themes.child.text),
+            }}
+          >
+            {playbackRate === 0.8 ? 'Chậm 0,8×' : 'Nhịp 1,0×'}
           </Text>
         </Pressable>
       </View>
@@ -896,23 +1356,49 @@ export function MobileDailyPathPanel({
           <Text style={{ fontSize: 13, color: '#334155' }}>
             Nhóm âm: {wordRainRound.phonemeGroup} · {wordRainRound.articulatoryHint}
           </Text>
-          <Pressable
-            testID="mobile.wordRain.playAudio"
-            accessibilityRole="button"
-            onPress={() => void playModelAudioPath(wordRainRound.modelAudio)}
-            style={{
-              minHeight: 50,
-              borderRadius: tokens.radius.md,
-              backgroundColor: MOBILE_AA_COLORS.brandSkySolid,
-              justifyContent: 'center',
-              alignItems: 'center',
-              paddingHorizontal: 16,
-            }}
-          >
-            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
-              Nghe giọng mẫu giọt chữ cần đón
-            </Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Pressable
+              testID="mobile.wordRain.playAudio"
+              accessibilityRole="button"
+              onPress={() => void playModelAudioPath(wordRainRound.modelAudio)}
+              style={{
+                minHeight: 50,
+                borderRadius: tokens.radius.md,
+                backgroundColor: MOBILE_AA_COLORS.brandSkySolid,
+                justifyContent: 'center',
+                alignItems: 'center',
+                paddingHorizontal: 16,
+                flexGrow: 1,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                Nghe giọng mẫu giọt chữ cần đón
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="mobile.wordRain.recordVoice"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: submitting }}
+              disabled={submitting}
+              onPress={() => void toggleWordRainVoiceRecording()}
+              style={{
+                minHeight: 50,
+                borderRadius: tokens.radius.md,
+                backgroundColor: '#B43413',
+                justifyContent: 'center',
+                alignItems: 'center',
+                paddingHorizontal: 16,
+                flexGrow: 1,
+                opacity: submitting ? 0.6 : 1,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                {isRecordingWordRainVoice
+                  ? 'Đang thu giọng · Bấm đón chữ'
+                  : 'Mở micro đọc đón giọt chữ'}
+              </Text>
+            </Pressable>
+          </View>
 
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {wordRainRound.cards.map(card => (
@@ -989,9 +1475,126 @@ export function MobileDailyPathPanel({
             </ScrollView>
           )}
 
-          <MascotBanner state={isRecordingVoice ? 'listening' : 'hello'} customMessage={bannerNotice} />
+          <MascotBanner
+            state={isRecordingVoice || isRecordingRepairVoice ? 'listening' : 'hello'}
+            customMessage={bannerNotice}
+          />
 
-          {activeTurn && (
+          {repairQueue.length > 0 && activeRepairTurn ? (
+            <View
+              testID="mobile.dailyPath.mistakeRepairCard"
+              style={{
+                padding: 16,
+                borderRadius: tokens.radius.lg,
+                backgroundColor: '#FFFBEB',
+                borderWidth: 1.5,
+                borderColor: '#F59E0B',
+                gap: 12,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>
+                Ôn lại từ chưa tròn · +{MOBILE_MISTAKE_REPAIR_BONUS_XP} hạt nắng (Từ {repairIndex + 1}/
+                {repairQueue.length})
+              </Text>
+              <Text
+                style={{
+                  fontSize: 26,
+                  fontWeight: '800',
+                  textAlign: 'center',
+                  color: tokens.hsl(tokens.themes.child.text),
+                }}
+              >
+                {activeRepairTurn.exercise.targetText}
+              </Text>
+              <Text style={{ fontSize: 13, color: tokens.hsl(tokens.themes.child.textMuted) }}>
+                {activeRepairTurn.exercise.articulatoryHint}
+              </Text>
+              {activeRepairTurn.exercise.modelAudio && (
+                <Pressable
+                  testID="mobile.dailyPath.repairPlayAudio"
+                  accessibilityRole="button"
+                  onPress={() =>
+                    void playModelAudioPath(activeRepairTurn.exercise.modelAudio, 0.8)
+                  }
+                  style={{
+                    minHeight: 48,
+                    borderRadius: tokens.radius.md,
+                    backgroundColor: MOBILE_AA_COLORS.brandSkySolid,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    paddingHorizontal: 16,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                    Nghe mẫu chậm 0,8× từng tiếng
+                  </Text>
+                </Pressable>
+              )}
+              <Pressable
+                testID="mobile.dailyPath.repairRecordBtn"
+                accessibilityRole="button"
+                disabled={submitting}
+                onPress={() => void toggleRepairVoiceRecording()}
+                style={{
+                  minHeight: 50,
+                  borderRadius: tokens.radius.lg,
+                  backgroundColor: '#B43413',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  paddingHorizontal: 16,
+                  opacity: submitting ? 0.6 : 1,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}>
+                  {isRecordingRepairVoice
+                    ? 'Đang thu giọng ôn · Bấm để gửi'
+                    : `Mở micro đọc lại (+${MOBILE_MISTAKE_REPAIR_BONUS_XP} hạt nắng)`}
+                </Text>
+              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                <Pressable
+                  testID="mobile.dailyPath.repairCompleteBtn"
+                  accessibilityRole="button"
+                  disabled={submitting}
+                  onPress={() => void submitMistakeRepairVerdict('CORRECT')}
+                  style={{
+                    minHeight: 48,
+                    paddingHorizontal: 14,
+                    borderRadius: tokens.radius.md,
+                    backgroundColor: MOBILE_AA_COLORS.brandTealSolid,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    flexGrow: 1,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
+                    Đã đọc tròn chữ (+{MOBILE_MISTAKE_REPAIR_BONUS_XP} hạt nắng)
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID="mobile.dailyPath.repairSkipBtn"
+                  accessibilityRole="button"
+                  disabled={submitting}
+                  onPress={finishLessonCycleToTurnZero}
+                  style={{
+                    minHeight: 48,
+                    paddingHorizontal: 14,
+                    borderRadius: tokens.radius.md,
+                    borderWidth: 1,
+                    borderColor: tokens.hsl(tokens.themes.child.border),
+                    backgroundColor: '#FFFFFF',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    flexGrow: 1,
+                  }}
+                >
+                  <Text style={{ fontWeight: '700', color: '#1E293B' }}>
+                    Về đầu bài học
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : activeTurn ? (
             <View
               testID="mobile.dailyPath.lessonCard"
               style={{
@@ -1217,7 +1820,7 @@ export function MobileDailyPathPanel({
                 </View>
               )}
             </View>
-          )}
+          ) : null}
         </>
       )}
     </View>

@@ -1,13 +1,26 @@
-import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  createAudioPlayer,
+  setAudioModeAsync,
+  type AudioPlayer,
+} from 'expo-audio';
+import { API_BASE } from '../api';
+import { resolveMobileAssetUrl } from '../practice';
 import {
   CANONICAL_MOBILE_TONIGHT_GROUPS,
   MOBILE_TONIGHT_GROUP_CHIP_LABELS,
+  MOBILE_TONIGHT_REFERENCE_PAIR_GAP_MS,
+  resolveMobileTonightDefaultPlaybackRate,
+  toggleMobileTonightPlaybackRate,
   type CanonicalTonightPhonemeGroupKey,
   type MobileTonightPlan,
+  type MobileTonightPlaybackRate,
 } from '../tonight-plan-mobile';
 import { tokens } from '../theme/tokens';
 import { MOBILE_AA_COLORS } from './ui-kit';
+
+type TonightPlayMode = '0' | '1' | 'pair' | null;
 
 export interface MobileTonightPlanCardProps {
   readonly plan: MobileTonightPlan;
@@ -15,6 +28,7 @@ export interface MobileTonightPlanCardProps {
   readonly onSelectGroup: (group: CanonicalTonightPhonemeGroupKey | null) => void;
   readonly onOpenDailyPath: () => void;
   readonly disabled?: boolean;
+  readonly apiBaseUrl?: string;
 }
 
 export function MobileTonightPlanCard({
@@ -23,7 +37,206 @@ export function MobileTonightPlanCard({
   onSelectGroup,
   onOpenDailyPath,
   disabled = false,
+  apiBaseUrl,
 }: MobileTonightPlanCardProps) {
+  const [clipA, clipB] = plan.referenceAudioPair;
+  const [playbackRate, setPlaybackRate] = useState<MobileTonightPlaybackRate>(() =>
+    resolveMobileTonightDefaultPlaybackRate(plan.learnerProfile),
+  );
+  const [playingMode, setPlayingMode] = useState<TonightPlayMode>(null);
+
+  const playerRef = useRef<AudioPlayer | null>(null);
+  const statusSubRef = useRef<{ remove: () => void } | null>(null);
+  const pairGapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clipFinishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const playSeqRef = useRef<number>(0);
+  const unmountedRef = useRef<boolean>(false);
+  const playbackRateRef = useRef<MobileTonightPlaybackRate>(playbackRate);
+  playbackRateRef.current = playbackRate;
+
+  const disposeActivePlayer = useCallback(() => {
+    if (clipFinishTimerRef.current !== null) {
+      clearTimeout(clipFinishTimerRef.current);
+      clipFinishTimerRef.current = null;
+    }
+    if (statusSubRef.current) {
+      try {
+        statusSubRef.current.remove();
+      } catch {}
+      statusSubRef.current = null;
+    }
+    if (playerRef.current) {
+      try {
+        playerRef.current.pause();
+      } catch {}
+      try {
+        playerRef.current.remove();
+      } catch {}
+      playerRef.current = null;
+    }
+  }, []);
+
+  const stopTonightAudio = useCallback(() => {
+    playSeqRef.current += 1;
+    if (pairGapTimerRef.current !== null) {
+      clearTimeout(pairGapTimerRef.current);
+      pairGapTimerRef.current = null;
+    }
+    disposeActivePlayer();
+    if (!unmountedRef.current) {
+      setPlayingMode(null);
+    }
+  }, [disposeActivePlayer]);
+
+  useEffect(() => {
+    setPlaybackRate(resolveMobileTonightDefaultPlaybackRate(plan.learnerProfile));
+  }, [plan.learnerProfile]);
+
+  useEffect(() => {
+    stopTonightAudio();
+  }, [plan.focusGroup, stopTonightAudio]);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    const sub = AppState.addEventListener('change', nextState => {
+      if (nextState !== 'active') {
+        stopTonightAudio();
+      }
+    });
+    return () => {
+      unmountedRef.current = true;
+      sub.remove();
+      stopTonightAudio();
+    };
+  }, [stopTonightAudio]);
+
+  const playSingleTonightClip = useCallback(
+    async (audioPath: string, seq: number, onFinished: () => void) => {
+      const resolvedUrl = resolveMobileAssetUrl(
+        audioPath,
+        apiBaseUrl ?? API_BASE,
+        Platform.OS,
+      );
+      if (!resolvedUrl) {
+        if (playSeqRef.current === seq && !unmountedRef.current) {
+          setPlayingMode(null);
+        }
+        return;
+      }
+      disposeActivePlayer();
+      try {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+          shouldPlayInBackground: false,
+        });
+        if (unmountedRef.current || playSeqRef.current !== seq) {
+          return;
+        }
+        const player = createAudioPlayer({ uri: resolvedUrl }, { updateInterval: 120 });
+        playerRef.current = player;
+        try {
+          player.setPlaybackRate(playbackRateRef.current, 'high');
+        } catch {}
+
+        let settled = false;
+        const finishClip = (succeeded: boolean) => {
+          if (settled) return;
+          settled = true;
+          disposeActivePlayer();
+          if (unmountedRef.current || playSeqRef.current !== seq) {
+            return;
+          }
+          if (succeeded) {
+            onFinished();
+          } else {
+            setPlayingMode(null);
+          }
+        };
+
+        try {
+          statusSubRef.current = player.addListener('playbackStatusUpdate', status => {
+            if (status.error) {
+              finishClip(false);
+            } else if (status.didJustFinish) {
+              finishClip(true);
+            }
+          });
+        } catch {}
+
+        clipFinishTimerRef.current = setTimeout(() => {
+          finishClip(true);
+        }, 4200);
+
+        player.play();
+      } catch {
+        disposeActivePlayer();
+        if (playSeqRef.current === seq && !unmountedRef.current) {
+          setPlayingMode(null);
+        }
+      }
+    },
+    [apiBaseUrl, disposeActivePlayer],
+  );
+
+  const handlePlaySingle = useCallback(
+    (slot: '0' | '1') => {
+      if (disabled) return;
+      if (playingMode === slot) {
+        stopTonightAudio();
+        return;
+      }
+      stopTonightAudio();
+      const seq = playSeqRef.current;
+      const targetClip = slot === '0' ? clipA : clipB;
+      setPlayingMode(slot);
+      void playSingleTonightClip(targetClip.audioPath, seq, () => {
+        if (playSeqRef.current === seq && !unmountedRef.current) {
+          setPlayingMode(null);
+        }
+      });
+    },
+    [clipA, clipB, disabled, playSingleTonightClip, playingMode, stopTonightAudio],
+  );
+
+  const handlePlayPair = useCallback(() => {
+    if (disabled) return;
+    if (playingMode === 'pair') {
+      stopTonightAudio();
+      return;
+    }
+    stopTonightAudio();
+    const seq = playSeqRef.current;
+    setPlayingMode('pair');
+    void playSingleTonightClip(clipA.audioPath, seq, () => {
+      pairGapTimerRef.current = setTimeout(() => {
+        pairGapTimerRef.current = null;
+        if (unmountedRef.current || playSeqRef.current !== seq) {
+          return;
+        }
+        void playSingleTonightClip(clipB.audioPath, seq, () => {
+          if (playSeqRef.current === seq && !unmountedRef.current) {
+            setPlayingMode(null);
+          }
+        });
+      }, MOBILE_TONIGHT_REFERENCE_PAIR_GAP_MS);
+    });
+  }, [clipA.audioPath, clipB.audioPath, disabled, playSingleTonightClip, playingMode, stopTonightAudio]);
+
+  const handleToggleSpeed = useCallback(() => {
+    if (disabled) return;
+    setPlaybackRate(prev => {
+      const next = toggleMobileTonightPlaybackRate(prev);
+      playbackRateRef.current = next;
+      if (playerRef.current) {
+        try {
+          playerRef.current.setPlaybackRate(next, 'high');
+        } catch {}
+      }
+      return next;
+    });
+  }, [disabled]);
+
   return (
     <View
       testID="mobile.adult.tonightCard"
@@ -115,6 +328,180 @@ export function MobileTonightPlanCard({
             {plan.totalMinutes} phút · 3 bước nhỏ
           </Text>
         </View>
+      </View>
+
+      <View
+        testID="mobile.adult.tonightAudioBar"
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 8,
+        }}
+      >
+        <Pressable
+          testID="mobile.adult.tonightPlay.0"
+          accessibilityRole="button"
+          accessibilityLabel={`Nghe mẫu ${clipA.spokenLabelVi}`}
+          accessibilityState={{ selected: playingMode === '0', disabled: Boolean(disabled) }}
+          disabled={disabled}
+          onPress={() => handlePlaySingle('0')}
+          style={{
+            minHeight: 48,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: tokens.radius.md,
+            borderWidth: 1.5,
+            borderColor:
+              playingMode === '0'
+                ? MOBILE_AA_COLORS.brandTealSolid
+                : tokens.hsl(tokens.themes.adultLight.border),
+            backgroundColor:
+              playingMode === '0'
+                ? MOBILE_AA_COLORS.brandTealSolid
+                : tokens.hsl(tokens.themes.adultLight.surfaceRaised),
+            justifyContent: 'center',
+            alignItems: 'center',
+            flexGrow: 1,
+            opacity: disabled ? 0.5 : 1,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: tokens.typography.fonts.ui,
+              fontSize: 13,
+              fontWeight: '700',
+              color:
+                playingMode === '0' ? '#FFFFFF' : tokens.hsl(tokens.themes.adultLight.text),
+            }}
+          >
+            {playingMode === '0'
+              ? `Đang phát: ${clipA.spokenLabelVi}`
+              : `Nghe mẫu: ${clipA.spokenLabelVi}`}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          testID="mobile.adult.tonightPlay.1"
+          accessibilityRole="button"
+          accessibilityLabel={`Nghe mẫu ${clipB.spokenLabelVi}`}
+          accessibilityState={{ selected: playingMode === '1', disabled: Boolean(disabled) }}
+          disabled={disabled}
+          onPress={() => handlePlaySingle('1')}
+          style={{
+            minHeight: 48,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: tokens.radius.md,
+            borderWidth: 1.5,
+            borderColor:
+              playingMode === '1'
+                ? MOBILE_AA_COLORS.brandTealSolid
+                : tokens.hsl(tokens.themes.adultLight.border),
+            backgroundColor:
+              playingMode === '1'
+                ? MOBILE_AA_COLORS.brandTealSolid
+                : tokens.hsl(tokens.themes.adultLight.surfaceRaised),
+            justifyContent: 'center',
+            alignItems: 'center',
+            flexGrow: 1,
+            opacity: disabled ? 0.5 : 1,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: tokens.typography.fonts.ui,
+              fontSize: 13,
+              fontWeight: '700',
+              color:
+                playingMode === '1' ? '#FFFFFF' : tokens.hsl(tokens.themes.adultLight.text),
+            }}
+          >
+            {playingMode === '1'
+              ? `Đang phát: ${clipB.spokenLabelVi}`
+              : `Nghe mẫu: ${clipB.spokenLabelVi}`}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          testID="mobile.adult.tonightPlayPair"
+          accessibilityRole="button"
+          accessibilityLabel="Nghe đối chiếu cặp từ"
+          accessibilityState={{ selected: playingMode === 'pair', disabled: Boolean(disabled) }}
+          disabled={disabled}
+          onPress={handlePlayPair}
+          style={{
+            minHeight: 48,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: tokens.radius.md,
+            borderWidth: 1.5,
+            borderColor:
+              playingMode === 'pair'
+                ? MOBILE_AA_COLORS.brandTealSolid
+                : tokens.hsl(tokens.themes.adultLight.border),
+            backgroundColor:
+              playingMode === 'pair'
+                ? MOBILE_AA_COLORS.brandTealSolid
+                : tokens.hsl(tokens.themes.adultLight.surfaceRaised),
+            justifyContent: 'center',
+            alignItems: 'center',
+            flexGrow: 1,
+            opacity: disabled ? 0.5 : 1,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: tokens.typography.fonts.ui,
+              fontSize: 13,
+              fontWeight: '700',
+              color:
+                playingMode === 'pair' ? '#FFFFFF' : tokens.hsl(tokens.themes.adultLight.text),
+            }}
+          >
+            {playingMode === 'pair' ? 'Đang đối chiếu cặp từ' : 'Nghe đối chiếu cặp từ'}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          testID="mobile.adult.tonightSpeedToggle"
+          accessibilityRole="button"
+          accessibilityLabel={playbackRate === 0.8 ? 'Tốc độ chậm 0,8×' : 'Tốc độ nhịp 1,0×'}
+          accessibilityState={{ selected: playbackRate === 0.8, disabled: Boolean(disabled) }}
+          disabled={disabled}
+          onPress={handleToggleSpeed}
+          style={{
+            minHeight: 48,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: tokens.radius.md,
+            borderWidth: 1.5,
+            borderColor:
+              playbackRate === 0.8
+                ? MOBILE_AA_COLORS.brandTealSolid
+                : tokens.hsl(tokens.themes.adultLight.border),
+            backgroundColor:
+              playbackRate === 0.8
+                ? '#CCFBF1'
+                : tokens.hsl(tokens.themes.adultLight.surfaceRaised),
+            justifyContent: 'center',
+            alignItems: 'center',
+            opacity: disabled ? 0.5 : 1,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: tokens.typography.fonts.ui,
+              fontSize: 13,
+              fontWeight: '700',
+              color:
+                playbackRate === 0.8
+                  ? '#115E59'
+                  : tokens.hsl(tokens.themes.adultLight.text),
+            }}
+          >
+            {playbackRate === 0.8 ? 'Chậm 0,8×' : 'Nhịp 1,0×'}
+          </Text>
+        </Pressable>
       </View>
 
       <View style={{ gap: 6 }}>

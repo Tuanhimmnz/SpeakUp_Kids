@@ -24,6 +24,16 @@ export const MOBILE_TONIGHT_GROUP_CHIP_LABELS: Readonly<
   'm/p': '-M / -P',
 };
 
+export const MOBILE_TONIGHT_REFERENCE_PAIR_GAP_MS = 320;
+
+export type MobileTonightPlaybackRate = 0.8 | 1.0;
+
+export interface MobileTonightReferenceAudioClip {
+  readonly focusSyllable: string;
+  readonly spokenLabelVi: string;
+  readonly audioPath: string;
+}
+
 export interface MobileTonightStep {
   readonly stepNumber: 1 | 2 | 3;
   readonly minutes: 1 | 2;
@@ -39,6 +49,10 @@ export interface MobileTonightPlan {
   readonly learnerProfile: LearnerProfileType;
   readonly profileBadgeVi: string;
   readonly sampleWords: readonly [string, string];
+  readonly referenceAudioPair: readonly [
+    MobileTonightReferenceAudioClip,
+    MobileTonightReferenceAudioClip,
+  ];
   readonly totalMinutes: 5;
   readonly steps: readonly [MobileTonightStep, MobileTonightStep, MobileTonightStep];
 }
@@ -52,11 +66,72 @@ export interface MobileTonightMasteryRowInput {
 interface MobileTonightGroupSpec {
   readonly labelVi: string;
   readonly sampleWords: readonly [string, string];
+  readonly referenceAudioPair: readonly [
+    MobileTonightReferenceAudioClip,
+    MobileTonightReferenceAudioClip,
+  ];
   readonly northCue: string;
   readonly ethnicCue: string;
   readonly objectPoint46: string;
   readonly detective78: string;
   readonly cozySentence: string;
+}
+
+function makeTonightClip(
+  focusSyllable: string,
+  spokenLabelVi: string,
+  audioPath: string,
+): MobileTonightReferenceAudioClip {
+  return { focusSyllable, spokenLabelVi, audioPath };
+}
+
+export function resolveMobileTonightDefaultPlaybackRate(
+  learnerProfile?: LearnerProfileType | string | null,
+): MobileTonightPlaybackRate {
+  return learnerProfile === 'ETHNIC_MINORITY' ? 0.8 : 1.0;
+}
+
+export function toggleMobileTonightPlaybackRate(
+  current: MobileTonightPlaybackRate,
+): MobileTonightPlaybackRate {
+  return current === 0.8 ? 1.0 : 0.8;
+}
+
+export async function runMobileTonightPairSequence(params: {
+  readonly pair: readonly [MobileTonightReferenceAudioClip, MobileTonightReferenceAudioClip];
+  readonly gapMs?: number;
+  readonly isCancelled?: () => boolean;
+  readonly playClip: (
+    clip: MobileTonightReferenceAudioClip,
+    slotIndex: 0 | 1,
+  ) => Promise<void>;
+  readonly waitGap?: (ms: number) => Promise<void>;
+}): Promise<boolean> {
+  const gapMs =
+    typeof params.gapMs === 'number' && Number.isFinite(params.gapMs) && params.gapMs >= 0
+      ? Math.trunc(params.gapMs)
+      : MOBILE_TONIGHT_REFERENCE_PAIR_GAP_MS;
+  const cancelled = params.isCancelled ?? (() => false);
+  const waitFn =
+    params.waitGap ??
+    ((ms: number) =>
+      new Promise<void>(resolve => {
+        setTimeout(resolve, ms);
+      }));
+
+  if (cancelled()) {
+    return false;
+  }
+  await params.playClip(params.pair[0], 0);
+  if (cancelled()) {
+    return false;
+  }
+  await waitFn(gapMs);
+  if (cancelled()) {
+    return false;
+  }
+  await params.playClip(params.pair[1], 1);
+  return !cancelled();
 }
 
 const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
@@ -65,6 +140,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   'l/n': {
     labelVi: 'Cặp âm đầu L / N',
     sampleWords: ['lửa', 'nửa'],
+    referenceAudioPair: [
+      makeTonightClip('lửa', 'lửa', '/audio/ln-v1/ln-mp-l-nua-lua.wav'),
+      makeTonightClip('nửa', 'nửa', '/audio/ln-v1/ln-mp-n-nua-lua.wav'),
+    ],
     northCue:
       'Âm L đặt đầu lưỡi chạm lợi trên để luồng hơi thoát qua hai bên lưỡi; âm N giữ lưỡi chặn lợi trên cho hơi ngân qua mũi.',
     ethnicCue:
@@ -78,6 +157,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   'tr/ch': {
     labelVi: 'Cặp âm đầu TR / CH',
     sampleWords: ['tre', 'che'],
+    referenceAudioPair: [
+      makeTonightClip('tre', 'cây tre', '/audio/v37-diverse/v37-mp-trch-cay-tre.wav'),
+      makeTonightClip('che', 'ô che', '/audio/v37-diverse/v37-mp-trch-cay-tre-foil.wav'),
+    ],
     northCue:
       'Trong lời nói miền Bắc thường ngày, TR và CH phát âm gần nhau; bố mẹ trò chuyện giúp con phân biệt khi nghe và viết đúng chính tả qua nghĩa từ.',
     ethnicCue:
@@ -91,6 +174,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   's/x': {
     labelVi: 'Cặp âm đầu S / X',
     sampleWords: ['sao', 'xao'],
+    referenceAudioPair: [
+      makeTonightClip('sao', 'ngôi sao', '/audio/v37-diverse/v37-mp-sx-ngoi-sao.wav'),
+      makeTonightClip('xao', 'xôn xao', '/audio/v37-diverse/v37-mp-sx-ngoi-sao-foil.wav'),
+    ],
     northCue:
       'Trong giao tiếp miền Bắc hằng ngày, S và X thường đồng âm nhẹ nhàng; bố mẹ gợi nghĩa từ để con phân biệt khi nghe và viết đúng chính tả.',
     ethnicCue:
@@ -104,6 +191,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   'r/d/gi': {
     labelVi: 'Nhóm âm đầu R / D / GI',
     sampleWords: ['râu', 'dâu'],
+    referenceAudioPair: [
+      makeTonightClip('râu', 'râu ngô', '/audio/v40-mega/v40-mp-126-rau-ngo.wav'),
+      makeTonightClip('dâu', 'quả dâu', '/audio/v40-mega/v40-mp-126-rau-ngo-foil.wav'),
+    ],
     northCue:
       'Ở tiếng Việt miền Bắc thường ngày, R, D và GI hòa âm tự nhiên khi trò chuyện; bố mẹ cùng con gắn với nghĩa từ để phân biệt khi nghe và viết đúng chính tả.',
     ethnicCue:
@@ -117,6 +208,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   'ng/ngh': {
     labelVi: 'Nhóm âm gốc lưỡi NG / NGH',
     sampleWords: ['ngô', 'nghê'],
+    referenceAudioPair: [
+      makeTonightClip('ngô', 'bắp ngô', '/audio/v37-diverse/v37-mp-ng-bap-ngo.wav'),
+      makeTonightClip('nghê', 'củ nghệ', '/audio/v37-diverse/v37-mp-ng-bap-ngo-foil.wav'),
+    ],
     northCue:
       'Nâng nhẹ gốc lưỡi cho hơi ngân qua mũi và cùng con nhớ mẹo phân biệt khi nghe và viết đúng chính tả: NGH đứng trước e, ê, i còn NG đứng trước các nguyên âm khác.',
     ethnicCue:
@@ -130,6 +225,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   'c/k/q': {
     labelVi: 'Nhóm âm đầu C / K / Q',
     sampleWords: ['ca', 'qua'],
+    referenceAudioPair: [
+      makeTonightClip('ca', 'ca nô', '/audio/v39-expanded/v39-dual-018-ca-no.wav'),
+      makeTonightClip('qua', 'hôm qua', '/audio/v40-mega/v40-mp-062-hop-qua-foil.wav'),
+    ],
     northCue:
       'Bật gọn gốc lưỡi thẳng môi ở tiếng «ca», tròn môi rõ nét ở tổ hợp QU- trong tiếng «qua» và nhớ viết K khi đi trước e, ê, i.',
     ethnicCue:
@@ -143,6 +242,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   'hỏi/ngã': {
     labelVi: 'Thanh điệu Hỏi / Ngã',
     sampleWords: ['cổ', 'cỗ'],
+    referenceAudioPair: [
+      makeTonightClip('cổ', 'cổ áo', '/audio/v40-mega/v40-mp-162-co-ao.wav'),
+      makeTonightClip('cỗ', 'cỗ Tết', '/audio/v40-mega/v40-mp-162-co-ao-foil.wav'),
+    ],
     northCue:
       'Thanh hỏi hạ trầm mềm rồi nâng nhẹ cuối âm; thanh ngã có nhịp ngắt nhẹ ở giữa rồi vút sáng lên cao.',
     ethnicCue:
@@ -156,6 +259,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   'n/ng': {
     labelVi: 'Âm cuối -N / -NG',
     sampleWords: ['bàn', 'bàng'],
+    referenceAudioPair: [
+      makeTonightClip('bàn', 'cái bàn', '/audio/v39-expanded/v39-mp-001-cai-ban.wav'),
+      makeTonightClip('bàng', 'cây bàng', '/audio/v40-mega/v40-mp-021-den-ban-foil.wav'),
+    ],
     northCue:
       'Âm cuối -N kết thúc bằng đầu lưỡi chạm lợi trên; âm cuối -NG mở nhẹ miệng để gốc lưỡi ngân vang.',
     ethnicCue:
@@ -169,6 +276,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   't/c': {
     labelVi: 'Âm cuối -T / -C',
     sampleWords: ['bát', 'bác'],
+    referenceAudioPair: [
+      makeTonightClip('bát', 'bát canh', '/audio/v40-mega/v40-mp-025-bat-canh.wav'),
+      makeTonightClip('bác', 'bác sĩ', '/audio/v40-mega/v40-mp-025-bat-canh-foil.wav'),
+    ],
     northCue:
       'Âm cuối -T khép gọn bằng đầu lưỡi chạm lợi trên; âm cuối -C khép dứt khoát ở gốc lưỡi.',
     ethnicCue:
@@ -182,6 +293,10 @@ const MOBILE_TONIGHT_GROUP_SPECS: Readonly<
   'm/p': {
     labelVi: 'Âm cuối -M / -P',
     sampleWords: ['nấm', 'nấp'],
+    referenceAudioPair: [
+      makeTonightClip('nấm', 'cây nấm', '/audio/v40-mega/v40-mp-055-cay-nam.wav'),
+      makeTonightClip('nấp', 'ẩn nấp', '/audio/v40-mega/v40-mp-055-cay-nam-foil.wav'),
+    ],
     northCue:
       'Cả hai âm cuối đều khép hai môi: âm -M giữ hơi ngân êm qua mũi, còn âm -P khép môi gọn và dứt khoát.',
     ethnicCue:
@@ -337,6 +452,7 @@ export function buildMobileTonightPlan(
       ? 'Chế độ tăng cường tiếng Việt (nghe chậm 0,8× & âm cuối)'
       : 'Chế độ tiếng Việt phổ thông · Phản xạ tự nhiên',
     sampleWords: spec.sampleWords,
+    referenceAudioPair: spec.referenceAudioPair,
     totalMinutes: 5,
     steps: [step1, step2, step3],
   };

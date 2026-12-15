@@ -2,6 +2,7 @@ import {
   CompleteDailyTurnInput,
   GAME_MESSAGES,
   createGameTurnMachine,
+  formatVietnameseG2pUnitDisplay,
   normalizeVietnameseText,
   reduceGameTurn,
   scanChildSurfaceTextForForbiddenTerms,
@@ -66,9 +67,11 @@ export type MobileThreePartQualitativeStatus = 'Sáng rõ' | 'Lắng nghe thêm'
 export interface MobileThreePartUnitChip {
   readonly part: 'INITIAL' | 'RIME' | 'TONE';
   readonly partLabelVi: 'Âm đầu' | 'Vần' | 'Thanh';
+  readonly unitLabelVi: string | null;
   readonly ok: boolean;
   readonly statusLabelVi: MobileThreePartQualitativeStatus;
   readonly chipTextVi: string;
+  readonly schoolChipTextVi: string;
 }
 
 export interface MobileThreePartSyllableCard {
@@ -105,36 +108,98 @@ function sanitizeChildQualitativeHint(rawHint: string | null | undefined): strin
   return cleaned;
 }
 
+function sanitizeUnitDisplayForChild(rawUnit: string | null | undefined): string | null {
+  const cleaned = (rawUnit ?? '').trim();
+  if (!cleaned) {
+    return null;
+  }
+  if (scanChildSurfaceTextForForbiddenTerms(cleaned).length > 0) {
+    return null;
+  }
+  return cleaned;
+}
+
 function makeThreePartUnitChip(
   part: 'INITIAL' | 'RIME' | 'TONE',
   partLabelVi: 'Âm đầu' | 'Vần' | 'Thanh',
   ok: boolean,
+  unitLabelVi: string | null,
+  showOrthographyUnits: boolean,
 ): MobileThreePartUnitChip {
   const cleanOk = Boolean(ok);
   const statusLabelVi: MobileThreePartQualitativeStatus = cleanOk ? 'Sáng rõ' : 'Lắng nghe thêm';
+  const baseChipTextVi = `${partLabelVi}: ${statusLabelVi}`;
+  const schoolChipTextVi =
+    unitLabelVi && part !== 'TONE'
+      ? `${partLabelVi} (${unitLabelVi}): ${statusLabelVi}`
+      : baseChipTextVi;
   return {
     part,
     partLabelVi,
+    unitLabelVi,
     ok: cleanOk,
     statusLabelVi,
-    chipTextVi: `${partLabelVi}: ${statusLabelVi}`,
+    chipTextVi: showOrthographyUnits ? schoolChipTextVi : baseChipTextVi,
+    schoolChipTextVi,
   };
 }
 
 export function buildMobileThreePartSyllableFeedback(
   pronunciation: Pick<PronunciationScoreResponseType, 'syllables' | 'coachingHint'> | null | undefined,
-  options: { hideTargetText: boolean },
+  options: { hideTargetText: boolean; showOrthographyUnits?: boolean },
 ): MobileThreePartSyllableFeedback | null {
   if (!pronunciation || !Array.isArray(pronunciation.syllables) || pronunciation.syllables.length === 0) {
     return null;
   }
   const hideTargetText = Boolean(options?.hideTargetText);
+  const showOrthographyUnits = Boolean(options?.showOrthographyUnits) && !hideTargetText;
   const syllables: MobileThreePartSyllableCard[] = pronunciation.syllables.map((syl, idx) => {
     const rawText = typeof syl.text === 'string' ? syl.text.trim() : '';
     const syllableLabel = hideTargetText || !rawText ? `Tiếng ${idx + 1}` : rawText;
-    const initial = makeThreePartUnitChip('INITIAL', 'Âm đầu', Boolean(syl.initial?.ok));
-    const rime = makeThreePartUnitChip('RIME', 'Vần', Boolean(syl.rime?.ok));
-    const tone = makeThreePartUnitChip('TONE', 'Thanh', Boolean(syl.tone?.ok));
+    const initialUnit = hideTargetText
+      ? null
+      : sanitizeUnitDisplayForChild(
+          syl.initial !== undefined
+            ? formatVietnameseG2pUnitDisplay(
+                'initial',
+                typeof syl.initial?.expected === 'string' ? syl.initial.expected : '',
+                rawText,
+              )
+            : null,
+        );
+    const rawExpectedRime =
+      typeof syl.rime?.expected === 'string' ? syl.rime.expected.trim() : '';
+    const rimeUnit =
+      hideTargetText || !rawExpectedRime
+        ? null
+        : sanitizeUnitDisplayForChild(
+            formatVietnameseG2pUnitDisplay('rime', rawExpectedRime, rawText),
+          );
+    const rawExpectedTone =
+      typeof syl.tone?.expected === 'string' ? syl.tone.expected.trim() : '';
+    const toneUnit =
+      hideTargetText || !rawExpectedTone ? null : sanitizeUnitDisplayForChild(rawExpectedTone);
+    const initial = makeThreePartUnitChip(
+      'INITIAL',
+      'Âm đầu',
+      Boolean(syl.initial?.ok),
+      initialUnit,
+      showOrthographyUnits,
+    );
+    const rime = makeThreePartUnitChip(
+      'RIME',
+      'Vần',
+      Boolean(syl.rime?.ok),
+      rimeUnit,
+      showOrthographyUnits,
+    );
+    const tone = makeThreePartUnitChip(
+      'TONE',
+      'Thanh',
+      Boolean(syl.tone?.ok),
+      toneUnit,
+      showOrthographyUnits,
+    );
     return {
       index: idx,
       syllableLabel,

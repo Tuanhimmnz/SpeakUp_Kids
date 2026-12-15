@@ -2,10 +2,14 @@ import {
   CANONICAL_PHONEME_GROUPS_10,
   CompleteDailyTurnInput,
   CompleteDailyTurnResponse,
+  PronunciationScoreResponse,
   UpdateChildProfileInput,
+  analyzeVietnameseText,
+  canonicalizeVietnameseTextOrthography,
   deriveCodaMinimalFoil,
   deriveLnMinimalFoil,
   normalizeVietnameseText,
+  scanChildSurfaceTextForForbiddenTerms,
   type CompleteDailyTurnInputType,
   type CompleteDailyTurnResponseType,
   type DailyMasteryLevelType,
@@ -223,6 +227,80 @@ export function formatMobileLessonCompletionBanner(turnCount: number): string {
   return clean > 0
     ? `Hoàn thành trọn vẹn bài học ${clean} lượt hôm nay! Chim Chích tặng bé hạt nắng ấm áp!`
     : 'Hoàn thành trọn vẹn bài học hôm nay! Chim Chích tặng bé hạt nắng ấm áp!';
+}
+
+export type MobileAudioPlaybackRate = 0.8 | 1.0;
+
+export function resolveMobileDefaultPlaybackRate(params: {
+  readonly learnerProfile?: LearnerProfileType | string | null;
+  readonly childAgeBand?: string | null;
+  readonly slowPlaybackDefault?: boolean | null;
+}): MobileAudioPlaybackRate {
+  const isEthnic = params.learnerProfile === 'ETHNIC_MINORITY';
+  const isPreReader = params.childAgeBand === '4-6';
+  return isEthnic || isPreReader || Boolean(params.slowPlaybackDefault) ? 0.8 : 1.0;
+}
+
+export function toggleMobilePlaybackRate(
+  current: MobileAudioPlaybackRate,
+): MobileAudioPlaybackRate {
+  return current === 0.8 ? 1.0 : 0.8;
+}
+
+export const MOBILE_MISTAKE_REPAIR_MAX_TURNS = 2;
+export const MOBILE_MISTAKE_REPAIR_BONUS_XP = 5;
+
+export function appendUniqueMobileMissedTurn(
+  existing: readonly DailyPathTurnType[],
+  turn: DailyPathTurnType,
+  maxItems = MOBILE_MISTAKE_REPAIR_MAX_TURNS,
+): DailyPathTurnType[] {
+  const cap = Math.max(1, Math.trunc(maxItems));
+  if (existing.some(item => item.exercise.id === turn.exercise.id)) {
+    return existing.slice(0, cap);
+  }
+  if (existing.length >= cap) {
+    return existing.slice(0, cap);
+  }
+  return [...existing, turn];
+}
+
+export interface BuildMobileMistakeRepairTurnPayloadOptions {
+  readonly repairRunId: string;
+  readonly repairIndex: number;
+  readonly turn: DailyPathTurnType;
+  readonly verdict: PronunciationVerdictType;
+  readonly unitId?: string | null;
+  readonly durationSeconds?: number;
+}
+
+export function buildMobileMistakeRepairTurnPayload(
+  options: BuildMobileMistakeRepairTurnPayloadOptions,
+): CompleteDailyTurnInputType {
+  const cleanRunId = options.repairRunId.trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'mob_repair';
+  const cleanIdx = Math.max(0, Math.trunc(options.repairIndex));
+  const idempotencyKey = `${cleanRunId}_repair_${cleanIdx}`.slice(0, 128);
+  const rawSec =
+    typeof options.durationSeconds === 'number' && Number.isFinite(options.durationSeconds)
+      ? options.durationSeconds
+      : 12;
+  const durationSeconds = Math.min(90, Math.max(1, Math.round(rawSec)));
+  const xpEarned = options.verdict === 'CORRECT' ? MOBILE_MISTAKE_REPAIR_BONUS_XP : 0;
+
+  return buildMobileDailyTurnPayload({
+    exerciseId: options.turn.exercise.id,
+    targetText: options.turn.exercise.targetText,
+    verdict: options.verdict,
+    xpEarned,
+    durationSeconds,
+    source: 'DAILY_LESSON',
+    lessonCompleted: false,
+    idempotencyKey,
+    unitId: options.unitId,
+    ...(options.verdict === 'CONFUSED'
+      ? { confusedGroup: options.turn.exercise.phonologicalPair }
+      : {}),
+  });
 }
 
 export interface BuildMobileWordRainTapTurnPayloadOptions {
@@ -530,6 +608,152 @@ export function buildMobileWordRainRound(params?: {
     slowPlaybackDefault: chosen.slowPlaybackDefault,
     cards,
   };
+}
+
+function canonicalWordKey(rawWord: string): string {
+  const clean = normalizeVietnameseText(rawWord).toLocaleLowerCase('vi-VN');
+  return canonicalizeVietnameseTextOrthography(clean) || clean;
+}
+
+function sanitizeWordRainCoachBanner(rawHint: string | null | undefined, fallback: string): string {
+  const cleaned = (rawHint ?? '')
+    .replace(/-?\d+(?:\.\d+)?/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) {
+    return fallback;
+  }
+  if (scanChildSurfaceTextForForbiddenTerms(cleaned).length > 0) {
+    return fallback;
+  }
+  return cleaned;
+}
+
+export function buildMobileWordRainQuickEndpoint(
+  childId: string,
+  round: Pick<MobileWordRainRound, 'targetWord' | 'cards'>,
+): string {
+  const rawWords = [round.targetWord, ...round.cards.map(card => card.word)];
+  const candidates: string[] = [];
+  for (const raw of rawWords) {
+    const norm = normalizeVietnameseText(raw);
+    if (!norm || norm.length > 160 || !analyzeVietnameseText(norm).valid) {
+      continue;
+    }
+    if (!candidates.includes(norm)) {
+      candidates.push(norm);
+    }
+    if (candidates.length >= 12) {
+      break;
+    }
+  }
+  const cleanTarget = normalizeVietnameseText(round.targetWord);
+  if (candidates.length === 0 && cleanTarget) {
+    candidates.push(cleanTarget);
+  }
+  const cleanChildId = encodeURIComponent(childId.trim());
+  const candidatesQuery = encodeURIComponent(JSON.stringify(candidates));
+  const targetQuery = cleanTarget ? `&targetText=${encodeURIComponent(cleanTarget)}` : '';
+  return `/children/${cleanChildId}/pronunciation-quick?candidates=${candidatesQuery}${targetQuery}`;
+}
+
+export interface MobileWordRainQuickVoiceOutcome {
+  readonly verdict: PronunciationVerdictType;
+  readonly caughtTarget: boolean;
+  readonly foilHeard: boolean;
+  readonly matchedTarget: string | null;
+  readonly bannerVi: string;
+}
+
+export function resolveMobileWordRainQuickVoiceOutcome(
+  rawResponse: unknown,
+  round: Pick<MobileWordRainRound, 'targetWord' | 'primaryFoilWord' | 'articulatoryHint' | 'cards'>,
+): MobileWordRainQuickVoiceOutcome {
+  const targetKey = canonicalWordKey(round.targetWord);
+  const parsed = PronunciationScoreResponse.safeParse(rawResponse);
+  const rec =
+    rawResponse && typeof rawResponse === 'object'
+      ? (rawResponse as Record<string, unknown>)
+      : null;
+
+  const overallVerdict: PronunciationVerdictType = parsed.success
+    ? parsed.data.overallVerdict
+    : rec?.overallVerdict === 'CORRECT' || rec?.overallVerdict === 'CONFUSED'
+      ? rec.overallVerdict
+      : 'UNCLEAR';
+
+  const matchedTarget: string | null = parsed.success
+    ? parsed.data.matchedTarget
+    : typeof rec?.matchedTarget === 'string'
+      ? rec.matchedTarget
+      : null;
+
+  const rawCoachHint: string | null = parsed.success
+    ? parsed.data.coachingHint
+    : typeof rec?.coachingHint === 'string'
+      ? rec.coachingHint
+      : null;
+
+  const matchedKey = matchedTarget ? canonicalWordKey(matchedTarget) : '';
+  const caughtTarget =
+    overallVerdict === 'CORRECT' && (!matchedKey || matchedKey === targetKey);
+  const foilHeard =
+    !caughtTarget &&
+    (overallVerdict === 'CONFUSED' || (Boolean(matchedKey) && matchedKey !== targetKey));
+
+  if (caughtTarget) {
+    return {
+      verdict: 'CORRECT',
+      caughtTarget: true,
+      foilHeard: false,
+      matchedTarget: matchedTarget ?? round.targetWord,
+      bannerVi: `Giọng bé sáng rõ! Đã đón trúng giọt chữ “${round.targetWord}”!`,
+    };
+  }
+
+  if (foilHeard) {
+    const fallbackBanner = `Gần trúng rồi! Mình nghe lại từ “${round.targetWord}” nhé: ${round.articulatoryHint}`;
+    return {
+      verdict: 'CONFUSED',
+      caughtTarget: false,
+      foilHeard: true,
+      matchedTarget,
+      bannerVi: sanitizeWordRainCoachBanner(rawCoachHint, fallbackBanner),
+    };
+  }
+
+  return {
+    verdict: 'UNCLEAR',
+    caughtTarget: false,
+    foilHeard: false,
+    matchedTarget: null,
+    bannerVi: `Chích chưa nghe trọn tiếng “${round.targetWord}” — mình nói vang gần micro hơn nhé!`,
+  };
+}
+
+export async function scoreMobileWordRainVoiceRecording(params: {
+  readonly api: MobileDailyTurnApi;
+  readonly childId: string;
+  readonly recordedUri: string;
+  readonly round: Pick<
+    MobileWordRainRound,
+    'targetWord' | 'primaryFoilWord' | 'articulatoryHint' | 'cards'
+  >;
+  readonly removeRecordingFn: (uri: string) => void;
+}): Promise<MobileWordRainQuickVoiceOutcome> {
+  try {
+    const endpoint = buildMobileWordRainQuickEndpoint(params.childId, params.round);
+    const raw = await params.api.request(endpoint, 'POST', {
+      recordingUri: params.recordedUri,
+    });
+    return resolveMobileWordRainQuickVoiceOutcome(raw, params.round);
+  } finally {
+    if (params.recordedUri) {
+      try {
+        params.removeRecordingFn(params.recordedUri);
+      } catch {}
+    }
+  }
 }
 
 export function toggleMobileFocusPhonemePair(
