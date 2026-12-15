@@ -35,6 +35,7 @@ import {
   mapGameOutcomeToDailyVerdict,
   submitGameDailyTurn,
 } from '../../_ui/game-daily-turn-bridge';
+import { preloadAudioUrls } from '../../_ui/audio-preloader';
 import {
   isAutoplayGestureBlockedError,
   isPlaybackAbortError,
@@ -86,13 +87,38 @@ export const GAME_PAIR_FOCUS_OPTIONS: ReadonlyArray<{ value: GamePairFocusType; 
 
 export function resolveHubPromptPlaybackRate(params: {
   readonly learnerProfile?: LearnerProfileType | null;
+  readonly childAgeBand?: string | null;
   readonly mode: GameModeValue;
   readonly currentTargetIndex: number;
 }): number {
   if (params.learnerProfile === 'ETHNIC_MINORITY') {
     return 0.8;
   }
+  if (params.childAgeBand === '4-6') {
+    return 0.9;
+  }
   return 1.0;
+}
+
+export function collectHubUpcomingTargetAudioUrls(
+  apiUrl: string,
+  targets: readonly GameTargetItem[],
+  currentTargetIndex: number,
+): string[] {
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const idx of [currentTargetIndex, currentTargetIndex + 1]) {
+    const item = targets[idx];
+    if (!item) continue;
+    for (const raw of [item.modelAudio, item.minimalPairAudio]) {
+      const resolved = resolveMediaHref(apiUrl, raw);
+      if (resolved && !seen.has(resolved)) {
+        seen.add(resolved);
+        urls.push(resolved);
+      }
+    }
+  }
+  return urls;
 }
 
 const G1_LN_TIER_OPTIONS: ReadonlyArray<{
@@ -1067,6 +1093,17 @@ export function SpeechGamesHub({
   ]);
 
   useEffect(() => {
+    if (!machineState || machineState.phase === 'SESSION_COMPLETE') return;
+    preloadAudioUrls(
+      collectHubUpcomingTargetAudioUrls(
+        apiUrl,
+        machineState.targets,
+        machineState.currentTargetIndex,
+      ),
+    );
+  }, [apiUrl, machineState?.currentTargetIndex, machineState?.phase, machineState?.targets]);
+
+  useEffect(() => {
     if (!machineState || machineState.phase !== 'LISTEN_PROMPT') return;
     const currentTarget = machineState.targets[machineState.currentTargetIndex];
     if (!currentTarget) return;
@@ -1146,6 +1183,7 @@ export function SpeechGamesHub({
     audio.src = resolvedAudioUrl;
     const promptRate = resolveHubPromptPlaybackRate({
       learnerProfile: learnerProfileRef.current,
+      childAgeBand: childAgeBandRef.current,
       mode: machineState.mode,
       currentTargetIndex: machineState.currentTargetIndex,
     });
@@ -1565,15 +1603,18 @@ export function SpeechGamesHub({
     resumeSharedMediaAudioContext();
     stopChildReplayAudio();
     voiceRecorderRef.current?.muteForMs(8500);
+    detectorRef.current?.muteUntil(Date.now() + 8500);
     const slowClip = new Audio(resolvedUrl);
-    slowClip.playbackRate = 0.8;
+    slowClip.defaultPlaybackRate = 0.78;
+    slowClip.playbackRate = 0.78;
     slowPromptAudioRef.current = slowClip;
     const finishSlow = () => {
       if (slowPromptAudioRef.current === slowClip) {
         slowClip.onended = null;
         slowClip.onerror = null;
         slowPromptAudioRef.current = null;
-        voiceRecorderRef.current?.releasePlaybackMute(260);
+        voiceRecorderRef.current?.releasePlaybackMute(POST_PLAYBACK_MUTE_MS);
+        detectorRef.current?.muteUntil(Date.now() + POST_PLAYBACK_MUTE_MS);
       }
     };
     slowClip.onended = finishSlow;
@@ -2303,10 +2344,13 @@ export function SpeechGamesHub({
           onMuteMicForPlayback={ms => {
             stopChildReplayAudio();
             voiceRecorderRef.current?.muteForMs(ms);
+            detectorRef.current?.muteUntil(Date.now() + ms);
           }}
-          onReleaseMicPlaybackMute={tailMs =>
-            voiceRecorderRef.current?.releasePlaybackMute(tailMs ?? 260)
-          }
+          onReleaseMicPlaybackMute={tailMs => {
+            const safeTail = tailMs ?? POST_PLAYBACK_MUTE_MS;
+            voiceRecorderRef.current?.releasePlaybackMute(safeTail);
+            detectorRef.current?.muteUntil(Date.now() + safeTail);
+          }}
         />
       )}
     </section>

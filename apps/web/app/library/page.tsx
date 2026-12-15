@@ -63,6 +63,22 @@ import {
   LiveAudioSpectrum,
   resumeSharedMediaAudioContext,
 } from '../_ui/voice-visualizer';
+import {
+  LIBRARY_CONTRAST_PAIR_GAP_MS,
+  LIBRARY_TOP_VISIBLE_PRELOAD_CARDS,
+  collectLibraryTopVisiblePreloadUrls,
+  playLibraryContrastPairSequence,
+  resolveLibraryKeyboardAction,
+  type LibraryContrastSequenceHandle,
+} from './library-minimal-pair-player';
+
+export {
+  LIBRARY_CONTRAST_PAIR_GAP_MS,
+  LIBRARY_TOP_VISIBLE_PRELOAD_CARDS,
+  collectLibraryTopVisiblePreloadUrls,
+  playLibraryContrastPairSequence,
+  resolveLibraryKeyboardAction,
+};
 
 const API_BASE = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 const DEFAULT_API_URL = API_BASE;
@@ -490,6 +506,8 @@ export function VoiceLibraryShowcase({
   const mobileFilterToggleRef = useRef<HTMLButtonElement | null>(null);
   const prevFilterKeyRef = useRef<string | null>(null);
   const samplePlaybackRef = useRef<SamplePlaybackController | null>(null);
+  const contrastSeqRef = useRef<LibraryContrastSequenceHandle | null>(null);
+  const dockSpaceToggleRef = useRef<() => boolean>(() => false);
   const smartFilterGenRef = useRef(0);
   const smartFilterAbortRef = useRef<AbortController | null>(null);
   const latestFilterStateRef = useRef({
@@ -552,32 +570,44 @@ export function VoiceLibraryShowcase({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileFiltersOpen]);
 
+  const stopContrastSequence = () => {
+    if (contrastSeqRef.current) {
+      const active = contrastSeqRef.current;
+      contrastSeqRef.current = null;
+      active.stop();
+    }
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onGlobalKeyDown = (ev: KeyboardEvent) => {
-      if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.defaultPrevented) return;
-      if (ev.key === 'Escape') {
-        if (playingIdRef.current !== null) {
+      const target =
+        (ev.target as EventTarget | null) ??
+        (typeof document !== 'undefined' ? document.activeElement : null);
+      const action = resolveLibraryKeyboardAction({
+        key: ev.key,
+        code: ev.code,
+        ctrlKey: ev.ctrlKey,
+        altKey: ev.altKey,
+        metaKey: ev.metaKey,
+        repeat: ev.repeat,
+        defaultPrevented: ev.defaultPrevented,
+        target,
+      });
+      if (!action) return;
+      if (action === 'STOP_AUDIO') {
+        if (playingIdRef.current !== null || contrastSeqRef.current !== null) {
+          stopContrastSequence();
           samplePlaybackRef.current?.invalidate();
           setPlayingId(null);
         }
-        return;
-      }
-      if (ev.key === '/') {
-        const target = (ev.target as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
-        if (target) {
-          const tag = target.tagName?.toUpperCase() ?? '';
-          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-          if (
-            target.isContentEditable ||
-            target.getAttribute?.('contenteditable') === 'true' ||
-            target.closest?.('[contenteditable="true"], [contenteditable=""]')
-          ) {
-            return;
-          }
-        }
+      } else if (action === 'FOCUS_SEARCH') {
         ev.preventDefault();
         searchInputRef.current?.focus();
+      } else if (action === 'TOGGLE_DOCK_PLAY') {
+        if (dockSpaceToggleRef.current()) {
+          ev.preventDefault();
+        }
       }
     };
     window.addEventListener('keydown', onGlobalKeyDown);
@@ -652,6 +682,7 @@ export function VoiceLibraryShowcase({
   useEffect(() => {
     mountedRef.current = true;
     const pausePlayback = () => {
+      stopContrastSequence();
       samplePlaybackRef.current?.invalidate();
       setPlayingId(null);
     };
@@ -667,6 +698,7 @@ export function VoiceLibraryShowcase({
       smartFilterAbortRef.current = null;
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', pausePlayback);
+      stopContrastSequence();
       samplePlaybackRef.current?.invalidate({ releaseElement: true, silent: true });
       audioRef.current = null;
     };
@@ -700,6 +732,8 @@ export function VoiceLibraryShowcase({
         version: entry.version,
         maxAttempts: entry.maxAttempts,
         modelAudio: matched?.modelAudio ?? entry.modelAudio,
+        minimalPairText: matched?.minimalPairText,
+        minimalPairAudio: matched?.minimalPairAudio ?? null,
         southernModelAudio: matched?.southernModelAudio ?? null,
         promptImage: matched?.promptImage ?? entry.promptImage,
         topicHint: entry.topic,
@@ -870,18 +904,15 @@ export function VoiceLibraryShowcase({
 
   useEffect(() => {
     if (!isDataReady || visibleExercises.length === 0) return;
-    const urls: string[] = [];
-    for (const item of visibleExercises) {
-      if (item.modelAudio) {
-        urls.push(resolveMediaHref(apiUrl, item.modelAudio));
-      }
-      const southAudio = resolveExerciseSouthAudio(item);
-      if (southAudio) {
-        urls.push(resolveMediaHref(apiUrl, southAudio));
-      }
-    }
-    preloadAudioUrls(urls);
-  }, [apiUrl, isDataReady, visibleExercises]);
+    preloadAudioUrls(
+      collectLibraryTopVisiblePreloadUrls({
+        apiUrl,
+        visibleExercises,
+        revealPictureAnswers,
+        maxCards: LIBRARY_TOP_VISIBLE_PRELOAD_CARDS,
+      }),
+    );
+  }, [apiUrl, isDataReady, revealPictureAnswers, visibleExercises]);
 
   const pageNumbers = useMemo(() => {
     const pages: number[] = [];
@@ -899,6 +930,7 @@ export function VoiceLibraryShowcase({
     if (!isDataReady) return;
     if (filteredExercises.length === 0) {
       if (playingId) {
+        stopContrastSequence();
         samplePlaybackRef.current?.invalidate({ silent: true });
         setPlayingId(null);
       }
@@ -911,10 +943,13 @@ export function VoiceLibraryShowcase({
     if (playingId) {
       const basePlayingId = playingId.endsWith(':foil')
         ? playingId.slice(0, -5)
-        : playingId.endsWith(':south')
-          ? playingId.slice(0, -6)
-          : playingId;
+        : playingId.endsWith(':pair')
+          ? playingId.slice(0, -5)
+          : playingId.endsWith(':south')
+            ? playingId.slice(0, -6)
+            : playingId;
       if (!filteredExercises.some(item => item.id === basePlayingId)) {
+        stopContrastSequence();
         samplePlaybackRef.current?.invalidate({ silent: true });
         setPlayingId(null);
       }
@@ -931,6 +966,7 @@ export function VoiceLibraryShowcase({
   }, [filteredExercises, selectedId]);
 
   function startCardAudioPlayback(item: ExerciseSnapshot, rawAudioPath: string, itemKey: string) {
+    stopContrastSequence();
     setSelectedId(item.id);
     if (!rawAudioPath) return;
     resumeSharedMediaAudioContext();
@@ -993,6 +1029,58 @@ export function VoiceLibraryShowcase({
     startCardAudioPlayback(item, southAudioPath, `${item.id}:south`);
   }
 
+  function handlePlayContrastPair(item: LibraryExerciseCardItem) {
+    const foilAudioPath = resolveExerciseFoilAudio(item);
+    if (!item.modelAudio || !foilAudioPath) return;
+    const pairKey = `${item.id}:pair`;
+    setSelectedId(item.id);
+    resumeSharedMediaAudioContext();
+
+    if (playingId === pairKey) {
+      stopContrastSequence();
+      samplePlaybackRef.current?.invalidate({ silent: true });
+      setPlayingId(null);
+      return;
+    }
+
+    stopContrastSequence();
+    samplePlaybackRef.current?.invalidate({ silent: true });
+    setUserExpandedDock(true);
+    setPlaybackNotice('');
+    contrastSeqRef.current = playLibraryContrastPairSequence({
+      modelAudioHref: resolveMediaHref(apiUrl, item.modelAudio),
+      foilAudioHref: resolveMediaHref(apiUrl, foilAudioPath),
+      playbackRate,
+      gapMs: LIBRARY_CONTRAST_PAIR_GAP_MS,
+      onStateChange: active => {
+        if (!mountedRef.current) return;
+        setPlayingId(prev => (active ? pairKey : prev === pairKey ? null : prev));
+      },
+    });
+  }
+
+  const isDockVisible = Boolean(
+    activeItem &&
+      (playingId !== null || detailSheetOpen || userExpandedDock || Boolean(selectedId)),
+  );
+  dockSpaceToggleRef.current = () => {
+    if (playingIdRef.current !== null || contrastSeqRef.current !== null) {
+      stopContrastSequence();
+      samplePlaybackRef.current?.invalidate();
+      setPlayingId(null);
+      return true;
+    }
+    if (
+      isDockVisible &&
+      activeItem?.modelAudio &&
+      (activeItem.interactionMode !== 'PICTURE_NAMING' || revealPictureAnswers)
+    ) {
+      handlePlaySample(activeItem);
+      return true;
+    }
+    return false;
+  };
+
   function handleRateChange(nextRate: 0.8 | 1) {
     setPlaybackRate(nextRate);
     if (audioRef.current) {
@@ -1005,6 +1093,7 @@ export function VoiceLibraryShowcase({
     const target = stepDeckExercise(filteredExercises, activeItem.id, delta, false);
     if (!target) return;
     const nextIdx = filteredExercises.findIndex(item => item.id === target.id);
+    stopContrastSequence();
     samplePlaybackRef.current?.invalidate({ silent: true });
     setPlayingId(null);
     runWithViewTransition(() => {
@@ -1016,6 +1105,7 @@ export function VoiceLibraryShowcase({
   }
 
   function handleShuffleStudyDeck() {
+    stopContrastSequence();
     samplePlaybackRef.current?.invalidate({ silent: true });
     setPlayingId(null);
     runWithViewTransition(() => {
@@ -1217,6 +1307,16 @@ export function VoiceLibraryShowcase({
       parentCoachTip: baseCue.parentCoachTip,
     };
   }, [activeItem, revealPictureAnswers]);
+
+  const firstVisibleContrastItemId = useMemo(() => {
+    for (const item of visibleExercises) {
+      const hideAnswer = item.interactionMode === 'PICTURE_NAMING' && !revealPictureAnswers;
+      if (!hideAnswer && item.modelAudio && resolveExerciseFoilAudio(item)) {
+        return item.id;
+      }
+    }
+    return null;
+  }, [revealPictureAnswers, visibleExercises]);
 
   return (
     <main id="speakup-main-content" tabIndex={-1} className="library-page-root" data-testid="library.root">
@@ -1854,10 +1954,13 @@ export function VoiceLibraryShowcase({
                   const isSelected = activeItem?.id === item.id;
                   const isPlaying = playingId === item.id;
                   const southAudio = resolveExerciseSouthAudio(item);
+                  const foilAudio = resolveExerciseFoilAudio(item);
                   const isPlayingSouth = playingId === `${item.id}:south`;
+                  const isPlayingContrastPair = playingId === `${item.id}:pair`;
                   const hideAnswer =
                     item.interactionMode === 'PICTURE_NAMING' && !revealPictureAnswers;
                   const canPlaySouth = Boolean(southAudio && !hideAnswer);
+                  const canPlayContrastPair = Boolean(item.modelAudio && foilAudio && !hideAnswer);
                   const resolvedCardImg = resolveMediaHref(apiUrl, item.promptImage);
                   const linkedPracticeId = item.practiceExerciseId !== undefined ? item.practiceExerciseId : item.id;
                   const itemStageKey = inferCurriculumStage({
@@ -2011,6 +2114,31 @@ export function VoiceLibraryShowcase({
                                 : 'Tranh minh họa'}
                           </span>
                         )}
+                        {canPlayContrastPair ? (
+                          <button
+                            type="button"
+                            className={
+                              isPlayingContrastPair
+                                ? 'library-play-btn library-foil-btn playing'
+                                : 'secondary library-play-btn library-foil-btn'
+                            }
+                            aria-pressed={isPlayingContrastPair}
+                            aria-label={`Nghe đối âm Mẫu và Đối cho ${item.targetText}`}
+                            title="Mẫu ↔ Đối"
+                            onClick={event => {
+                              event.stopPropagation();
+                              handlePlayContrastPair(item);
+                            }}
+                            data-testid={
+                              firstVisibleContrastItemId === item.id
+                                ? 'library.play-contrast-pair'
+                                : `library.play-contrast-pair.${item.id}`
+                            }
+                          >
+                            <PopIcon name={isPlayingContrastPair ? 'stop' : 'shuffle'} size={14} />
+                            <span>{isPlayingContrastPair ? 'Dừng đối âm' : 'Nghe đối âm'}</span>
+                          </button>
+                        ) : null}
                         {canPlaySouth && southAudio ? (
                           <button
                             type="button"
@@ -2170,6 +2298,7 @@ export function VoiceLibraryShowcase({
                       active={
                         playingId === activeItem.id ||
                         playingId === `${activeItem.id}:foil` ||
+                        playingId === `${activeItem.id}:pair` ||
                         playingId === `${activeItem.id}:south`
                       }
                       barCount={24}
@@ -2177,6 +2306,7 @@ export function VoiceLibraryShowcase({
                       label={
                         playingId === activeItem.id ||
                         playingId === `${activeItem.id}:foil` ||
+                        playingId === `${activeItem.id}:pair` ||
                         playingId === `${activeItem.id}:south`
                           ? `Đang phát giọng người thật (${playbackRate}x)`
                           : 'Bấm Nghe mẫu để nghe giọng đọc'
@@ -2225,6 +2355,30 @@ export function VoiceLibraryShowcase({
                             : resolveExerciseSouthAudio(activeItem)
                               ? 'Giọng Bắc'
                               : 'Phát mẫu'}
+                        </span>
+                      </button>
+                    )}
+                  {activeItem.modelAudio &&
+                    resolveExerciseFoilAudio(activeItem) &&
+                    (activeItem.interactionMode !== 'PICTURE_NAMING' || revealPictureAnswers) && (
+                      <button
+                        type="button"
+                        className={
+                          playingId === `${activeItem.id}:pair`
+                            ? 'library-play-btn library-foil-btn playing'
+                            : 'secondary library-play-btn library-foil-btn'
+                        }
+                        aria-pressed={playingId === `${activeItem.id}:pair`}
+                        title="Mẫu ↔ Đối"
+                        onClick={() => handlePlayContrastPair(activeItem)}
+                        data-testid="library.dock.play-contrast-pair"
+                      >
+                        <PopIcon
+                          name={playingId === `${activeItem.id}:pair` ? 'stop' : 'shuffle'}
+                          size={15}
+                        />
+                        <span>
+                          {playingId === `${activeItem.id}:pair` ? 'Dừng đối âm' : 'Nghe đối âm'}
                         </span>
                       </button>
                     )}
@@ -2423,6 +2577,30 @@ export function VoiceLibraryShowcase({
                       </span>
                     </button>
                   )}
+                  {activeItem.modelAudio &&
+                    resolveExerciseFoilAudio(activeItem) &&
+                    (activeItem.interactionMode !== 'PICTURE_NAMING' || revealPictureAnswers) && (
+                      <button
+                        type="button"
+                        className={
+                          playingId === `${activeItem.id}:pair`
+                            ? 'library-play-btn library-foil-btn playing'
+                            : 'secondary library-play-btn library-foil-btn'
+                        }
+                        aria-pressed={playingId === `${activeItem.id}:pair`}
+                        title="Mẫu ↔ Đối"
+                        onClick={() => handlePlayContrastPair(activeItem)}
+                        data-testid="library.dock.play-contrast-pair"
+                      >
+                        <PopIcon
+                          name={playingId === `${activeItem.id}:pair` ? 'stop' : 'shuffle'}
+                          size={15}
+                        />
+                        <span>
+                          {playingId === `${activeItem.id}:pair` ? 'Dừng đối âm' : 'Nghe đối âm'}
+                        </span>
+                      </button>
+                    )}
                   {resolveExerciseSouthAudio(activeItem) && (
                     <button
                       type="button"
@@ -2441,6 +2619,28 @@ export function VoiceLibraryShowcase({
                         {playingId === `${activeItem.id}:south`
                           ? 'Dừng Giọng Nam'
                           : 'Nghe Giọng Nam'}
+                      </span>
+                    </button>
+                  )}
+                  {activeItem.modelAudio && resolveExerciseFoilAudio(activeItem) && (
+                    <button
+                      type="button"
+                      className={
+                        playingId === `${activeItem.id}:pair`
+                          ? 'library-play-btn library-foil-btn playing'
+                          : 'secondary library-play-btn library-foil-btn'
+                      }
+                      aria-pressed={playingId === `${activeItem.id}:pair`}
+                      title="Mẫu ↔ Đối"
+                      onClick={() => handlePlayContrastPair(activeItem)}
+                      data-testid="library.sheet.play-contrast-pair"
+                    >
+                      <PopIcon
+                        name={playingId === `${activeItem.id}:pair` ? 'stop' : 'shuffle'}
+                        size={16}
+                      />
+                      <span>
+                        {playingId === `${activeItem.id}:pair` ? 'Dừng đối âm' : 'Nghe đối âm'}
                       </span>
                     </button>
                   )}

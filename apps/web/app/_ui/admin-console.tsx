@@ -406,6 +406,107 @@ export function hasRealReviewableMedia(item: ContentQueueItem): {
   };
 }
 
+export function filterQueueMissingMedia(
+  items: readonly ContentQueueItem[],
+  onlyMissingMedia: boolean,
+): ContentQueueItem[] {
+  if (!onlyMissingMedia) return [...items];
+  return items.filter(item => {
+    const mediaCheck = hasRealReviewableMedia(item);
+    return !mediaCheck.hasValidImage || !mediaCheck.hasValidAudio || !mediaCheck.canApprove;
+  });
+}
+
+export const UTF8_CSV_BOM = '\uFEFF';
+const CSV_FORMULA_TRIGGER_RX = /^[\s]*[=+\-@\t\r]/;
+const RAW_EMAIL_IN_TEXT_RX = /\b([A-Za-z0-9._%+-]{1,64})@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
+
+export function escapeCsvFormulaSafeCell(rawValue: unknown): string {
+  if (rawValue === null || rawValue === undefined) return '""';
+  const text = String(rawValue);
+  const neutralized = CSV_FORMULA_TRIGGER_RX.test(text) ? `'${text}` : text;
+  const escapedQuotes = neutralized.replace(/"/g, '""');
+  return `"${escapedQuotes}"`;
+}
+
+function maskEmailValueForCsv(value: string): string {
+  return value.replace(RAW_EMAIL_IN_TEXT_RX, (_full, localPart: string, domainPart: string) => {
+    if (localPart.includes('*')) {
+      return `${localPart}@${domainPart}`;
+    }
+    const prefix = localPart.slice(0, Math.min(2, localPart.length));
+    return `${prefix}***@${domainPart}`;
+  });
+}
+
+export function buildMaskedEmailLogsCsv(logs: readonly EmailLogItem[]): string {
+  const header = [
+    'id',
+    'createdAt',
+    'purpose',
+    'purposeLabelVi',
+    'recipientMasked',
+    'status',
+    'errorCode',
+    'attempt',
+    'sentAt',
+  ]
+    .map(escapeCsvFormulaSafeCell)
+    .join(',');
+  const rows = logs.map(log =>
+    [
+      log.id,
+      log.createdAt,
+      log.purpose,
+      formatEmailPurposeVi(log.purpose),
+      maskEmailValueForCsv(log.recipientMasked ?? ''),
+      log.status,
+      log.errorCode ?? '',
+      String(log.attempt ?? 1),
+      log.sentAt ?? '',
+    ]
+      .map(escapeCsvFormulaSafeCell)
+      .join(','),
+  );
+  return `${UTF8_CSV_BOM}${[header, ...rows].join('\r\n')}`;
+}
+
+export function buildMaskedAuditEventsCsv(events: readonly SystemAuditItem[]): string {
+  const header = ['id', 'createdAt', 'action', 'targetType', 'targetIdMasked', 'reason']
+    .map(escapeCsvFormulaSafeCell)
+    .join(',');
+  const rows = events.map(ev =>
+    [
+      ev.id,
+      ev.createdAt,
+      ev.action,
+      ev.targetType,
+      ev.targetId ? `${ev.targetId.slice(0, 8)}...` : '',
+      maskEmailValueForCsv(ev.reason ?? ''),
+    ]
+      .map(escapeCsvFormulaSafeCell)
+      .join(','),
+  );
+  return `${UTF8_CSV_BOM}${[header, ...rows].join('\r\n')}`;
+}
+
+function triggerUtf8CsvDownload(filename: string, csvContent: string): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  }
+}
+
 function parseBatchNumberFromKey(batchKey: string): number {
   const match = /(\d+)/.exec(batchKey);
   if (!match) return 1;
@@ -1275,6 +1376,7 @@ export function AdminConsole({
 
   const [emailPurposeFilter, setEmailPurposeFilter] = useState('ALL');
   const [auditFilterQuery, setAuditFilterQuery] = useState('');
+  const [onlyMissingMedia, setOnlyMissingMedia] = useState(false);
   const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
 
   const [catalogPage, setCatalogPage] = useState(0);
@@ -1308,10 +1410,16 @@ export function AdminConsole({
     ? (contentPageIndex ?? 0) + localPageIndex
     : localPageIndex;
 
+  const missingMediaQueueCount = useMemo(
+    () => filterQueueMissingMedia(contentQueue, true).length,
+    [contentQueue],
+  );
+
   const prioritizedQueue = useMemo(() => {
+    const sourceItems = filterQueueMissingMedia(contentQueue, onlyMissingMedia);
     const withAudio: ContentQueueItem[] = [];
     const withoutAudio: ContentQueueItem[] = [];
-    for (const item of contentQueue) {
+    for (const item of sourceItems) {
       if (hasRealReviewableMedia(item).hasValidAudio) {
         withAudio.push(item);
       } else {
@@ -1319,7 +1427,7 @@ export function AdminConsole({
       }
     }
     return [...withAudio, ...withoutAudio];
-  }, [contentQueue]);
+  }, [contentQueue, onlyMissingMedia]);
 
   const visibleQueue = useMemo(() => {
     const start = localPageIndex * queueSliceSize;
@@ -3519,6 +3627,18 @@ export function AdminConsole({
             Đối chiếu tranh minh họa, nghe tệp âm thanh mẫu và phê duyệt từng bài hoặc duyệt hàng loạt theo lô.
           </p>
 
+          {!canApproveContent && (
+            <div
+              className="guardian-focus-banner"
+              role="note"
+              data-testid="admin.editor-readonly-banner"
+            >
+              <strong>Chế độ Biên tập Học liệu:</strong> Bạn có thể tra cứu, nghe thử âm thanh mẫu,
+              lọc bài thiếu tư liệu và soạn nháp học liệu 5 Bậc; thao tác phê duyệt xuất bản dành
+              cho Quản trị viên.
+            </div>
+          )}
+
           {showFullSections && (
             <div
               className="workspace-subtabs"
@@ -3603,9 +3723,47 @@ export function AdminConsole({
 
             {showStudioQueue && (
               <>
+                <div className="actions no-margin section-top-gap">
+                  <button
+                    type="button"
+                    className={onlyMissingMedia ? 'secondary active' : 'secondary'}
+                    aria-pressed={onlyMissingMedia}
+                    disabled={queueBusy}
+                    onClick={() => {
+                      stopPreviewAudio(true);
+                      setPreviewAudioError('');
+                      setSelectedIds([]);
+                      setLocalPageIndex(0);
+                      setOnlyMissingMedia(prev => !prev);
+                    }}
+                    data-testid="admin.filter-missing-media"
+                  >
+                    <PopIcon name="filter" size={14} />
+                    <span>
+                      Chỉ bài thiếu tranh / âm thanh
+                      {missingMediaQueueCount > 0 ? ` (${missingMediaQueueCount})` : ''}
+                    </span>
+                  </button>
+                  {onlyMissingMedia && (
+                    <span className="badge badge-review">
+                      Đang lọc {prioritizedQueue.length} bài cần bổ sung tranh hoặc âm thanh
+                    </span>
+                  )}
+                </div>
+
                 <details
                   className="studio-advanced-filters-drawer"
-                  open={isStandaloneOverview || Boolean(packFilter || topicFilter || modeFilter || tierFilter || searchQuery)}
+                  open={
+                    isStandaloneOverview ||
+                    Boolean(
+                      packFilter ||
+                        topicFilter ||
+                        modeFilter ||
+                        tierFilter ||
+                        searchQuery ||
+                        onlyMissingMedia,
+                    )
+                  }
                 >
                   <summary>
                     <PopIcon name="filter" size={14} />
@@ -3733,7 +3891,12 @@ export function AdminConsole({
                       >
                         {contentQueueLoading ? 'Đang lọc…' : 'Lọc danh sách'}
                       </button>
-                      {(packFilter || topicFilter || modeFilter || tierFilter || searchQuery) && (
+                      {(packFilter ||
+                        topicFilter ||
+                        modeFilter ||
+                        tierFilter ||
+                        searchQuery ||
+                        onlyMissingMedia) && (
                         <button
                           type="button"
                           className="text-button"
@@ -3744,6 +3907,7 @@ export function AdminConsole({
                             setModeFilter('');
                             setTierFilter('');
                             setSearchQuery('');
+                            setOnlyMissingMedia(false);
                             applyStudioFilters({
                               pack: '',
                               topic: '',
@@ -3930,33 +4094,30 @@ export function AdminConsole({
                                   : 'Chưa có âm thanh mẫu'}
                               </span>
                             )}
-                            <button
-                              type="button"
-                              disabled={queueBusy || !canApproveContent || !mediaCheck.canApprove}
-                              title={
-                                !canApproveContent
-                                  ? 'Chỉ Quản trị viên (ADMIN) mới có quyền phê duyệt xuất bản'
-                                  : (mediaCheck.missingReason ?? 'Duyệt mở khóa bài học này')
-                              }
-                              onClick={() => onDecideContentItem(item.id, 'APPROVE', reviewNote)}
-                              data-testid={`studio.item.approve.${item.id}`}
-                            >
-                              Duyệt bài này
-                            </button>
-                            <button
-                              type="button"
-                              className="secondary"
-                              disabled={queueBusy || !canApproveContent}
-                              title={
-                                !canApproveContent
-                                  ? 'Chỉ Quản trị viên (ADMIN) mới có quyền từ chối mẫu'
-                                  : undefined
-                              }
-                              onClick={() => onDecideContentItem(item.id, 'REJECT', reviewNote)}
-                              data-testid={`studio.item.reject.${item.id}`}
-                            >
-                              Từ chối mẫu
-                            </button>
+                            {canApproveContent && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={queueBusy || !mediaCheck.canApprove}
+                                  title={
+                                    mediaCheck.missingReason ?? 'Duyệt mở khóa bài học này'
+                                  }
+                                  onClick={() => onDecideContentItem(item.id, 'APPROVE', reviewNote)}
+                                  data-testid={`studio.item.approve.${item.id}`}
+                                >
+                                  Duyệt bài này
+                                </button>
+                                <button
+                                  type="button"
+                                  className="secondary"
+                                  disabled={queueBusy}
+                                  onClick={() => onDecideContentItem(item.id, 'REJECT', reviewNote)}
+                                  data-testid={`studio.item.reject.${item.id}`}
+                                >
+                                  Từ chối mẫu
+                                </button>
+                              </>
+                            )}
                           </div>
                         </article>
                       );
@@ -4110,21 +4271,18 @@ export function AdminConsole({
                         onChange={e => setBatchNotes(e.target.value)}
                       />
                     </label>
-                    <div className="full-span">
-                      <button
-                        type="submit"
-                        className="secondary"
-                        disabled={busy || !canApproveContent || !activeSelectedBatch}
-                        title={
-                          !canApproveContent
-                            ? 'Chỉ Quản trị viên (ADMIN) mới có quyền phê duyệt lô mẫu'
-                            : undefined
-                        }
-                        data-testid="admin.content-review.batch-submit"
-                      >
-                        Lưu kết quả chấm lô {activeSelectedBatch?.batchKey ?? ''}
-                      </button>
-                    </div>
+                    {canApproveContent && (
+                      <div className="full-span">
+                        <button
+                          type="submit"
+                          className="secondary"
+                          disabled={busy || !activeSelectedBatch}
+                          data-testid="admin.content-review.batch-submit"
+                        >
+                          Lưu kết quả chấm lô {activeSelectedBatch?.batchKey ?? ''}
+                        </button>
+                      </div>
+                    )}
                   </form>
                 )}
               </details>
@@ -5630,25 +5788,41 @@ export function AdminConsole({
               <p className="eyebrow">NHẬT KÝ EMAIL GIAO DỊCH (LƯU TRỮ 90 NGÀY)</p>
               <h2>Nhật ký gửi Email OTP &amp; Thông báo Bảo mật</h2>
             </div>
-            <label className="lesson-select-inline">
-              Lọc mục đích
-              <select
-                name="emailPurposeFilter"
-                value={emailPurposeFilter}
-                onChange={e => {
-                  setEmailPurposeFilter(e.target.value);
-                  setEmailLogsPage(1);
-                }}
+            <div className="actions no-margin">
+              <label className="lesson-select-inline">
+                Lọc mục đích
+                <select
+                  name="emailPurposeFilter"
+                  value={emailPurposeFilter}
+                  onChange={e => {
+                    setEmailPurposeFilter(e.target.value);
+                    setEmailLogsPage(1);
+                  }}
+                >
+                  <option value="ALL">Tất cả ({emailLogs.length})</option>
+                  <option value="REGISTER_VERIFY">Xác thực đăng ký tài khoản</option>
+                  <option value="LOGIN_2FA">Mã đăng nhập 2 lớp (2FA)</option>
+                  <option value="PASSWORD_RESET">Khôi phục mật khẩu</option>
+                  <option value="PASSWORD_CHANGED">Cảnh báo đổi mật khẩu</option>
+                  <option value="NEW_DEVICE_LOGIN">Cảnh báo thiết bị đăng nhập mới</option>
+                  <option value="EMAIL_CHANGE">Xác nhận đổi địa chỉ email</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy || filteredEmailLogs.length === 0}
+                onClick={() =>
+                  triggerUtf8CsvDownload(
+                    'speakup-nhat-ky-email-da-che.csv',
+                    buildMaskedEmailLogsCsv(filteredEmailLogs),
+                  )
+                }
+                data-testid="admin.email-logs.export-csv"
               >
-                <option value="ALL">Tất cả ({emailLogs.length})</option>
-                <option value="REGISTER_VERIFY">Xác thực đăng ký tài khoản</option>
-                <option value="LOGIN_2FA">Mã đăng nhập 2 lớp (2FA)</option>
-                <option value="PASSWORD_RESET">Khôi phục mật khẩu</option>
-                <option value="PASSWORD_CHANGED">Cảnh báo đổi mật khẩu</option>
-                <option value="NEW_DEVICE_LOGIN">Cảnh báo thiết bị đăng nhập mới</option>
-                <option value="EMAIL_CHANGE">Xác nhận đổi địa chỉ email</option>
-              </select>
-            </label>
+                Xuất bảng đối soát (CSV)
+              </button>
+            </div>
           </div>
           <p className="muted">
             Chỉ hiển thị địa chỉ email đã che (<code data-tech-code="true">recipientMasked</code>), không bao giờ lưu mã
@@ -5743,8 +5917,8 @@ export function AdminConsole({
             <strong>Nhật ký hệ thống bất biến ({auditEvents.length} sự kiện kiểm toán)</strong>
           </summary>
 
-          {auditEvents.length > 0 && (
-            <div className="studio-search-row section-top-gap">
+          <div className="studio-search-row section-top-gap">
+            {auditEvents.length > 0 && (
               <input
                 type="search"
                 value={auditFilterQuery}
@@ -5754,8 +5928,22 @@ export function AdminConsole({
                 }}
                 placeholder="Lọc nhanh hành động (ví dụ: ADMIN_CHILD, USER_ROLE, EXERCISE_BULK)…"
               />
-            </div>
-          )}
+            )}
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy || filteredAuditEvents.length === 0}
+              onClick={() =>
+                triggerUtf8CsvDownload(
+                  'speakup-nhat-ky-kiem-toan-da-che.csv',
+                  buildMaskedAuditEventsCsv(filteredAuditEvents),
+                )
+              }
+              data-testid="admin.audit-events.export-csv"
+            >
+              Xuất nhật ký kiểm toán (CSV)
+            </button>
+          </div>
 
           {filteredAuditEvents.length === 0 ? (
             <p className="muted section-top-gap" data-testid="admin.audit-events.empty">

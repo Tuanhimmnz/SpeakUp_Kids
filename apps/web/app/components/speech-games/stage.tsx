@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   GAME_MESSAGES,
+  POST_PLAYBACK_MUTE_MS,
   analyzeVietnameseSyllable,
   createGameTurnMachine,
   findLnFocusSyllableIndices,
@@ -44,86 +45,28 @@ export const G1_LN_TIER_OPTIONS: ReadonlyArray<{
 ];
 
 import { resolveApiBaseUrl } from '../../_ui/api-url';
+import {
+  buildChildThreePartRetryHints,
+  describeParentContrastLabelVi,
+  describeParentPitchLabelVi,
+  resolveSpeechGameStageShortcut,
+  type ChildThreePartRetryHints,
+  type SpeechGameStageShortcutAction,
+} from './stage-shortcuts-and-hints';
+
+export {
+  buildChildThreePartRetryHints,
+  describeParentContrastLabelVi,
+  describeParentPitchLabelVi,
+  resolveSpeechGameStageShortcut,
+  type ChildThreePartRetryHints,
+  type SpeechGameStageShortcutAction,
+};
 
 export interface LatestVoiceTurnSnapshot {
   targetExerciseId: string;
   targetText: string;
   response: GameVoiceTurnResponseType;
-}
-
-export function describeParentPitchLabelVi(pitchHz: number): string {
-  if (!Number.isFinite(pitchHz) || pitchHz <= 0) {
-    return 'Cao độ giọng bé: Đang lắng nghe';
-  }
-  if (pitchHz >= 290) {
-    return 'Cao độ giọng bé: Thanh sáng rõ';
-  }
-  if (pitchHz >= 190) {
-    return 'Cao độ giọng bé: Ấm vừa phải';
-  }
-  return 'Cao độ giọng bé: Trầm êm';
-}
-
-export function describeParentContrastLabelVi(contrastMargin: number): string {
-  if (!Number.isFinite(contrastMargin)) {
-    return 'Độ tách biệt âm đích: Đang đối chiếu';
-  }
-  if (contrastMargin >= 0.5) {
-    return 'Độ tách biệt âm đích: Rõ ràng, tách bạch tốt';
-  }
-  if (contrastMargin >= 0) {
-    return 'Độ tách biệt âm đích: Khá gần âm mẫu';
-  }
-  return 'Độ tách biệt âm đích: Còn nghiêng về từ đối âm';
-}
-
-export interface ChildThreePartRetryHints {
-  readonly initialOk: boolean;
-  readonly initialCue: string;
-  readonly rimeOk: boolean;
-  readonly rimeCue: string;
-  readonly toneOk: boolean;
-  readonly toneCue: string;
-}
-
-export function buildChildThreePartRetryHints(
-  response: GameVoiceTurnResponseType,
-): ChildThreePartRetryHints {
-  const pronSyls = response.pronunciationScore?.syllables ?? [];
-  const syls = response.syllables ?? [];
-  const hasPronSyls = pronSyls.length > 0;
-  const hasSyls = syls.length > 0;
-
-  const initialShift = hasPronSyls
-    ? pronSyls.some(s => !s.initial.ok)
-    : hasSyls
-      ? syls.some(s => s.status === 'INITIAL_SHIFT' || s.status === 'MISSED')
-      : response.focusVerdict === 'FOIL_HEARD';
-
-  const rimeShift = hasPronSyls
-    ? pronSyls.some(s => !s.rime.ok)
-    : hasSyls
-      ? syls.some(s => s.status === 'RHYME_NEAR' || s.status === 'MISSED')
-      : false;
-
-  const toneShift = hasPronSyls
-    ? pronSyls.some(s => !s.tone.ok)
-    : hasSyls
-      ? syls.some(s => s.status === 'TONE_SHIFT')
-      : false;
-
-  const initialOk = !initialShift;
-  const rimeOk = !rimeShift;
-  const toneOk = !toneShift;
-
-  return {
-    initialOk,
-    initialCue: initialOk ? 'Rõ nét' : 'Chỉnh nhẹ môi lưỡi',
-    rimeOk,
-    rimeCue: rimeOk ? 'Khép gọn' : 'Giữ trọn cuối tiếng',
-    toneOk,
-    toneCue: toneOk ? 'Êm nhịp' : 'Lượn mềm theo mẫu',
-  };
 }
 
 export function SpeechGameStage({
@@ -314,7 +257,7 @@ export function SpeechGameStage({
     }
     if (slowModelActiveRef.current) {
       slowModelActiveRef.current = false;
-      onReleaseMicPlaybackMute?.(95);
+      onReleaseMicPlaybackMute?.(POST_PLAYBACK_MUTE_MS);
     }
     setSlowModelPlaying(false);
     setSlowKaraokeIdx(null);
@@ -339,7 +282,7 @@ export function SpeechGameStage({
     }
     if (mirrorActiveRef.current) {
       mirrorActiveRef.current = false;
-      onReleaseMicPlaybackMute?.(95);
+      onReleaseMicPlaybackMute?.(POST_PLAYBACK_MUTE_MS);
     }
     setMirrorPlaying(false);
   }, [onReleaseMicPlaybackMute]);
@@ -390,8 +333,7 @@ export function SpeechGameStage({
       cancelSlowModelPlayback();
       return;
     }
-    if (!currentTarget || machineState.phase === 'PAUSED') return;
-    if (activeGame === 'G1' && machineState.phase !== 'WAIT_SPEECH') return;
+    if (!currentTarget || machineState.phase !== 'WAIT_SPEECH' || Boolean(voiceAnalyzing)) return;
 
     cancelMirrorCompare();
     cancelSlowModelPlayback();
@@ -400,7 +342,7 @@ export function SpeechGameStage({
     const sylCount = Math.max(1, targetSyllables.length);
     const minKaraokeTotalMs = sylCount * SLOW_KARAOKE_STEP_MS + 240;
     slowModelActiveRef.current = true;
-    onMuteMicForPlayback?.(Math.max(5200, minKaraokeTotalMs + 1600));
+    onMuteMicForPlayback?.(Math.max(5200, minKaraokeTotalMs + 1600 + POST_PLAYBACK_MUTE_MS));
     setSlowModelPlaying(true);
     setSlowKaraokeIdx(0);
 
@@ -419,7 +361,7 @@ export function SpeechGameStage({
       if (!audioFinished || !karaokeFinished) return;
       if (slowModelActiveRef.current) {
         slowModelActiveRef.current = false;
-        onReleaseMicPlaybackMute?.(95);
+        onReleaseMicPlaybackMute?.(POST_PLAYBACK_MUTE_MS);
       }
       setSlowModelPlaying(false);
       setSlowKaraokeIdx(null);
@@ -539,12 +481,52 @@ export function SpeechGameStage({
       if (mirrorEpochRef.current === epoch) {
         if (mirrorActiveRef.current) {
           mirrorActiveRef.current = false;
-          onReleaseMicPlaybackMute?.(95);
+          onReleaseMicPlaybackMute?.(POST_PLAYBACK_MUTE_MS);
         }
         setMirrorPlaying(false);
       }
     })();
   };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const action = resolveSpeechGameStageShortcut({
+        key: ev.key,
+        code: ev.code,
+        ctrlKey: ev.ctrlKey,
+        altKey: ev.altKey,
+        metaKey: ev.metaKey,
+        repeat: ev.repeat,
+        defaultPrevented: ev.defaultPrevented,
+        target: ev.target,
+        activeGame,
+        mode: machineState.mode,
+        phase: machineState.phase,
+        voiceAnalyzing: Boolean(voiceAnalyzing),
+        slowModelPlaying,
+      });
+      if (!action) return;
+      if (action === 'TOGGLE_PAUSE') {
+        ev.preventDefault();
+        onTogglePause();
+      } else if (action === 'REPLAY_MODEL') {
+        ev.preventDefault();
+        cancelSlowModelPlayback();
+        onReplayPrompt();
+      } else if (action === 'REPLAY_SLOW') {
+        ev.preventDefault();
+        handleSlowModelScaffold();
+      } else if (action === 'FINISH_VOICE_TURN' && !mirrorPlaying) {
+        ev.preventDefault();
+        cancelMirrorCompare();
+        cancelSlowModelPlayback();
+        onSendVoiceNow?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   // Single primary child button rule:
   // When speaking in VOICE_AI_LIVE -> "Xong rồi!" is primary; otherwise "Nghe lại mẫu" is primary!
@@ -577,9 +559,8 @@ export function SpeechGameStage({
             : 'sg-voice-slow-btn'
       }
       disabled={
-        machineState.phase === 'PAUSED' ||
-        Boolean(voiceAnalyzing) ||
-        (activeGame === 'G1' && machineState.phase !== 'WAIT_SPEECH')
+        machineState.phase !== 'WAIT_SPEECH' ||
+        (Boolean(voiceAnalyzing) && !slowModelPlaying)
       }
       onClick={handleSlowModelScaffold}
     >
@@ -1109,7 +1090,9 @@ export function SpeechGameStage({
                         <span>{voiceAnalyzing ? 'Chích đang nghe nè…' : 'Xong rồi!'}</span>
                       </button>
 
-                      {slowModelButton}
+                      {machineState.phase === 'WAIT_SPEECH' &&
+                        (!voiceAnalyzing || slowModelPlaying) &&
+                        slowModelButton}
 
                       {activeGame === 'G1' && onOpenRunnerArcade ? (
                         <button

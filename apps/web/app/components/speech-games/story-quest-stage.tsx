@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CURRICULUM_STAGE_META,
+  canonicalizeVietnameseTextOrthography,
   inferCurriculumStage,
   normalizeVietnameseText,
   type GameTargetItem,
@@ -11,6 +12,7 @@ import {
 } from '@speakup/contracts';
 import { resolveMediaHref } from '../../_ui/media-url';
 import { PopIcon } from '../../_ui/icons';
+import { isKeyboardEditableOrInteractiveTarget } from './stage-shortcuts-and-hints';
 
 export interface StoryBranchChoice {
   readonly id: string;
@@ -20,13 +22,25 @@ export interface StoryBranchChoice {
   readonly outcomeText: string;
 }
 
-function normalizeStoryMatchText(raw: string | null | undefined): string {
+export function normalizeStoryMatchText(raw: string | null | undefined): string {
   if (!raw) return '';
-  return normalizeVietnameseText(raw)
+  const cleaned = normalizeVietnameseText(raw)
     .toLocaleLowerCase('vi-VN')
     .replace(/[^\p{L}\p{N}\p{M}\s]+/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim();
+  return canonicalizeVietnameseTextOrthography(cleaned);
+}
+
+export function buildPeerDialogicExpansionPrompt(
+  target: Pick<GameTargetItem, 'targetText' | 'topic' | 'dialoguePrompt'>,
+  activeTargetText?: string | null,
+): string | null {
+  const prompt = target.dialoguePrompt?.trim() ?? '';
+  if (!prompt) return null;
+  const spokenLine = (activeTargetText || target.targetText).trim();
+  const topicLabel = target.topic?.trim() || 'làng quê';
+  return `Gợi ý mở rộng chuyện kể: Sau khi đọc câu “${spokenLine}”, con thử kể thêm cho Chim Chích nghe một điều vui quanh chủ đề ${topicLabel} nhé!`;
 }
 
 export function resolveEffectiveStoryBranches(
@@ -619,6 +633,44 @@ export function StoryQuestStage({
       ? currentTarget.dialoguePrompt.trim()
       : `Tình huống chủ đề ${currentTarget.topic}: Con hãy nói từng tiếng để Chim Chích nhảy qua đài sen mở cổng truyện nhé!`;
 
+  const peerExpansionPrompt = useMemo(
+    () => buildPeerDialogicExpansionPrompt(currentTarget, activeTargetText),
+    [activeTargetText, currentTarget],
+  );
+
+  const selectBranchAtIndex = useCallback(
+    (bIdx: number) => {
+      const branch = effectiveBranches[bIdx];
+      if (!branch) return;
+      setSelectedBranchId(branch.id);
+      onSelectStoryBranchRef.current?.(branch.targetText);
+      if (
+        bIdx === 0 &&
+        normalizeStoryMatchText(branch.targetText) ===
+          normalizeStoryMatchText(currentTarget.targetText)
+      ) {
+        onReplayPrompt();
+      }
+    },
+    [currentTarget.targetText, effectiveBranches, onReplayPrompt],
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || effectiveBranches.length < 2 || paused || phase === 'PAUSED') {
+      return;
+    }
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.repeat || ev.defaultPrevented) return;
+      if (isKeyboardEditableOrInteractiveTarget(ev.target)) return;
+      if (ev.key === '1' || ev.key === '2') {
+        ev.preventDefault();
+        selectBranchAtIndex(ev.key === '1' ? 0 : 1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [effectiveBranches.length, paused, phase, selectBranchAtIndex]);
+
   useEffect(() => {
     if (typeof window === 'undefined' || typeof Image === 'undefined') return;
     const img = new Image();
@@ -967,6 +1019,11 @@ export function StoryQuestStage({
             </div>
             <p className="sg-g3-bubble-prompt">{dialogueQuestion}</p>
             <p className="sg-g3-bubble-sub">{bannerMessage}</p>
+            {peerExpansionPrompt && !shouldHideText && (
+              <p className="sg-g3-inline-tip" data-testid="g3-peer-expansion-prompt">
+                {peerExpansionPrompt}
+              </p>
+            )}
           </div>
         </div>
 
@@ -1061,17 +1118,7 @@ export function StoryQuestStage({
                             ? 'sg-g3-branch-card sg-g3-branch-card-active'
                             : 'sg-g3-branch-card'
                         }
-                        onClick={() => {
-                          setSelectedBranchId(branch.id);
-                          onSelectStoryBranch?.(branch.targetText);
-                          if (
-                            bIdx === 0 &&
-                            normalizeStoryMatchText(branch.targetText) ===
-                              normalizeStoryMatchText(currentTarget.targetText)
-                          ) {
-                            onReplayPrompt();
-                          }
-                        }}
+                        onClick={() => selectBranchAtIndex(bIdx)}
                       >
                         {branchImg ? (
                           <img

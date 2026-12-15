@@ -715,13 +715,32 @@ async function main(): Promise<void> {
         signal: AbortSignal.timeout(10_000),
       });
       assert.equal(quickProbe.status, 200, 'Expected :8001 /pronunciation/quick to return HTTP 200');
-      const quickJson = (await quickProbe.json()) as { modelId?: string; verdict?: string };
+      const quickJson = (await quickProbe.json()) as {
+        modelId?: string;
+        verdict?: string;
+        prosody?: {
+          paceBand?: string;
+          syllablesPerSecond?: number;
+          rhythmCoachHintVi?: string;
+        };
+      };
       assert.equal(
         quickJson.modelId,
         'wav2vec2-vi-north-pron-v2',
         `Expected wav2vec2-vi-north-pron-v2 ONNX scorer on :8001, got ${quickJson.modelId}`,
       );
       assert.equal(quickJson.verdict, 'CORRECT');
+      // v2.5.0: Verify additive zero-overhead utterance prosody telemetry (0 "%" leaks)
+      assert.ok(quickJson.prosody, 'Expected additive prosody telemetry object on :8001 /pronunciation/quick');
+      assert.ok(
+        ['SLOW', 'NATURAL', 'FAST'].includes(String(quickJson.prosody.paceBand ?? '')),
+        `Expected prosody.paceBand in SLOW|NATURAL|FAST, got ${quickJson.prosody.paceBand}`,
+      );
+      assert.equal(
+        String(quickJson.prosody.rhythmCoachHintVi ?? '').includes('%'),
+        false,
+        'prosody.rhythmCoachHintVi must contain 0 "%" characters',
+      );
     }
 
     // 5. Start NestJS API (:4000)
@@ -740,6 +759,42 @@ async function main(): Promise<void> {
       ownedApi.stdout?.resume();
       ownedApi.stderr?.resume();
       await waitForHttpOk('NestJS API (/v1/health)', `${API_BASE}/health`, 45_000);
+    }
+
+    // v2.5.0: Verify API defensive headers, weak ETag (304 Not Modified), and bounded 206 Partial Content Range streaming
+    {
+      const apiOrigin = API_BASE.replace(/\/v1$/, '');
+      const assetUrl = `${apiOrigin}/audio/curated-vi/la.wav`;
+      const fullRes = await fetch(assetUrl, { signal: AbortSignal.timeout(10_000) });
+      assert.equal(fullRes.status, 200, `Expected HTTP 200 on ${assetUrl}, got ${fullRes.status}`);
+      const etag = fullRes.headers.get('etag') ?? '';
+      assert.ok(etag.length > 4, `Expected weak ETag header on curated WAV asset, got "${etag}"`);
+      assert.equal(fullRes.headers.get('accept-ranges'), 'bytes');
+      assert.equal(fullRes.headers.get('referrer-policy'), 'no-referrer');
+      assert.equal(fullRes.headers.get('x-frame-options'), 'DENY');
+      assert.ok(
+        (fullRes.headers.get('permissions-policy') ?? '').includes('microphone=()'),
+        `Expected restrictive Permissions-Policy header, got "${fullRes.headers.get('permissions-policy')}"`,
+      );
+      await fullRes.arrayBuffer();
+
+      const cachedRes = await fetch(assetUrl, {
+        headers: { 'If-None-Match': etag },
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(cachedRes.status, 304, `Expected HTTP 304 on matching If-None-Match, got ${cachedRes.status}`);
+
+      const rangeRes = await fetch(assetUrl, {
+        headers: { Range: 'bytes=0-511' },
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(rangeRes.status, 206, `Expected HTTP 206 Partial Content on Range: bytes=0-511, got ${rangeRes.status}`);
+      assert.ok(
+        (rangeRes.headers.get('content-range') ?? '').startsWith('bytes 0-511/'),
+        `Expected Content-Range bytes 0-511/*, got "${rangeRes.headers.get('content-range')}"`,
+      );
+      const rangeBuf = await rangeRes.arrayBuffer();
+      assert.equal(rangeBuf.byteLength, 512, `Expected 512 bytes for Range 0-511, got ${rangeBuf.byteLength}`);
     }
 
     // 6. Ensure Next.js production build & start Next.js production server (:3000)
@@ -1814,9 +1869,27 @@ async function main(): Promise<void> {
         `Expected 200 on 7-8yo /daily-path after consent re-grant, got ${reenabled78PathRes.status}`,
       );
 
-      // Verify /library -> /hoc?exerciseId=...&target=... direct 3-part phoneme bridge
+      // Verify /library -> /hoc?exerciseId=...&target=... direct 3-part phoneme bridge & v2.5.0 contrast pair + "/" shortcut
       await page.goto(`${WEB_BASE}/library`, { waitUntil: 'networkidle' });
       await page.getByTestId('library.card-grid').waitFor({ state: 'visible', timeout: 15_000 });
+      const contrastPairBtn = page.getByTestId('library.play-contrast-pair');
+      await contrastPairBtn.waitFor({ state: 'visible', timeout: 10_000 });
+      const contrastPairLabel = await contrastPairBtn.innerText();
+      assert.ok(
+        contrastPairLabel.includes('Nghe đối âm') && !contrastPairLabel.includes('%'),
+        `Expected clean "Nghe đối âm" contrast-pair button on /library, got: ${contrastPairLabel}`,
+      );
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press('/');
+      const focusedTestId = await page.evaluate(
+        () => document.activeElement?.getAttribute('data-testid') ?? '',
+      );
+      assert.equal(
+        focusedTestId,
+        'library.search-input',
+        `Expected "/" shortcut to focus library.search-input, got "${focusedTestId}"`,
+      );
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       const firstHocBridge = page.locator('[data-testid^="library.practice-hoc."]').first();
       await firstHocBridge.waitFor({ state: 'visible', timeout: 10_000 });
       await firstHocBridge.click();
@@ -1906,6 +1979,20 @@ async function main(): Promise<void> {
 
       await adminPage.getByTestId('workspace.shortcut.thu-mau').waitFor({ state: 'visible', timeout: 15_000 });
       assert.ok(adminToken.length > 20, 'Admin accessToken must be issued after 2FA OTP');
+
+      // v2.5.0: Verify /workspace Content Queue missing-media filter & Operations masked CSV export controls
+      await adminPage.getByTestId('admin.cms.tab.queue').click();
+      const missingMediaBtn = adminPage.getByTestId('admin.filter-missing-media');
+      await missingMediaBtn.waitFor({ state: 'visible', timeout: 10_000 });
+      assert.ok(
+        (await missingMediaBtn.innerText()).includes('Chỉ bài thiếu tranh / âm thanh'),
+        'Expected admin.filter-missing-media label on /workspace Content Queue',
+      );
+
+      await adminPage.getByTestId('admin.cms.tab.ops').click();
+      await adminPage.getByTestId('admin.audit-events.export-csv').waitFor({ state: 'visible', timeout: 10_000 });
+      await adminPage.getByTestId('admin.email-logs.export-csv').waitFor({ state: 'visible', timeout: 10_000 });
+      await adminPage.getByTestId('admin.cms.tab.overview').click();
 
       // Navigate via SPA Link to /quan-tri/thu-mau
       await adminPage.getByTestId('workspace.shortcut.thu-mau').click();
