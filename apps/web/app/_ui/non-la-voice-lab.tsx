@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   CURRICULUM_STAGE_META,
@@ -23,8 +24,11 @@ import { PopIcon } from './icons';
 import { VietnameseToneExplorer, configureCrossOriginSampleAudio } from './kinetic-primitives';
 import { MascotChichSvg } from './mascot-chich-svg';
 import { resolveMediaHref } from './media-url';
-import { MouthGymWarmup } from './mouth-gym-warmup';
 import { SagittalVocalTractCoach } from './sagittal-vocal-tract-coach';
+
+const MouthGymWarmup = dynamic(() =>
+  import('./mouth-gym-warmup').then(m => m.MouthGymWarmup),
+);
 import {
   SAMPLE_PLAYBACK_ERROR_MESSAGE,
   createSamplePlaybackController,
@@ -2389,6 +2393,7 @@ export function NonLaVoiceLab({
   }
 
   const HeadingTag = compact ? 'h2' : 'h1';
+  const groupTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   return (
     <section
@@ -2465,16 +2470,37 @@ export function NonLaVoiceLab({
         aria-label="Chọn nhóm âm đối chiếu tiếng Việt"
         data-testid="voicelab.group-switcher"
       >
-        {VOICE_LAB_CONTRAST_GROUPS.map(group => {
+        {VOICE_LAB_CONTRAST_GROUPS.map((group, idx) => {
           const isGroupSelected = activeGroup.key === group.key;
           return (
             <button
               key={group.key}
+              ref={el => {
+                groupTabRefs.current[idx] = el;
+              }}
               type="button"
               role="tab"
+              tabIndex={isGroupSelected ? 0 : -1}
               aria-selected={isGroupSelected}
               className={isGroupSelected ? 'voicelab-group-pill active' : 'voicelab-group-pill'}
               onClick={() => handleSelectContrastGroup(group)}
+              onKeyDown={ev => {
+                if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+                const total = VOICE_LAB_CONTRAST_GROUPS.length;
+                let nextIdx = -1;
+                if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % total;
+                else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + total) % total;
+                else if (ev.key === 'Home') nextIdx = 0;
+                else if (ev.key === 'End') nextIdx = total - 1;
+                if (nextIdx >= 0) {
+                  ev.preventDefault();
+                  const nextGroup = VOICE_LAB_CONTRAST_GROUPS[nextIdx];
+                  if (nextGroup) {
+                    handleSelectContrastGroup(nextGroup);
+                    groupTabRefs.current[nextIdx]?.focus();
+                  }
+                }
+              }}
               data-testid={`voicelab.group-tab.${group.key}`}
             >
               <span>{group.label}</span>
@@ -2997,7 +3023,12 @@ export function NonLaVoiceLab({
       )}
 
       {result && (
-        <div className="voice-lab-result-panel" data-testid="voice-lab.result">
+        <div
+          className="voice-lab-result-panel"
+          role="status"
+          aria-live="polite"
+          data-testid="voice-lab.result"
+        >
           <div className="voice-lab-result-grid">
             <div className="voice-lab-transcript-box">
               <span className="eyebrow">LỜI NÓI HỆ THỐNG GHI NHẬN</span>

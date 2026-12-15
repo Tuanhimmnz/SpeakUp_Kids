@@ -3,42 +3,29 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  ANONYMIZED_SPEAKER_ID_RE, UserResponse, VoiceSampleExportManifestResponse,
-  VoiceSampleListResponse, VoiceSampleResponse, isValidAnonymizedSpeakerId,
+  UserResponse, VoiceSampleListResponse,
   type VoiceSampleExportManifestResponseType, type VoiceSampleListResponseType,
 } from '@speakup/contracts';
 import { AdultAuthPanel } from '../../components/adult-auth-panel';
 import { resolveApiBaseUrl } from '../../_ui/api-url';
 import { PopIcon } from '../../_ui/icons';
 import { getAppSession, setAppSession, subscribeMemorySession, type SessionUser } from '../../_ui/session-store';
-import { VoiceSampleDatasetPanel } from './voice-sample-dataset-panel';
+import {
+  exportStudioManifestFromApi, resolveStudioPairReferenceAudio,
+  useStudioReferenceAudioPlayer, validateStudioSpeakerSlug,
+} from './studio-reference-audio';
+import { VoiceSampleDatasetPanel, computeStudio100PairCoverage } from './voice-sample-dataset-panel';
 import { VoiceSampleRecorderPanel } from './voice-sample-recorder-panel';
 import { startStudioWav16kCapture, type ActiveStudioCaptureSession, type StudioRecordedWavClip } from './wav-16k-recorder';
 import {
-  analyzeStudioWav16kQuality, verifyStudioSampleWithOnnx,
+  analyzeStudioWav16kQuality, uploadStudioRecordedSample, verifyStudioSampleWithOnnx,
   type StudioOnnxVerifySummary, type WavQualityPrecheckResult,
 } from './wav-quality-precheck';
 import { NORTHERN_WORD_PAIRS_100, formatStudioReadingKindVi, type StudioTopGroupKey } from './word-pairs-catalog';
 
-const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
+export { resolveStudioPairReferenceAudio, validateStudioSpeakerSlug } from './studio-reference-audio';
 
-export function validateStudioSpeakerSlug(raw: string): { valid: boolean; reason: string } {
-  const trimmed = raw.trim();
-  if (!trimmed) return { valid: false, reason: 'Vui lòng nhập mã ẩn danh (ví dụ: nguoidoc_01).' };
-  if (trimmed.includes('@') || /(?:gmail|yahoo|hotmail|outlook|icloud)/i.test(trimmed)) {
-    return { valid: false, reason: 'Không dùng địa chỉ email làm mã người đọc.' };
-  }
-  if (/(?:0|84)(?:[-_]?\d){8,10}/.test(trimmed) || /\d{8,}/.test(trimmed)) {
-    return { valid: false, reason: 'Không dùng số điện thoại làm mã người đọc.' };
-  }
-  if (!ANONYMIZED_SPEAKER_ID_RE.test(trimmed) || !isValidAnonymizedSpeakerId(trimmed)) {
-    return {
-      valid: false,
-      reason: 'Mã cần dài 3-32 ký tự chữ thường a-z, số 0-9, gạch dưới hoặc gạch ngang.',
-    };
-  }
-  return { valid: true, reason: 'Mã ẩn danh hợp lệ, không chứa thông tin định danh.' };
-}
+const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export interface VoiceSampleStudioProps {
   apiBaseUrl?: string;
@@ -52,14 +39,9 @@ export interface VoiceSampleStudioProps {
 }
 
 export function VoiceSampleStudio({
-  apiBaseUrl = DEFAULT_API_URL,
-  initialToken,
-  initialUser,
-  initialSampleList = null,
-  initialExportManifest = null,
-  initialRecordedClip = null,
-  initialQualityResult = null,
-  autoFetch = true,
+  apiBaseUrl = DEFAULT_API_URL, initialToken, initialUser,
+  initialSampleList = null, initialExportManifest = null,
+  initialRecordedClip = null, initialQualityResult = null, autoFetch = true,
 }: VoiceSampleStudioProps) {
   const sessionSnap = getAppSession();
   const [token, setToken] = useState<string>(() => initialToken ?? sessionSnap.token);
@@ -67,9 +49,9 @@ export function VoiceSampleStudio({
   const [speakerId, setSpeakerId] = useState('nguoidoc_01');
   const [consentConfirmed, setConsentConfirmed] = useState(false);
   const [groupFilter, setGroupFilter] = useState<'all' | StudioTopGroupKey>('all');
+  const [unrecordedOnly, setUnrecordedOnly] = useState(false);
   const [selectedPairId, setSelectedPairId] = useState<string>(NORTHERN_WORD_PAIRS_100[0]!.id);
   const [readingKind, setReadingKind] = useState<string>('dung');
-
   const [isRecording, setIsRecording] = useState(false);
   const [recordedClip, setRecordedClip] = useState<StudioRecordedWavClip | null>(initialRecordedClip);
   const [recordedAudioUrl, setRecordedAudioUrl] = useState('');
@@ -96,76 +78,66 @@ export function VoiceSampleStudio({
   }, [initialToken]);
 
   const revokePreviewUrl = useCallback(() => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = '';
-    }
+    if (previewUrlRef.current) { URL.revokeObjectURL(previewUrlRef.current); previewUrlRef.current = ''; }
     setRecordedAudioUrl('');
   }, []);
 
-  useEffect(() => {
-    return () => {
-      activeCaptureRef.current?.cancel();
-      revokePreviewUrl();
-    };
-  }, [revokePreviewUrl]);
+  useEffect(() => () => { activeCaptureRef.current?.cancel(); revokePreviewUrl(); }, [revokePreviewUrl]);
 
   const isAuthorizedRole = user?.role === 'ADMIN' || user?.role === 'CONTENT_EDITOR';
 
-  const fetchStudioSamples = useCallback(
-    async (authToken: string) => {
-      if (!authToken) return;
-      setRefreshBusy(true);
-      try {
-        const headers = { Authorization: `Bearer ${authToken}` };
-        const [meRes, listRes] = await Promise.all([
-          fetch(`${apiBaseUrl}/me`, { headers, cache: 'no-store' }).catch(() => null),
-          fetch(`${apiBaseUrl}/admin/voice-samples`, { headers, cache: 'no-store' }),
-        ]);
-        if (meRes?.ok) {
-          const parsedMe = UserResponse.safeParse(await meRes.json().catch(() => null));
-          if (parsedMe.success) {
-            setUser(parsedMe.data);
-            setAppSession(authToken, parsedMe.data, true);
-          }
-        }
-        if (listRes.ok) {
-          const parsed = VoiceSampleListResponse.safeParse(await listRes.json().catch(() => null));
-          if (parsed.success) setSampleList(parsed.data);
-        }
-      } finally {
-        setRefreshBusy(false);
+  const fetchStudioSamples = useCallback(async (authToken: string) => {
+    if (!authToken) return;
+    setRefreshBusy(true);
+    try {
+      const headers = { Authorization: `Bearer ${authToken}` };
+      const [meRes, listRes] = await Promise.all([
+        fetch(`${apiBaseUrl}/me`, { headers, cache: 'no-store' }).catch(() => null),
+        fetch(`${apiBaseUrl}/admin/voice-samples`, { headers, cache: 'no-store' }),
+      ]);
+      if (meRes?.ok) {
+        const parsedMe = UserResponse.safeParse(await meRes.json().catch(() => null));
+        if (parsedMe.success) { setUser(parsedMe.data); setAppSession(authToken, parsedMe.data, true); }
       }
-    },
-    [apiBaseUrl],
-  );
+      if (listRes.ok) {
+        const parsed = VoiceSampleListResponse.safeParse(await listRes.json().catch(() => null));
+        if (parsed.success) setSampleList(parsed.data);
+      }
+    } finally { setRefreshBusy(false); }
+  }, [apiBaseUrl]);
 
   useEffect(() => {
     if (!autoFetch || !token || initialSampleList) return;
     void fetchStudioSamples(token);
   }, [autoFetch, token, initialSampleList, fetchStudioSamples]);
 
-  const filteredPairs = useMemo(
-    () => (groupFilter === 'all' ? NORTHERN_WORD_PAIRS_100 : NORTHERN_WORD_PAIRS_100.filter(p => p.group === groupFilter)),
-    [groupFilter],
-  );
+  const coverage = useMemo(() => computeStudio100PairCoverage(sampleList?.items, selectedPairId), [sampleList?.items, selectedPairId]);
+  const groupPairs = useMemo(() => (groupFilter === 'all' ? NORTHERN_WORD_PAIRS_100 : NORTHERN_WORD_PAIRS_100.filter(p => p.group === groupFilter)), [groupFilter]);
+  const unrecordedGroupPairs = useMemo(() => groupPairs.filter(p => !coverage.coveredPairIds.has(p.id)), [coverage.coveredPairIds, groupPairs]);
+  const filteredPairs = useMemo(() => (unrecordedOnly ? unrecordedGroupPairs : groupPairs), [groupPairs, unrecordedGroupPairs, unrecordedOnly]);
   const selectedPair = useMemo(
-    () => filteredPairs.find(p => p.id === selectedPairId) ?? filteredPairs[0] ?? NORTHERN_WORD_PAIRS_100[0]!,
-    [filteredPairs, selectedPairId],
+    () => filteredPairs.find(p => p.id === selectedPairId) ?? filteredPairs[0] ?? groupPairs[0] ?? NORTHERN_WORD_PAIRS_100[0]!,
+    [filteredPairs, groupPairs, selectedPairId],
+  );
+  const referenceAudio = useMemo(() => resolveStudioPairReferenceAudio(selectedPair), [selectedPair]);
+  const { isPlayingReference, stopReferenceAudio, toggleReferenceAudio } = useStudioReferenceAudioPlayer(
+    `${groupFilter}:${unrecordedOnly}:${selectedPair.id}:${readingKind}`,
   );
   const speakerValidation = useMemo(() => validateStudioSpeakerSlug(speakerId), [speakerId]);
   const canRecord = speakerValidation.valid && consentConfirmed;
 
-  async function handleStartRecord() {
-    if (!canRecord || isRecording) return;
-    setError(''); setNotice(''); revokePreviewUrl();
+  function clearRecordedDraft() {
+    stopReferenceAudio(); revokePreviewUrl();
     setRecordedClip(null); setQualityResult(null); setOnnxSummary(null);
+  }
+
+  async function handleStartRecord() {
+    if (!canRecord || isRecording || filteredPairs.length === 0) return;
+    clearRecordedDraft(); setError(''); setNotice('');
     try {
       activeCaptureRef.current = await startStudioWav16kCapture();
       setIsRecording(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không mở được micro.');
-    }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không mở được micro.'); }
   }
 
   async function handleStopRecord() {
@@ -178,13 +150,8 @@ export function VoiceSampleStudio({
       const qc = analyzeStudioWav16kQuality(await clip.blob.arrayBuffer());
       const url = URL.createObjectURL(clip.blob);
       previewUrlRef.current = url;
-      setRecordedClip(clip);
-      setQualityResult(qc);
-      setOnnxSummary(null);
-      setRecordedAudioUrl(url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể đóng gói WAV 16 kHz.');
-    }
+      setRecordedClip(clip); setQualityResult(qc); setOnnxSummary(null); setRecordedAudioUrl(url);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không thể đóng gói WAV 16 kHz.'); }
   }
 
   async function handleVerifyOnnx() {
@@ -198,89 +165,39 @@ export function VoiceSampleStudio({
         targetText: expectedSpoken, contrastText: contrastSpoken,
       });
       setOnnxSummary(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa kiểm tra được khớp âm ONNX.');
-    } finally {
-      setOnnxBusy(false);
-    }
-  }
-
-  function clearRecordedDraft() {
-    revokePreviewUrl();
-    setRecordedClip(null);
-    setQualityResult(null);
-    setOnnxSummary(null);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Chưa kiểm tra được khớp âm ONNX.'); }
+    finally { setOnnxBusy(false); }
   }
 
   async function handleSaveRecordedSample() {
-    if (!token || !recordedClip || !canRecord || saveBusy) return;
+    if (!token || !recordedClip || !canRecord || filteredPairs.length === 0 || saveBusy) return;
     setSaveBusy(true); setError(''); setNotice('');
     try {
-      const createRes = await fetch(`${apiBaseUrl}/admin/voice-samples`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          speakerId: speakerId.trim(),
-          word: selectedPair.target,
-          pairGroup: selectedPair.pairGroup,
-          kind: readingKind,
-          consentConfirmed: true,
-        }),
+      const uploaded = await uploadStudioRecordedSample({
+        apiBaseUrl, authToken: token, speakerId, word: selectedPair.target,
+        pairGroup: selectedPair.pairGroup, kind: readingKind, wavBlob: recordedClip.blob,
       });
-      if (!createRes.ok) throw new Error('Không tạo được bản ghi siêu dữ liệu mẫu giọng.');
-      const created = VoiceSampleResponse.parse(await createRes.json());
-
-      const uploadRes = await fetch(`${apiBaseUrl}/admin/voice-samples/${created.id}/audio`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'audio/wav' },
-        body: recordedClip.blob,
-      });
-      if (!uploadRes.ok) throw new Error('Tải tệp WAV 16 kHz lên kho mẫu chưa thành công.');
-      const uploaded = VoiceSampleResponse.parse(await uploadRes.json());
-      setNotice(
-        `Đã lưu mẫu "${uploaded.word}" (${formatStudioReadingKindVi(uploaded.kind)} · ${uploaded.durationSeconds ?? 0}s) cho ${uploaded.speakerId}.`,
-      );
+      setNotice(`Đã lưu mẫu "${uploaded.word}" (${formatStudioReadingKindVi(uploaded.kind)} · ${uploaded.durationSeconds ?? 0}s) cho ${uploaded.speakerId}.`);
       clearRecordedDraft();
       await fetchStudioSamples(token);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không lưu được mẫu thu.');
-    } finally {
-      setSaveBusy(false);
-    }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không lưu được mẫu thu.'); }
+    finally { setSaveBusy(false); }
   }
 
   async function handleExportDatasetJson() {
     if (!token || exportBusy) return;
     setExportBusy(true); setError('');
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/voice-samples/export`, {
-        headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
-      });
-      if (!res.ok) throw new Error('Chưa xuất được tệp JSON phân tập 60/20/20.');
-      const manifest = VoiceSampleExportManifestResponse.parse(await res.json());
+      const manifest = await exportStudioManifestFromApi(apiBaseUrl, token);
       setExportManifest(manifest);
-      if (typeof document !== 'undefined') {
-        const jsonBlob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
-        const dlUrl = URL.createObjectURL(jsonBlob);
-        const anchor = document.createElement('a');
-        anchor.href = dlUrl;
-        anchor.download = `speakup-voice-samples-60-20-20-${manifest.exportedAt.slice(0, 10)}.json`;
-        document.body.appendChild(anchor); anchor.click(); anchor.remove();
-        URL.revokeObjectURL(dlUrl);
-      }
-      setNotice('Đã xuất bộ dữ liệu JSON (60% Train / 20% Val / 20% Test tách theo người đọc).');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể xuất bộ dữ liệu lúc này.');
-    } finally {
-      setExportBusy(false);
-    }
+      setNotice('Đã xuất bộ dữ liệu JSON (tỷ lệ 60/20/20 Train / Val / Test tách theo người đọc).');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không thể xuất bộ dữ liệu lúc này.'); }
+    finally { setExportBusy(false); }
   }
 
   return (
     <>
-      <a href="#speakup-main-content" className="tm-skip-link" data-testid="thu-mau.skip-link">
-        Chuyển đến nội dung chính
-      </a>
+      <a href="#speakup-main-content" className="tm-skip-link" data-testid="thu-mau.skip-link">Chuyển đến nội dung chính</a>
       <main id="speakup-main-content" tabIndex={-1} className="tm-shell" data-testid="thu-mau.page">
         <header className="tm-topbar">
           <div className="tm-brand">
@@ -291,12 +208,8 @@ export function VoiceSampleStudio({
             </div>
           </div>
           <nav className="tm-topbar-actions" aria-label="Điều hướng phòng thu mẫu">
-            <Link href="/workspace" className="tm-btn tm-btn-secondary">
-              <PopIcon name="sliders" size={16} /><span>Không gian Quản trị</span>
-            </Link>
-            <Link href="/phu-huynh" className="tm-btn tm-btn-secondary">
-              <PopIcon name="users" size={16} /><span>Trang Phụ huynh</span>
-            </Link>
+            <Link href="/workspace" className="tm-btn tm-btn-secondary"><PopIcon name="sliders" size={16} /><span>Không gian Quản trị</span></Link>
+            <Link href="/phu-huynh" className="tm-btn tm-btn-secondary"><PopIcon name="users" size={16} /><span>Trang Phụ huynh</span></Link>
           </nav>
         </header>
 
@@ -313,13 +226,7 @@ export function VoiceSampleStudio({
               <PopIcon name="lock" size={16} /><span>Mở Không gian Quản trị</span>
             </Link>
             <div className="tm-inline-auth" data-testid="thu-mau.inline-auth">
-              <AdultAuthPanel
-                apiUrl={apiBaseUrl}
-                onAuthenticated={nextToken => {
-                  setToken(nextToken);
-                  void fetchStudioSamples(nextToken);
-                }}
-              />
+              <AdultAuthPanel apiUrl={apiBaseUrl} onAuthenticated={nextToken => { setToken(nextToken); void fetchStudioSamples(nextToken); }} />
             </div>
           </section>
         ) : (
@@ -329,23 +236,39 @@ export function VoiceSampleStudio({
             <VoiceSampleRecorderPanel
               speakerId={speakerId} speakerReason={speakerValidation.reason}
               consentConfirmed={consentConfirmed} canRecord={canRecord}
-              groupFilter={groupFilter} filteredPairs={filteredPairs}
-              selectedPair={selectedPair} readingKind={readingKind}
+              groupFilter={groupFilter} unrecordedOnly={unrecordedOnly}
+              unrecordedInGroupCount={unrecordedGroupPairs.length}
+              filteredPairs={filteredPairs} selectedPair={selectedPair} readingKind={readingKind}
+              referenceAudio={referenceAudio} isPlayingReference={isPlayingReference}
               isRecording={isRecording} recordedClip={recordedClip}
               recordedAudioUrl={recordedAudioUrl} qualityResult={qualityResult}
               onnxSummary={onnxSummary} onnxBusy={onnxBusy} saveBusy={saveBusy}
               onChangeSpeakerId={setSpeakerId} onChangeConsent={setConsentConfirmed}
-              onSelectGroupFilter={nextGroup => { clearRecordedDraft(); setGroupFilter(nextGroup); }}
+              onSelectGroupFilter={nextGroup => {
+                clearRecordedDraft(); setGroupFilter(nextGroup);
+                const pool = nextGroup === 'all' ? NORTHERN_WORD_PAIRS_100 : NORTHERN_WORD_PAIRS_100.filter(p => p.group === nextGroup);
+                const nextFirst = (unrecordedOnly ? pool.filter(p => !coverage.coveredPairIds.has(p.id)) : pool)[0];
+                if (nextFirst) setSelectedPairId(nextFirst.id);
+              }}
+              onToggleUnrecordedOnly={() => {
+                clearRecordedDraft();
+                setUnrecordedOnly(prev => {
+                  const next = !prev;
+                  const nextPool = next ? unrecordedGroupPairs : groupPairs;
+                  if (nextPool[0] && !nextPool.some(p => p.id === selectedPairId)) setSelectedPairId(nextPool[0].id);
+                  return next;
+                });
+              }}
               onSelectPairId={nextPairId => { clearRecordedDraft(); setSelectedPairId(nextPairId); }}
               onSelectReadingKind={nextKind => { clearRecordedDraft(); setReadingKind(nextKind); }}
+              onToggleReferenceAudio={() => toggleReferenceAudio(referenceAudio)}
               onStartRecord={() => void handleStartRecord()}
               onStopRecord={() => void handleStopRecord()}
               onVerifyOnnx={() => void handleVerifyOnnx()}
               onSaveSample={() => void handleSaveRecordedSample()}
             />
             <VoiceSampleDatasetPanel
-              sampleList={sampleList} exportManifest={exportManifest}
-              selectedPairId={selectedPair.id}
+              sampleList={sampleList} exportManifest={exportManifest} selectedPairId={selectedPair.id}
               exportBusy={exportBusy} refreshBusy={refreshBusy}
               onRefreshList={() => void fetchStudioSamples(token)}
               onExportManifest={() => void handleExportDatasetJson()}

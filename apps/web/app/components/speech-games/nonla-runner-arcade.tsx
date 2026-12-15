@@ -647,6 +647,7 @@ export function NonLaRunnerArcade({
   apiUrl = '',
   authToken,
   childId,
+  ageBand,
   consentActive,
   initialGuestAdultMicConfirmed = false,
   learnerProfile,
@@ -657,7 +658,7 @@ export function NonLaRunnerArcade({
   items = [],
   reducedMotion: reducedMotionProp = false,
   embeddedInChildHub = false,
-  initialPace = 'warm',
+  initialPace,
   initialStreak = 0,
   onSwitchToListeningL0,
   onFinishSession,
@@ -666,6 +667,7 @@ export function NonLaRunnerArcade({
   apiUrl?: string;
   authToken?: string;
   childId?: string;
+  ageBand?: '4-6' | '7-8' | string | null;
   consentActive?: boolean;
   initialGuestAdultMicConfirmed?: boolean;
   learnerProfile?: LearnerProfileType;
@@ -682,6 +684,8 @@ export function NonLaRunnerArcade({
   onFinishSession?: (telemetry: RunnerSessionTelemetry) => void;
   onExit?: (telemetry: RunnerSessionTelemetry) => void;
 }) {
+  const resolvedDefaultPace: RunnerArcadePace =
+    initialPace ?? (ageBand === '7-8' ? 'adventure' : 'warm');
   const systemReducedMotion = usePrefersReducedMotion();
   const reducedMotion = Boolean(reducedMotionProp || systemReducedMotion);
   const [guestAdultMicConfirmed, setGuestAdultMicConfirmed] = useState(
@@ -697,7 +701,8 @@ export function NonLaRunnerArcade({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [runnerState, setRunnerState] = useState<'ready' | 'countdown' | 'running' | 'paused' | 'crashed'>('ready');
   const [countdownNum, setCountdownNum] = useState<number | null>(null);
-  const [arcadePace, setArcadePace] = useState<RunnerArcadePace>(initialPace);
+  const [arcadePace, setArcadePace] = useState<RunnerArcadePace>(resolvedDefaultPace);
+  const userChangedPaceRef = useRef(false);
   const [playPolicy, setPlayPolicy] = useState<RunnerPlayPolicy>(
     embeddedInChildHub ? 'practice_bounce' : 'practice_bounce',
   );
@@ -781,8 +786,8 @@ export function NonLaRunnerArcade({
   const physicsRef = useRef({
     state: 'ready' as 'ready' | 'countdown' | 'running' | 'paused' | 'crashed',
     worldX: 0,
-    speed: 185 * RUNNER_PACE_MULTIPLIER[initialPace],
-    targetSpeed: 185 * RUNNER_PACE_MULTIPLIER[initialPace],
+    speed: 185 * RUNNER_PACE_MULTIPLIER[resolvedDefaultPace],
+    targetSpeed: 185 * RUNNER_PACE_MULTIPLIER[resolvedDefaultPace],
     timeScale: 1,
     voicedHoldUntilMs: 0,
     asrInFlightCount: 0,
@@ -1609,26 +1614,6 @@ export function NonLaRunnerArcade({
     }
   }, [clearAiDemoTimers]);
 
-  // Keyboard accessibility (ArrowUp / Space -> Jump simulation, ArrowDown -> Duck simulation)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onKey = (ev: KeyboardEvent) => {
-      if (physicsRef.current.state !== 'running') return;
-      if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
-      if (ev.code === 'Space' || ev.code === 'ArrowUp') {
-        ev.preventDefault();
-        const isReq = challengeRef.current.requiredAction === 'jump';
-        triggerPhysicalAction('jump', isReq);
-      } else if (ev.code === 'ArrowDown') {
-        ev.preventDefault();
-        const isReq = challengeRef.current.requiredAction === 'duck';
-        triggerPhysicalAction('duck', isReq);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [triggerPhysicalAction]);
-
   // 60 FPS Main Runner Physics, Voice Bullet-Time & 4-Obstacle Vietnamese Village Canvas Loop
   useEffect(() => {
     let rafId: number | null = null;
@@ -2185,7 +2170,21 @@ export function NonLaRunnerArcade({
     };
   }, [clearAiDemoTimers, pauseRun, stopMicAndStream]);
 
+  useEffect(() => {
+    if (userChangedPaceRef.current) return;
+    const nextPace: RunnerArcadePace = initialPace ?? (ageBand === '7-8' ? 'adventure' : 'warm');
+    arcadePaceRef.current = nextPace;
+    setArcadePace(nextPace);
+    const p = physicsRef.current;
+    const nextTarget = Math.min(310, 185 + p.clears * 6.5) * RUNNER_PACE_MULTIPLIER[nextPace];
+    p.targetSpeed = nextTarget;
+    if (p.state === 'ready' || p.state === 'paused') {
+      p.speed = nextTarget;
+    }
+  }, [ageBand, initialPace]);
+
   const handleTogglePace = useCallback(() => {
+    userChangedPaceRef.current = true;
     const nextPace: RunnerArcadePace = arcadePaceRef.current === 'warm' ? 'adventure' : 'warm';
     arcadePaceRef.current = nextPace;
     setArcadePace(nextPace);
@@ -2307,6 +2306,49 @@ export function NonLaRunnerArcade({
       }`,
     );
   }, [apiUrl, challenge.modelAudio, challenge.requiredPhrase, focusGroup]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.defaultPrevented) return;
+      const target = (ev.target as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
+      if (target) {
+        const tag = target.tagName?.toUpperCase() ?? '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (
+          target.isContentEditable ||
+          target.getAttribute?.('contenteditable') === 'true' ||
+          target.closest?.('[contenteditable="true"], [contenteditable=""]')
+        ) {
+          return;
+        }
+      }
+      if (ev.code === 'KeyM') {
+        ev.preventDefault();
+        handlePlaySample();
+        return;
+      }
+      if (ev.code === 'KeyP' || ev.code === 'Escape') {
+        if (physicsRef.current.state === 'running' || physicsRef.current.state === 'countdown') {
+          ev.preventDefault();
+          pauseRun();
+        }
+        return;
+      }
+      if (physicsRef.current.state !== 'running') return;
+      if (ev.code === 'Space' || ev.code === 'ArrowUp') {
+        ev.preventDefault();
+        const isReq = challengeRef.current.requiredAction === 'jump';
+        triggerPhysicalAction('jump', isReq);
+      } else if (ev.code === 'ArrowDown') {
+        ev.preventDefault();
+        const isReq = challengeRef.current.requiredAction === 'duck';
+        triggerPhysicalAction('duck', isReq);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handlePlaySample, pauseRun, triggerPhysicalAction]);
 
   const cueBadgeLabel =
     cueState === 'speak'
@@ -2710,7 +2752,7 @@ export function NonLaRunnerArcade({
                   ? 'Micro đang nghe trực tiếp từng tiếng...'
                   : 'Gần tới cọc gió tự chậm lại chờ bé nói (L xanh · N cam)'}
             </strong>
-            <small>
+            <small role="status" aria-live="polite">
               {statusNotice}
               {authRequiredNotice && !authToken ? (
                 <>

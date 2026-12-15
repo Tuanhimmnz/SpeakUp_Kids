@@ -106,6 +106,7 @@ export function NonLaJumpScreen({
           apiUrl={API_BASE}
           authToken={hasAuthSession ? effectiveToken : undefined}
           childId={activeChild?.id}
+          ageBand={activeChild?.ageBand}
           consentActive={hasAuthSession ? Boolean(activeChild?.consentActive) : undefined}
           learnerProfile={activeChild?.learnerProfile}
           focusPhonemePairs={activeChild?.focusPhonemePairs}

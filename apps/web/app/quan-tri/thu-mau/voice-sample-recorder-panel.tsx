@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { PopIcon } from '../../_ui/icons';
+import type { StudioPairReferenceAudio } from './studio-reference-audio';
 import type { StudioRecordedWavClip } from './wav-16k-recorder';
 import type {
   StudioOnnxVerifySummary,
@@ -23,9 +24,13 @@ export interface VoiceSampleRecorderPanelProps {
   consentConfirmed: boolean;
   canRecord: boolean;
   groupFilter: 'all' | StudioTopGroupKey;
+  unrecordedOnly?: boolean;
+  unrecordedInGroupCount?: number;
   filteredPairs: readonly StudioWordPairItem[];
   selectedPair: StudioWordPairItem;
   readingKind: string;
+  referenceAudio?: StudioPairReferenceAudio | null;
+  isPlayingReference?: boolean;
   isRecording: boolean;
   recordedClip: StudioRecordedWavClip | null;
   recordedAudioUrl: string;
@@ -36,8 +41,10 @@ export interface VoiceSampleRecorderPanelProps {
   onChangeSpeakerId: (val: string) => void;
   onChangeConsent: (checked: boolean) => void;
   onSelectGroupFilter: (flt: 'all' | StudioTopGroupKey) => void;
+  onToggleUnrecordedOnly?: () => void;
   onSelectPairId: (pairId: string) => void;
   onSelectReadingKind: (kind: string) => void;
+  onToggleReferenceAudio?: () => void;
   onStartRecord: () => void;
   onStopRecord: () => void;
   onVerifyOnnx?: () => void;
@@ -50,9 +57,13 @@ export function VoiceSampleRecorderPanel({
   consentConfirmed,
   canRecord,
   groupFilter,
+  unrecordedOnly = false,
+  unrecordedInGroupCount = NORTHERN_WORD_PAIRS_100.length,
   filteredPairs,
   selectedPair,
   readingKind,
+  referenceAudio = null,
+  isPlayingReference = false,
   isRecording,
   recordedClip,
   recordedAudioUrl,
@@ -63,13 +74,24 @@ export function VoiceSampleRecorderPanel({
   onChangeSpeakerId,
   onChangeConsent,
   onSelectGroupFilter,
+  onToggleUnrecordedOnly,
   onSelectPairId,
   onSelectReadingKind,
+  onToggleReferenceAudio,
   onStartRecord,
   onStopRecord,
   onVerifyOnnx,
   onSaveSample,
 }: VoiceSampleRecorderPanelProps) {
+  const hasMatchingPairs = filteredPairs.length > 0;
+  const referenceButtonLabel = !referenceAudio
+    ? 'Chưa có mẫu thu sẵn'
+    : isPlayingReference
+      ? 'Dừng nghe mẫu'
+      : referenceAudio.isCarrierCompound
+        ? `Nghe mẫu chuẩn Bắc («${referenceAudio.spokenText}»)`
+        : 'Nghe mẫu chuẩn Bắc';
+
   return (
     <>
       <section
@@ -144,19 +166,23 @@ export function VoiceSampleRecorderPanel({
                 groupFilter === flt.id ? 'tm-filter-pill tm-filter-pill-active' : 'tm-filter-pill'
               }
               aria-pressed={groupFilter === flt.id}
-              onClick={() => {
-                onSelectGroupFilter(flt.id);
-                const first =
-                  flt.id === 'all'
-                    ? NORTHERN_WORD_PAIRS_100[0]
-                    : NORTHERN_WORD_PAIRS_100.find(p => p.group === flt.id);
-                if (first) onSelectPairId(first.id);
-              }}
+              onClick={() => onSelectGroupFilter(flt.id)}
               data-testid={`thu-mau.group-filter.${flt.id}`}
             >
               {flt.label}
             </button>
           ))}
+          <button
+            type="button"
+            className={
+              unrecordedOnly ? 'tm-filter-pill tm-filter-pill-active' : 'tm-filter-pill'
+            }
+            aria-pressed={unrecordedOnly}
+            onClick={onToggleUnrecordedOnly}
+            data-testid="thu-mau.filter-unrecorded"
+          >
+            Chỉ hiện cặp chưa thu ({unrecordedInGroupCount})
+          </button>
         </div>
 
         <div className="tm-form-grid">
@@ -164,16 +190,21 @@ export function VoiceSampleRecorderPanel({
             <span>Cặp từ tối thiểu ({filteredPairs.length} cặp trong bộ lọc)</span>
             <select
               className="tm-select"
-              value={selectedPair.id}
+              disabled={!hasMatchingPairs}
+              value={hasMatchingPairs ? selectedPair.id : ''}
               onChange={e => onSelectPairId(e.target.value)}
               data-testid="thu-mau.pair-select"
             >
-              {filteredPairs.map(pair => (
-                <option key={pair.id} value={pair.id}>
-                  #{String(pair.index).padStart(3, '0')} [{formatStudioPairGroupVi(pair.pairGroup)}]{' '}
-                  {pair.target} / {pair.foil}
-                </option>
-              ))}
+              {hasMatchingPairs ? (
+                filteredPairs.map(pair => (
+                  <option key={pair.id} value={pair.id}>
+                    #{String(pair.index).padStart(3, '0')} [{formatStudioPairGroupVi(pair.pairGroup)}]{' '}
+                    {pair.target} / {pair.foil}
+                  </option>
+                ))
+              ) : (
+                <option value="">Đã thu đủ toàn bộ cặp từ trong nhóm đang lọc</option>
+              )}
             </select>
           </label>
 
@@ -195,25 +226,46 @@ export function VoiceSampleRecorderPanel({
         </div>
 
         <div className="tm-prompt-box" data-testid="thu-mau.prompt-box">
-          <div className="tm-word-pair">
-            <span className="tm-word-target">Từ đích: {selectedPair.target}</span>
-            <span className="tm-word-foil">Đối lập tối thiểu: {selectedPair.foil}</span>
-            <span className="tm-chip">Nhóm: {formatStudioPairGroupVi(selectedPair.pairGroup)}</span>
-          </div>
-          <p className="tm-hint">{selectedPair.articulatoryHint}</p>
-          <small className="tm-subtitle">
-            {readingKind === 'dung'
-              ? `Hướng dẫn: Đọc rõ tiếng chuẩn giọng Bắc "${selectedPair.target}".`
-              : `Hướng dẫn: Đọc mẫu biến thể "${selectedPair.foil}" cho mục tiêu "${selectedPair.target}" (${formatStudioReadingKindVi(readingKind)}).`}
-          </small>
+          {hasMatchingPairs ? (
+            <>
+              <div className="tm-word-pair">
+                <span className="tm-word-target">Từ đích: {selectedPair.target}</span>
+                <span className="tm-word-foil">Đối lập tối thiểu: {selectedPair.foil}</span>
+                <span className="tm-chip">Nhóm: {formatStudioPairGroupVi(selectedPair.pairGroup)}</span>
+              </div>
+              <p className="tm-hint">{selectedPair.articulatoryHint}</p>
+              <small className="tm-subtitle">
+                {readingKind === 'dung'
+                  ? `Hướng dẫn: Đọc rõ tiếng chuẩn giọng Bắc "${selectedPair.target}".`
+                  : `Hướng dẫn: Đọc mẫu biến thể "${selectedPair.foil}" cho mục tiêu "${selectedPair.target}" (${formatStudioReadingKindVi(readingKind)}).`}
+              </small>
+            </>
+          ) : (
+            <p className="tm-hint">
+              Nhóm âm này đã có đủ mẫu âm thanh WAV 16 kHz. Tắt lọc Chỉ hiện cặp chưa thu hoặc chọn
+              nhóm âm khác để tiếp tục ghi âm bổ sung.
+            </p>
+          )}
         </div>
 
         <div className="tm-recorder-bar">
+          <button
+            type="button"
+            className={isPlayingReference ? 'tm-btn tm-btn-primary' : 'tm-btn tm-btn-secondary'}
+            disabled={!hasMatchingPairs || !referenceAudio || isRecording}
+            aria-pressed={Boolean(referenceAudio && isPlayingReference)}
+            onClick={onToggleReferenceAudio}
+            data-testid="thu-mau.play-reference-btn"
+          >
+            <PopIcon name={isPlayingReference ? 'stop' : 'volume-wave'} size={16} />
+            <span>{referenceButtonLabel}</span>
+          </button>
+
           {!isRecording ? (
             <button
               type="button"
               className="tm-btn tm-btn-record"
-              disabled={!canRecord || saveBusy}
+              disabled={!canRecord || !hasMatchingPairs || saveBusy}
               onClick={onStartRecord}
               data-testid="thu-mau.record-btn"
             >
@@ -251,7 +303,7 @@ export function VoiceSampleRecorderPanel({
           <button
             type="button"
             className="tm-btn tm-btn-primary"
-            disabled={!canRecord || !recordedClip || saveBusy}
+            disabled={!canRecord || !hasMatchingPairs || !recordedClip || saveBusy}
             onClick={onSaveSample}
             data-testid="thu-mau.save-sample-btn"
           >

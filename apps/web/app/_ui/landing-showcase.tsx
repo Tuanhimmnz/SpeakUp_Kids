@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   analyzeVietnameseSyllable,
+  canonicalizeVietnameseTextOrthography,
   normalizeVietnameseText,
   type ExerciseSnapshot,
 } from '@speakup/contracts';
@@ -232,23 +233,28 @@ function stripVietnameseToneMarksOnly(word: string): string {
     .toLocaleLowerCase('vi-VN');
 }
 
-function extractExactNfcRhyme(tonelessWord: string, asciiInitial: string): string {
-  if (!asciiInitial) return tonelessWord;
-  if (asciiInitial === 'd' && tonelessWord.startsWith('đ')) {
+export function extractExactNfcRhyme(rawWord: string, asciiInitial?: string): string {
+  const canonicalWord = canonicalizeVietnameseTextOrthography(rawWord.trim());
+  const tonelessWord = stripVietnameseToneMarksOnly(canonicalWord);
+  const resolvedInitial =
+    asciiInitial !== undefined ? asciiInitial : analyzeVietnameseSyllable(canonicalWord).initial;
+  if (!resolvedInitial) return tonelessWord;
+  if (resolvedInitial === 'd' && tonelessWord.startsWith('đ')) {
     return tonelessWord.slice(1);
   }
-  if (asciiInitial === 'gi' && tonelessWord.startsWith('gi')) {
+  if (resolvedInitial === 'gi' && tonelessWord.startsWith('gi')) {
     const rest = tonelessWord.slice(2);
     return rest.length > 0
-      ? rest.startsWith('ê') || !/^[aăâeêioôơuưy]/u.test(rest)
+      ? (rest.startsWith('ê') && !rest.endsWith('ch') && !rest.endsWith('nh')) ||
+          !/^[aăâeêioôơuưy]/u.test(rest)
         ? 'i' + rest
         : rest
       : 'i';
   }
-  if (asciiInitial === 'qu' && tonelessWord.startsWith('qu')) {
+  if (resolvedInitial === 'qu' && tonelessWord.startsWith('qu')) {
     return tonelessWord.slice(2);
   }
-  return tonelessWord.slice(asciiInitial.length);
+  return tonelessWord.slice(resolvedInitial.length);
 }
 
 function splitRhymeNucleusAndCoda(rhyme: string): { nucleus: string; coda: string } | null {
@@ -370,8 +376,12 @@ function parseValidatedPairSyllables(
   const strippedA = stripShowcaseEditorialPrefix(targetText);
   const strippedB = stripShowcaseEditorialPrefix(minimalPairText);
   if (!strippedA || !strippedB) return null;
-  const cleanA = normalizeVietnameseText(strippedA).toLocaleLowerCase('vi-VN').trim();
-  const cleanB = normalizeVietnameseText(strippedB).toLocaleLowerCase('vi-VN').trim();
+  const cleanA = canonicalizeVietnameseTextOrthography(normalizeVietnameseText(strippedA))
+    .toLocaleLowerCase('vi-VN')
+    .trim();
+  const cleanB = canonicalizeVietnameseTextOrthography(normalizeVietnameseText(strippedB))
+    .toLocaleLowerCase('vi-VN')
+    .trim();
   if (!cleanA || !cleanB || cleanA === cleanB) return null;
 
   const pairTag = (phonologicalPair ?? '').trim().toLocaleLowerCase('vi-VN');
@@ -430,7 +440,9 @@ export function isStrictWholePhraseMinimalPair(
 
   const diffIndices: number[] = [];
   for (let i = 0; i < sylsA.length; i += 1) {
-    if (sylsA[i]!.normalized !== sylsB[i]!.normalized) {
+    const carrierA = canonicalizeVietnameseTextOrthography(sylsA[i]!.normalized);
+    const carrierB = canonicalizeVietnameseTextOrthography(sylsB[i]!.normalized);
+    if (carrierA !== carrierB) {
       diffIndices.push(i);
     }
   }

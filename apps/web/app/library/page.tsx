@@ -483,6 +483,9 @@ export function VoiceLibraryShowcase({
     () => getAppSession().user?.maskedEmail,
   );
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const playingIdRef = useRef<string | null>(null);
+  playingIdRef.current = playingId;
   const mountedRef = useRef(true);
   const mobileFilterToggleRef = useRef<HTMLButtonElement | null>(null);
   const prevFilterKeyRef = useRef<string | null>(null);
@@ -548,6 +551,38 @@ export function VoiceLibraryShowcase({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileFiltersOpen]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onGlobalKeyDown = (ev: KeyboardEvent) => {
+      if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.defaultPrevented) return;
+      if (ev.key === 'Escape') {
+        if (playingIdRef.current !== null) {
+          samplePlaybackRef.current?.invalidate();
+          setPlayingId(null);
+        }
+        return;
+      }
+      if (ev.key === '/') {
+        const target = (ev.target as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
+        if (target) {
+          const tag = target.tagName?.toUpperCase() ?? '';
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          if (
+            target.isContentEditable ||
+            target.getAttribute?.('contenteditable') === 'true' ||
+            target.closest?.('[contenteditable="true"], [contenteditable=""]')
+          ) {
+            return;
+          }
+        }
+        ev.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1337,6 +1372,7 @@ export function VoiceLibraryShowcase({
                 </small>
               </span>
               <input
+                ref={searchInputRef}
                 name="voiceSearch"
                 type="search"
                 value={searchQuery}

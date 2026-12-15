@@ -96,6 +96,7 @@ export function SpeakingTurnStage({
   turn,
   apiUrl,
   isEthnic,
+  ageBand = '4-6',
   hideTargetText,
   playingModel,
   recording,
@@ -106,6 +107,7 @@ export function SpeakingTurnStage({
   readonly turn: DailyPathTurnType;
   readonly apiUrl: string;
   readonly isEthnic: boolean;
+  readonly ageBand?: '4-6' | '7-8';
   readonly hideTargetText: boolean;
   readonly playingModel: boolean;
   readonly recording: boolean;
@@ -118,7 +120,9 @@ export function SpeakingTurnStage({
     turn.turnKind === 'PICTURE_NAMING'
       ? 'Nhìn tranh gọi tên'
       : turn.turnKind === 'READ_WORD'
-        ? 'Đọc to rõ chữ'
+        ? ageBand === '4-6'
+          ? 'Nghe mẫu và nói theo'
+          : 'Đọc to rõ chữ'
         : 'Nghe và nhắc lại';
 
   return (
@@ -288,7 +292,12 @@ export function ListenSelectTurnStage({
       </div>
 
       {selectedChoice === 'foil' && !turnDone && (
-        <p className="hoc-gentle-coach" data-testid="hoc.listen-select.gentle-hint">
+        <p
+          className="hoc-gentle-coach"
+          role="status"
+          aria-live="polite"
+          data-testid="hoc.listen-select.gentle-hint"
+        >
           Hai tiếng này gần giống nhau lắm! Bé nghe lại mẫu chậm 0,8× rồi chạm thẻ bên cạnh nhé.
         </p>
       )}

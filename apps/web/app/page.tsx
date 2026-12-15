@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { shuffleDeckDeterministic, type ExerciseSnapshot } from '@speakup/contracts';
 import {
@@ -26,8 +27,8 @@ import {
   type AdventureIslandId,
   hasQuickTryMinimalContrast,
 } from './_ui/vietnamese-voice-catalog';
-import { AuthenticatedHomeBody } from './_home/authenticated-home-body';
-import { ChildSecondaryTabs } from './_home/child-secondary-tabs';
+const AuthenticatedHomeBody = dynamic(() => import('./_home/authenticated-home-body').then(m => m.AuthenticatedHomeBody));
+const ChildSecondaryTabs = dynamic(() => import('./_home/child-secondary-tabs').then(m => m.ChildSecondaryTabs));
 import { GuestLandingSections } from './_home/guest-landing-sections';
 import {
   GUEST_QUICK_TRY_CARDS_BY_GROUP,
@@ -313,7 +314,7 @@ export default function Home() {
 
       {error && <p role="alert" className="error" data-testid="home.error">{error}</p>}
 
-      <ChildSecondaryTabs
+      {(Boolean(token) || parentGateOpen) && <ChildSecondaryTabs
         apiUrl={HOME_API_URL}
         token={token}
         child={child}
@@ -378,7 +379,7 @@ export default function Home() {
           pendingChildSwitchRef.current = null; pendingRoutineDurationRef.current = null;
           setPendingGateAction(null); setPendingAdultHref(null); setParentGateOpen(false);
         }}
-      />
+      />}
 
       <AppFooter variant="home" onNavigateAdultHref={undefined} hideAdultLinks={useCompactPracticeChrome} />
     </main>

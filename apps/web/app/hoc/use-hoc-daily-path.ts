@@ -21,6 +21,7 @@ import {
 export interface HocChildSummary {
   readonly id: string;
   readonly nickname: string;
+  readonly ageBand: '4-6' | '7-8';
   readonly consentActive: boolean;
   readonly learnerProfile: LearnerProfileType;
 }
@@ -139,10 +140,11 @@ export function useHocDailyPath({
             const rec = item as Record<string, unknown>;
             const id = typeof rec.id === 'string' ? rec.id : '';
             const nickname = typeof rec.nickname === 'string' ? rec.nickname : 'Bé';
+            const ageBand: '4-6' | '7-8' = rec.ageBand === '7-8' ? '7-8' : '4-6';
             const consentActive = Boolean(rec.consentActive);
             const lp: LearnerProfileType =
               rec.learnerProfile === 'ETHNIC_MINORITY' ? 'ETHNIC_MINORITY' : 'NORTH_STANDARD';
-            return id ? { id, nickname, consentActive, learnerProfile: lp } : null;
+            return id ? { id, nickname, ageBand, consentActive, learnerProfile: lp } : null;
           })
           .filter((c): c is HocChildSummary => c !== null);
         if (parsedChildren.length > 0) {

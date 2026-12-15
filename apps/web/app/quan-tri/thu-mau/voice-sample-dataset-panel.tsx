@@ -82,7 +82,8 @@ export function computeStudio100PairCoverage(
   const startOffset = currentIdx >= 0 ? currentIdx + 1 : 0;
   let nextUnrecordedPair: StudioWordPairItem | null = null;
   for (let step = 0; step < total; step += 1) {
-    const idx = (startOffset + step) % total;
+    const rawIdx = startOffset + step;
+    const idx = rawIdx >= total ? rawIdx - total : rawIdx;
     const candidate = NORTHERN_WORD_PAIRS_100[idx]!;
     if (!coveredPairIds.has(candidate.id)) {
       nextUnrecordedPair = candidate;
@@ -142,7 +143,7 @@ export function VoiceSampleDatasetPanel({
         <div>
           <p className="tm-eyebrow">BƯỚC 3 · THỐNG KÊ &amp; XUẤT BỘ DỮ LIỆU ĐÁNH GIÁ</p>
           <h2 id="tm-step3-heading" className="tm-title">
-            Phân chia 60% Train / 20% Val / 20% Test tách biệt theo người đọc
+            Phân chia tỷ lệ 60/20/20 (Train / Val / Test) tách biệt theo người đọc
           </h2>
           <p className="tm-subtitle">
             Mỗi mã người đọc ẩn danh chỉ thuộc duy nhất 1 tập tách biệt người đọc để chống rò rỉ

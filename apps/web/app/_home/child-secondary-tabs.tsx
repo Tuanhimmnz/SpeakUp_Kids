@@ -1,16 +1,27 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import type {
   CurriculumStageType,
   ExerciseSnapshot,
   GamePairFocusValue,
 } from '@speakup/contracts';
-import { PracticePlanPanel } from '../PracticePlanPanel';
-import { SpeechGamesHub } from '../components/speech-games';
-import { ParentGateModal, StickerAlbumSection } from '../components/ui-kit';
-import { AdventureMapView } from '../_ui/adventure-map-view';
+import { ParentGateModal } from '../components/ui-kit';
 import { PopIcon } from '../_ui/icons';
+
+const PracticePlanPanel = dynamic(() =>
+  import('../PracticePlanPanel').then(m => m.PracticePlanPanel),
+);
+const SpeechGamesHub = dynamic(() =>
+  import('../components/speech-games').then(m => m.SpeechGamesHub),
+);
+const StickerAlbumSection = dynamic(() =>
+  import('../components/ui-kit').then(m => m.StickerAlbumSection),
+);
+const AdventureMapView = dynamic(() =>
+  import('../_ui/adventure-map-view').then(m => m.AdventureMapView),
+);
 import {
   normalizeRawPairToGamePairFocus,
   resolvePrimaryGamePairFocus,

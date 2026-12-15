@@ -26,6 +26,12 @@ export const CANONICAL_TONIGHT_PHONEME_GROUPS: readonly CanonicalPhonemeGroupKey
   'm/p',
 ] as const;
 
+export interface TonightReferenceAudioClip {
+  readonly focusSyllable: string;
+  readonly spokenLabelVi: string;
+  readonly audioPath: string;
+}
+
 export interface GuardianTonightStep {
   readonly stepNumber: 1 | 2 | 3;
   readonly minutes: number;
@@ -41,6 +47,7 @@ export interface GuardianTonightPlan {
   readonly learnerProfile: LearnerProfileType;
   readonly profileBadgeVi: string;
   readonly sampleWords: readonly [string, string];
+  readonly referenceAudioPair: readonly [TonightReferenceAudioClip, TonightReferenceAudioClip];
   readonly totalMinutes: 5;
   readonly practiceHref: string;
   readonly steps: readonly [GuardianTonightStep, GuardianTonightStep, GuardianTonightStep];
@@ -49,6 +56,7 @@ export interface GuardianTonightPlan {
 interface TonightGroupSpec {
   readonly labelVi: string;
   readonly sampleWords: readonly [string, string];
+  readonly referenceAudioPair: readonly [TonightReferenceAudioClip, TonightReferenceAudioClip];
   readonly northCue: string;
   readonly ethnicCue: string;
   readonly objectPoint46: string;
@@ -56,10 +64,22 @@ interface TonightGroupSpec {
   readonly cozySentence: string;
 }
 
+function makeClip(
+  focusSyllable: string,
+  spokenLabelVi: string,
+  audioPath: string,
+): TonightReferenceAudioClip {
+  return { focusSyllable, spokenLabelVi, audioPath };
+}
+
 const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGroupSpec>> = {
   'l/n': {
     labelVi: 'Cặp âm đầu L / N',
     sampleWords: ['lửa', 'nửa'],
+    referenceAudioPair: [
+      makeClip('lửa', 'lửa', '/audio/ln-v1/ln-mp-l-nua-lua.wav'),
+      makeClip('nửa', 'nửa', '/audio/ln-v1/ln-mp-n-nua-lua.wav'),
+    ],
     northCue: 'Âm L đặt đầu lưỡi chạm lợi trên để luồng hơi thoát qua hai bên lưỡi; âm N giữ lưỡi chặn lợi trên cho hơi ngân qua mũi.',
     ethnicCue: 'Mở mẫu chậm 0,8× để nghe rõ luồng hơi qua hai bên lưỡi của âm L khác nhịp ngân mũi của âm N, đồng thời giữ tròn vần cuối.',
     objectPoint46: 'Bố mẹ chỉ vào đồ vật quanh phòng như cái ly, cái nồi hoặc tranh ngọn lửa - một nửa quả cam để con chạm tay và gọi tên.',
@@ -69,6 +89,10 @@ const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGrou
   'tr/ch': {
     labelVi: 'Cặp âm đầu TR / CH',
     sampleWords: ['tre', 'che'],
+    referenceAudioPair: [
+      makeClip('tre', 'cây tre', '/audio/v37-diverse/v37-mp-trch-cay-tre.wav'),
+      makeClip('che', 'ô che', '/audio/v37-diverse/v37-mp-trch-cay-tre-foil.wav'),
+    ],
     northCue: 'Trong lời nói miền Bắc thường ngày, TR và CH phát âm gần nhau; bố mẹ trò chuyện giúp con phân biệt khi nghe và viết đúng chính tả qua nghĩa từ.',
     ethnicCue: 'Nghe mẫu chậm 0,8× để con làm quen cách phân biệt khi nghe và viết đúng chính tả chữ TR / CH, đồng thời giữ tròn nguyên âm cuối tiếng.',
     objectPoint46: 'Chỉ vào tranh cây tre, chiếc ô che nắng hoặc chậu cây quanh phòng để con chạm tay chỉ đồ vật và làm quen mặt chữ.',
@@ -78,6 +102,10 @@ const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGrou
   's/x': {
     labelVi: 'Cặp âm đầu S / X',
     sampleWords: ['sao', 'xao'],
+    referenceAudioPair: [
+      makeClip('sao', 'ngôi sao', '/audio/v37-diverse/v37-mp-sx-ngoi-sao.wav'),
+      makeClip('xao', 'xôn xao', '/audio/v37-diverse/v37-mp-sx-ngoi-sao-foil.wav'),
+    ],
     northCue: 'Trong giao tiếp miền Bắc hằng ngày, S và X thường đồng âm nhẹ nhàng; bố mẹ gợi nghĩa từ để con phân biệt khi nghe và viết đúng chính tả.',
     ethnicCue: 'Bật tốc độ chậm 0,8× để con làm quen cách phân biệt khi nghe và viết đúng chính tả chữ S / X, đồng thời ngân rõ vần và thanh điệu.',
     objectPoint46: 'Cùng con chỉ ra cửa sổ tìm ngôi sao, quyển sách hoặc chiếc xe đồ chơi trong nhà để nhận biết chữ cái đầu từ vui vẻ.',
@@ -87,6 +115,10 @@ const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGrou
   'r/d/gi': {
     labelVi: 'Nhóm âm đầu R / D / GI',
     sampleWords: ['râu', 'dâu'],
+    referenceAudioPair: [
+      makeClip('râu', 'râu ngô', '/audio/v40-mega/v40-mp-126-rau-ngo.wav'),
+      makeClip('dâu', 'quả dâu', '/audio/v40-mega/v40-mp-126-rau-ngo-foil.wav'),
+    ],
     northCue: 'Ở tiếng Việt miền Bắc thường ngày, R, D và GI hòa âm tự nhiên khi trò chuyện; bố mẹ cùng con gắn với nghĩa từ để phân biệt khi nghe và viết đúng chính tả.',
     ethnicCue: 'Nghe mẫu chậm 0,8× để con nhận biết mặt chữ R / D / GI nhằm phân biệt khi nghe và viết đúng chính tả, đồng thời giữ đều đường nét thanh điệu.',
     objectPoint46: 'Chỉ vào rổ đồ chơi, quả dâu hoặc tờ giấy vẽ quanh bàn để con chạm tay chỉ vật và nhớ mặt chữ đầu từ.',
@@ -96,6 +128,10 @@ const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGrou
   'ng/ngh': {
     labelVi: 'Nhóm âm gốc lưỡi NG / NGH',
     sampleWords: ['ngô', 'nghê'],
+    referenceAudioPair: [
+      makeClip('ngô', 'bắp ngô', '/audio/v37-diverse/v37-mp-ng-bap-ngo.wav'),
+      makeClip('nghê', 'củ nghệ', '/audio/v37-diverse/v37-mp-ng-bap-ngo-foil.wav'),
+    ],
     northCue: 'Nâng nhẹ gốc lưỡi cho hơi ngân qua mũi và cùng con nhớ mẹo phân biệt khi nghe và viết đúng chính tả: NGH đứng trước e, ê, i còn NG đứng trước các nguyên âm khác.',
     ethnicCue: 'Mở mẫu chậm 0,8× để con nghe rõ nhịp ngân mũi đầu từ và làm quen quy tắc phân biệt khi nghe và viết đúng chính tả NG / NGH.',
     objectPoint46: 'Chỉ vào bắp ngô, củ nghệ trong bếp hoặc tượng chú nghê nhỏ để con chỉ tay nhận biết và đọc theo bố mẹ.',
@@ -105,6 +141,10 @@ const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGrou
   'c/k/q': {
     labelVi: 'Nhóm âm đầu C / K / Q',
     sampleWords: ['ca', 'qua'],
+    referenceAudioPair: [
+      makeClip('ca', 'ca nô', '/audio/v39-expanded/v39-dual-018-ca-no.wav'),
+      makeClip('qua', 'hôm qua', '/audio/v40-mega/v40-mp-062-hop-qua-foil.wav'),
+    ],
     northCue: 'Bật gọn gốc lưỡi thẳng môi ở tiếng «ca», tròn môi rõ nét ở tổ hợp QU- trong tiếng «qua» và nhớ viết K khi đi trước e, ê, i.',
     ethnicCue: 'Nghe mẫu chậm 0,8× để con quan sát miệng mở tự nhiên ở «ca» khác độ tròn môi ở «qua» và giữ đều thanh điệu.',
     objectPoint46: 'Chỉ vào cái ca uống nước, chiếc kéo an toàn hoặc quả cam trên bàn để con chạm tay chỉ vật và gọi tên.',
@@ -114,6 +154,10 @@ const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGrou
   'hỏi/ngã': {
     labelVi: 'Thanh điệu Hỏi / Ngã',
     sampleWords: ['cổ', 'cỗ'],
+    referenceAudioPair: [
+      makeClip('cổ', 'cổ áo', '/audio/v40-mega/v40-mp-162-co-ao.wav'),
+      makeClip('cỗ', 'cỗ Tết', '/audio/v40-mega/v40-mp-162-co-ao-foil.wav'),
+    ],
     northCue: 'Thanh hỏi hạ trầm mềm rồi nâng nhẹ cuối âm; thanh ngã có nhịp ngắt nhẹ ở giữa rồi vút sáng lên cao.',
     ethnicCue: 'Bật nghe chậm 0,8× và vẽ tay theo đường sóng thanh hỏi - thanh ngã để con bắt nhịp cao độ giọng Bắc thật êm.',
     objectPoint46: 'Chỉ vào cổ áo, chiếc mũ hoặc hộp sữa quanh nhà, vừa chỉ đồ vật vừa vẽ đường sóng tay theo dấu thanh.',
@@ -123,6 +167,10 @@ const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGrou
   'n/ng': {
     labelVi: 'Âm cuối -N / -NG',
     sampleWords: ['bàn', 'bàng'],
+    referenceAudioPair: [
+      makeClip('bàn', 'cái bàn', '/audio/v39-expanded/v39-mp-001-cai-ban.wav'),
+      makeClip('bàng', 'cây bàng', '/audio/v40-mega/v40-mp-021-den-ban-foil.wav'),
+    ],
     northCue: 'Âm cuối -N kết thúc bằng đầu lưỡi chạm lợi trên; âm cuối -NG mở nhẹ miệng để gốc lưỡi ngân vang.',
     ethnicCue: 'Mở mẫu chậm 0,8× và giữ nhịp ngân cuối từ thêm nửa giây để con nghe rõ độ khép âm cuối -N khác độ mở vang của -NG.',
     objectPoint46: 'Chỉ vào chiếc bàn học, cái chăn hoặc tranh cây bàng để con chạm tay vào đồ vật và ngân rõ âm cuối.',
@@ -132,6 +180,10 @@ const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGrou
   't/c': {
     labelVi: 'Âm cuối -T / -C',
     sampleWords: ['bát', 'bác'],
+    referenceAudioPair: [
+      makeClip('bát', 'bát canh', '/audio/v40-mega/v40-mp-025-bat-canh.wav'),
+      makeClip('bác', 'bác sĩ', '/audio/v40-mega/v40-mp-025-bat-canh-foil.wav'),
+    ],
     northCue: 'Âm cuối -T khép gọn bằng đầu lưỡi chạm lợi trên; âm cuối -C khép dứt khoát ở gốc lưỡi.',
     ethnicCue: 'Nghe mẫu chậm 0,8× để con bắt rõ nhịp khép gọn cuối vần -T / -C, giữ trọn phụ âm cuối của từng tiếng.',
     objectPoint46: 'Chỉ vào cái bát ăn cơm, cây bút hoặc chiếc cốc trong nhà để con chỉ tay gọi tên và cảm nhận nhịp khép gọn cuối từ.',
@@ -141,6 +193,10 @@ const TONIGHT_GROUP_SPECS: Readonly<Record<CanonicalPhonemeGroupKey, TonightGrou
   'm/p': {
     labelVi: 'Âm cuối -M / -P',
     sampleWords: ['nấm', 'nấp'],
+    referenceAudioPair: [
+      makeClip('nấm', 'cây nấm', '/audio/v40-mega/v40-mp-055-cay-nam.wav'),
+      makeClip('nấp', 'ẩn nấp', '/audio/v40-mega/v40-mp-055-cay-nam-foil.wav'),
+    ],
     northCue: 'Cả hai âm cuối đều khép hai môi: âm -M giữ hơi ngân êm qua mũi, còn âm -P khép môi gọn và dứt khoát.',
     ethnicCue: 'Bật nghe chậm 0,8× và cùng con nhìn miệng khép hai môi cuối từ để giữ trọn phụ âm cuối -M và -P.',
     objectPoint46: 'Chỉ vào tranh cây nấm, quả cam hoặc chiếc hộp đồ chơi quanh nhà để con chỉ đồ vật và khép hai môi rõ cuối từ.',
@@ -248,6 +304,7 @@ export function buildGuardianTonightPlan(
       ? 'Chế độ tăng cường tiếng Việt (nghe chậm 0,8× & âm cuối)'
       : 'Chế độ tiếng Việt phổ thông · Phản xạ tự nhiên',
     sampleWords: spec.sampleWords,
+    referenceAudioPair: spec.referenceAudioPair,
     totalMinutes: 5,
     practiceHref: '/hoc',
     steps: [step1, step2, step3],

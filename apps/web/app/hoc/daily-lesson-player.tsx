@@ -13,6 +13,7 @@ import { LessonSessionBanners } from './lesson-session-banners';
 import { LessonPlayerHeader, ListenSelectTurnStage, SpeakingTurnStage } from './lesson-turn-views';
 import { SyllableColorFeedback } from './syllable-color-feedback';
 import { useLessonAudio } from './use-lesson-audio';
+import { useLessonShortcuts } from './use-lesson-shortcuts';
 
 export interface DailyLessonTestHook {
   completeCurrentTurn: (verdict?: PronunciationVerdictType) => Promise<void>;
@@ -33,6 +34,7 @@ export interface DailyLessonPlayerProps {
   readonly apiUrl: string;
   readonly authToken?: string;
   readonly childId?: string;
+  readonly ageBand?: '4-6' | '7-8';
   readonly consentActive?: boolean;
   readonly initialCompleted?: boolean;
   readonly initialMissedTurns?: readonly DailyPathTurnType[];
@@ -42,23 +44,22 @@ export interface DailyLessonPlayerProps {
   readonly onLessonFinished?: (summary: { streakDays: number; todayXp: number; todayMinutes: number }) => void;
   readonly fetchImpl?: typeof fetch;
 }
-
 const CONSENT_REQUIRED_MSG =
   'Hồ sơ bé chưa bật đồng thuận thu âm. Ba mẹ mở Góc Phụ huynh để bật đồng thuận trước khi thu nhé.';
-
 export function DailyLessonPlayer({
-  dailyPath, apiUrl, authToken = '', childId = '', consentActive = true,
+  dailyPath, apiUrl, authToken = '', childId = '', ageBand = '4-6', consentActive = true,
   initialCompleted = false, initialMissedTurns, initialScorePreview = null, initialSelfAudioUrl = '',
   onExitToMap, onLessonFinished, fetchImpl,
 }: DailyLessonPlayerProps) {
   const turns = dailyPath.todayLesson.turns;
   const isEthnic = dailyPath.learnerProfile === 'ETHNIC_MINORITY';
+  const isPreReader = ageBand === '4-6';
   const isGuestPreview = !authToken.trim() || !childId.trim();
   const needsConsent = !isGuestPreview && !consentActive;
   const [turnIdx, setTurnIdx] = useState(0);
   const currentTurn: DailyPathTurnType | undefined = turns[turnIdx];
   const [playbackRate, setPlaybackRate] = useState<0.8 | 1>(
-    Boolean(isEthnic || currentTurn?.exercise.slowPlaybackDefault) ? 0.8 : 1,
+    Boolean(isEthnic || isPreReader || currentTurn?.exercise.slowPlaybackDefault) ? 0.8 : 1,
   );
   const [scoringBusy, setScoringBusy] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState<'target' | 'foil' | null>(null);
@@ -75,26 +76,20 @@ export function DailyLessonPlayer({
   const [liveStreakDays, setLiveStreakDays] = useState(dailyPath.streakDays);
   const [statusNotice, setStatusNotice] = useState('');
   const [retryAlert, setRetryAlert] = useState('');
-
   const turnStartMsRef = useRef<number>(Date.now());
   const lessonRunIdRef = useRef<string>(
-    `hoc_${
-      typeof globalThis.crypto?.randomUUID === 'function'
-        ? globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 14)
-        : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
-    }`,
+    `hoc_${typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 14) : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`}`,
   );
   const mountedRef = useRef(true);
-
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
 
   useEffect(() => {
-    setPlaybackRate(Boolean(isEthnic || currentTurn?.exercise.slowPlaybackDefault) ? 0.8 : 1);
+    setPlaybackRate(Boolean(isEthnic || isPreReader || currentTurn?.exercise.slowPlaybackDefault) ? 0.8 : 1);
     turnStartMsRef.current = Date.now();
-  }, [currentTurn?.exercise.id, currentTurn?.exercise.slowPlaybackDefault, isEthnic, turnIdx]);
+  }, [currentTurn?.exercise.id, currentTurn?.exercise.slowPlaybackDefault, isEthnic, isPreReader, turnIdx]);
 
   const submitDailyTurn = useCallback(
     async (
@@ -260,6 +255,32 @@ export function DailyLessonPlayer({
     return () => { delete window.__SPEAKUP_TEST_DAILY_LESSON__; };
   }, [completeTurnDeterministic, earnedXp, lessonCompleted, liveStreakDays, missedTurns.length, submitDailyTurn, turnIdx, turns]);
 
+  const handlePickChoice = useCallback((kind: 'target' | 'foil') => {
+    if (!currentTurn) return;
+    setSelectedChoice(kind);
+    if (kind === 'foil' && !turnDone) setMissedTurns(prev => appendUniqueMissedTurn(prev, currentTurn, 2));
+    else if (kind === 'target' && !turnDone) {
+      setTurnDone(true);
+      void submitDailyTurn(currentTurn, 'CORRECT', turnIdx >= turns.length - 1);
+    }
+  }, [currentTurn, submitDailyTurn, turnDone, turnIdx, turns.length]);
+
+  const handleAdvanceTurn = useCallback(() => {
+    audio.stopPlayback(); audio.clearSelfAudio();
+    if (turnIdx >= turns.length - 1) setLessonCompleted(true);
+    else {
+      setTurnIdx(prev => prev + 1);
+      setSelectedChoice(null); setScoreResult(null); setTurnDone(false);
+      setStatusNotice(''); setRetryAlert('');
+    }
+  }, [audio, turnIdx, turns.length]);
+
+  useLessonShortcuts({
+    enabled: !lessonCompleted && Boolean(currentTurn), currentTurn, turnDone,
+    onPlayModel: audio.playNorthernModel, onPickChoice: handlePickChoice,
+    onAdvanceTurn: handleAdvanceTurn, onExitToMap,
+  });
+
   if (lessonCompleted || !currentTurn) {
     return (
       <LessonCelebrationCard
@@ -273,7 +294,7 @@ export function DailyLessonPlayer({
   }
 
   return (
-    <section className="hoc-player-card" data-testid="hoc.lesson.player">
+    <section className="hoc-player-card" data-age-band={ageBand} data-testid="hoc.lesson.player">
       <LessonPlayerHeader
         turns={turns} turnIdx={turnIdx} sourceBucket={currentTurn.sourceBucket}
         playbackRate={playbackRate} onChangeRate={setPlaybackRate} onExitToMap={onExitToMap}
@@ -284,26 +305,18 @@ export function DailyLessonPlayer({
         <ListenSelectTurnStage
           turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic} playingModel={audio.playingModel}
           selectedChoice={selectedChoice} turnDone={turnDone} onPlayModel={audio.playNorthernModel}
-          onPickChoice={kind => {
-            setSelectedChoice(kind);
-            if (kind === 'foil' && !turnDone) {
-              setMissedTurns(prev => appendUniqueMissedTurn(prev, currentTurn, 2));
-            } else if (kind === 'target' && !turnDone) {
-              setTurnDone(true);
-              void submitDailyTurn(currentTurn, 'CORRECT', turnIdx >= turns.length - 1);
-            }
-          }}
+          onPickChoice={handlePickChoice}
         />
       ) : (
         <SpeakingTurnStage
-          turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic}
+          turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic} ageBand={ageBand}
           hideTargetText={currentTurn.turnKind === 'PICTURE_NAMING' && !turnDone}
           playingModel={audio.playingModel} recording={audio.recording} scoringBusy={scoringBusy}
           onPlayModel={audio.playNorthernModel} onToggleRecord={() => void audio.toggleRecording()}
         />
       )}
 
-      {statusNotice && <p className="hoc-gentle-coach">{statusNotice}</p>}
+      {statusNotice && <p className="hoc-gentle-coach" role="status" aria-live="polite">{statusNotice}</p>}
       {scoreResult && (
         <SyllableColorFeedback
           syllables={scoreResult.syllables} learnerProfile={dailyPath.learnerProfile}
@@ -326,16 +339,7 @@ export function DailyLessonPlayer({
         ) : (
           <button
             type="button" className="hoc-btn hoc-btn-primary" data-testid="hoc.lesson.next-turn-btn"
-            onClick={() => {
-              audio.stopPlayback();
-              audio.clearSelfAudio();
-              if (turnIdx >= turns.length - 1) setLessonCompleted(true);
-              else {
-                setTurnIdx(prev => prev + 1);
-                setSelectedChoice(null); setScoreResult(null); setTurnDone(false);
-                setStatusNotice(''); setRetryAlert('');
-              }
-            }}
+            onClick={handleAdvanceTurn}
           >
             <PopIcon name="arrow-right" size={18} />
             <span>{turnIdx >= turns.length - 1 ? 'Xem quà thưởng hôm nay' : 'Sang lượt tiếp theo'}</span>

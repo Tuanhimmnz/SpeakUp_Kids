@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import type { CurriculumStageType, ExerciseSnapshot } from '@speakup/contracts';
 import { isAdminConsoleRole } from '../_ui/app-shell';
 import {
@@ -9,8 +10,11 @@ import {
 } from '../_ui/child-practice-view';
 import { OnboardingWizard } from '../_ui/onboarding-wizard';
 import type { AdventureIslandId } from '../_ui/vietnamese-voice-catalog';
-import { ChildCatalogDeckSection } from './child-catalog-deck-section';
 import { ChildToolbarAndRoutine } from './child-toolbar-and-routine';
+
+const ChildCatalogDeckSection = dynamic(() =>
+  import('./child-catalog-deck-section').then(m => m.ChildCatalogDeckSection),
+);
 import { AdminHomeBanner } from './home-header-actions';
 import {
   HOME_API_URL,

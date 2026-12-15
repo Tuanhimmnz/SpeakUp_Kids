@@ -30,6 +30,7 @@ export interface Wav16kHeaderSummary {
   readonly frameCount: number;
   readonly durationSeconds: number;
   readonly byteSize: number;
+  readonly dataOffset: number;
 }
 
 /**
@@ -97,21 +98,30 @@ export function synthesize16kMonoWavBytes(options?: {
 }
 
 /**
- * Verifies that an ArrayBuffer or Uint8Array is a valid 16,000 Hz, 1-channel, 16-bit PCM RIFF WAV.
+ * Verifies that an ArrayBuffer or Uint8Array is a valid 16,000 Hz, 1-channel, 16-bit PCM RIFF WAV,
+ * traversing RIFF subchunks (supporting JUNK, odd-padded LIST, and 16/18/40-byte fmt chunks).
  */
 export function inspectRiffWav16kHeader(raw: ArrayBuffer | Uint8Array): Wav16kHeaderSummary {
   const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+  const invalid = (
+    sampleRate = 0,
+    channels = 0,
+    bitsPerSample = 0,
+    audioFormat = 0,
+  ): Wav16kHeaderSummary => ({
+    valid: false,
+    sampleRate,
+    channels,
+    bitsPerSample,
+    audioFormat,
+    frameCount: 0,
+    durationSeconds: 0,
+    byteSize: bytes.byteLength,
+    dataOffset: 0,
+  });
+
   if (bytes.byteLength < 44) {
-    return {
-      valid: false,
-      sampleRate: 0,
-      channels: 0,
-      bitsPerSample: 0,
-      audioFormat: 0,
-      frameCount: 0,
-      durationSeconds: 0,
-      byteSize: bytes.byteLength,
-    };
+    return invalid();
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const readTag = (off: number) =>
@@ -121,25 +131,101 @@ export function inspectRiffWav16kHeader(raw: ArrayBuffer | Uint8Array): Wav16kHe
       bytes[off + 2] ?? 0,
       bytes[off + 3] ?? 0,
     );
-  const isRiffWave = readTag(0) === 'RIFF' && readTag(8) === 'WAVE';
-  const audioFormat = view.getUint16(20, true);
-  const channels = view.getUint16(22, true);
-  const sampleRate = view.getUint32(24, true);
-  const bitsPerSample = view.getUint16(34, true);
-  const dataBytes = view.getUint32(40, true);
-  const frameCount = Math.floor(dataBytes / 2);
-  const durationSeconds = sampleRate > 0 ? Math.round((frameCount / sampleRate) * 1000) / 1000 : 0;
+  if (readTag(0) !== 'RIFF' || readTag(8) !== 'WAVE') {
+    return invalid();
+  }
+
+  const riffSize = view.getUint32(4, true);
+  const riffEnd = 8 + riffSize;
+  if (riffSize < 36 || riffEnd > bytes.byteLength || bytes.byteLength - riffEnd > 64) {
+    return invalid();
+  }
+
+  let seenFmt = false;
+  let seenData = false;
+  let audioFormat = 0;
+  let channels = 0;
+  let sampleRate = 0;
+  let byteRate = 0;
+  let blockAlign = 0;
+  let bitsPerSample = 0;
+  let dataSize = 0;
+  let dataOffset = 0;
+  let nonAudioBytes = 0;
+
+  let offset = 12;
+  while (offset < riffEnd) {
+    if (offset + 8 > riffEnd) {
+      return invalid(sampleRate, channels, bitsPerSample, audioFormat);
+    }
+    const chunkId = readTag(offset);
+    const chunkSize = view.getUint32(offset + 4, true);
+    const chunkDataStart = offset + 8;
+    const chunkDataEnd = chunkDataStart + chunkSize;
+    const pad = (chunkSize & 1) === 1 && chunkDataEnd < riffEnd ? 1 : 0;
+    const nextOffset = chunkDataEnd + pad;
+    if (chunkDataEnd > riffEnd || nextOffset > riffEnd) {
+      return invalid(sampleRate, channels, bitsPerSample, audioFormat);
+    }
+
+    if (chunkId === 'fmt ') {
+      if (seenFmt || seenData) {
+        return invalid(sampleRate, channels, bitsPerSample, audioFormat);
+      }
+      if (chunkSize !== 16 && chunkSize !== 18 && chunkSize !== 40) {
+        return invalid();
+      }
+      nonAudioBytes += 8 + chunkSize + pad;
+      if (nonAudioBytes > 65_536) {
+        return invalid(sampleRate, channels, bitsPerSample, audioFormat);
+      }
+      audioFormat = view.getUint16(chunkDataStart, true);
+      channels = view.getUint16(chunkDataStart + 2, true);
+      sampleRate = view.getUint32(chunkDataStart + 4, true);
+      byteRate = view.getUint32(chunkDataStart + 8, true);
+      blockAlign = view.getUint16(chunkDataStart + 12, true);
+      bitsPerSample = view.getUint16(chunkDataStart + 14, true);
+      seenFmt = true;
+    } else if (chunkId === 'data') {
+      if (seenData || !seenFmt) {
+        return invalid(sampleRate, channels, bitsPerSample, audioFormat);
+      }
+      dataSize = chunkSize;
+      dataOffset = chunkDataStart;
+      seenData = true;
+    } else {
+      nonAudioBytes += 8 + chunkSize + pad;
+      if (nonAudioBytes > 65_536) {
+        return invalid(sampleRate, channels, bitsPerSample, audioFormat);
+      }
+    }
+
+    offset = nextOffset;
+  }
+
   const valid =
-    isRiffWave &&
+    seenFmt &&
+    seenData &&
     audioFormat === 1 &&
     channels === 1 &&
     sampleRate === 16000 &&
     bitsPerSample === 16 &&
-    frameCount > 0 &&
-    44 + dataBytes <= bytes.byteLength;
+    blockAlign === 2 &&
+    byteRate === 32000 &&
+    dataSize > 0 &&
+    (dataSize & 1) === 0 &&
+    dataOffset >= 44 &&
+    dataOffset + dataSize <= riffEnd;
+
+  if (!valid) {
+    return invalid(sampleRate, channels, bitsPerSample, audioFormat);
+  }
+
+  const frameCount = dataSize / 2;
+  const durationSeconds = Math.round((frameCount / sampleRate) * 1000) / 1000;
 
   return {
-    valid,
+    valid: true,
     sampleRate,
     channels,
     bitsPerSample,
@@ -147,6 +233,7 @@ export function inspectRiffWav16kHeader(raw: ArrayBuffer | Uint8Array): Wav16kHe
     frameCount,
     durationSeconds,
     byteSize: bytes.byteLength,
+    dataOffset,
   };
 }
 

@@ -1,14 +1,18 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import type { DailyPathResponseType, LearnerProfileType } from '@speakup/contracts';
 import { resolveApiBaseUrl } from '../_ui/api-url';
 import { AppFooter, AppHeader } from '../_ui/app-shell';
 import { PopIcon } from '../_ui/icons';
-import { DailyLessonPlayer } from './daily-lesson-player';
 import { DailyPathMap } from './daily-path-map';
 import { useHocDailyPath } from './use-hoc-daily-path';
+
+const DailyLessonPlayer = dynamic(() =>
+  import('./daily-lesson-player').then(m => m.DailyLessonPlayer),
+);
 
 const API_BASE = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
@@ -169,6 +173,7 @@ export function HocDailyPathScreen({
             apiUrl={API_BASE}
             authToken={session.token}
             childId={activeChild?.id ?? ''}
+            ageBand={activeChild?.ageBand ?? '4-6'}
             consentActive={activeChild ? activeChild.consentActive : true}
             onExitToMap={handleExitToMap}
             onLessonFinished={handleLessonFinished}

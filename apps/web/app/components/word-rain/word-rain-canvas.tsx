@@ -1247,6 +1247,45 @@ export function WordRainCanvas({
     }
   }, [processCapturedWav, syncUiFromEngine]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.defaultPrevented) return;
+      const target = (ev.target as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
+      if (target) {
+        const tag = target.tagName?.toUpperCase() ?? '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (
+          target.isContentEditable ||
+          target.getAttribute?.('contenteditable') === 'true' ||
+          target.closest?.('[contenteditable="true"], [contenteditable=""]')
+        ) {
+          return;
+        }
+      }
+      const curPhase = engineRef.current.phase;
+      if (ev.code === 'KeyP') {
+        if (curPhase !== 'Ready' && curPhase !== 'Summary') {
+          ev.preventDefault();
+          handleTogglePause();
+        }
+      } else if (ev.code === 'Escape') {
+        if (curPhase === 'Falling' || curPhase === 'Listening' || curPhase === 'Scoring') {
+          ev.preventDefault();
+          handleTogglePause();
+        }
+      } else if (ev.code === 'KeyM') {
+        ev.preventDefault();
+        handlePlaySampleForActiveCard();
+      } else if (ev.code === 'KeyS') {
+        ev.preventDefault();
+        handleToggleSlowMode();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handlePlaySampleForActiveCard, handleTogglePause, handleToggleSlowMode]);
+
   const handleConfirmSpokenWithoutMic = useCallback(() => {
     const active = engineRef.current.activeCards;
     const candidate =

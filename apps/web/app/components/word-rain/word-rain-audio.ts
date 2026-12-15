@@ -208,7 +208,7 @@ export async function scoreWordRainUtteranceWav(params: {
 
     for (const endpoint of quickEndpoints) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 3600);
+      const timer = setTimeout(() => ctrl.abort(), 8000);
       try {
         const res = await fetcher(endpoint, {
           method: 'POST',
@@ -267,7 +267,7 @@ export async function scoreWordRainUtteranceWav(params: {
   }
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 3800);
+  const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetcher(transcribeUrl, {
       method: 'POST',
@@ -318,7 +318,7 @@ export async function submitWordRainDailyTurn(params: {
   const endpoint = `${base}/children/${encodeURIComponent(childId)}/daily-turn`;
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 4500);
+  const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetcher(endpoint, {
       method: 'POST',

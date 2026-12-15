@@ -1,3 +1,8 @@
+import {
+  VoiceSampleResponse,
+  canonicalizeVietnameseTextOrthography,
+  type VoiceSampleResponseType,
+} from '@speakup/contracts';
 import { inspectRiffWav16kHeader } from './wav-16k-recorder';
 
 export type StudioWavQualityCode =
@@ -43,12 +48,18 @@ export function analyzeStudioWav16kQuality(
     ok, code, labelVi, durationSeconds: header.durationSeconds, ...stats,
   });
 
-  if (!header.valid || header.frameCount <= 0) {
+  if (
+    !header.valid ||
+    header.frameCount <= 0 ||
+    header.dataOffset < 44 ||
+    header.dataOffset + header.frameCount * 2 > bytes.byteLength
+  ) {
     return make(false, 'INVALID_WAV', 'Lưu ý: Tệp chưa đúng chuẩn PCM 16 kHz');
   }
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const totalFrames = header.frameCount;
+  const pcmBaseOffset = header.dataOffset;
   let sumSq = 0;
   let peakAbsInt = 0;
   let clippedFrames = 0;
@@ -57,7 +68,7 @@ export function analyzeStudioWav16kQuality(
   let winCount = 0;
 
   for (let i = 0; i < totalFrames; i += 1) {
-    const sampleInt = view.getInt16(44 + i * 2, true);
+    const sampleInt = view.getInt16(pcmBaseOffset + i * 2, true);
     const absInt = Math.abs(sampleInt);
     if (absInt > peakAbsInt) peakAbsInt = absInt;
     if (absInt >= CLIPPING_SAMPLE_ABS) clippedFrames += 1;
@@ -114,13 +125,17 @@ export async function verifyStudioSampleWithOnnx(params: {
 }): Promise<StudioOnnxVerifySummary> {
   const fetcher = params.fetchImpl ?? fetch;
   const rootUrl = params.apiBaseUrl.trim().replace(/\/v1\/?$/, '');
+  const canonicalTarget = canonicalizeVietnameseTextOrthography(params.targetText.trim());
+  const canonicalContrast = params.contrastText?.trim()
+    ? canonicalizeVietnameseTextOrthography(params.contrastText.trim())
+    : '';
   const headers: Record<string, string> = {
     'Content-Type': 'audio/wav',
-    'X-Target-Text': encodeURIComponent(params.targetText.trim()),
+    'X-Target-Text': encodeURIComponent(canonicalTarget),
     'X-Adult-Voice-Consent': 'confirmed',
   };
-  if (params.contrastText?.trim()) {
-    headers['X-Contrast-Text'] = encodeURIComponent(params.contrastText.trim());
+  if (canonicalContrast) {
+    headers['X-Contrast-Text'] = encodeURIComponent(canonicalContrast);
   }
   if (params.authToken?.trim()) {
     headers.Authorization = `Bearer ${params.authToken.trim()}`;
@@ -133,16 +148,48 @@ export async function verifyStudioSampleWithOnnx(params: {
   if (!res.ok) throw new Error('Bộ kiểm tra khớp âm ONNX đang bận hoặc chưa kết nối.');
   const data = (await res.json()) as Record<string, unknown>;
   const transcript = String(data.normalizedTranscript ?? data.rawTranscript ?? '').trim();
-  const cleanTarget = params.targetText.trim().toLocaleLowerCase('vi-VN');
+  const canonicalTranscript = canonicalizeVietnameseTextOrthography(transcript);
+  const cleanTarget = canonicalTarget.toLocaleLowerCase('vi-VN');
   const matchedSide = typeof data.matchedSide === 'string' ? data.matchedSide : '';
   const matchedTarget =
-    matchedSide === 'PRIMARY' || transcript.toLocaleLowerCase('vi-VN') === cleanTarget;
+    matchedSide === 'PRIMARY' || canonicalTranscript.toLocaleLowerCase('vi-VN') === cleanTarget;
   return {
     ok: true,
     transcript,
     matchedTarget,
     summaryVi: matchedTarget
-      ? `ONNX khớp từ mục tiêu "${params.targetText}" (nhận diện: "${transcript || params.targetText}").`
-      : `ONNX nhận diện "${transcript || 'chưa rõ'}" (đối chiếu với "${params.targetText}").`,
+      ? `ONNX khớp từ mục tiêu "${canonicalTarget}" (nhận diện: "${canonicalTranscript || canonicalTarget}").`
+      : `ONNX nhận diện "${canonicalTranscript || 'chưa rõ'}" (đối chiếu với "${canonicalTarget}").`,
   };
+}
+
+export async function uploadStudioRecordedSample(params: {
+  readonly apiBaseUrl: string;
+  readonly authToken: string;
+  readonly speakerId: string;
+  readonly word: string;
+  readonly pairGroup: string;
+  readonly kind: string;
+  readonly wavBlob: Blob;
+}): Promise<VoiceSampleResponseType> {
+  const createRes = await fetch(`${params.apiBaseUrl}/admin/voice-samples`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${params.authToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      speakerId: params.speakerId.trim(),
+      word: params.word,
+      pairGroup: params.pairGroup,
+      kind: params.kind,
+      consentConfirmed: true,
+    }),
+  });
+  if (!createRes.ok) throw new Error('Không tạo được bản ghi siêu dữ liệu mẫu giọng.');
+  const created = VoiceSampleResponse.parse(await createRes.json());
+  const uploadRes = await fetch(`${params.apiBaseUrl}/admin/voice-samples/${created.id}/audio`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${params.authToken}`, 'Content-Type': 'audio/wav' },
+    body: params.wavBlob,
+  });
+  if (!uploadRes.ok) throw new Error('Tải tệp WAV 16 kHz lên kho mẫu chưa thành công.');
+  return VoiceSampleResponse.parse(await uploadRes.json());
 }

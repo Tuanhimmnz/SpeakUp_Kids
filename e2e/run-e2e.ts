@@ -532,6 +532,8 @@ async function createCleanContext(
   options: BrowserContextOptions,
 ): Promise<BrowserContext> {
   const ctx = await browser.newContext(options);
+  ctx.setDefaultTimeout(30_000);
+  ctx.setDefaultNavigationTimeout(45_000);
   // Prevent tsx/esbuild keepNames (__name) helper ReferenceError inside page.evaluate callbacks
   await ctx.addInitScript('window.__name = function(fn) { return fn; };');
   return ctx;
@@ -690,6 +692,8 @@ async function main(): Promise<void> {
           stdio: ['ignore', 'pipe', 'pipe'],
         },
       );
+      ownedSpeech.stdout?.resume();
+      ownedSpeech.stderr?.resume();
       await waitForHttpOk('Python Speech Service (/ready)', `${SPEECH_BASE}/ready`, 60_000);
     }
 
@@ -733,6 +737,8 @@ async function main(): Promise<void> {
           stdio: ['pipe', 'pipe', 'pipe'],
         },
       );
+      ownedApi.stdout?.resume();
+      ownedApi.stderr?.resume();
       await waitForHttpOk('NestJS API (/v1/health)', `${API_BASE}/health`, 45_000);
     }
 
@@ -756,6 +762,8 @@ async function main(): Promise<void> {
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
+      ownedWeb.stdout?.resume();
+      ownedWeb.stderr?.resume();
       await waitForHttpOk('Next.js Web (:3000)', WEB_BASE, 45_000);
     }
 
@@ -767,6 +775,11 @@ async function main(): Promise<void> {
     const browser = await chromium.launch({
       executablePath: chromeExecutable,
       headless: true,
+      args: [
+        '--disable-background-timer-throttling',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
+      ],
     });
 
     const consoleErrors: string[] = [];
@@ -1250,6 +1263,7 @@ async function main(): Promise<void> {
         path: join(SCREENSHOT_DIR, 'e2e_03_mua_chu_word_rain.png'),
         fullPage: true,
       });
+      console.log('[e2e:flow3] Captured e2e_03_mua_chu_word_rain.png; testing Pause freeze invariant...');
 
       // Test Tạm dừng (Pause Freeze Invariant: cards & timer freeze with 0 drift!)
       await page.getByTestId('word-rain.pause-toggle').click();
@@ -1257,7 +1271,17 @@ async function main(): Promise<void> {
       // Allow 2 animation frames for the Paused state & muted VAD waveform bars to paint once
       await sleep(80);
       await page.evaluate(
-        () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+        () =>
+          new Promise<void>(r => {
+            let settled = false;
+            const finish = () => {
+              if (settled) return;
+              settled = true;
+              r();
+            };
+            setTimeout(finish, 400);
+            requestAnimationFrame(() => requestAnimationFrame(finish));
+          }),
       );
       const snapPaused1 = await page.evaluate(() => {
         const c = document.querySelector('[data-testid="word-rain.canvas"]') as HTMLCanvasElement;
@@ -1290,40 +1314,118 @@ async function main(): Promise<void> {
         'Falling cards on WordRain Canvas must freeze completely with 0 pixel drift while Paused',
       );
       assert.equal(snapPaused1.timer, snapPaused2.timer, 'WordRain countdown timer must freeze while Paused');
+      console.log('[e2e:flow3] Pause freeze 0-drift verified; resuming round...');
 
       // Resume round
       await page.getByTestId('word-rain.resume-btn').click();
       await page.getByTestId('word-rain.paused-overlay').waitFor({ state: 'hidden', timeout: 5_000 });
       await sleep(120);
 
+      // Ensure both "nón" and "lá" are actively falling before live ONNX WAV injection
+      const waitCardsDeadline = Date.now() + 5_000;
+      while (Date.now() < waitCardsDeadline) {
+        const hasLa = await page.evaluate(() => {
+          const st = window.__SPEAKUP_TEST_WORD_RAIN__?.getState?.();
+          return Boolean(st && st.phase === 'Falling' && st.cards.some(c => c.word === 'lá'));
+        });
+        if (hasLa) break;
+        await sleep(80);
+      }
+      console.log('[e2e:flow3] Injecting la.wav for live ONNX /pronunciation-quick scoring...');
+
       // Test CORRECT turn using real WAV (la.wav) scored live through /v1/children/:id/pronunciation-quick -> ONNX!
-      let quickApiObserved: { status: number; modelId: string; verdict: string } | null = null;
-      const quickResponsePromise = new Promise<void>(resolveQuick => {
-        const listener = async (res: import('playwright-core').Response) => {
+      let quickHttpStatus: number | null = null;
+      let quickRequestStartedUrl: string | null = null;
+      const quickResponsePromise = new Promise<void>((resolveQuick, rejectQuick) => {
+        const cleanupQuick = () => {
+          clearTimeout(quickTimeout);
+          page.off('request', onQuickReq);
+          page.off('requestfailed', onQuickReqFailed);
+          page.off('response', onQuickRes);
+        };
+        const quickTimeout = setTimeout(() => {
+          cleanupQuick();
+          const msg = `Timed out (15s) waiting for POST /pronunciation-quick response (startedUrl=${quickRequestStartedUrl ?? 'none'})`;
+          console.error(`[e2e:flow3:timeout] ${msg}`);
+          rejectQuick(new Error(msg));
+        }, 15_000);
+        const onQuickReq = (req: import('playwright-core').Request) => {
+          if (req.url().includes('/pronunciation-quick') && req.method() === 'POST') {
+            quickRequestStartedUrl = req.url();
+          }
+        };
+        const onQuickReqFailed = (req: import('playwright-core').Request) => {
+          if (req.url().includes('/pronunciation-quick') && req.method() === 'POST') {
+            cleanupQuick();
+            const msg = `POST ${req.url()} failed before response: ${req.failure()?.errorText ?? 'unknown network error'}`;
+            console.error(`[e2e:flow3:reqfailed] ${msg}`);
+            rejectQuick(new Error(msg));
+          }
+        };
+        const onQuickRes = (res: import('playwright-core').Response) => {
           if (res.url().includes('/pronunciation-quick') && res.request().method() === 'POST') {
-            page.off('response', listener);
-            const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-            quickApiObserved = {
-              status: res.status(),
-              modelId: String(json.modelId ?? ''),
-              verdict: String(json.overallVerdict ?? ''),
-            };
+            quickHttpStatus = res.status();
+            cleanupQuick();
             resolveQuick();
           }
         };
-        page.on('response', listener);
+        page.on('request', onQuickReq);
+        page.on('requestfailed', onQuickReqFailed);
+        page.on('response', onQuickRes);
       });
 
-      const laBytesArray = Array.from(laWavBytes);
-      await page.evaluate(async (bytesArr: number[]) => {
-        const blob = new Blob([new Uint8Array(bytesArr)], { type: 'audio/wav' });
-        await window.__SPEAKUP_TEST_WORD_RAIN__?.injectWavBlob?.(blob);
-      }, laBytesArray);
-
-      await quickResponsePromise;
-      assert.ok(quickApiObserved, 'WordRain must call live /pronunciation-quick endpoint');
-      const observedQuick = quickApiObserved as { status: number; modelId: string; verdict: string };
-      assert.ok(observedQuick.status === 200 || observedQuick.status === 201);
+      const laWavBase64 = laWavBytes.toString('base64');
+      type QuickObservedPayload = { status: number; modelId: string; verdict: string };
+      const [, quickApiObserved] = await Promise.all([
+        quickResponsePromise,
+        page.evaluate(async (b64: string): Promise<QuickObservedPayload | null> => {
+          let captured = null as QuickObservedPayload | null;
+          const origFetch = window.fetch.bind(window);
+          window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+            const url =
+              typeof input === 'string'
+                ? input
+                : input instanceof URL
+                  ? input.toString()
+                  : input.url;
+            const method = (init?.method ?? 'GET').toUpperCase();
+            const res = await origFetch(input, init);
+            if (url.includes('/pronunciation-quick') && method === 'POST') {
+              const json = (await res
+                .clone()
+                .json()
+                .catch(() => ({}))) as Record<string, unknown>;
+              captured = {
+                status: res.status,
+                modelId: String(json.modelId ?? ''),
+                verdict: String(json.overallVerdict ?? ''),
+              };
+            }
+            return res;
+          }) as typeof window.fetch;
+          try {
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i += 1) {
+              bytes[i] = bin.charCodeAt(i);
+            }
+            const blob = new Blob([bytes], { type: 'audio/wav' });
+            await window.__SPEAKUP_TEST_WORD_RAIN__?.injectWavBlob?.(blob);
+          } finally {
+            window.fetch = origFetch;
+          }
+          return captured;
+        }, laWavBase64),
+      ]);
+      assert.ok(
+        quickApiObserved && quickHttpStatus !== null,
+        'WordRain must call live /pronunciation-quick endpoint',
+      );
+      const observedQuick = quickApiObserved;
+      assert.ok(
+        observedQuick.status === 200 || observedQuick.status === 201,
+        `Expected 200/201 from /pronunciation-quick, got ${observedQuick.status}`,
+      );
       assert.equal(observedQuick.modelId, 'wav2vec2-vi-north-pron-v2');
       assert.equal(observedQuick.verdict, 'CORRECT');
 
@@ -1332,21 +1434,16 @@ async function main(): Promise<void> {
         .locator('[data-testid="word-rain.xp"]', { hasText: '+10 XP' })
         .waitFor({ state: 'visible', timeout: 5_000 });
 
-      // Wait briefly for async /daily-turn POST to persist XP to PostgreSQL
-      await sleep(500);
-      const afterWrPath = DailyPathResponse.parse(
-        await (
-          await fetch(`${API_BASE}/children/${wordRainChildId}/daily-path`, {
-            headers: { Authorization: `Bearer ${capturedAuthToken}` },
-          })
-        ).json(),
-      );
-      assert.ok(
-        afterWrPath.todayXp >= beforeWrPath.todayXp + 10,
-        `Expected daily goal todayXp to increase by >= 10 after WordRain burst (before=${beforeWrPath.todayXp}, after=${afterWrPath.todayXp})`,
-      );
-
       // Test CONFUSED minimal-pair turn ("lón" while "nón" is falling) -> hint surfaces & XP is NOT deducted (+10 XP preserved!)
+      const waitNonDeadline = Date.now() + 5_000;
+      while (Date.now() < waitNonDeadline) {
+        const hasNon = await page.evaluate(() => {
+          const st = window.__SPEAKUP_TEST_WORD_RAIN__?.getState?.();
+          return Boolean(st && st.cards.some(c => c.word === 'nón'));
+        });
+        if (hasNon) break;
+        await sleep(80);
+      }
       await page.evaluate(() => {
         window.__SPEAKUP_TEST_WORD_RAIN__?.injectTranscript?.('lón');
       });
@@ -1356,6 +1453,27 @@ async function main(): Promise<void> {
       const xpAfterConfused = await page.getByTestId('word-rain.xp').innerText();
       assert.equal(xpAfterConfused.trim(), '+10 XP', 'CONFUSED turn must apply 0 XP penalty (XP remains +10 XP)');
 
+      // Poll async /daily-turn persistence to PostgreSQL (bounded 5s deadline)
+      let afterWrPath = beforeWrPath;
+      const wrXpDeadline = Date.now() + 5_000;
+      while (Date.now() < wrXpDeadline) {
+        afterWrPath = DailyPathResponse.parse(
+          await (
+            await fetch(`${API_BASE}/children/${wordRainChildId}/daily-path`, {
+              headers: { Authorization: `Bearer ${capturedAuthToken}` },
+              signal: AbortSignal.timeout(10_000),
+            })
+          ).json(),
+        );
+        if (afterWrPath.todayXp >= beforeWrPath.todayXp + 10) break;
+        await sleep(200);
+      }
+      assert.ok(
+        afterWrPath.todayXp >= beforeWrPath.todayXp + 10,
+        `Expected daily goal todayXp to increase by >= 10 after WordRain burst (before=${beforeWrPath.todayXp}, after=${afterWrPath.todayXp})`,
+      );
+
+      console.log('[e2e:flow3] Verifying live /pronunciation-quick CONFUSED on ca.wav vs ["cát"]...');
       // Also verify real WAV minimal-pair CONFUSED response from live /pronunciation-quick (ca.wav against ["cát"])
       const liveConfusedQuickRes = await fetch(
         `${API_BASE}/children/${wordRainChildId}/pronunciation-quick?candidates=${encodeURIComponent(JSON.stringify(['cát']))}`,
@@ -1366,6 +1484,7 @@ async function main(): Promise<void> {
             'Content-Type': 'audio/wav',
           },
           body: new Uint8Array(caWavBytes),
+          signal: AbortSignal.timeout(15_000),
         },
       );
       assert.ok(liveConfusedQuickRes.ok, `Expected 2xx on /pronunciation-quick, got ${liveConfusedQuickRes.status}`);
@@ -1475,6 +1594,28 @@ async function main(): Promise<void> {
       await page.getByTestId('phu-huynh.tone-progress-card').waitFor({ state: 'visible' });
       await page.getByTestId('phu-huynh.final-consonant-progress-card').waitFor({ state: 'visible' });
       await page.getByTestId('phu-huynh.tonight-card').waitFor({ state: 'visible' });
+      // v2.2.0: Verify 1-tap Northern reference audio controls on Tonight 5-Minute Card
+      for (const tid of [
+        'phu-huynh.tonight-play.0',
+        'phu-huynh.tonight-play.1',
+        'phu-huynh.tonight-play-pair',
+        'phu-huynh.tonight-speed-toggle',
+      ] as const) {
+        await page.getByTestId(tid).waitFor({ state: 'visible' });
+        const tBox = await page.getByTestId(tid).boundingBox();
+        assert.ok(tBox && tBox.height >= 44, `Expected ${tid} height >= 44px, got ${tBox?.height}`);
+      }
+      assert.equal(
+        await page.getByTestId('phu-huynh.tonight-speed-toggle').getAttribute('aria-pressed'),
+        'true',
+        'Expected Tonight reference audio speed to default to 0,8× (aria-pressed="true") for ETHNIC_MINORITY child',
+      );
+      await page.getByTestId('phu-huynh.tonight-speed-toggle').click();
+      assert.equal(
+        await page.getByTestId('phu-huynh.tonight-speed-toggle').getAttribute('aria-pressed'),
+        'false',
+      );
+      await page.getByTestId('phu-huynh.tonight-speed-toggle').click();
       const a4Disclosure = page.getByTestId('phu-huynh.a4-disclosure');
       await a4Disclosure.waitFor({ state: 'visible' });
       assert.equal(
@@ -1749,24 +1890,60 @@ async function main(): Promise<void> {
           `Expected 16000 Hz mono 16-bit WAV metadata, got: ${wavMetaText}`,
         );
 
-        const createdSamplePromise = new Promise<string>(resolveSample => {
+        const createdSamplePromise = new Promise<string>((resolveSample, rejectSample) => {
+          const cleanupSample = () => {
+            clearTimeout(sampleTimer);
+            adminPage.off('response', onRes);
+            adminPage.off('requestfailed', onFail);
+          };
+          const sampleTimer = setTimeout(() => {
+            cleanupSample();
+            rejectSample(
+              new Error(
+                `Timed out (15s) waiting for POST /v1/admin/voice-samples (${spec.speakerId}/${spec.pairId})`,
+              ),
+            );
+          }, 15_000);
+          const onFail = (req: import('playwright-core').Request) => {
+            if (req.url().endsWith('/v1/admin/voice-samples') && req.method() === 'POST') {
+              cleanupSample();
+              rejectSample(
+                new Error(
+                  `POST /v1/admin/voice-samples failed: ${req.failure()?.errorText ?? 'unknown network error'}`,
+                ),
+              );
+            }
+          };
           const onRes = async (res: import('playwright-core').Response) => {
-            if (
-              res.url().endsWith('/v1/admin/voice-samples') &&
-              res.request().method() === 'POST' &&
-              (res.status() === 200 || res.status() === 201)
-            ) {
+            if (res.url().endsWith('/v1/admin/voice-samples') && res.request().method() === 'POST') {
               adminPage.off('response', onRes);
-              const body = (await res.json().catch(() => ({}))) as { id?: string };
+              adminPage.off('requestfailed', onFail);
+              if (res.status() !== 200 && res.status() !== 201) {
+                const errText = await Promise.race([res.text().catch(() => ''), sleep(2_000).then(() => '')]);
+                cleanupSample();
+                rejectSample(
+                  new Error(`POST /v1/admin/voice-samples returned HTTP ${res.status()}: ${errText}`),
+                );
+                return;
+              }
+              const body = (await Promise.race([
+                res.json().catch(() => ({})),
+                sleep(2_000).then(() => ({})),
+              ])) as { id?: string };
+              cleanupSample();
               resolveSample(body.id ?? '');
             }
           };
           adminPage.on('response', onRes);
+          adminPage.on('requestfailed', onFail);
         });
 
-        await adminPage.getByTestId('thu-mau.save-sample-btn').click();
-        const savedId = await createdSamplePromise;
-        if (savedId) createdVoiceSampleIds.push(savedId);
+        await Promise.all([
+          createdSamplePromise,
+          adminPage.getByTestId('thu-mau.save-sample-btn').click(),
+        ]).then(([savedId]) => {
+          if (savedId) createdVoiceSampleIds.push(savedId);
+        });
         await adminPage
           .locator('.tm-notice', { hasText: spec.speakerId })
           .waitFor({ state: 'visible', timeout: 10_000 });
@@ -1777,6 +1954,23 @@ async function main(): Promise<void> {
       await adminPage.getByTestId('thu-mau.coverage-100').waitFor({ state: 'visible', timeout: 5_000 });
       const covText = await adminPage.getByTestId('thu-mau.coverage-100').innerText();
       assert.match(covText, /\d+\s*\/\s*100\s*cặp từ đã thu/);
+
+      // v2.2.0: Verify "Nghe mẫu chuẩn Bắc" reference audio button & "Chỉ hiện cặp chưa thu" filter chip
+      await adminPage.getByTestId('thu-mau.play-reference-btn').waitFor({ state: 'visible' });
+      const unrecBtn = adminPage.getByTestId('thu-mau.filter-unrecorded');
+      await unrecBtn.waitFor({ state: 'visible' });
+      assert.equal(await unrecBtn.getAttribute('aria-pressed'), 'false');
+      const allPairCount = await adminPage.locator('[data-testid="thu-mau.pair-select"] option').count();
+      assert.equal(allPairCount, 100, `Expected 100 pair options before filtering, got ${allPairCount}`);
+      await unrecBtn.click();
+      assert.equal(await unrecBtn.getAttribute('aria-pressed'), 'true');
+      const unrecPairCount = await adminPage.locator('[data-testid="thu-mau.pair-select"] option').count();
+      assert.ok(
+        unrecPairCount > 0 && unrecPairCount <= 95,
+        `Expected <= 95 unrecorded pair options after recording 5 pairs, got ${unrecPairCount}`,
+      );
+      await unrecBtn.click();
+      assert.equal(await unrecBtn.getAttribute('aria-pressed'), 'false');
 
       // Trigger 60/20/20 speaker-disjoint export from UI button AND verify GET /v1/admin/voice-samples/export
       await adminPage.getByTestId('thu-mau.export-btn').click();
@@ -1891,10 +2085,18 @@ async function main(): Promise<void> {
       );
       console.log('\n[e2e] ALL 5 END-TO-END FLOWS + A11Y + LCP (< 2500 ms) + 0 CONSOLE ERRORS PASSED 100%!');
       console.log(JSON.stringify(summaryReport, null, 2));
+    } catch (err) {
+      console.error('[e2e:error]', err);
+      throw err;
     } finally {
-      await browser.close();
+      await Promise.race([browser.close().catch(() => undefined), sleep(4_000)]);
     }
   } finally {
+    if (ownedWeb) await forceTerminateChildPid(ownedWeb, 'web-next');
+    if (ownedApi) await forceTerminateChildPid(ownedApi, 'api-nestjs', true);
+    if (ownedSpeech) await forceTerminateChildPid(ownedSpeech, 'speech-uvicorn');
+    await smtpCatcher.stop().catch(() => undefined);
+
     // Clean up ephemeral E2E test records from local PostgreSQL & .local/voice-samples
     if (db) {
       try {
@@ -1948,10 +2150,6 @@ async function main(): Promise<void> {
       await db.$disconnect().catch(() => undefined);
     }
 
-    if (ownedWeb) await forceTerminateChildPid(ownedWeb, 'web-next');
-    if (ownedApi) await forceTerminateChildPid(ownedApi, 'api-nestjs', true);
-    if (ownedSpeech) await forceTerminateChildPid(ownedSpeech, 'speech-uvicorn');
-    await smtpCatcher.stop().catch(() => undefined);
     if (ownedPortable) await forceTerminateChildPid(ownedPortable, 'portable-infra', true);
   }
 }

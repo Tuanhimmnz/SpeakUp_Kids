@@ -49,6 +49,7 @@
 
 .ph-tonight-card { border-color: var(--border-mint); background: var(--surface); display: flex; flex-direction: column; gap: 14px; }
 .ph-tonight-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ph-tonight-audio-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ph-tonight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .ph-tonight-step { padding: 14px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border); background: var(--surface-raised); display: flex; flex-direction: column; gap: 6px; }
 .ph-tonight-step-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

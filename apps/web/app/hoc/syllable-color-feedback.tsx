@@ -90,7 +90,7 @@ export function SyllableColorFeedback({
   return (
     <section className="hoc-feedback-card" aria-label="Phản hồi màu sắc từng phần âm tiết" data-testid="hoc.syllable-feedback">
       <div className="hoc-feedback-top">
-        <div className="hoc-feedback-heading">
+        <div className="hoc-feedback-heading" role="status" aria-live="polite">
           <span className="hoc-feedback-kicker">Bản đồ âm sắc 3 phần</span>
           <strong>{safeCoaching || 'Cùng xem màu từng phần âm đầu, vần cuối và thanh điệu nhé!'}</strong>
         </div>
