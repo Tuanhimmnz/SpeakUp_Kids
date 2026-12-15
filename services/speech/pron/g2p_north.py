@@ -11,6 +11,8 @@ cleanly inside lightweight ``.venv`` without ``torch`` or external G2P packages.
 
 from __future__ import annotations
 
+import functools
+import os
 import re
 import unicodedata
 from dataclasses import asdict, dataclass
@@ -18,6 +20,29 @@ from typing import Literal, Sequence
 
 LearnerProfile = Literal["NORTH_STANDARD", "ETHNIC_MINORITY"]
 LEARNER_PROFILES: tuple[str, ...] = ("NORTH_STANDARD", "ETHNIC_MINORITY")
+
+# DSP v2.2 competitor feature flags (default OFF in production after blind test_eval ship-gate rollback to v2.0.0;
+# opt-in via SPEAKUP_DSP_V22_ENABLE=all or flag name, or set_dsp_v22_flags(enable_all=True)).
+G2P_V22_DEFAULTS: dict[str, bool] = {
+    "comp_kh_h_ng_g_p_b": False,  # bidirectional kh<->h, ng/ngh<->g/gh, p->b initial competitors
+    "comp_ethnic_n_nh": False,    # ETHNIC_MINORITY n->nh initial competitor
+    "comp_nga_sac": False,        # ngã -> sắc tone competitor
+}
+G2P_V22_FLAGS: dict[str, bool] = dict(G2P_V22_DEFAULTS)
+for _nm in (os.environ.get("SPEAKUP_DSP_V22_ENABLE") or "").split(","):
+    _k = _nm.strip()
+    if _k == "all":
+        for _gk in G2P_V22_FLAGS:
+            G2P_V22_FLAGS[_gk] = True
+    elif _k in G2P_V22_FLAGS:
+        G2P_V22_FLAGS[_k] = True
+for _nm in (os.environ.get("SPEAKUP_DSP_V22_DISABLE") or "").split(","):
+    if _nm.strip() in G2P_V22_FLAGS:
+        G2P_V22_FLAGS[_nm.strip()] = False
+
+
+def _g2p_flag(name: str) -> bool:
+    return bool(G2P_V22_FLAGS.get(name, False))
 
 TONE_NAMES: dict[int, str] = {
     1: "ngang",
@@ -436,6 +461,7 @@ def _parse_rime(rime_base: str, preset_medial: str = "") -> tuple[str, str, str]
     raise ValueError(f"Cannot parse Vietnamese rime {rime_base!r}")
 
 
+@functools.lru_cache(maxsize=2048)
 def g2p_syllable(raw_syllable: str) -> SyllablePhones:
     """Decompose a single Vietnamese syllable into canonical Northern ``SyllablePhones``."""
     norm_text = unicodedata.normalize("NFC", raw_syllable.strip().lower())
@@ -820,17 +846,82 @@ def get_confusion_competitors(
                 hint="Âm 'd/gi': giữ đầu lưỡi phẳng sát chân răng, không rung lưỡi như âm 'r' nhé!",
             )
         )
+    elif ini == "kh" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+        competitors.append(
+            ConfusionCompetitor(
+                kind="initial",
+                focus_unit="initial",
+                expected="kh",
+                competitor="h",
+                syllable=build_modified_syllable(syllable, initial="h", ortho_initial="h"),
+                prior_weight=0.85,
+                hint="Âm 'kh': nâng gốc lưỡi sát vòm mềm tạo luồng hơi xát rõ, đừng thả lỏng cổ họng thành âm 'h' nhé!",
+            )
+        )
+    elif ini == "h" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+        competitors.append(
+            ConfusionCompetitor(
+                kind="initial",
+                focus_unit="initial",
+                expected="h",
+                competitor="kh",
+                syllable=build_modified_syllable(syllable, initial="kh", ortho_initial="kh"),
+                prior_weight=0.85,
+                hint="Âm 'h': mở thoáng thanh hầu để đẩy hơi nhẹ nhàng, đừng siết gốc lưỡi mạnh thành âm 'kh' nhé!",
+            )
+        )
+    elif ini == "ng" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+        g_ortho = "gh" if (not syllable.medial and syllable.nucleus in ("i", "e", "ê", "iê")) else "g"
+        competitors.append(
+            ConfusionCompetitor(
+                kind="initial",
+                focus_unit="initial",
+                expected="ng",
+                competitor="g",
+                syllable=build_modified_syllable(syllable, initial="g", ortho_initial=g_ortho),
+                prior_weight=0.86,
+                hint="Âm 'ng/ngh': nâng gốc lưỡi khép vòm mềm để tiếng ngân qua mũi, đừng mở khe xát thành âm 'g/gh' nhé!",
+            )
+        )
+    elif ini == "g" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+        ng_ortho = "ngh" if (not syllable.medial and syllable.nucleus in ("i", "e", "ê", "iê")) else "ng"
+        competitors.append(
+            ConfusionCompetitor(
+                kind="initial",
+                focus_unit="initial",
+                expected="g",
+                competitor="ng",
+                syllable=build_modified_syllable(syllable, initial="ng", ortho_initial=ng_ortho),
+                prior_weight=0.86,
+                hint="Âm 'g/gh': mở khe hẹp ở gốc lưỡi để phát âm xát hữu thanh, đừng đẩy hơi lên mũi thành âm 'ng/ngh' nhé!",
+            )
+        )
+    elif ini == "p" and _g2p_flag("comp_kh_h_ng_g_p_b"):
+        competitors.append(
+            ConfusionCompetitor(
+                kind="initial",
+                focus_unit="initial",
+                expected="p",
+                competitor="b",
+                syllable=build_modified_syllable(syllable, initial="b", ortho_initial="b"),
+                prior_weight=0.88,
+                hint="Âm 'p': mím gọn hai môi rồi bật hơi vô thanh dứt khoát, đừng rung dây thanh sớm thành âm 'b' nhé!",
+            )
+        )
 
     if is_ethnic:
         _ethnic_ini_map: dict[str, tuple[str, str, str]] = {
             "b": ("p", "p", "Âm 'b': mím nhẹ hai môi rồi rung dây thanh tạo tiếng vang hữu thanh, đừng đọc vô thanh cứng thành 'p' nhé!"),
             "nh": ("n", "n", "Âm 'nh': nâng mặt lưỡi chạm sát vòm cứng để tiếng ngân mềm, đừng đưa đầu lưỡi ra lợi trên thành 'n' nhé!"),
+            "n": ("nh", "nh", "Âm 'n': đặt đầu lưỡi chạm nhẹ lợi trên, đừng nâng mặt lưỡi sát vòm cứng thành âm 'nh' nhé!"),
             "th": ("t", "t", "Âm 'th': bật hơi mạnh ra ngoài đầu lưỡi rõ hơn âm 't' nhé!"),
             "d_": ("t", "t", "Âm 'đ': rung dây thanh tạo tiếng vang hữu thanh, đừng đọc vô thanh thành 't' nhé!"),
             "f": ("b", "b", "Âm 'ph': răng trên chạm nhẹ môi dưới rồi thổi hơi êm ra ngoài nhé!"),
             "kh": ("k", "c", "Âm 'kh': mở khe hẹp ở gốc lưỡi để luồng hơi xát nhẹ, đừng tắc cứng thành 'c/k' nhé!"),
             "v": ("b", "b", "Âm 'v': răng trên chạm nhẹ môi dưới và ngân tiếng, không mím chặt hai môi như 'b' nhé!"),
         }
+        if not _g2p_flag("comp_ethnic_n_nh"):
+            _ethnic_ini_map.pop("n", None)
         if ini in _ethnic_ini_map:
             comp_ini, comp_ortho, hint = _ethnic_ini_map[ini]
             competitors.append(
@@ -933,6 +1024,7 @@ def get_confusion_competitors(
             5: [
                 (4, 0.98, "Thanh ngã: nhấn nghẹn nhẹ ở giữa rồi vút cao giọng lên cuối tiếng, đừng đọc đều xuống như thanh hỏi nhé!"),
                 (6, 0.88, "Thanh ngã: nhớ vút cao giọng ở nửa sau âm tiết, đừng hạ thấp hẳn thành thanh nặng nhé!"),
+                (3, 0.85, "Thanh ngã: hạ nhẹ giọng và nhấn nghẹn thanh hầu ở giữa âm trước khi vút lên, đừng vút thẳng một mạch như thanh sắc nhé!"),
             ],
             6: [
                 (4, 0.88, "Thanh nặng: hạ giọng thấp và dứt gọn, không kéo ngân uốn lên như thanh hỏi nhé!"),
@@ -949,6 +1041,8 @@ def get_confusion_competitors(
             ],
         }
         for comp_tone, weight, hint in _tone_confusions.get(tone, []):
+            if tone == 5 and comp_tone == 3 and not _g2p_flag("comp_nga_sac"):
+                continue
             competitors.append(
                 ConfusionCompetitor(
                     kind="tone",

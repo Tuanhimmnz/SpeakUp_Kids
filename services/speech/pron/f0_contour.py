@@ -8,12 +8,14 @@ Extracts:
   1. The 5 canonical speaker-normalized syllable F0 features for ``tone_classifier.onnx``:
      ``[mean, slope, curvature, min_pos, glottal_drop]``
   2. Deterministic Northern acoustic tone cues ``SyllableToneCues``:
-     ``(late_rise_st, mid_creak_jitter, final_glottal_cutoff, end_minus_start_st, voiced_ratio)``
+     ``(late_rise_st, mid_creak_jitter, final_glottal_cutoff, end_minus_start_st, voiced_frames, first_half_slope_st, second_half_rise_st)``
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
+
 import numpy as np
 
 SAMPLE_RATE = 16000
@@ -22,8 +24,23 @@ F0_WINDOW_SAMPLES = 512      # 32.0 ms autocorrelation analysis window
 F0_NFFT = 1024               # 2^10 fast radix-2 FFT
 MIN_F0_HZ = 85.0
 MAX_F0_HZ = 540.0
-TOP_K_PITCH_CANDS = 3
+TOP_K_PITCH_CANDS = 5
 VITERBI_OCTAVE_COST = 1.8
+
+# DSP v2.2 feature flag (default OFF in production after blind test_eval ship-gate rollback to v2.0.0;
+# opt-in via SPEAKUP_DSP_V22_ENABLE=all or f0_hann_anchor, or set_dsp_v22_flags(enable_all=True)).
+F0_V22_DEFAULTS: dict[str, bool] = {"f0_hann_anchor": False}
+F0_V22_FLAGS: dict[str, bool] = dict(F0_V22_DEFAULTS)
+for _nm in (os.environ.get("SPEAKUP_DSP_V22_ENABLE") or "").split(","):
+    _k = _nm.strip()
+    if _k == "all":
+        for _fk in F0_V22_FLAGS:
+            F0_V22_FLAGS[_fk] = True
+    elif _k in F0_V22_FLAGS:
+        F0_V22_FLAGS[_k] = True
+for _nm in (os.environ.get("SPEAKUP_DSP_V22_DISABLE") or "").split(","):
+    if _nm.strip() in F0_V22_FLAGS:
+        F0_V22_FLAGS[_nm.strip()] = False
 
 F0_FEATURE_NAMES: tuple[str, ...] = (
     "mean",
@@ -59,16 +76,21 @@ class UtteranceF0Track:
 
 @dataclass(frozen=True)
 class SyllableToneCues:
-    """Deterministic Northern glottalization, late-rise, and final-cutoff cues."""
+    """Deterministic Northern glottalization, late-rise, half-slope, and final-cutoff cues."""
 
     late_rise_st: float          # Pitch rise (semitones) from mid-rime trough to final 30%
     mid_creak_jitter: float      # Mid-syllable periodicity+energy dip + local F0 jitter (ngã creak)
     final_glottal_cutoff: float  # Steep post-peak decay + monotonic low-falling tail cutoff (nặng [21ʔ])
     end_minus_start_st: float    # Semitone delta between final third and initial third
     voiced_frames: int
+    first_half_slope_st: float = 0.0   # Semitone delta from initial quarter to mid-rime [40%..68%]
+    second_half_rise_st: float = 0.0   # Median final-quarter semitone rise above mid-rime [25%..72%] trough
 
 
 _HANN_512 = np.hanning(F0_WINDOW_SAMPLES).astype(np.float32)
+_HANN_SPEC = np.fft.rfft(_HANN_512.astype(np.float64), n=F0_NFFT)
+_HANN_ACF_RAW = np.fft.irfft(_HANN_SPEC * np.conj(_HANN_SPEC), n=F0_NFFT)[:F0_WINDOW_SAMPLES]
+_HANN_ACF_NORM = np.maximum(_HANN_ACF_RAW / max(float(_HANN_ACF_RAW[0]), 1e-12), 0.15).astype(np.float32)
 
 
 def _median_smooth_voiced_runs(f0_hz: np.ndarray, voiced: np.ndarray, periodicity: np.ndarray) -> np.ndarray:
@@ -157,22 +179,33 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
             spec = np.fft.rfft(vw, n=F0_NFFT, axis=1)
             min_lag = max(2, int(sr / MAX_F0_HZ))
             max_lag = min(F0_WINDOW_SAMPLES - 3, int(sr / MIN_F0_HZ))
-            acf = np.fft.irfft(spec * np.conj(spec), n=F0_NFFT, axis=1)[:, : max_lag + 3]
-            acf = acf / ve[:, None]
+            raw_acf = np.fft.irfft(spec * np.conj(spec), n=F0_NFFT, axis=1)[:, : max_lag + 3]
+            raw_acf = raw_acf / ve[:, None]
 
+            # Hann-window overlap compensation (damped Boersma norm + gentle lag_decay against subharmonics)
+            # while retaining uncompensated raw_acf for periodicity creak gating.
+            use_v22 = bool(F0_V22_FLAGS.get("f0_hann_anchor", True))
+            raw_gate = 0.24 if use_v22 else 0.0
+            lags_1d = np.arange(max_lag + 3, dtype=np.float64)
+            win_comp = 0.42 + 0.58 * _HANN_ACF_NORM[: max_lag + 3].astype(np.float64)
+            lag_decay = 1.0 - 0.055 * (lags_1d / float(max(1, max_lag + 1)))
+            acf = (raw_acf / win_comp[None, :]) * lag_decay[None, :] if use_v22 else raw_acf
+
+            raw_search = raw_acf[:, min_lag : max_lag + 1]
             search = acf[:, min_lag : max_lag + 1]
             best_rel_all = np.argmax(search, axis=1)
             rows_all = np.arange(search.shape[0])
-            max_peak_corr = np.clip(search[rows_all, best_rel_all], 0.0, 1.0).astype(np.float32)
-            periodicity[v_idx] = max_peak_corr
+            max_comp_corr = np.clip(search[rows_all, best_rel_all], 0.0, 1.25 if use_v22 else 1.0).astype(np.float32)
+            max_raw_corr = np.clip(np.max(raw_search, axis=1), 0.0, 1.0).astype(np.float32)
+            periodicity[v_idx] = max_raw_corr
 
-            keep = max_peak_corr >= 0.36
+            keep = (max_comp_corr >= 0.36) & (max_raw_corr >= raw_gate)
             if np.any(keep):
                 k_rows = rows_all[keep]
                 k_out_idx = v_idx[keep]
                 n_voiced = int(k_rows.size)
 
-                # Extract top-3 distinct local autocorrelation peak lags per frame (±2 sample neighborhood)
+                # Extract top-5 distinct local autocorrelation peak lags per frame (±2 sample neighborhood)
                 lag_grid = np.arange(min_lag, max_lag + 1, dtype=np.int32)
                 c0 = acf[k_rows[:, None], lag_grid[None, :]]
                 cm1 = acf[k_rows[:, None], lag_grid[None, :] - 1]
@@ -182,7 +215,7 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
                 is_local_peak = (c0 >= cm1) & (c0 > cp1) & (c0 >= cm2) & (c0 >= cp2) & (c0 > 0.20)
                 masked_scores = np.where(is_local_peak, c0, -1.0)
 
-                K = TOP_K_PITCH_CANDS
+                K = TOP_K_PITCH_CANDS if use_v22 else 3
                 if masked_scores.shape[1] >= K:
                     top_rel = np.argpartition(masked_scores, -K, axis=1)[:, -K:]
                 else:
@@ -196,18 +229,27 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
                 top_vals = top_vals[r_arange, ord_k]
 
                 fallback_rel = best_rel_all[keep][:, None]
-                fallback_val = max_peak_corr[keep][:, None]
+                fallback_val = max_comp_corr[keep][:, None]
                 invalid_slot = top_vals <= 0.20
                 top_rel = np.where(invalid_slot, fallback_rel, top_rel)
-                top_vals = np.clip(np.where(invalid_slot, fallback_val, top_vals), 0.0, 1.0).astype(np.float64)
+                top_vals = np.clip(np.where(invalid_slot, fallback_val, top_vals), 0.0, 1.15 if use_v22 else 1.0).astype(np.float64)
                 top_lags = (min_lag + top_rel).astype(np.int32)
                 log2_lags = np.log2(top_lags.astype(np.float64))
 
+                # Utterance fundamental register anchor (±0.52 octave dead-zone) prevents adult-male
+                # 2x/3x/4x harmonic jumps across unvoiced consonant gaps without distorting tone contours.
+                conf_mask = top_vals[:, 0] >= 0.44
+                anchor_pool = log2_lags[conf_mask, 0] if int(np.count_nonzero(conf_mask)) >= 3 else log2_lags[:, 0]
+                anchor_log2 = float(np.percentile(anchor_pool, 62))
+                unary_anchor = 0.68 * np.maximum(0.0, np.abs(log2_lags - anchor_log2) - 0.52)
+                if not use_v22:
+                    unary_anchor = np.zeros_like(log2_lags)
+
                 # 1D Viterbi Pitch-Continuity DP minimizing:
-                #   sum_t [ -peak_corr[t, k] + 1.8 * |log2(lag[t, k] / lag[t-1, j])| ]
+                #   sum_t [ -peak_corr[t, k] + unary_anchor[t, k] + w_oct * |log2(lag[t, k] / lag[t-1, j])| ]
                 dp = np.empty((n_voiced, K), dtype=np.float64)
                 back = np.zeros((n_voiced, K), dtype=np.int32)
-                dp[0] = -top_vals[0]
+                dp[0] = -top_vals[0] + unary_anchor[0]
 
                 for t in range(1, n_voiced):
                     frame_gap = int(k_out_idx[t] - k_out_idx[t - 1])
@@ -220,7 +262,7 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
                     # trans[j, k] = dp[t-1, j] + w_oct * |log2_lags[t, k] - log2_lags[t-1, j]|
                     trans = dp[t - 1, :, None] + w_oct * np.abs(log2_lags[t, None, :] - log2_lags[t - 1, :, None])
                     best_prev_j = np.argmin(trans, axis=0)
-                    dp[t] = trans[best_prev_j, np.arange(K)] - top_vals[t]
+                    dp[t] = trans[best_prev_j, np.arange(K)] - top_vals[t] + unary_anchor[t]
                     back[t] = best_prev_j
 
                 chosen_slot = np.empty(n_voiced, dtype=np.int32)
@@ -231,8 +273,9 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
 
                 v_rows_1d = np.arange(n_voiced)
                 k_lag = top_lags[v_rows_1d, chosen_slot]
-                k_corr = top_vals[v_rows_1d, chosen_slot].astype(np.float32)
-                periodicity[k_out_idx] = k_corr
+                k_comp_corr = top_vals[v_rows_1d, chosen_slot].astype(np.float32)
+                k_raw_corr = np.clip(raw_acf[k_rows, k_lag], 0.0, 1.0).astype(np.float32)
+                periodicity[k_out_idx] = k_raw_corr
 
                 # Parabolic sub-sample lag refinement around Viterbi-selected fundamental lag
                 ym = acf[k_rows, k_lag - 1].astype(np.float64)
@@ -243,13 +286,14 @@ def track_utterance_f0(samples: np.ndarray, num_frames: int | None = None, sr: i
                 safe_denom = np.where(valid_d, denom, 1.0)
                 delta = np.where(valid_d, np.clip(0.5 * (ym - yp) / safe_denom, -0.5, 0.5), 0.0)
                 refined_f0 = (float(sr) / (k_lag.astype(np.float64) + delta)).astype(np.float32)
-                in_band = (refined_f0 >= MIN_F0_HZ) & (refined_f0 <= MAX_F0_HZ) & (k_corr >= 0.36)
+                in_band = (refined_f0 >= MIN_F0_HZ) & (refined_f0 <= MAX_F0_HZ) & (k_comp_corr >= 0.36) & (k_raw_corr >= raw_gate)
                 f0_hz[k_out_idx[in_band]] = refined_f0[in_band]
 
-    voiced = (f0_hz >= MIN_F0_HZ) & (periodicity >= 0.36)
+    voiced_gate = 0.24 if bool(F0_V22_FLAGS.get("f0_hann_anchor", True)) else 0.36
+    voiced = (f0_hz >= MIN_F0_HZ) & (periodicity >= voiced_gate)
     if np.any(voiced):
         f0_hz = _median_smooth_voiced_runs(f0_hz, voiced, periodicity)
-        voiced = (f0_hz >= MIN_F0_HZ) & (periodicity >= 0.36)
+        voiced = (f0_hz >= MIN_F0_HZ) & (periodicity >= voiced_gate)
 
     if np.any(voiced):
         ref_f0 = float(np.median(f0_hz[voiced]))
@@ -447,6 +491,20 @@ def extract_syllable_tone_cues(
     head_end = max(1, int(np.ceil(0.32 * n_v)))
     end_minus_start_st = float(np.mean(st_vals[tail_start:]) - np.mean(st_vals[:head_end]))
 
+    if n_v >= 3:
+        h0_end = max(1, int(np.ceil(0.26 * n_v)))
+        mid_s = max(1, int(np.floor(0.40 * n_v)))
+        mid_e = max(mid_s + 1, min(n_v, int(np.ceil(0.68 * n_v))))
+        first_half_slope_st = float(np.mean(st_vals[mid_s:mid_e]) - np.mean(st_vals[:h0_end]))
+
+        mid_tr_s = max(0, int(np.floor(0.25 * n_v)))
+        mid_tr_e = max(mid_tr_s + 1, int(np.ceil(0.72 * n_v)))
+        tail_q_s = max(mid_tr_s + 1, min(n_v - 1, int(np.floor(0.72 * n_v))))
+        second_half_rise_st = float(np.median(st_vals[tail_q_s:]) - float(np.min(st_vals[mid_tr_s:mid_tr_e])))
+    else:
+        first_half_slope_st = float(st_vals[-1] - st_vals[0])
+        second_half_rise_st = float(st_vals[-1] - st_vals[0])
+
     # 2. Mid-syllable glottal creak (ngã [32ʔ4]: true mid-rime periodicity constriction + tail recovery,
     # avoiding false triggers on smooth modal U-shaped hỏi [313] where periodicity stays >= 0.60)
     span_len = e - s
@@ -497,4 +555,6 @@ def extract_syllable_tone_cues(
         final_glottal_cutoff=round(final_glottal_cutoff, 4),
         end_minus_start_st=round(end_minus_start_st, 4),
         voiced_frames=n_v,
+        first_half_slope_st=round(first_half_slope_st, 4),
+        second_half_rise_st=round(second_half_rise_st, 4),
     )

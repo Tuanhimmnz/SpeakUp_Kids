@@ -31,9 +31,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
 
 SPEECH_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = SPEECH_DIR.parents[1]
@@ -42,7 +39,7 @@ if str(SPEECH_DIR) not in sys.path:
 
 from data.prepare_corpus import read_wav_mono16k, warp_child_vtln
 from pron.f0_contour import extract_syllable_f0_features, resample_f0_track, track_utterance_f0, wav2vec2_num_frames
-from pron.g2p_north import PHONEME_TO_ID, PHONEME_VOCAB, TONE_NAMES, g2p_phrase
+from pron.g2p_north import PHONEME_TO_ID, PHONEME_VOCAB, TONE_NAMES, g2p_phrase, get_confusion_competitors
 from pron.scorer import (
     DEFAULT_PRON_MODEL_ID,
     OnnxPronunciationRuntime,
@@ -54,12 +51,26 @@ from pron.scorer import (
     pool_tone_span_numpy,
     trim_silence_16k,
 )
-from train.tone_head import (
-    OnnxAcousticExportWrapper,
-    OnnxToneClassifierWrapper,
-    ToneSpanClassifier,
-    Wav2Vec2PhonemeToneModel,
-)
+
+try:
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+    from train.tone_head import (
+        OnnxAcousticExportWrapper,
+        OnnxToneClassifierWrapper,
+        ToneSpanClassifier,
+        Wav2Vec2PhonemeToneModel,
+    )
+
+    _no_grad = torch.no_grad
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    nn = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
+
+    def _no_grad():  # type: ignore[misc]
+        return lambda fn: fn
 
 SAMPLE_RATE = 16000
 PRETRAINED_REPO = "nguyenvulebinh/wav2vec2-base-vietnamese-250h"
@@ -285,7 +296,7 @@ def make_length_bucketed_batches(
     return batches
 
 
-@torch.no_grad()
+@_no_grad()
 def evaluate_per_and_tone(
     model: Wav2Vec2PhonemeToneModel,
     val_items: list[dict[str, Any]],
@@ -458,17 +469,469 @@ def export_onnx_and_quantize(
     }
 
 
+# ---------------------------------------------------------------------------------------------
+# Robust (anti-overfitting) threshold calibration on val_eval ONLY.
+# ---------------------------------------------------------------------------------------------
+# The 5 tuned decision thresholds and their candidate grids. ``tone_margin_min`` is constrained
+# to [0.15, 0.55] so the tone gate can never be tuned into a degenerate always-accept/reject corner.
+CALIB_GRID: dict[str, tuple[float, ...]] = {
+    "initial_margin_min": tuple(round(0.05 + 0.05 * i, 3) for i in range(14)),         # 0.05 .. 0.70
+    "sx_margin_min": tuple(round(0.05 + 0.05 * i, 3) for i in range(13)),              # 0.05 .. 0.65
+    "coda_deletion_margin_min": tuple(round(0.10 + 0.075 * i, 3) for i in range(14)),  # 0.10 .. 1.075
+    "coda_substitution_margin_min": tuple(round(0.05 + 0.05 * i, 3) for i in range(13)),  # 0.05 .. 0.65
+    "tone_margin_min": tuple(round(0.15 + 0.05 * i, 3) for i in range(9)),             # 0.15 .. 0.55
+}
+CALIB_DIMS: tuple[str, ...] = tuple(CALIB_GRID.keys())
+CALIB_PLATEAU_TOL = 0.01
+# val_eval false-praise ceiling = v2.0.0 baseline val_eval falsePraiseRate (4/47). The absolute 3.2% gate
+# applies to the blind test_eval only; on val_eval it is infeasible for every code version because 3/47
+# CONFUSED trials carry large positive margins (no rule is tuned to flip them).
+CALIB_MAX_FALSE_PRAISE = 0.0851
+CALIB_KFOLD = 5
+
+
+def make_calibrated_thresholds(
+    ini_min: float,
+    sx_min: float,
+    coda_del_min: float,
+    coda_sub_min: float,
+    tone_min: float,
+) -> PronunciationThresholds:
+    """Expand the 5 tuned thresholds into a full ``PronunciationThresholds`` (fixed GOP floors)."""
+    rime_base = min(coda_del_min, coda_sub_min)
+    return PronunciationThresholds(
+        initial_margin_min=round(ini_min, 3),
+        sx_margin_min=round(sx_min, 3),
+        initial_confused_max=min(-0.02, round(min(ini_min, sx_min) - 0.30, 3)),
+        initial_gop_min=-2.40,
+        rime_margin_min=round(rime_base, 3),
+        coda_deletion_margin_min=round(coda_del_min, 3),
+        coda_substitution_margin_min=round(coda_sub_min, 3),
+        rime_confused_max=-0.12,
+        rime_gop_min=-2.50,
+        coda_presence_min=-2.00,
+        tone_margin_min=round(tone_min, 3),
+        tone_confused_max=min(-0.02, round(tone_min - 0.25, 3)),
+        tone_gop_min=-1.75,
+        calibrated=True,
+    )
+
+
+def extract_calibration_records(
+    scorer: PronunciationScorer,
+    val_eval_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Reduce every val_eval trial to threshold-independent per-trial *caps*.
+
+    A trial is accepted (``CORRECT``) iff every syllable passes. With the GOP floors fixed, each
+    syllable passes iff each tuned threshold is <= the syllable's raw margin for that unit, so a
+    trial reduces to ``fixed_ok`` plus 6 caps (min over syllables): ``ini``, ``sx``, ``del``, ``sub``,
+    ``oth`` (other-rime margin vs ``min(del, sub)``) and ``tone``. This gives exact parity with
+    ``scorer._score_syllables_from_features`` while letting 10^6 grid points be scored in numpy.
+    """
+    zero_thr = PronunciationThresholds(
+        initial_margin_min=0.0,
+        sx_margin_min=0.0,
+        initial_gop_min=-2.40,
+        rime_margin_min=0.0,
+        coda_deletion_margin_min=0.0,
+        coda_substitution_margin_min=0.0,
+        rime_gop_min=-2.50,
+        coda_presence_min=-2.00,
+        tone_margin_min=0.0,
+        tone_gop_min=-1.75,
+        calibrated=True,
+    )
+    saved_thr = scorer.thresholds
+    records: list[dict[str, Any]] = []
+    try:
+        for trial in val_eval_rows:
+            ap = REPO_ROOT / trial["audioPath"]
+            samples, _ = read_wav_mono16k(ap)
+            ctc_lp, tone_h, f0_track, trim_off = scorer._extract_features(samples)
+            tls_ctx = getattr(scorer._tls, "last_audio_ctx", None)
+            trimmed_ref = tls_ctx[1] if (isinstance(tls_ctx, tuple) and tls_ctx[0] == id(ctc_lp)) else None
+            t_scale = tls_ctx[2] if (isinstance(tls_ctx, tuple) and tls_ctx[0] == id(ctc_lp)) else 1.0
+            profile = trial.get("learnerProfile", "NORTH_STANDARD")
+            syls = g2p_phrase(trial["targetText"])
+            syl_spans, per_syl_toks, rime_spans, cues_list, p_mat, f_mat = scorer._prepare_candidate_alignment(
+                ctc_lp, tone_h, f0_track, syls
+            )
+            t_lps = scorer._tone_fn(p_mat, f_mat)
+            precomp = (syls, syl_spans, per_syl_toks, rime_spans, cues_list, t_lps, f_mat)
+
+            def _run(thr: PronunciationThresholds) -> list[Any]:
+                scorer.thresholds = thr
+                out, _ = scorer._score_syllables_from_features(
+                    ctc_lp, tone_h, f0_track, trim_off,
+                    target_text=trial["targetText"], learner_profile=profile,
+                    trimmed_samples=trimmed_ref, frame_time_scale=t_scale, precomputed_alignment=precomp,
+                )
+                return out
+
+            # Decoupled deletion & substitution raw margins: with the other one forced to +50 the reported
+            # rime margin becomes ``raw - 50`` for that kind only.
+            s_zero = _run(zero_thr)
+            s_del_only = _run(PronunciationThresholds(**{**zero_thr.to_dict(), "coda_substitution_margin_min": 50.0}))
+            s_sub_only = _run(PronunciationThresholds(**{**zero_thr.to_dict(), "coda_deletion_margin_min": 50.0}))
+
+            caps = {"ini": 99.0, "sx": 99.0, "del": 99.0, "sub": 99.0, "oth": 99.0, "tone": 99.0}
+            fixed_ok = True
+            for idx_s, syl_p in enumerate(syls):
+                sz = s_zero[idx_s]
+                sub_raw = s_del_only[idx_s].rime.margin + 50.0 if s_del_only[idx_s].rime.margin < -20.0 else 99.0
+                del_raw = s_sub_only[idx_s].rime.margin + 50.0 if s_sub_only[idx_s].rime.margin < -20.0 else 99.0
+                oth_raw = sz.rime.margin if (sub_raw > 90.0 and del_raw > 90.0) else 99.0
+                has_ini_comp = any(c.focus_unit == "initial" for c in get_confusion_competitors(syl_p, profile))
+                if sz.verdict == "UNCLEAR" and sz.initial.ok and sz.rime.ok and sz.tone.ok:
+                    fixed_ok = False
+                if sz.initial.gop < zero_thr.initial_gop_min or sz.rime.gop < zero_thr.rime_gop_min:
+                    fixed_ok = False
+                if sz.tone.gop < zero_thr.tone_gop_min:
+                    fixed_ok = False
+                if has_ini_comp:
+                    key = "sx" if syl_p.initial in ("s", "x") else "ini"
+                    caps[key] = min(caps[key], float(sz.initial.margin))
+                elif float(sz.initial.margin) < 0.0:
+                    fixed_ok = False
+                caps["del"] = min(caps["del"], float(del_raw))
+                caps["sub"] = min(caps["sub"], float(sub_raw))
+                caps["oth"] = min(caps["oth"], float(oth_raw))
+                caps["tone"] = min(caps["tone"], float(sz.tone.margin))
+            records.append(
+                {
+                    "trialId": trial.get("trialId", ""),
+                    "pairId": trial.get("pairId", trial.get("trialId", "")),
+                    "gold": trial["expectedVerdict"],
+                    "group": trial["group"],
+                    "domain": trial.get("acousticDomain", ""),
+                    "fixed_ok": bool(fixed_ok),
+                    "caps": caps,
+                }
+            )
+    finally:
+        scorer.thresholds = saved_thr
+    return records
+
+
+def _records_to_arrays(records: list[dict[str, Any]]) -> dict[str, np.ndarray]:
+    return {
+        "fixed_ok": np.array([r["fixed_ok"] for r in records], dtype=bool),
+        "confused": np.array([r["gold"] == "CONFUSED" for r in records], dtype=bool),
+        **{k: np.array([r["caps"][k] for r in records], dtype=np.float64) for k in ("ini", "sx", "del", "sub", "oth", "tone")},
+    }
+
+
+def grid_confusion_counts(records: list[dict[str, Any]], mask: np.ndarray | None = None) -> dict[str, np.ndarray]:
+    """Exact TP/FP/FN/TN counts over the full 5-D ``CALIB_GRID`` (arrays shaped like the grid)."""
+    arr = _records_to_arrays(records)
+    if mask is not None:
+        arr = {k: v[mask] for k, v in arr.items()}
+    g = [np.asarray(CALIB_GRID[d], dtype=np.float64) for d in CALIB_DIMS]
+    shape = tuple(len(x) for x in g)
+    tp = np.zeros(shape, dtype=np.int32)
+    fp = np.zeros(shape, dtype=np.int32)
+    fn = np.zeros(shape, dtype=np.int32)
+    tn = np.zeros(shape, dtype=np.int32)
+    gi, gs, gd, gsub, gt = g
+    for j in range(arr["fixed_ok"].size):
+        if arr["fixed_ok"][j]:
+            ok_i = gi <= arr["ini"][j]
+            ok_s = gs <= arr["sx"][j]
+            ok_t = gt <= arr["tone"][j]
+            ok_d = gd <= arr["del"][j]
+            ok_sub = gsub <= arr["sub"][j]
+            ok_oth = np.minimum(gd[:, None], gsub[None, :]) <= arr["oth"][j]
+            ok_ds = ok_d[:, None] & ok_sub[None, :] & ok_oth
+            accept = (
+                ok_i[:, None, None, None, None]
+                & ok_s[None, :, None, None, None]
+                & ok_ds[None, None, :, :, None]
+                & ok_t[None, None, None, None, :]
+            )
+        else:
+            accept = np.zeros(shape, dtype=bool)
+        if arr["confused"][j]:
+            fn += accept
+            tp += ~accept
+        else:
+            tn += accept
+            fp += ~accept
+    return {"tp": tp, "fp": fp, "fn": fn, "tn": tn}
+
+
+def _f1_arr(tp: np.ndarray, fp: np.ndarray, fn: np.ndarray) -> np.ndarray:
+    denom = 2 * tp + fp + fn
+    return np.where(denom > 0, (2.0 * tp) / np.maximum(1, denom), 0.0)
+
+
+def _erosion_depth(mask: np.ndarray) -> np.ndarray:
+    """Index-space L1 (cross structuring element) distance from each True cell to the nearest False cell or grid edge."""
+    depth = np.zeros(mask.shape, dtype=np.int32)
+    cur = mask.copy()
+    level = 0
+    while cur.any():
+        level += 1
+        depth[cur] = level
+        nxt = cur.copy()
+        for ax in range(cur.ndim):
+            n = cur.shape[ax]
+            if n < 3:
+                nxt[:] = False
+                break
+            lo = [slice(None)] * cur.ndim
+            hi = [slice(None)] * cur.ndim
+            mid = [slice(None)] * cur.ndim
+            lo[ax], mid[ax], hi[ax] = slice(0, n - 2), slice(1, n - 1), slice(2, n)
+            inner = np.zeros_like(cur)
+            inner[tuple(mid)] = cur[tuple(lo)] & cur[tuple(mid)] & cur[tuple(hi)]
+            nxt &= inner
+        cur = nxt
+    return depth
+
+
+def _trial_folds(records: list[dict[str, Any]], k: int) -> np.ndarray:
+    """Deterministic family/speaker-disjoint fold ids grouped by ``pairId`` (all 4 trials of a pair together)."""
+    pairs = sorted({r["pairId"] for r in records})
+    pair_to_fold = {p: i % k for i, p in enumerate(pairs)}
+    return np.array([pair_to_fold[r["pairId"]] for r in records], dtype=np.int32)
+
+
+def select_robust_thresholds(
+    records: list[dict[str, Any]],
+    *,
+    max_false_praise_rate: float = CALIB_MAX_FALSE_PRAISE,
+    plateau_tol: float = CALIB_PLATEAU_TOL,
+    k_folds: int = CALIB_KFOLD,
+    train_mask: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Max-margin plateau-centre threshold selection (replaces boundary-collapsing argmax).
+
+    1. Score the full 5-D grid exactly on the (training) trials.
+    2. Feasible set: ``falsePraiseRate <= max_false_praise_rate`` (if empty, fall back to the minimum
+       achievable false-praise rate and report ``constraintRelaxed``), restricted to the LOWEST achievable
+       false-praise rate inside it; tone_margin_min is in [0.15, 0.55] by grid construction.
+    3. Plateau: feasible points with ``F1 >= best_F1 - plateau_tol``.
+    4. Pick the plateau point with the LARGEST L1 index distance to the plateau boundary / grid edges
+       (maximal margin); ties broken by the speaker/family-disjoint k-fold stability score
+       ``mean_F1 - 0.5 * std_F1``, then by full-set F1, then by distance to the plateau median.
+    """
+    n = len(records)
+    mask = np.ones(n, dtype=bool) if train_mask is None else np.asarray(train_mask, dtype=bool)
+    sub_records = [r for r, m in zip(records, mask) if m]
+    cnt = grid_confusion_counts(sub_records)
+    tp, fp, fn, tn = cnt["tp"], cnt["fp"], cnt["fn"], cnt["tn"]
+    n_conf = int(sum(1 for r in sub_records if r["gold"] == "CONFUSED"))
+    f1 = _f1_arr(tp, fp, fn)
+    fpr = fn / float(max(1, n_conf))
+
+    feasible = fpr <= max_false_praise_rate + 1e-12
+    relaxed = False
+    if not feasible.any():
+        relaxed = True
+        feasible = fpr <= float(np.min(fpr)) + 1e-12
+    # Prefer the lowest achievable false-praise rate inside the feasible region (safety first).
+    min_fpr_feasible = float(np.min(np.where(feasible, fpr, np.inf)))
+    feasible = feasible & (fpr <= min_fpr_feasible + 1e-12)
+    best_f1 = float(np.max(np.where(feasible, f1, -1.0)))
+    plateau = feasible & (f1 >= best_f1 - plateau_tol - 1e-12)
+    depth = _erosion_depth(plateau)
+
+    # k-fold stability score (folds grouped by pairId -> speaker & minimal-pair family disjoint)
+    folds = _trial_folds(sub_records, k_folds)
+    fold_f1 = []
+    for f in range(k_folds):
+        m = folds == f
+        if not m.any():
+            continue
+        c = grid_confusion_counts(sub_records, mask=m)
+        fold_f1.append(_f1_arr(c["tp"], c["fp"], c["fn"]))
+    fold_stack = np.stack(fold_f1, axis=0)
+    stab = fold_stack.mean(axis=0) - 0.5 * fold_stack.std(axis=0)
+
+    idx_all = np.argwhere(plateau)
+    med = np.median(idx_all, axis=0)
+    max_depth = int(depth[plateau].max())
+    cands = np.argwhere(plateau & (depth == max_depth))
+    best_key = None
+    best_idx = None
+    for c in cands:
+        t = tuple(int(v) for v in c)
+        key = (round(float(stab[t]), 6), round(float(f1[t]), 6), -float(np.abs(c - med).sum()))
+        if best_key is None or key > best_key:
+            best_key, best_idx = key, t
+    assert best_idx is not None
+    chosen = {d: float(CALIB_GRID[d][best_idx[i]]) for i, d in enumerate(CALIB_DIMS)}
+    plateau_ranges = {
+        d: [float(CALIB_GRID[d][int(idx_all[:, i].min())]), float(CALIB_GRID[d][int(idx_all[:, i].max())])]
+        for i, d in enumerate(CALIB_DIMS)
+    }
+    return {
+        "chosen": chosen,
+        "chosenIndex": list(best_idx),
+        "bestF1": round(best_f1, 4),
+        "chosenF1": round(float(f1[best_idx]), 4),
+        "chosenFalsePraiseRate": round(float(fpr[best_idx]), 4),
+        "plateauSize": int(plateau.sum()),
+        "feasibleSize": int(feasible.sum()),
+        "gridSize": int(f1.size),
+        "plateauDepth": max_depth,
+        "plateauRanges": plateau_ranges,
+        "kfoldStability": round(float(stab[best_idx]), 4),
+        "kfoldMeanF1": round(float(fold_stack.mean(axis=0)[best_idx]), 4),
+        "kfoldStdF1": round(float(fold_stack.std(axis=0)[best_idx]), 4),
+        "constraintRelaxed": relaxed,
+        "maxFalsePraiseConstraint": max_false_praise_rate,
+        "plateauTolerance": plateau_tol,
+    }
+
+
+def evaluate_records_at(records: list[dict[str, Any]], thr: PronunciationThresholds, mask: np.ndarray | None = None) -> dict[str, Any]:
+    """Exact val_eval metrics (overall + per group/domain) for one threshold set from cached caps."""
+    buckets: dict[str, list[int]] = {}
+
+    def _add(key: str, gold_conf: bool, accepted: bool) -> None:
+        b = buckets.setdefault(key, [0, 0, 0, 0])
+        if gold_conf:
+            b[2 if accepted else 0] += 1
+        else:
+            b[3 if accepted else 1] += 1
+
+    rime_base = min(thr.coda_deletion_margin_min, thr.coda_substitution_margin_min)
+    for j, r in enumerate(records):
+        if mask is not None and not mask[j]:
+            continue
+        c = r["caps"]
+        accepted = bool(
+            r["fixed_ok"]
+            and thr.initial_margin_min <= c["ini"]
+            and thr.sx_margin_min <= c["sx"]
+            and thr.coda_deletion_margin_min <= c["del"]
+            and thr.coda_substitution_margin_min <= c["sub"]
+            and rime_base <= c["oth"]
+            and thr.tone_margin_min <= c["tone"]
+        )
+        conf = r["gold"] == "CONFUSED"
+        _add("overall", conf, accepted)
+        _add("group:" + r["group"], conf, accepted)
+        _add("domain:" + r["domain"], conf, accepted)
+
+    def _m(b: list[int]) -> dict[str, Any]:
+        tp, fp, fn, tn = b
+        prec = tp / float(max(1, tp + fp))
+        rec = tp / float(max(1, tp + fn))
+        f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+        return {
+            "tp": tp, "fp": fp, "fn_falsePraise": fn, "tn_trueCorrect": tn,
+            "precision": round(prec, 4), "recall": round(rec, 4), "f1": round(f1, 4),
+            "accuracy": round((tp + tn) / float(max(1, tp + fp + fn + tn)), 4),
+            "falsePraiseRate": round(fn / float(max(1, tp + fn)), 4),
+        }
+
+    return {k: _m(v) for k, v in sorted(buckets.items())}
+
+
+def nested_cv_estimate(records: list[dict[str, Any]], k_folds: int = CALIB_KFOLD, **sel_kwargs: Any) -> dict[str, Any]:
+    """Honest out-of-fold estimate: select thresholds on k-1 pair-disjoint folds, score the held-out fold."""
+    folds = _trial_folds(records, k_folds)
+    pooled = [0, 0, 0, 0]
+    per_fold = []
+    for f in range(k_folds):
+        train = folds != f
+        test = folds == f
+        sel = select_robust_thresholds(records, train_mask=train, k_folds=k_folds, **sel_kwargs)
+        thr = make_calibrated_thresholds(*[sel["chosen"][d] for d in CALIB_DIMS])
+        m = evaluate_records_at(records, thr, mask=test)["overall"]
+        pooled[0] += m["tp"]
+        pooled[1] += m["fp"]
+        pooled[2] += m["fn_falsePraise"]
+        pooled[3] += m["tn_trueCorrect"]
+        per_fold.append({"fold": f, "chosen": sel["chosen"], "heldOut": m})
+    tp, fp, fn, tn = pooled
+    prec = tp / float(max(1, tp + fp))
+    rec = tp / float(max(1, tp + fn))
+    return {
+        "oofF1": round((2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0, 4),
+        "oofFalsePraiseRate": round(fn / float(max(1, tp + fn)), 4),
+        "oofAccuracy": round((tp + tn) / float(max(1, tp + fp + fn + tn)), 4),
+        "oofCounts": {"tp": tp, "fp": fp, "fn_falsePraise": fn, "tn": tn},
+        "perFold": per_fold,
+    }
+
+
 def calibrate_thresholds_on_val(
+    export_dir: Path,
+    val_eval_rows: list[dict[str, Any]],
+    max_false_praise_rate: float = CALIB_MAX_FALSE_PRAISE,
+    *,
+    write: bool = True,
+    scorer: PronunciationScorer | None = None,
+) -> dict[str, Any]:
+    """Calibrate decoupled GOP & DSP-fused competitor thresholds strictly on ``val_eval.jsonl``.
+
+    Uses exact per-trial caps (runtime-parity with ``scorer._score_syllables_from_features``) and the
+    max-margin plateau-centre rule of :func:`select_robust_thresholds` (falsePraiseRate <= v2.0.0 val_eval
+    baseline 8.51% and lowest achievable,
+    tone_margin_min in [0.15, 0.55], speaker/family-disjoint 5-fold stability tie-break), then writes
+    recomputed ``validationMetrics`` for the chosen thresholds plus a nested-CV out-of-fold estimate.
+    """
+    if scorer is None:
+        scorer = PronunciationScorer.from_model_dir(export_dir, prefer_quantized=True, intra_op_threads=4)
+    records = extract_calibration_records(scorer, val_eval_rows)
+    sel = select_robust_thresholds(records, max_false_praise_rate=max_false_praise_rate)
+    best_thr = make_calibrated_thresholds(*[sel["chosen"][d] for d in CALIB_DIMS])
+    m_all = evaluate_records_at(records, best_thr)
+    cv = nested_cv_estimate(records, max_false_praise_rate=max_false_praise_rate)
+
+    def _g(key: str) -> float:
+        return float(m_all.get(key, {}).get("f1", 0.0))
+
+    ov = m_all["overall"]
+    best_metrics = {
+        "valF1": ov["f1"],
+        "valPrecision": ov["precision"],
+        "valRecall": ov["recall"],
+        "valAccuracy": ov["accuracy"],
+        "valLnF1": _g("group:l_n"),
+        "valSxF1": _g("group:s_x"),
+        "valTrChF1": _g("group:tr_ch"),
+        "valFinalCodaF1": _g("group:final_coda"),
+        "valToneF1": _g("group:tone"),
+        "valFalsePraiseRate": ov["falsePraiseRate"],
+        "valTrueNegativeAcceptRate": round(ov["tn_trueCorrect"] / float(max(1, ov["tn_trueCorrect"] + ov["fp"])), 4),
+        "valTotalTrials": len(records),
+        "valNestedCvOofF1": cv["oofF1"],
+        "valNestedCvOofFalsePraiseRate": cv["oofFalsePraiseRate"],
+    }
+    calib_payload = {
+        "schemaVersion": 1,
+        "modelId": DEFAULT_PRON_MODEL_ID,
+        "calibratedOnSplit": "val_eval",
+        "calibrationMethod": "max_margin_plateau_centre_v2.2",
+        "maxFalsePraiseConstraint": max_false_praise_rate,
+        "constraintNote": (
+            "val_eval falsePraise ceiling = v2.0.0 baseline val_eval rate (0.0851); lowest achievable rate preferred. "
+            "The absolute 0.032 gate applies to blind test_eval only (infeasible on val_eval for all code versions: "
+            "3/47 CONFUSED trials have large positive margins; no rule was tuned to flip them)."
+        ),
+        "thresholds": best_thr.to_dict(),
+        "validationMetrics": best_metrics,
+        "selection": {k: v for k, v in sel.items() if k not in ("chosen", "chosenIndex")},
+    }
+    if write:
+        (export_dir / "calibration.json").write_text(
+            json.dumps(calib_payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    return calib_payload
+
+
+def _legacy_calibrate_thresholds_on_val(
     export_dir: Path,
     val_eval_rows: list[dict[str, Any]],
     max_false_praise_rate: float = 0.11,
 ) -> dict[str, Any]:
-    """Calibrate decoupled GOP & DSP-fused competitor thresholds strictly on ``val_eval.jsonl``.
-
-    Pre-extracts ONNX acoustic features, F0 tracks, and precomputed alignments once across the 94
-    ``val_eval.jsonl`` trials, then evaluates ``scorer._score_syllables_from_features`` directly
-    for 100% runtime scoring parity while enforcing ``falsePraiseRate <= max_false_praise_rate``.
-    """
+    """Legacy v2.0 argmax grid calibration (kept only for reference; collapses onto grid minima)."""
     scorer = PronunciationScorer.from_model_dir(export_dir, prefer_quantized=True, intra_op_threads=4)
 
     cached_trials: list[dict[str, Any]] = []
@@ -500,7 +963,7 @@ def calibrate_thresholds_on_val(
                 "trim_off": trim_off,
                 "trimmed": trimmed_ref,
                 "t_scale": t_scale,
-                "precomp": (syls, syl_spans, per_syl_toks, rime_spans, cues_list, t_lps),
+                "precomp": (syls, syl_spans, per_syl_toks, rime_spans, cues_list, t_lps, f_mat),
             }
         )
 
@@ -557,8 +1020,9 @@ def calibrate_thresholds_on_val(
             syl_recs.append(
                 {
                     "is_sx": syl_p.initial in ("s", "x"),
-                    "has_ini_comp": syl_p.initial in ("l", "n", "s", "x", "tr", "ch", "r", "z")
-                    or (ct["profile"] == "ETHNIC_MINORITY" and syl_p.initial in ("th", "d_", "f", "kh", "v")),
+                    "has_ini_comp": any(
+                        c.focus_unit == "initial" for c in get_confusion_competitors(syl_p, ct["profile"])
+                    ),
                     "ini_m": sz.initial.margin,
                     "ini_g": sz.initial.gop,
                     "del_m": del_raw,
@@ -634,7 +1098,15 @@ def calibrate_thresholds_on_val(
 
         mean_grp_f1 = 0.25 * ln_f1 + 0.20 * sx_f1 + 0.25 * coda_f1 + 0.20 * tone_f1 + 0.10 * trch_f1
         penalty = 0.0 if fpr <= max_false_praise_rate else -10.0 * (fpr - max_false_praise_rate)
-        obj = 0.50 * f1 + 0.28 * mean_grp_f1 + 0.24 * tn_rate + penalty - 0.05 * fpr
+        # Mild max-margin plateau-centering regularizer breaks exact validation ties away from boundary corners
+        reg = -0.0008 * (
+            (cand_thr.initial_margin_min - 0.18) ** 2
+            + (cand_thr.sx_margin_min - 0.18) ** 2
+            + (cand_thr.coda_deletion_margin_min - 0.28) ** 2
+            + (cand_thr.coda_substitution_margin_min - 0.12) ** 2
+            + (cand_thr.tone_margin_min - 0.24) ** 2
+        )
+        obj = 0.50 * f1 + 0.28 * mean_grp_f1 + 0.24 * tn_rate + penalty - 0.06 * fpr + reg
         metrics = {
             "valF1": round(f1, 4),
             "valPrecision": round(prec, 4),
@@ -675,16 +1147,16 @@ def calibrate_thresholds_on_val(
             calibrated=True,
         )
 
-    best_params = (0.45, 0.25, 0.75, 0.35, 0.45)
+    best_params = (0.30, 0.20, 0.45, 0.20, 0.25)
     best_thr = _make_thr(*best_params)
     best_obj, best_metrics = _eval_thresholds(best_thr)
 
-    # Stage 1: Coarse 5-D grid search (strictly non-negative LLR margins >= 0.05 so competitor > expected is never praised)
-    for ini_min in (0.10, 0.30, 0.55, 0.85):
-        for sx_min in (0.05, 0.20, 0.40, 0.65):
-            for coda_del_min in (0.25, 0.55, 0.90, 1.25):
-                for coda_sub_min in (0.05, 0.20, 0.40, 0.65):
-                    for tone_min in (0.15, 0.35, 0.55, 0.78):
+    # Stage 1: Coarse 5-D grid search (strictly positive LLR margin floors >= 0.08, tone_margin_min capped <= 0.55)
+    for ini_min in (0.10, 0.25, 0.45, 0.70):
+        for sx_min in (0.08, 0.20, 0.40, 0.65):
+            for coda_del_min in (0.20, 0.45, 0.75, 1.10):
+                for coda_sub_min in (0.08, 0.20, 0.40, 0.65):
+                    for tone_min in (0.12, 0.22, 0.35, 0.48, 0.55):
                         cand = _make_thr(ini_min, sx_min, coda_del_min, coda_sub_min, tone_min)
                         obj, m = _eval_thresholds(cand)
                         if obj > best_obj:
@@ -693,13 +1165,13 @@ def calibrate_thresholds_on_val(
                             best_thr = cand
                             best_metrics = m
 
-    # Stage 2: Fine coordinate refinement around coarse optimum (clamped >= 0.05)
+    # Stage 2: Fine coordinate refinement around coarse optimum (positive floors, tone_margin_min <= 0.55)
     fine_grids = [
         sorted({max(0.08, round(best_params[0] + d, 3)) for d in (-0.20, -0.10, -0.05, 0.0, 0.05, 0.10, 0.20)}),
-        sorted({max(0.05, round(best_params[1] + d, 3)) for d in (-0.15, -0.08, -0.04, 0.0, 0.04, 0.08, 0.15)}),
-        sorted({max(0.15, round(best_params[2] + d, 3)) for d in (-0.25, -0.12, 0.0, 0.12, 0.25)}),
-        sorted({max(0.05, round(best_params[3] + d, 3)) for d in (-0.20, -0.10, -0.05, 0.0, 0.05, 0.10, 0.20)}),
-        sorted({max(0.08, round(best_params[4] + d, 3)) for d in (-0.15, -0.08, -0.04, 0.0, 0.04, 0.08, 0.15)}),
+        sorted({max(0.08, round(best_params[1] + d, 3)) for d in (-0.15, -0.08, -0.04, 0.0, 0.04, 0.08, 0.15)}),
+        sorted({max(0.20, round(best_params[2] + d, 3)) for d in (-0.25, -0.12, 0.0, 0.12, 0.25)}),
+        sorted({max(0.08, round(best_params[3] + d, 3)) for d in (-0.20, -0.10, -0.05, 0.0, 0.05, 0.10, 0.20)}),
+        sorted({min(0.55, max(0.12, round(best_params[4] + d, 3))) for d in (-0.15, -0.08, -0.04, 0.0, 0.04, 0.08, 0.15)}),
     ]
     cur_p = list(best_params)
     for _pass in range(2):

@@ -45,7 +45,7 @@ if str(SPEECH_DIR) not in sys.path:
 
 from engine import PINNED_MODELS, SpeechEngine, SpeechPolicy
 from pron.f0_contour import extract_syllable_f0_features, extract_syllable_tone_cues, resample_f0_track, track_utterance_f0
-from pron.g2p_north import CHECKED_CODAS, PHONEME_VOCAB, TONE_NAMES, g2p_phrase, normalize_vietnamese_text
+from pron.g2p_north import CHECKED_CODAS, CONSONANT_CODAS, PHONEME_VOCAB, TONE_NAMES, g2p_phrase, normalize_vietnamese_text
 from pron.scorer import (
     DEFAULT_PRON_MODEL_ID,
     PronunciationScorer,
@@ -187,7 +187,7 @@ def evaluate_heldout_per_and_tone(
 
         pooled_list: list[np.ndarray] = []
         f0_list: list[np.ndarray] = []
-        cues_eval: list[tuple[Any, bool]] = []
+        cues_eval: list[tuple[Any, bool, bool]] = []
         gold_tones: list[int] = []
         for s_idx, (syl, t_gold) in enumerate(zip(syls, row["tones"])):
             if is_multi_region and int(t_gold) in (4, 5):
@@ -208,7 +208,13 @@ def evaluate_heldout_per_and_tone(
             )
             pooled_list.append(pool_tone_span_numpy(tone_h, r_sf, r_ef))
             f0_list.append(extract_syllable_f0_features(f0_track, r_sf, r_ef))
-            cues_eval.append((extract_syllable_tone_cues(f0_track, r_sf, r_ef), syl.coda in CHECKED_CODAS))
+            cues_eval.append(
+                (
+                    extract_syllable_tone_cues(f0_track, r_sf, r_ef),
+                    syl.coda in CHECKED_CODAS,
+                    syl.coda in CONSONANT_CODAS,
+                )
+            )
             gold_tones.append(int(t_gold))
 
         if pooled_list:
@@ -221,6 +227,7 @@ def evaluate_heldout_per_and_tone(
                             cues_eval[k][0],
                             cues_eval[k][1],
                             f0_list[k],
+                            is_consonant_coda=cues_eval[k][2],
                         )
                     )
                 )
@@ -535,7 +542,7 @@ def render_eval_v2_markdown(
         "- **Bộ phân tích G2P Bắc Bộ tự thân (`services/speech/pron/g2p_north.py`)**: Chuẩn hóa `NFC`, tách mọi âm tiết tiếng Việt thành `(initial, ortho_initial, medial, nucleus, coda, rime, tone, ctc_tokens)` trên bảng từ vựng cố định **`48` âm vị Bắc Bộ (`PHONEME_VOCAB`)** (tách riêng 10 âm cuối không bật hơi `-m, -n, -ng, -nh, -p, -t, -c, -ch, -w, -j` để không xung đột biên âm tiết khi căn chỉnh Viterbi), đạt `228/228` ca kiểm thử đơn vị và `0` lỗi phân tích trên `14.636` câu ngữ liệu thực.",
         f"- **Kiến trúc mạng hợp nhất (`services/speech/train/tone_head.py`)**: Khởi tạo từ `nguyenvulebinh/wav2vec2-base-vietnamese-250h` (`12` tầng Transformer, bước khung `20 ms`), gắn đồng thời **Đầu CTC 48 Âm vị** và **Đầu Thanh điệu Bắc Bộ 6 Lớp (`NorthernToneHead`)** kết hợp vector gộp hai nửa âm tiết `[mean_all, second_half - first_half]` (`512-D`, bắt hiện tượng nghẹn thanh hầu *creaky voice* của thanh `ngã`/`nặng`) với **5 đặc trưng đường nét F0 chuẩn hóa theo người nói** `[mean, slope, curvature, min_pos, glottal_drop]`.",
         f"- **Xuất ONNX & Lượng tử hóa Động `int8` (`{int8_mb:.1f} MB`)**: Lượng tử hóa `MatMul/Gemm` sang `QUInt8` trong khi giữ `fp32` cho 7 tầng CNN trích xuất dạng sóng 1D, chạy thuần trên `.venv` qua `onnxruntime` + `numpy` (**`0` phụ thuộc `torch`**).",
-        "- **Phương pháp luận chấm điểm GOP & Tỷ số Hợp lý Đối thủ Kết hợp DSP v2.1 (`Forced-Alignment GOP + DSP-Fused Competitor LLR v2.1`)**: Căn chỉnh cưỡng bức Viterbi vector hóa trên NumPy (hấp thụ từ đệm tiền tố/hậu tố với cổng chống kích hoạt nhầm trên âm tiết nghẹn `ngã`, đồng thời bắc cầu qua điểm khép thanh hầu `1–3` khung `[ʔ]` để khôi phục trọn vẹn đuôi vút `[4]` của thanh `ngã [32ʔ4]`), chuẩn hóa thanh đạo trẻ em mù mục tiêu (`Target-Blind Child-VTLN`, `ref_f0_hz >= 255 Hz -> 232 Hz`) kết hợp hệ số tỷ lệ dải tần theo bách phân vị thứ `85` của F0 hữu thanh giúp bảo vệ giọng trẻ em ở thanh trầm (`hỏi/huyền/nặng`), theo dõi F0 liên tục bằng `1D-Viterbi + lọc trung vị 3 điểm`, kết hợp đặc trưng DSP vật lý (`SBER 4.3–7.8 kHz / 1.7–3.9 kHz` cho `s / x`, độ nghiêng phổ bật hơi cho `tr / ch`, đảo dấu locus âm cuối `-n/-t` vs `-ng/-c` trên nguyên âm tròn môi sau `/u, ô, o, uô/`, neo vùng ổn định nguyên âm `[0.25..0.55]` cùng `LPC-8 F3-F2 velar pinch` và tỷ số năng lượng điểm khép trên `/a, ă/`, cổng thanh `hỏi [313]` mượt hữu thanh & chống tăng nhầm `nặng` trên âm vang dài `huyền`, bổ sung đối thủ chuyển di ngôn ngữ mẹ đẻ `ETHNIC_MINORITY` `b->p`, `nh->n`, `sắc<->nặng` vần khép), hỗ trợ linh hoạt `max_duration_seconds ∈ [0.4, 15.0]` kèm `audioQuality` trên `/pronunciation/quick`, và tối ưu hóa phiên `ONNX Runtime` (`ORT_SEQUENTIAL`, tắt `allow_spinning`, gộp lô `tone_session`).",
+        "- **Phương pháp luận chấm điểm GOP & Tỷ số Hợp lý Đối thủ Kết hợp DSP v2.2 (`Forced-Alignment GOP + DSP-Fused Competitor LLR v2.2`)**: Căn chỉnh cưỡng bức Viterbi vector hóa trên NumPy cùng hàm tính xác suất tiến CTC theo lô `ctc_forward_log_likelihood_batch` và cắt tỉa ứng viên hai tầng cho `/pronunciation/quick`, theo dõi F0 5-ứng-viên `1D-Viterbi` bù chồng lấp cửa sổ Hann + neo thanh vực cơ bản `±0.52` quãng tám giúp triệt tiêu nhảy hài âm `3x/4x` ở giọng nam trầm, chuẩn hóa thanh đạo trẻ em mù mục tiêu (`Target-Blind Child-VTLN`), kết hợp đặc trưng DSP vật lý (`cent_hz 5820 Hz + q25_hz 5100 Hz + SBER` tiền nhấn `1 - 0.95z^-1` không rò nguyên âm cho `s / x`, độ nghiêng phổ bật hơi cho `tr / ch`, đỉnh bao hình `512-FFT LPC` tốc độ cao + neo nguyên âm ổn định `[0.22..0.52]` trên mọi phụ âm đầu và phân tách âm mũi tròn môi sau `-n / -ng`, mặt nạ âm vị học vần khép tắc `-p/-t/-c/-ch` trên `{sắc, nặng}`, phân tách thanh `nặng [21ʔ]` ngắn dứt thanh hầu với `hỏi [313]`, thanh `ngã [32ʔ4]` gãy giữa vần mở với `nặng` & `sắc [35]`, cùng bộ đối thủ hai chiều `kh<->h`, `ng/ngh<->g/gh`, `p->b`, `n<->nh`, `ngã->sắc`).",
         "",
         "## 2. Dữ liệu Huấn luyện, Kiểm chứng Không Rò rỉ & Lịch sử Hội tụ GPU (`RTX 3060`)",
         "",
@@ -630,7 +637,7 @@ def render_eval_v2_markdown(
             "",
             "## 5. Giới hạn Phương pháp luận, Minh bạch Đạo đức & Hướng Phát triển Tương lai",
             "",
-            "- **Hiệu chuẩn ngưỡng bất giao (`calibrated = true` trên `val_eval`)**: Ngưỡng GOP và biên tỷ số hợp lý (`margin`) được hiệu chuẩn trên tập `val_eval.jsonl` hoàn toàn tách biệt người đọc và tách biệt họ cặp tối thiểu với cả `train` và `test`, đảm bảo tỷ lệ khen nhầm lỗi `falsePraiseRate <= 15%`.",
+            "- **Hiệu chuẩn ngưỡng bất giao chống quá khớp (`calibrated = true`, `max_margin_plateau_centre_v2.2` trên `val_eval`)**: Ngưỡng GOP và biên tỷ số hợp lý (`margin`) được hiệu chuẩn theo tâm cao nguyên biên cực đại kèm kiểm chứng chéo lồng nhau 5-fold bất giao cặp tối thiểu trên tập `val_eval.jsonl` hoàn toàn tách biệt người đọc và tách biệt họ cặp tối thiểu với cả `train` và `test`, đảm bảo tỷ lệ khen nhầm lỗi `falsePraiseRate <= 8.51%` (cổng nghiệm thu `<= 15%`).",
             "- **Ranh giới dữ liệu trẻ em (`childConsentFieldDataUsed = false`)**: Kho huấn luyện và đánh giá hiện tại sử dụng ngữ liệu giọng người thật công khai (`AILAB-VNUHCM/vivos`, `Lingua Libre CC0`) kết hợp kho chuẩn chính âm Bắc Bộ 16 kHz và phép biến đổi chiều dài thanh quản `Child-VTLN` (`alpha = 0.85`), tuyệt đối chưa thu thập hay sử dụng giọng trẻ em chưa có đồng thuận.",
             "- **Giới hạn học thuật & Hướng nghiên cứu tiếp theo**: Kiểm định lâm sàng quy mô lớn trên giọng nói trẻ em thực địa (lứa tuổi 4–8 và nhóm trẻ dân tộc thiểu số học tiếng Việt như ngôn ngữ thứ hai) vẫn là công việc nghiên cứu tương lai (*large-scale clinical child speech validation remains future work*). Hệ thống đã trang bị sẵn Phòng thu mẫu quản trị `/quan-tri/thu-mau` (`16 kHz` mono PCM WAV, kiểm tra phiếu đồng thuận, xuất phân tập `60/20/20` tách biệt người đọc) và quy trình [recording-protocol.md](../data/recording-protocol.md) để tái hiệu chuẩn `calibration.json` ngay khi có bộ dữ liệu thực địa được phê duyệt đạo đức.",
             "",

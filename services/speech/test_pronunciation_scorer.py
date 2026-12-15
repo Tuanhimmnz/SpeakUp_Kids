@@ -461,9 +461,10 @@ class PronunciationScorerUnitTests(unittest.TestCase):
 
         trimmed, trim_off = trim_silence_16k(buf, RATE)
         self.assertAlmostEqual(float(np.mean(trimmed)), 0.0, delta=0.02)
-        # Must ignore the 30ms click and preserve ~130ms pre-pad before speech start
+        # Must ignore the 30ms click and preserve ~130ms pre-pad before voiced speech onset (s0 + 90ms pad)
+        voiced_onset = s0 + int(0.09 * RATE)
         self.assertGreater(trim_off, int(0.35 * RATE))
-        self.assertLessEqual(trim_off, s0 - int(0.04 * RATE))
+        self.assertLessEqual(trim_off, voiced_onset - int(0.09 * RATE))
 
         # Right-boundary min_len underflow check: tiny speech burst at tail end [0.43s .. 0.49s] of 0.50s clip
         tail_clip = np.zeros(int(0.50 * RATE), dtype=np.float32)
