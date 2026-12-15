@@ -1930,6 +1930,7 @@ test('[in-memory fake-DB] SP9-04, SP9-05, SP9-16, SP9-18: token rotation on pass
     db: fakeDb,
     jwtSecret,
     otpAuth,
+    clock: () => new Date('2026-10-28T12:00:00.000Z'),
   });
 
   // 1. SP9-04: changePassword bumps tokenVersion and returns rotated accessToken valid for Platform.user()
@@ -2864,6 +2865,7 @@ test('[in-memory fake-DB] Cross-Review 1 [P1-3], [P1-4], [P2-2], [P2-3] & [P3-1]
     db: fakeDb,
     jwtSecret,
     otpAuth,
+    clock: () => now,
     requireGuardian: async () => ({
       id: childId,
       guardianId: parentId,

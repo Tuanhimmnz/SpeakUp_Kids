@@ -854,7 +854,15 @@ export class OtpAuthService {
   /**
    * Flow (a): Verify REGISTER_VERIFY OTP -> activate user, set emailVerifiedAt, issue tokens.
    */
-  async verifyRegisterOtp(email: string, code: string, deviceLabel = 'Browser/Device') {
+  async verifyRegisterOtp(
+    email: string,
+    code: string,
+    deviceLabel = 'Browser/Device',
+    ip?: string,
+  ) {
+    if (ip) {
+      this.checkIpRateLimit(ip);
+    }
     const normalizedEmail = z.string().email().max(254).parse(email.trim()).toLowerCase();
     await this.verifyOtpChallenge({
       email: normalizedEmail,
@@ -1083,7 +1091,15 @@ export class OtpAuthService {
   /**
    * Flow (b): Verify LOGIN_2FA OTP with mfa_pending token -> issue rotating tokens & send NEW_DEVICE_LOGIN alert if new device.
    */
-  async verifyLoginOtp(mfaPendingToken: string, code: string, deviceLabel?: string) {
+  async verifyLoginOtp(
+    mfaPendingToken: string,
+    code: string,
+    deviceLabel?: string,
+    ip?: string,
+  ) {
+    if (ip) {
+      this.checkIpRateLimit(ip);
+    }
     const now = this.nowFn();
     const nowSec = Math.floor(now.getTime() / 1000);
 
@@ -1384,7 +1400,15 @@ export class OtpAuthService {
   /**
    * Flow (c): Confirm PASSWORD_RESET OTP -> update password, increment tokenVersion, revoke all refresh sessions, send PASSWORD_CHANGED email.
    */
-  async confirmPasswordResetOtp(email: string, code: string, newPassword: string) {
+  async confirmPasswordResetOtp(
+    email: string,
+    code: string,
+    newPassword: string,
+    ip?: string,
+  ) {
+    if (ip) {
+      this.checkIpRateLimit(ip);
+    }
     const normalizedEmail = z.string().email().max(254).parse(email.trim()).toLowerCase();
     validatePasswordStrength(newPassword);
 
@@ -1575,7 +1599,10 @@ export class OtpAuthService {
   /**
    * Flow (d): Confirm EMAIL_CHANGE OTP -> updates user.email = pendingEmail, clears pendingEmail, bumps tokenVersion, and rotates accessToken.
    */
-  async confirmEmailChangeOtp(userId: string, code: string) {
+  async confirmEmailChangeOtp(userId: string, code: string, ip?: string) {
+    if (ip) {
+      this.checkIpRateLimit(ip);
+    }
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (!user || user.status === 'LOCKED') throw new ApiError('UNAUTHENTICATED', 401);
     if (!user.pendingEmail) throw new ApiError('NO_PENDING_EMAIL_CHANGE', 400);

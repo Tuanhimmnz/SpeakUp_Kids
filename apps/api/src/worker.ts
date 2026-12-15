@@ -83,7 +83,50 @@ const worker = new Worker('speech.evaluate.v1', async job => {
       return { persisted: await platform.rejectInvalidAudio(attempt.id, attempt.leaseToken) };
     }
     if (!response.ok) throw new Error('MODEL_UNAVAILABLE');
-    const parsedSpeech = SpeechResponse.safeParse(await response.json());
+    const MAX_SPEECH_RESPONSE_BYTES = 512 * 1024;
+    const declaredLength = response.headers.get('content-length');
+    if (declaredLength !== null) {
+      const contentLenNum = Number(declaredLength);
+      if (Number.isFinite(contentLenNum) && contentLenNum > MAX_SPEECH_RESPONSE_BYTES) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new Error('SPEECH_UNAVAILABLE');
+      }
+    }
+    let rawSpeechText: string;
+    if (response.body && typeof response.body.getReader === 'function') {
+      const reader = response.body.getReader();
+      const chunks: Buffer[] = [];
+      let totalBytes = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value && value.byteLength > 0) {
+            totalBytes += value.byteLength;
+            if (totalBytes > MAX_SPEECH_RESPONSE_BYTES) {
+              await reader.cancel().catch(() => undefined);
+              throw new Error('SPEECH_UNAVAILABLE');
+            }
+            chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      rawSpeechText = Buffer.concat(chunks, totalBytes).toString('utf8');
+    } else {
+      rawSpeechText = await response.text();
+    }
+    if (!rawSpeechText || Buffer.byteLength(rawSpeechText, 'utf8') > MAX_SPEECH_RESPONSE_BYTES) {
+      throw new Error('SPEECH_UNAVAILABLE');
+    }
+    let rawSpeechJson: unknown;
+    try {
+      rawSpeechJson = JSON.parse(rawSpeechText);
+    } catch {
+      throw new Error('SPEECH_UNAVAILABLE');
+    }
+    const parsedSpeech = SpeechResponse.safeParse(rawSpeechJson);
     if (!parsedSpeech.success) throw new Error('SPEECH_UNAVAILABLE');
     stage = 'db';
     const persisted = await platform.finalize(attempt.id, attempt.leaseToken, parsedSpeech.data);

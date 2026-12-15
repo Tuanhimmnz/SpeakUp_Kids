@@ -155,8 +155,8 @@ export class ApiController {
   }
 
   @Post('auth/password-reset/redeem')
-  redeemPasswordReset(@Body() body: unknown) {
-    return this.platform.redeemPasswordResetCode(body);
+  redeemPasswordReset(@Req() request: ApiRequest, @Body() body: unknown) {
+    return this.platform.redeemPasswordResetCode(body, request?.ip ?? '127.0.0.1');
   }
 
   @Post('auth/invitations')
@@ -185,8 +185,8 @@ export class ApiController {
   }
 
   @Post('auth/otp/register/verify')
-  otpVerifyRegister(@Body() body: unknown) {
-    return this.platform.otpVerifyRegister(body);
+  otpVerifyRegister(@Req() request: ApiRequest, @Body() body: unknown) {
+    return this.platform.otpVerifyRegister(body, request?.ip ?? '127.0.0.1');
   }
 
   @Post('auth/otp/login')
@@ -195,8 +195,8 @@ export class ApiController {
   }
 
   @Post('auth/otp/login/verify')
-  otpVerifyLogin(@Body() body: unknown) {
-    return this.platform.otpVerifyLogin(body);
+  otpVerifyLogin(@Req() request: ApiRequest, @Body() body: unknown) {
+    return this.platform.otpVerifyLogin(body, request?.ip ?? '127.0.0.1');
   }
 
   @Post('auth/otp/password-reset/request')
@@ -205,8 +205,8 @@ export class ApiController {
   }
 
   @Post('auth/otp/password-reset/confirm')
-  otpConfirmPasswordReset(@Body() body: unknown) {
-    return this.platform.otpConfirmPasswordReset(body);
+  otpConfirmPasswordReset(@Req() request: ApiRequest, @Body() body: unknown) {
+    return this.platform.otpConfirmPasswordReset(body, request?.ip ?? '127.0.0.1');
   }
 
   @Post('auth/otp/email-change/request')
@@ -216,7 +216,11 @@ export class ApiController {
 
   @Post('auth/otp/email-change/confirm')
   async otpConfirmEmailChange(@Req() request: ApiRequest, @Body() body: unknown) {
-    return this.platform.otpConfirmEmailChange(await this.user(request), body);
+    return this.platform.otpConfirmEmailChange(
+      await this.user(request),
+      body,
+      request?.ip ?? '127.0.0.1',
+    );
   }
 
   @Post('auth/otp/resend')

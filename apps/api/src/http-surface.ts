@@ -30,6 +30,7 @@ import {
 import { Platform } from './platform.js';
 import { authenticateClaims } from './security.js';
 import {
+  isRiffAudioPayload,
   mapCalibratedPronunciationToGameVoiceTurn,
   normalizeUpstreamPronunciationPayload,
   tryCallCalibratedPronunciationQuick,
@@ -601,6 +602,17 @@ export function configureHttpSurface(
           ErrorResponse.parse({
             code: 'PAYLOAD_TOO_LARGE',
             message: 'PAYLOAD_TOO_LARGE',
+            correlationId,
+          }),
+        );
+        return;
+      }
+
+      if (isRiffAudioPayload(buf) && tryInspectWavDurationSeconds(buf) === null) {
+        res.status(422).json(
+          ErrorResponse.parse({
+            code: 'INVALID_AUDIO',
+            message: 'INVALID_AUDIO',
             correlationId,
           }),
         );
@@ -1250,14 +1262,35 @@ export function configureHttpSurface(
       }
       if (resolvedPlatform?.isGameVoiceTurnBusy()) {
         const correlationId = (req as ApiRequest).correlationId ?? randomUUID();
-        res.status(503).json(
-          ErrorResponse.parse({
-            code: 'SPEECH_UNAVAILABLE',
-            message: 'SPEECH_UNAVAILABLE',
-            reasonCode: 'MODEL_BUSY',
-            correlationId,
-          }),
-        );
+        const clNum = Number(req.headers['content-length']);
+        const sendBusy503 = () => {
+          res.status(503).json(
+            ErrorResponse.parse({
+              code: 'SPEECH_UNAVAILABLE',
+              message: 'SPEECH_UNAVAILABLE',
+              reasonCode: 'MODEL_BUSY',
+              correlationId,
+            }),
+          );
+        };
+        if (Number.isFinite(clNum) && clNum > 0 && clNum <= 65_536 && !req.readableEnded) {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            sendBusy503();
+          };
+          req.once('end', finish);
+          req.once('error', finish);
+          req.once('close', finish);
+          req.resume();
+          return;
+        }
+        if (!Number.isFinite(clNum) || clNum > 65_536) {
+          res.setHeader('Connection', 'close');
+          req.resume();
+        }
+        sendBusy503();
         return;
       }
       gameVoiceTurnLimiter(req, res, (limitErr?: unknown) => {

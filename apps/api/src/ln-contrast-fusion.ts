@@ -6,6 +6,8 @@ import {
   analyzeVietnameseUtteranceAlignment,
   buildLnChildFeedbackCopy,
   buildLnParentDirectionalTip,
+  canonicalizeVietnameseSyllableOrthography,
+  canonicalizeVietnameseTextOrthography,
   deriveCodaMinimalFoil,
   deriveLnMinimalFoil,
   isTrueVietnameseMinimalPair,
@@ -293,7 +295,12 @@ export function resolveContrastGroupMargins(
   let detectedGroup: string | null = null;
   if (targetWords.length > 0 && foilWords.length === targetWords.length) {
     for (let i = 0; i < targetWords.length; i += 1) {
-      if (targetWords[i] === foilWords[i]) continue;
+      if (
+        canonicalizeVietnameseSyllableOrthography(targetWords[i]!) ===
+        canonicalizeVietnameseSyllableOrthography(foilWords[i]!)
+      ) {
+        continue;
+      }
       const g = classifySyllableContrastGroup(targetWords[i]!, foilWords[i]!);
       if (g) {
         detectedGroup = g;
@@ -377,7 +384,8 @@ export interface ShuffledSpeechResult {
 }
 
 function normalizeCandidateKey(value: string): string {
-  return normalizeVietnameseText(value).toLocaleLowerCase('vi-VN');
+  const clean = normalizeVietnameseText(value).toLocaleLowerCase('vi-VN');
+  return canonicalizeVietnameseTextOrthography(clean) || clean;
 }
 
 export interface FocusedContrastMetrics {
@@ -452,7 +460,10 @@ export function computeFocusedContrastMetrics(params: {
   if (hasValidWordArrays) {
     const diffIndices: number[] = [];
     for (let i = 0; i < targetWords.length; i += 1) {
-      if (targetWords[i] !== foilWords[i]) {
+      if (
+        canonicalizeVietnameseSyllableOrthography(targetWords[i]!) !==
+        canonicalizeVietnameseSyllableOrthography(foilWords[i]!)
+      ) {
         diffIndices.push(i);
       }
     }
@@ -701,7 +712,13 @@ const TONE_SWAP_PREFERENCE: Readonly<Record<VietnameseTone, readonly VietnameseT
   ngang: ['huyền', 'sắc', 'hỏi', 'nặng'],
 };
 
-function swapVietnameseSyllableTone(word: string, initialLen: number): string | null {
+function swapVietnameseSyllableTone(rawWord: string, _initialLen?: number): string | null {
+  const word = canonicalizeVietnameseSyllableOrthography(rawWord);
+  const syl = analyzeVietnameseSyllable(word);
+  if (!syl.valid) {
+    return null;
+  }
+  const initialLen = computeGiInitialPrefixLen(word, syl);
   const chars = Array.from(word);
   for (let idx = initialLen; idx < chars.length; idx += 1) {
     const info = CHAR_TO_BASE_TONE.get(chars[idx]!);
@@ -807,7 +824,9 @@ export function derivePhonologicalMinimalFoil10Group(
     return null;
   }
 
-  const skipLeadingClassifier = words.length > 1 && LEADING_CLASSIFIER_WORDS.has(words[0]!);
+  const skipLeadingClassifier =
+    words.length > 1 &&
+    LEADING_CLASSIFIER_WORDS.has(canonicalizeVietnameseSyllableOrthography(words[0]!));
   const contentIndices: number[] = [];
   const classifierFallbackIndices: number[] = [];
   if (skipLeadingClassifier) {
@@ -872,22 +891,22 @@ export function derivePhonologicalMinimalFoil10Group(
 
     // 2) Core initial consonant swaps (tr/ch, s/x, r/d/gi, l/n)
     for (const i of indices) {
-      const w = words[i]!;
-      const syl = analyzeVietnameseSyllable(w);
+      const cw = canonicalizeVietnameseSyllableOrthography(words[i]!);
+      const syl = analyzeVietnameseSyllable(cw);
       if (!syl.valid) continue;
       const alts = initialSwaps[syl.initial];
       if (!alts) continue;
       const stems =
         syl.initial === 'gi'
           ? syl.rhyme.startsWith('iê')
-            ? [w.slice(1), w.slice(2)]
-            : [w.slice(2), w.slice(1)]
-          : [w.slice(syl.initial.length)];
+            ? [cw.slice(1), cw.slice(2)]
+            : [cw.slice(2), cw.slice(1)]
+          : [cw.slice(syl.initial.length)];
       for (const alt of alts) {
         for (const stem of stems) {
           if (!stem) continue;
           const candidateWord = (alt + stem).normalize('NFC');
-          if (candidateWord !== w && analyzeVietnameseSyllable(candidateWord).valid) {
+          if (candidateWord !== cw && analyzeVietnameseSyllable(candidateWord).valid) {
             const foilWords = [...words];
             foilWords[i] = candidateWord;
             const joined = foilWords.join(' ');
@@ -904,11 +923,11 @@ export function derivePhonologicalMinimalFoil10Group(
 
     // 3) Phonological hỏi <-> ngã minimal tone contrast
     for (const i of indices) {
-      const w = words[i]!;
-      const syl = analyzeVietnameseSyllable(w);
+      const cw = canonicalizeVietnameseSyllableOrthography(words[i]!);
+      const syl = analyzeVietnameseSyllable(cw);
       if (!syl.valid || (syl.tone !== 'hỏi' && syl.tone !== 'ngã')) continue;
-      const initialPrefixLen = computeGiInitialPrefixLen(w, syl);
-      const toneSwapped = swapVietnameseSyllableTone(w, initialPrefixLen);
+      const initialPrefixLen = computeGiInitialPrefixLen(cw, syl);
+      const toneSwapped = swapVietnameseSyllableTone(cw, initialPrefixLen);
       if (toneSwapped) {
         const swappedSyl = analyzeVietnameseSyllable(toneSwapped);
         const isTrueHoiNga =
@@ -931,24 +950,24 @@ export function derivePhonologicalMinimalFoil10Group(
 
     // 4) Velar onset fronting swaps (ng/ngh -> nh, c/k/qu -> t)
     for (const i of indices) {
-      const w = words[i]!;
-      const syl = analyzeVietnameseSyllable(w);
+      const cw = canonicalizeVietnameseSyllableOrthography(words[i]!);
+      const syl = analyzeVietnameseSyllable(cw);
       if (!syl.valid) continue;
       const alts = velarInitialSwaps[syl.initial];
       if (!alts) continue;
       const afterQuBase =
-        syl.initial === 'qu' ? (CHAR_TO_BASE_TONE.get(Array.from(w)[2] ?? '')?.base ?? '') : '';
+        syl.initial === 'qu' ? (CHAR_TO_BASE_TONE.get(Array.from(cw)[2] ?? '')?.base ?? '') : '';
       const stems =
         syl.initial === 'qu'
           ? 'êyâă'.includes(afterQuBase)
-            ? [w.slice(1), w.slice(2)]
-            : [w.slice(2), w.slice(1)]
-          : [w.slice(syl.initial.length)];
+            ? [cw.slice(1), cw.slice(2)]
+            : [cw.slice(2), cw.slice(1)]
+          : [cw.slice(syl.initial.length)];
       for (const alt of alts) {
         for (const stem of stems) {
           if (!stem) continue;
           const candidateWord = (alt + stem).normalize('NFC');
-          if (candidateWord !== w && analyzeVietnameseSyllable(candidateWord).valid) {
+          if (candidateWord !== cw && analyzeVietnameseSyllable(candidateWord).valid) {
             const foilWords = [...words];
             foilWords[i] = candidateWord;
             const joined = foilWords.join(' ');
@@ -1051,22 +1070,22 @@ export function deriveAnyFastPartialContrastFoil(
   };
 
   for (let i = 0; i < words.length; i += 1) {
-    const w = words[i]!;
-    const syl = analyzeVietnameseSyllable(w);
+    const cw = canonicalizeVietnameseSyllableOrthography(words[i]!);
+    const syl = analyzeVietnameseSyllable(cw);
     if (!syl.valid) continue;
     const alts = fastInitialSwaps[syl.initial];
     if (!alts) continue;
     const stems =
       syl.initial === 'gi'
         ? syl.rhyme.startsWith('iê')
-          ? [w.slice(1), w.slice(2)]
-          : [w.slice(2), w.slice(1)]
-        : [w.slice(syl.initial.length)];
+          ? [cw.slice(1), cw.slice(2)]
+          : [cw.slice(2), cw.slice(1)]
+        : [cw.slice(syl.initial.length)];
     for (const alt of alts) {
       for (const stem of stems) {
         if (!stem) continue;
         const candidateWord = (alt + stem).normalize('NFC');
-        if (candidateWord !== w && analyzeVietnameseSyllable(candidateWord).valid) {
+        if (candidateWord !== cw && analyzeVietnameseSyllable(candidateWord).valid) {
           const foilWords = [...words];
           foilWords[i] = candidateWord;
           const joined = foilWords.join(' ');
@@ -1091,11 +1110,11 @@ export function deriveAnyFastPartialContrastFoil(
   }
 
   for (let i = 0; i < words.length; i += 1) {
-    const w = words[i]!;
-    const syl = analyzeVietnameseSyllable(w);
+    const cw = canonicalizeVietnameseSyllableOrthography(words[i]!);
+    const syl = analyzeVietnameseSyllable(cw);
     if (!syl.valid) continue;
-    const initialPrefixLen = computeGiInitialPrefixLen(w, syl);
-    const toneSwapped = swapVietnameseSyllableTone(w, initialPrefixLen);
+    const initialPrefixLen = computeGiInitialPrefixLen(cw, syl);
+    const toneSwapped = swapVietnameseSyllableTone(cw, initialPrefixLen);
     if (toneSwapped) {
       const foilWords = [...words];
       foilWords[i] = toneSwapped;
@@ -1158,7 +1177,9 @@ export function evaluateFastPartialAlignment(params: {
   }
 
   const normWord = (w: string) =>
-    w.replace(/[^\p{L}\p{N}\p{M}]+/gu, '').toLocaleLowerCase('vi-VN').normalize('NFC');
+    canonicalizeVietnameseSyllableOrthography(
+      w.replace(/[^\p{L}\p{N}\p{M}]+/gu, '').toLocaleLowerCase('vi-VN').normalize('NFC'),
+    );
   const targetNorm = targetWords.map(normWord);
   const foilNorm = foilWords.map(normWord);
   const sameLengthPair = foilNorm.length === targetNorm.length;
@@ -1321,9 +1342,15 @@ export function inspectObservedFocusFeature(params: {
   foilText: string;
   rawTranscript: string;
 }): { focusMatchesTarget: boolean; focusMatchesFoil: boolean } {
-  const tWords = tokenizeCleanWords(params.targetText);
-  const fWords = tokenizeCleanWords(params.foilText);
-  const oWords = tokenizeCleanWords(params.rawTranscript);
+  const tWords = tokenizeCleanWords(params.targetText).map(
+    canonicalizeVietnameseSyllableOrthography,
+  );
+  const fWords = tokenizeCleanWords(params.foilText).map(
+    canonicalizeVietnameseSyllableOrthography,
+  );
+  const oWords = tokenizeCleanWords(params.rawTranscript).map(
+    canonicalizeVietnameseSyllableOrthography,
+  );
   if (tWords.length === 0 || tWords.length !== fWords.length || oWords.length === 0) {
     return { focusMatchesTarget: false, focusMatchesFoil: false };
   }
@@ -1669,7 +1696,7 @@ export function fuseHybridLnVerdict(params: {
     const hasExplicitNonLnContrast =
       Boolean(resolvedFoil) &&
       normResolvedFoil.length > 0 &&
-      normResolvedFoil !== normTarget &&
+      normalizeCandidateKey(normResolvedFoil) !== normalizeCandidateKey(normTarget) &&
       effectiveContrastMargin !== null &&
       params.targetLogProb !== null &&
       params.foilLogProb !== null;

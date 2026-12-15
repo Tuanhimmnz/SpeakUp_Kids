@@ -14,6 +14,7 @@ import {
   analyzeVietnameseSyllable,
   analyzeVietnameseText,
   canonicalizePublicAssetPath,
+  canonicalizeVietnameseTextOrthography,
   deriveCodaMinimalFoil,
   deriveLnMinimalFoil,
   detectPhonologicalPairGroup,
@@ -838,9 +839,15 @@ function buildLessonExerciseItem(
     derivePhonologicalMinimalFoil10Group(row.targetText, null) ||
     null;
 
-  const partner = derivedMinimal
-    ? partnerByNormText.get(normalizeVietnameseText(derivedMinimal).toLocaleLowerCase('vi-VN'))
-    : undefined;
+  const partner = (() => {
+    if (!derivedMinimal) return undefined;
+    const normMin = normalizeVietnameseText(derivedMinimal).toLocaleLowerCase('vi-VN');
+    if (!normMin) return undefined;
+    return (
+      partnerByNormText.get(normMin) ??
+      partnerByNormText.get(canonicalizeVietnameseTextOrthography(normMin))
+    );
+  })();
 
   const minimalPairAudio = checkAsset(row.minimalPairAudio ?? partner?.modelAudio ?? null);
   const minimalPairImage = checkAsset(row.minimalPairImage ?? partner?.promptImage ?? null);
@@ -970,6 +977,10 @@ export function buildDailyLessonTurns(params: {
     const norm = normalizeVietnameseText(ex.targetText).toLocaleLowerCase('vi-VN');
     if (norm && !partnerByNormText.has(norm)) {
       partnerByNormText.set(norm, ex);
+    }
+    const canon = norm ? canonicalizeVietnameseTextOrthography(norm) : '';
+    if (canon && !partnerByNormText.has(canon)) {
+      partnerByNormText.set(canon, ex);
     }
   }
 

@@ -9,8 +9,11 @@ import {
 } from '../src/content-media.js';
 
 test('sniffMediaMime identifies real magic bytes and rejects spoofed or unsafe SVG payloads', () => {
-  const wavHeader = Buffer.from('524946462400000057415645666d7420', 'hex');
-  assert.equal(sniffMediaMime(wavHeader), 'audio/wav');
+  const validWav = buildDeterministicWav16kMono(200, 440);
+  assert.equal(sniffMediaMime(validWav), 'audio/wav');
+
+  const truncatedWavStub = Buffer.from('524946462400000057415645666d7420', 'hex');
+  assert.equal(sniffMediaMime(truncatedWavStub), null);
 
   const webmHeader = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]);
   assert.equal(sniffMediaMime(webmHeader), 'audio/webm');

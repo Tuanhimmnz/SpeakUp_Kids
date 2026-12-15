@@ -95,6 +95,7 @@ import {
   buildLnChildFeedbackCopy,
   buildLnParentDirectionalTip,
   canonicalizePublicAssetPath,
+  canonicalizeVietnameseTextOrthography,
   computeEncouragingAiScore,
   deriveCodaMinimalFoil,
   deriveLnMinimalFoil,
@@ -562,8 +563,49 @@ export class Platform {
 
   private activeGameVoiceTurns = 0;
 
+  clock(): Date {
+    return new Date();
+  }
+
+  private now(): Date {
+    return typeof this.clock === 'function' ? this.clock() : new Date();
+  }
+
+  private isAttemptRetentionExpired(
+    attempt: {
+      status?: unknown;
+      createdAt?: unknown;
+      completedAt?: unknown;
+    },
+    retentionCutoff: Date,
+  ): boolean {
+    if (typeof attempt.status !== 'string') return false;
+    const createdDate =
+      attempt.createdAt instanceof Date
+        ? attempt.createdAt
+        : typeof attempt.createdAt === 'string' && attempt.createdAt
+          ? new Date(attempt.createdAt)
+          : null;
+    if (!createdDate || Number.isNaN(createdDate.getTime())) return false;
+    const completedDate =
+      attempt.completedAt instanceof Date
+        ? attempt.completedAt
+        : typeof attempt.completedAt === 'string' && attempt.completedAt
+          ? new Date(attempt.completedAt)
+          : null;
+    return isAttemptExpiredByRetention(
+      {
+        status: attempt.status,
+        createdAt: createdDate,
+        completedAt:
+          completedDate && !Number.isNaN(completedDate.getTime()) ? completedDate : null,
+      },
+      retentionCutoff,
+    );
+  }
+
   isGameVoiceTurnBusy(): boolean {
-    return this.activeGameVoiceTurns >= 4;
+    return (this.activeGameVoiceTurns ?? 0) >= 4;
   }
 
   async requireViewer(transaction: Transaction, childId: string, userId: string) {
@@ -599,7 +641,10 @@ export class Platform {
       if (!u) {
         throw new ApiError('UNAUTHENTICATED', 401, 'Invalid authentication token');
       }
-      if (u.status === 'LOCKED' || (u.lockedUntil && u.lockedUntil.getTime() > Date.now())) {
+      if (
+        u.status === 'LOCKED' ||
+        (u.lockedUntil && new Date(u.lockedUntil).getTime() > this.now().getTime())
+      ) {
         throw new ApiError('ACCOUNT_LOCKED', 423, 'Tài khoản đang tạm khóa.');
       }
       if (u.status === 'PENDING_VERIFICATION') {
@@ -1253,31 +1298,147 @@ export class Platform {
     }
   }
 
+  private async runAuthTx<T>(fn: (tx: PrismaClient | Transaction) => Promise<T>): Promise<T> {
+    if (typeof (this.db as { $transaction?: unknown })?.$transaction === 'function') {
+      return this.db.$transaction(tx => fn(tx));
+    }
+    return fn(this.db);
+  }
+
+  private async incrementUserFailedLoginInTx(
+    tx: PrismaClient | Transaction,
+    user: { id: string; failedLoginCount?: number | null; lockedUntil?: Date | string | null },
+    now: Date,
+  ): Promise<boolean> {
+    const prevLockedUntil = user.lockedUntil ? new Date(user.lockedUntil) : null;
+    const baseFailures =
+      prevLockedUntil && prevLockedUntil.getTime() <= now.getTime()
+        ? 0
+        : typeof user.failedLoginCount === 'number'
+          ? user.failedLoginCount
+          : 0;
+    const nextFailures = baseFailures + 1;
+    const shouldLock = nextFailures >= 5;
+    const nextLockedUntil = shouldLock ? new Date(now.getTime() + 15 * 60_000) : null;
+    if (typeof (tx as { user?: { update?: unknown } }).user?.update === 'function') {
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          failedLoginCount: nextFailures,
+          lockedUntil: nextLockedUntil,
+        },
+      });
+    }
+    if (
+      shouldLock &&
+      typeof (tx as { systemAuditEvent?: { create?: unknown } }).systemAuditEvent?.create ===
+        'function'
+    ) {
+      await tx.systemAuditEvent.create({
+        data: {
+          actorId: user.id,
+          action: 'ACCOUNT_TEMP_LOCKED',
+          targetType: 'User',
+          targetId: user.id,
+          createdAt: now,
+        },
+      });
+    }
+    return shouldLock;
+  }
+
   async login(email: string, password: string, ip = '127.0.0.1') {
-    const normalizedEmail = email.toLowerCase();
-    this.loginRateLimiter.check(normalizedEmail, ip);
-    const user = await this.db.user.findUnique({ where: { email: normalizedEmail } });
-    const stored = user?.passwordHash ?? this.dummyPasswordHash;
-    if (!verifyPassword(password, stored) || !user) {
-      this.loginRateLimiter.recordFailure(normalizedEmail, ip);
-      throw new ApiError('INVALID_CREDENTIALS', 401);
+    const normalizedEmail = email.trim().toLowerCase();
+    const now = this.now();
+    this.loginRateLimiter?.check(normalizedEmail, ip, now.getTime());
+
+    const outcome = await this.runAuthTx(async tx => {
+      if (typeof (tx as { $queryRaw?: unknown }).$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE email = ${normalizedEmail} FOR UPDATE`.catch(
+          () => undefined,
+        );
+      }
+      const user = await tx.user.findUnique({ where: { email: normalizedEmail } });
+      const fallbackDummyHash =
+        this.dummyPasswordHash ?? hashPassword('dummy-password-not-for-any-user');
+
+      if (user) {
+        const lockedUntilDate = user.lockedUntil ? new Date(user.lockedUntil) : null;
+        if (
+          user.status === 'LOCKED' ||
+          (lockedUntilDate && lockedUntilDate.getTime() > now.getTime())
+        ) {
+          verifyPassword(password, fallbackDummyHash);
+          return { ok: false as const, error: new ApiError('ACCOUNT_LOCKED', 423) };
+        }
+      }
+
+      const stored = user?.passwordHash ?? fallbackDummyHash;
+      if (!verifyPassword(password, stored) || !user) {
+        this.loginRateLimiter?.recordFailure(normalizedEmail, ip, now.getTime());
+        if (user) {
+          const lockedNow = await this.incrementUserFailedLoginInTx(tx, user, now);
+          if (lockedNow) {
+            return { ok: false as const, error: new ApiError('ACCOUNT_LOCKED', 423) };
+          }
+        }
+        return { ok: false as const, error: new ApiError('INVALID_CREDENTIALS', 401) };
+      }
+
+      if (user.status === 'PENDING_VERIFICATION') {
+        return {
+          ok: false as const,
+          error: new ApiError(
+            'EMAIL_VERIFICATION_REQUIRED',
+            403,
+            'Tài khoản chưa hoàn tất xác thực email.',
+          ),
+        };
+      }
+      if (user.emailOtpEnabled === true || normalizeRole(user.role) === 'ADMIN') {
+        return {
+          ok: false as const,
+          error: new ApiError(
+            'OTP_REQUIRED',
+            403,
+            'Tài khoản này bắt buộc đăng nhập qua mã OTP email.',
+          ),
+        };
+      }
+      if (user.totpEnabled === true) {
+        return {
+          ok: false as const,
+          error: new ApiError('TOTP_REQUIRED', 401, 'Tài khoản này bắt buộc xác thực 2 lớp TOTP.'),
+        };
+      }
+
+      this.loginRateLimiter?.recordSuccess(normalizedEmail, ip);
+      if (typeof (tx as { user?: { update?: unknown } }).user?.update === 'function') {
+        await tx.user.update({
+          where: { id: user.id },
+          data: {
+            lastLoginAt: now,
+            failedLoginCount: 0,
+            lockedUntil: null,
+          },
+        });
+      }
+      return {
+        ok: true as const,
+        response: {
+          userId: user.id,
+          accessToken: issueToken(user.id, this.jwtSecret, {
+            role: user.role,
+            tokenVersion: user.tokenVersion,
+          }),
+        },
+      };
+    });
+
+    if (!outcome.ok) {
+      throw outcome.error;
     }
-    if (user.status === 'LOCKED') throw new ApiError('ACCOUNT_LOCKED', 423);
-    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-      throw new ApiError('ACCOUNT_LOCKED', 423);
-    }
-    if (user.status === 'PENDING_VERIFICATION') {
-      throw new ApiError('EMAIL_VERIFICATION_REQUIRED', 403, 'Tài khoản chưa hoàn tất xác thực email.');
-    }
-    if (user.emailOtpEnabled === true || normalizeRole(user.role) === 'ADMIN') {
-      throw new ApiError('OTP_REQUIRED', 403, 'Tài khoản này bắt buộc đăng nhập qua mã OTP email.');
-    }
-    if (user.totpEnabled === true) {
-      throw new ApiError('TOTP_REQUIRED', 401, 'Tài khoản này bắt buộc xác thực 2 lớp TOTP.');
-    }
-    this.loginRateLimiter.recordSuccess(normalizedEmail, ip);
-    await this.db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    return { userId: user.id, accessToken: issueToken(user.id, this.jwtSecret, { role: user.role, tokenVersion: user.tokenVersion }) };
+    return outcome.response;
   }
 
   async createChild(
@@ -1745,6 +1906,10 @@ export class Platform {
       const child = await this.requireViewer(transaction, initial.childId, userId);
       const attempt = await transaction.practiceAttempt.findUniqueOrThrow({ where: { id: attemptId } });
       if (child.dataEpoch !== attempt.dataEpoch) throw new ApiError('CONSENT_REQUIRED', 409);
+      const retentionCutoff = new Date(
+        this.now().getTime() - (this.retentionDays ?? 30) * 86_400_000,
+      );
+      const expiredByRetention = this.isAttemptRetentionExpired(attempt, retentionCutoff);
       const feedbackCode =
         attempt.status === 'REJECTED'
           ? 'RECORD_AGAIN'
@@ -1776,6 +1941,31 @@ export class Platform {
           completedAt: attempt.completedAt,
         };
       }
+      if (expiredByRetention) {
+        const rawSpeech =
+          attempt.speech && typeof attempt.speech === 'object'
+            ? (attempt.speech as Record<string, unknown>)
+            : null;
+        return {
+          attemptId: attempt.id,
+          sessionId: attempt.sessionId,
+          jobStatus: attempt.status,
+          errorCode: attempt.errorCode ?? 'RETENTION_EXPIRED',
+          feedbackCode,
+          evaluation: null,
+          speech: rawSpeech
+            ? {
+                ...rawSpeech,
+                transcript: null,
+                recognitionConfidence: null,
+                confidenceKind: null,
+                rawSignals: {},
+              }
+            : null,
+          createdAt: attempt.createdAt,
+          completedAt: attempt.completedAt,
+        };
+      }
       return { attemptId: attempt.id, sessionId: attempt.sessionId, jobStatus: attempt.status, errorCode: attempt.errorCode, feedbackCode, evaluation: attempt.evaluation, speech: attempt.speech, createdAt: attempt.createdAt, completedAt: attempt.completedAt };
     });
   }
@@ -1788,6 +1978,12 @@ export class Platform {
       const attempt = await transaction.practiceAttempt.findUniqueOrThrow({ where: { id: attemptId } });
       if (child.dataEpoch !== attempt.dataEpoch) throw new ApiError('CONSENT_REQUIRED', 409);
       if (!['QUEUED', 'PROCESSING', 'COMPLETED', 'REJECTED'].includes(attempt.status)) {
+        throw new ApiError('AUDIO_UNAVAILABLE', 404);
+      }
+      const retentionCutoff = new Date(
+        this.now().getTime() - (this.retentionDays ?? 30) * 86_400_000,
+      );
+      if (this.isAttemptRetentionExpired(attempt, retentionCutoff)) {
         throw new ApiError('AUDIO_UNAVAILABLE', 404);
       }
       if (!attempt.objectKey || !attempt.mimeType) throw new ApiError('AUDIO_UNAVAILABLE', 404);
@@ -1840,6 +2036,9 @@ export class Platform {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
       const attempts = await transaction.practiceAttempt.findMany({ where: { childId, dataEpoch: child.dataEpoch }, orderBy: { createdAt: 'desc' }, take: 100 });
+      const retentionCutoff = new Date(
+        this.now().getTime() - (this.retentionDays ?? 30) * 86_400_000,
+      );
       const eligible = attempts.filter(attempt => (attempt.evaluation as { eligible?: boolean } | null)?.eligible === true);
       const matched = eligible.filter(attempt => (attempt.evaluation as { feedbackCode?: string } | null)?.feedbackCode === 'TARGET_MATCHED').length;
       return {
@@ -1857,7 +2056,10 @@ export class Platform {
           attemptId: attempt.id,
           jobStatus: attempt.status,
           createdAt: attempt.createdAt,
-          evaluation: view === 'child' ? null : attempt.evaluation,
+          evaluation:
+            view === 'child' || this.isAttemptRetentionExpired(attempt, retentionCutoff)
+              ? null
+              : attempt.evaluation,
         })),
       };
     });
@@ -1877,7 +2079,7 @@ export class Platform {
       const window = bounds[0];
       const grant = await transaction.consentEvent.findFirst({ where: { childId, dataEpoch: child.dataEpoch, granted: true }, orderBy: { createdAt: 'desc' } });
       const effectiveSince = grant ? Math.max(window.startUtc.getTime(), grant.createdAt.getTime()) : window.startUtc.getTime();
-      const sessions = await transaction.practiceSession.findMany({ where: { childId, createdAt: { gte: new Date(effectiveSince), lt: window.endUtc } }, take: 1001, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, state: true, createdAt: true, snapshot: true, attempts: { where: { dataEpoch: child.dataEpoch, createdAt: { lt: window.endUtc } }, select: { id: true, status: true, createdAt: true, objectKey: true, evaluation: true, speech: true, reviews: { orderBy: { revision: 'desc' }, take: 1, select: { revision: true, decision: true } } } } } });
+      const sessions = await transaction.practiceSession.findMany({ where: { childId, createdAt: { gte: new Date(effectiveSince), lt: window.endUtc } }, take: 1001, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, state: true, createdAt: true, snapshot: true, attempts: { where: { dataEpoch: child.dataEpoch, createdAt: { lt: window.endUtc } }, select: { id: true, status: true, createdAt: true, completedAt: true, objectKey: true, evaluation: true, speech: true, reviews: { orderBy: { revision: 'desc' }, take: 1, select: { revision: true, decision: true } } } } } });
       if (sessions.length > 1000) throw new ApiError('REPORT_TOO_LARGE', 409);
       const latestPlan = await transaction.practicePlanRevision.findFirst({ where: { childId, dataEpoch: child.dataEpoch }, orderBy: { revision: 'desc' }, select: { revision: true, targetSessionsPerWeek: true, exerciseIds: true, pinnedExerciseId: true } });
       const latestSchedule = await transaction.practiceSchedule.findFirst({ where: { childId, dataEpoch: child.dataEpoch }, orderBy: { revision: 'desc' }, select: { daysOfWeek: true } });
@@ -1886,7 +2088,39 @@ export class Platform {
         : latestSchedule
           ? { revision: 1, targetSessionsPerWeek: latestSchedule.daysOfWeek.length, exerciseIds: [], pinnedExerciseId: null }
           : null;
-      const now = new Date();
+      const now = this.now();
+      const retentionCutoff = new Date(now.getTime() - (this.retentionDays ?? 30) * 86_400_000);
+      const fencedSessions = sessions.map(sess => ({
+        ...sess,
+        attempts: sess.attempts.map(att => {
+          const expired = this.isAttemptRetentionExpired(
+            {
+              status: att.status,
+              createdAt: att.createdAt,
+              completedAt: (att as { completedAt?: Date | null }).completedAt ?? null,
+            },
+            retentionCutoff,
+          );
+          if (!expired) return att;
+          const rawSpeech =
+            att.speech && typeof att.speech === 'object'
+              ? (att.speech as Record<string, unknown>)
+              : null;
+          return {
+            ...att,
+            objectKey: null,
+            speech: rawSpeech
+              ? {
+                  ...rawSpeech,
+                  transcript: null,
+                  recognitionConfidence: null,
+                  confidenceKind: null,
+                  rawSignals: {},
+                }
+              : null,
+          };
+        }),
+      }));
       const reviewDelegate = (transaction as unknown as { reviewItem?: ReviewItemDbDelegate }).reviewItem;
       const dpDelegate = (transaction as unknown as { dailyProgress?: DailyProgressDbDelegate }).dailyProgress;
       // R5 P2-5: DailyProgress.day and lastStreakDate are always persisted on Asia/Ho_Chi_Minh
@@ -1941,7 +2175,7 @@ export class Platform {
             })
           : undefined;
       return buildProgressReport(
-        sessions,
+        fencedSessions,
         {
           ...window,
           startUtc: window.startUtc.toISOString(),
@@ -2080,7 +2314,20 @@ export class Platform {
       }));
       const snapshot = safeParseExerciseSnapshot(attempt.snapshot);
       if (!snapshot) throw new ApiError('NOT_FOUND', 404);
-      return { attemptId, snapshot, automaticEvaluation: effective.automaticEvaluation, effectiveDecision: effective.decision, effectiveRevision: effective.revision, eligible: effective.eligible, audioAccesses, reviews: attempt.reviews };
+      const retentionCutoff = new Date(
+        this.now().getTime() - (this.retentionDays ?? 30) * 86_400_000,
+      );
+      const expiredByRetention = this.isAttemptRetentionExpired(attempt, retentionCutoff);
+      return {
+        attemptId,
+        snapshot,
+        automaticEvaluation: expiredByRetention ? null : effective.automaticEvaluation,
+        effectiveDecision: effective.decision,
+        effectiveRevision: effective.revision,
+        eligible: effective.eligible,
+        audioAccesses,
+        reviews: attempt.reviews,
+      };
     });
   }
 
@@ -2693,59 +2940,148 @@ export class Platform {
     });
   }
 
-  async issueTokenPair(email: string, password: string, deviceLabel = 'Browser/Device', totpCode?: string, ip = '127.0.0.1') {
-    const normalizedEmail = email.toLowerCase();
-    this.loginRateLimiter.check(normalizedEmail, ip);
-    const user = await this.db.user.findUnique({ where: { email: normalizedEmail } });
-    const stored = user?.passwordHash ?? this.dummyPasswordHash;
-    if (!verifyPassword(password, stored) || !user) {
-      this.loginRateLimiter.recordFailure(normalizedEmail, ip);
-      throw new ApiError('INVALID_CREDENTIALS', 401);
-    }
-    if (user.status === 'LOCKED') throw new ApiError('ACCOUNT_LOCKED', 423);
-    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-      throw new ApiError('ACCOUNT_LOCKED', 423);
-    }
-    if (user.status === 'PENDING_VERIFICATION') {
-      throw new ApiError('EMAIL_VERIFICATION_REQUIRED', 403, 'Tài khoản chưa hoàn tất xác thực email.');
-    }
-    if (user.emailOtpEnabled === true || normalizeRole(user.role) === 'ADMIN') {
-      throw new ApiError('OTP_REQUIRED', 403, 'Tài khoản này bắt buộc đăng nhập qua mã OTP email.');
-    }
-    const canonicalRole = normalizeRole(user.role);
-    if (!canonicalRole) throw new ApiError('UNAUTHENTICATED', 401);
-    if (user.totpEnabled && user.totpSecretEnc) {
-      if (!totpCode) throw new ApiError('TOTP_REQUIRED', 401);
-      const secret = decryptTotpSecret(user.totpSecretEnc, this.jwtSecret);
-      if (!verifyTotpCode(secret, totpCode)) {
-        this.loginRateLimiter.recordFailure(normalizedEmail, ip);
-        throw new ApiError('INVALID_TOTP', 401);
+  async issueTokenPair(
+    email: string,
+    password: string,
+    deviceLabel = 'Browser/Device',
+    totpCode?: string,
+    ip = '127.0.0.1',
+  ) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const now = this.now();
+    this.loginRateLimiter?.check(normalizedEmail, ip, now.getTime());
+
+    const outcome = await this.runAuthTx(async tx => {
+      if (typeof (tx as { $queryRaw?: unknown }).$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE email = ${normalizedEmail} FOR UPDATE`.catch(
+          () => undefined,
+        );
       }
-    }
-    this.loginRateLimiter.recordSuccess(normalizedEmail, ip);
-    const { token, tokenHash } = generateOpaqueToken();
-    const familyId = randomUUID();
-    await this.db.$transaction([
-      this.db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
-      this.db.refreshSession.create({
-        data: {
+      const user = await tx.user.findUnique({ where: { email: normalizedEmail } });
+      const fallbackDummyHash =
+        this.dummyPasswordHash ?? hashPassword('dummy-password-not-for-any-user');
+
+      if (user) {
+        const lockedUntilDate = user.lockedUntil ? new Date(user.lockedUntil) : null;
+        if (
+          user.status === 'LOCKED' ||
+          (lockedUntilDate && lockedUntilDate.getTime() > now.getTime())
+        ) {
+          verifyPassword(password, fallbackDummyHash);
+          return { ok: false as const, error: new ApiError('ACCOUNT_LOCKED', 423) };
+        }
+      }
+
+      const stored = user?.passwordHash ?? fallbackDummyHash;
+      if (!verifyPassword(password, stored) || !user) {
+        this.loginRateLimiter?.recordFailure(normalizedEmail, ip, now.getTime());
+        if (user) {
+          const lockedNow = await this.incrementUserFailedLoginInTx(tx, user, now);
+          if (lockedNow) {
+            return { ok: false as const, error: new ApiError('ACCOUNT_LOCKED', 423) };
+          }
+        }
+        return { ok: false as const, error: new ApiError('INVALID_CREDENTIALS', 401) };
+      }
+
+      if (user.status === 'PENDING_VERIFICATION') {
+        return {
+          ok: false as const,
+          error: new ApiError(
+            'EMAIL_VERIFICATION_REQUIRED',
+            403,
+            'Tài khoản chưa hoàn tất xác thực email.',
+          ),
+        };
+      }
+      if (user.emailOtpEnabled === true || normalizeRole(user.role) === 'ADMIN') {
+        return {
+          ok: false as const,
+          error: new ApiError(
+            'OTP_REQUIRED',
+            403,
+            'Tài khoản này bắt buộc đăng nhập qua mã OTP email.',
+          ),
+        };
+      }
+      const canonicalRole = normalizeRole(user.role);
+      if (!canonicalRole) {
+        return { ok: false as const, error: new ApiError('UNAUTHENTICATED', 401) };
+      }
+
+      if (user.totpEnabled && user.totpSecretEnc) {
+        if (!totpCode) {
+          return { ok: false as const, error: new ApiError('TOTP_REQUIRED', 401) };
+        }
+        const secret = decryptTotpSecret(user.totpSecretEnc, this.jwtSecret);
+        if (!verifyTotpCode(secret, totpCode, now.getTime())) {
+          this.loginRateLimiter?.recordFailure(normalizedEmail, ip, now.getTime());
+          const lockedNow = await this.incrementUserFailedLoginInTx(tx, user, now);
+          if (lockedNow) {
+            return { ok: false as const, error: new ApiError('ACCOUNT_LOCKED', 423) };
+          }
+          return { ok: false as const, error: new ApiError('INVALID_TOTP', 401) };
+        }
+      }
+
+      this.loginRateLimiter?.recordSuccess(normalizedEmail, ip);
+      const { token, tokenHash } = generateOpaqueToken();
+      const familyId = randomUUID();
+      if (typeof (tx as { user?: { update?: unknown } }).user?.update === 'function') {
+        await tx.user.update({
+          where: { id: user.id },
+          data: {
+            lastLoginAt: now,
+            failedLoginCount: 0,
+            lockedUntil: null,
+          },
+        });
+      }
+      if (
+        typeof (tx as { refreshSession?: { create?: unknown } }).refreshSession?.create ===
+        'function'
+      ) {
+        await tx.refreshSession.create({
+          data: {
+            userId: user.id,
+            tokenHash,
+            familyId,
+            deviceLabel,
+            expiresAt: new Date(now.getTime() + 7 * 86_400_000),
+          },
+        });
+      }
+      if (
+        typeof (tx as { systemAuditEvent?: { create?: unknown } }).systemAuditEvent?.create ===
+        'function'
+      ) {
+        await tx.systemAuditEvent.create({
+          data: {
+            actorId: user.id,
+            action: 'AUTH_TOKEN_ISSUED',
+            targetType: 'RefreshSession',
+            targetId: familyId,
+          },
+        });
+      }
+      return {
+        ok: true as const,
+        response: TokenPairResponse.parse({
           userId: user.id,
-          tokenHash,
-          familyId,
-          deviceLabel,
-          expiresAt: new Date(Date.now() + 7 * 86_400_000),
-        },
-      }),
-      this.db.systemAuditEvent.create({
-        data: { actorId: user.id, action: 'AUTH_TOKEN_ISSUED', targetType: 'RefreshSession', targetId: familyId },
-      }),
-    ]);
-    return TokenPairResponse.parse({
-      userId: user.id,
-      role: canonicalRole,
-      accessToken: issueAccessToken(user.id, this.jwtSecret, { role: canonicalRole, tokenVersion: user.tokenVersion }),
-      refreshToken: token,
+          role: canonicalRole,
+          accessToken: issueAccessToken(user.id, this.jwtSecret, {
+            role: canonicalRole,
+            tokenVersion: user.tokenVersion,
+          }),
+          refreshToken: token,
+        }),
+      };
     });
+
+    if (!outcome.ok) {
+      throw outcome.error;
+    }
+    return outcome.response;
   }
 
   async rotateRefreshToken(rawInput: unknown) {
@@ -2890,21 +3226,46 @@ export class Platform {
     });
   }
 
-  async redeemPasswordResetCode(rawInput: unknown) {
+  async redeemPasswordResetCode(rawInput: unknown, ip = '127.0.0.1') {
     const input = PasswordResetRedeemInput.parse(rawInput);
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const now = this.now();
+    this.loginRateLimiter?.check(normalizedEmail, ip, now.getTime());
+    this.loginRateLimiter?.consumeQuota(
+      `password-reset-redeem:${ip}`,
+      ip,
+      10,
+      15 * 60_000,
+      now.getTime(),
+    );
     validatePasswordStrength(input.newPassword);
     const codeHash = hashOpaqueToken(input.code.trim().toUpperCase());
-    return this.db.$transaction(async transaction => {
-      await transaction.$queryRaw`SELECT id FROM "PasswordResetCode" WHERE "codeHash" = ${codeHash} FOR UPDATE`;
+    return this.runAuthTx(async transaction => {
+      if (typeof (transaction as { $queryRaw?: unknown }).$queryRaw === 'function') {
+        await transaction.$queryRaw`SELECT id FROM "PasswordResetCode" WHERE "codeHash" = ${codeHash} FOR UPDATE`.catch(
+          () => undefined,
+        );
+      }
       const record = await transaction.passwordResetCode.findUnique({ where: { codeHash } });
-      if (!record) throw new ApiError('INVALID_CREDENTIALS', 401);
+      if (!record) {
+        this.loginRateLimiter?.recordFailure(normalizedEmail, ip, now.getTime());
+        throw new ApiError('INVALID_CREDENTIALS', 401);
+      }
       if (record.usedAt) throw new ApiError('RESET_CODE_USED', 409);
-      if (record.expiresAt <= new Date()) throw new ApiError('RESET_CODE_EXPIRED', 410);
-      await transaction.$queryRaw`SELECT id FROM "User" WHERE id = ${record.userId}::uuid FOR UPDATE`;
+      if (new Date(record.expiresAt).getTime() <= now.getTime()) {
+        throw new ApiError('RESET_CODE_EXPIRED', 410);
+      }
+      if (typeof (transaction as { $queryRaw?: unknown }).$queryRaw === 'function') {
+        await transaction.$queryRaw`SELECT id FROM "User" WHERE id = ${record.userId}::uuid FOR UPDATE`.catch(
+          () => undefined,
+        );
+      }
       const user = await transaction.user.findUnique({ where: { id: record.userId } });
-      if (!user || user.email.toLowerCase() !== input.email.toLowerCase()) throw new ApiError('INVALID_CREDENTIALS', 401);
+      if (!user || user.email.toLowerCase() !== normalizedEmail) {
+        this.loginRateLimiter?.recordFailure(normalizedEmail, ip, now.getTime());
+        throw new ApiError('INVALID_CREDENTIALS', 401);
+      }
       if (user.status === 'LOCKED') throw new ApiError('ACCOUNT_LOCKED', 423);
-      const now = new Date();
       await transaction.passwordResetCode.update({ where: { id: record.id }, data: { usedAt: now } });
       if (typeof (transaction.passwordResetCode as { updateMany?: unknown })?.updateMany === 'function') {
         await transaction.passwordResetCode.updateMany({
@@ -2921,10 +3282,29 @@ export class Platform {
           lockedUntil: null,
         },
       });
-      await transaction.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
-      await transaction.systemAuditEvent.create({
-        data: { actorId: user.id, action: 'PASSWORD_RESET_REDEEMED', targetType: 'PasswordResetCode', targetId: record.id },
-      });
+      if (
+        typeof (transaction as { refreshSession?: { updateMany?: unknown } }).refreshSession
+          ?.updateMany === 'function'
+      ) {
+        await transaction.refreshSession.updateMany({
+          where: { userId: user.id, revokedAt: null },
+          data: { revokedAt: now },
+        });
+      }
+      if (
+        typeof (transaction as { systemAuditEvent?: { create?: unknown } }).systemAuditEvent
+          ?.create === 'function'
+      ) {
+        await transaction.systemAuditEvent.create({
+          data: {
+            actorId: user.id,
+            action: 'PASSWORD_RESET_REDEEMED',
+            targetType: 'PasswordResetCode',
+            targetId: record.id,
+          },
+        });
+      }
+      this.loginRateLimiter?.recordSuccess(normalizedEmail, ip);
       return { reset: true, userId: user.id };
     });
   }
@@ -3715,9 +4095,14 @@ export class Platform {
     return this.otpAuth.registerWithOtp(input.email, input.password, ip);
   }
 
-  async otpVerifyRegister(rawInput: unknown) {
+  async otpVerifyRegister(rawInput: unknown, ip?: string) {
     const input = OtpVerifyInput.parse(rawInput);
-    return this.otpAuth.verifyRegisterOtp(input.email, input.code, input.deviceLabel ?? 'Browser/Device');
+    return this.otpAuth.verifyRegisterOtp(
+      input.email,
+      input.code,
+      input.deviceLabel ?? 'Browser/Device',
+      ip,
+    );
   }
 
   async otpLogin(rawInput: unknown, ip = '127.0.0.1') {
@@ -3725,9 +4110,9 @@ export class Platform {
     return this.otpAuth.loginWithOtpPolicy(input.email, input.password, ip, input.deviceLabel ?? 'Browser/Device');
   }
 
-  async otpVerifyLogin(rawInput: unknown) {
+  async otpVerifyLogin(rawInput: unknown, ip?: string) {
     const input = OtpLoginVerifyInput.parse(rawInput);
-    return this.otpAuth.verifyLoginOtp(input.mfaPendingToken, input.code, input.deviceLabel);
+    return this.otpAuth.verifyLoginOtp(input.mfaPendingToken, input.code, input.deviceLabel, ip);
   }
 
   async otpRequestPasswordReset(rawInput: unknown, ip = '127.0.0.1') {
@@ -3735,9 +4120,9 @@ export class Platform {
     return this.otpAuth.requestPasswordResetOtp(input.email, ip);
   }
 
-  async otpConfirmPasswordReset(rawInput: unknown) {
+  async otpConfirmPasswordReset(rawInput: unknown, ip?: string) {
     const input = OtpPasswordResetConfirmInput.parse(rawInput);
-    return this.otpAuth.confirmPasswordResetOtp(input.email, input.code, input.newPassword);
+    return this.otpAuth.confirmPasswordResetOtp(input.email, input.code, input.newPassword, ip);
   }
 
   async otpRequestEmailChange(userId: string, rawInput: unknown, ip = '127.0.0.1') {
@@ -3747,9 +4132,9 @@ export class Platform {
     });
   }
 
-  async otpConfirmEmailChange(userId: string, rawInput: unknown) {
+  async otpConfirmEmailChange(userId: string, rawInput: unknown, ip?: string) {
     const input = OtpEmailChangeConfirmInput.parse(rawInput);
-    return this.otpAuth.confirmEmailChangeOtp(userId, input.code);
+    return this.otpAuth.confirmEmailChangeOtp(userId, input.code, ip);
   }
 
   async otpResend(rawInput: unknown, ip = '127.0.0.1') {
@@ -4215,24 +4600,33 @@ export class Platform {
     );
   }
 
-  async runRetention(now = new Date(), retentionDays = this.retentionDays) {
+  async runRetention(now = this.now(), retentionDays = this.retentionDays ?? 30) {
     const cutoff = computeRetentionCutoff(now, retentionDays * 86_400_000);
-    const auditCutoff = computeRetentionCutoff(now, this.auditRetentionDays * 86_400_000);
+    const auditCutoff = computeRetentionCutoff(now, (this.auditRetentionDays ?? 90) * 86_400_000);
     return this.db.$transaction(
       async transaction => {
         const lockRows = await transaction.$queryRaw<{ locked: boolean }[]>`SELECT pg_try_advisory_xact_lock(4902) AS locked`;
         if (!lockRows[0]?.locked) return { scrubbedAttempts: 0, scheduledObjects: 0 };
         const candidates = await transaction.practiceAttempt.findMany({
           where: {
-            createdAt: { lt: cutoff },
-            OR: [
-              { objectKey: { not: null } },
-              { speech: { not: Prisma.DbNull } },
-              { evaluation: { not: Prisma.DbNull } }
-            ]
+            AND: [
+              {
+                OR: [
+                  { completedAt: { lte: cutoff } },
+                  { completedAt: null, createdAt: { lte: cutoff } },
+                ],
+              },
+              {
+                OR: [
+                  { objectKey: { not: null } },
+                  { speech: { not: Prisma.DbNull } },
+                  { evaluation: { not: Prisma.DbNull } },
+                ],
+              },
+            ],
           },
           orderBy: { createdAt: 'asc' },
-          take: 50
+          take: 50,
         });
         let scrubbedAttempts = 0;
         let scheduledObjects = 0;
@@ -5233,6 +5627,9 @@ export class Platform {
           const requestedTargetNorm = targetText
             ? normalizeVietnameseText(targetText).toLocaleLowerCase('vi-VN')
             : '';
+          const requestedTargetCanon = requestedTargetNorm
+            ? canonicalizeVietnameseTextOrthography(requestedTargetNorm)
+            : '';
           const rawBranches = Array.isArray((ex as { storyBranches?: unknown }).storyBranches)
             ? ((ex as { storyBranches?: unknown[] }).storyBranches ?? [])
             : [];
@@ -5240,10 +5637,12 @@ export class Platform {
             ? rawBranches.find((b): b is { targetText: string } => {
                 if (!b || typeof b !== 'object') return false;
                 const bt = (b as { targetText?: unknown }).targetText;
+                if (typeof bt !== 'string' || bt.trim().length === 0) return false;
+                const btNorm = normalizeVietnameseText(bt).toLocaleLowerCase('vi-VN');
                 return (
-                  typeof bt === 'string' &&
-                  bt.trim().length > 0 &&
-                  normalizeVietnameseText(bt).toLocaleLowerCase('vi-VN') === requestedTargetNorm
+                  btNorm === requestedTargetNorm ||
+                  (Boolean(requestedTargetCanon) &&
+                    canonicalizeVietnameseTextOrthography(btNorm) === requestedTargetCanon)
                 );
               })
             : undefined;
@@ -5282,7 +5681,7 @@ export class Platform {
     }
 
     if ((this.activeGameVoiceTurns ?? 0) >= 4) {
-      throw new ApiError('RATE_LIMITED', 429);
+      throw new ApiError('SPEECH_UNAVAILABLE', 503, 'MODEL_BUSY', 'MODEL_BUSY');
     }
     this.activeGameVoiceTurns = (this.activeGameVoiceTurns ?? 0) + 1;
     const derivedFoil = deriveLnMinimalFoil(context.targetText, context.explicitFoilText);
@@ -6685,7 +7084,10 @@ export class Platform {
         pairStats.set(pk, { observedCount: 0, matchedCount: 0 });
       }
 
-      const retentionCutoff = computeRetentionCutoff(new Date(), this.retentionDays * 86_400_000);
+      const retentionCutoff = computeRetentionCutoff(
+        this.now(),
+        (this.retentionDays ?? 30) * 86_400_000,
+      );
       const attemptItems = attempts.map(att => {
         const snap = (att.snapshot && typeof att.snapshot === 'object' ? att.snapshot : {}) as Record<string, unknown>;
         const targetText = typeof snap.targetText === 'string' ? snap.targetText : '';
@@ -6727,18 +7129,6 @@ export class Platform {
           }
         }
 
-        const score = computeEncouragingAiScore({
-          targetText,
-          acceptedAnswers: Array.isArray(snap.acceptedAnswers)
-            ? (snap.acceptedAnswers as string[])
-            : [targetText],
-          jobStatus: att.status,
-          feedbackCode,
-          transcript: rawTranscript,
-          speechDetected: typeof qualityRec?.speechDetected === 'boolean' ? qualityRec.speechDetected : null,
-          hasAttempt: true,
-        });
-
         const expiredByRetention = isAttemptExpiredByRetention(
           {
             status: att.status,
@@ -6747,6 +7137,18 @@ export class Platform {
           },
           retentionCutoff,
         );
+
+        const score = computeEncouragingAiScore({
+          targetText,
+          acceptedAnswers: Array.isArray(snap.acceptedAnswers)
+            ? (snap.acceptedAnswers as string[])
+            : [targetText],
+          jobStatus: att.status,
+          feedbackCode,
+          transcript: expiredByRetention ? null : rawTranscript,
+          speechDetected: typeof qualityRec?.speechDetected === 'boolean' ? qualityRec.speechDetected : null,
+          hasAttempt: true,
+        });
 
         return AdminChildAttemptItem.parse({
           attemptId: att.id,
@@ -6757,7 +7159,7 @@ export class Platform {
           curriculumStage: stage,
           jobStatus: att.status,
           feedbackCode,
-          transcript: sanitizeObservedTranscriptForCompanion(rawTranscript),
+          transcript: expiredByRetention ? null : sanitizeObservedTranscriptForCompanion(rawTranscript),
           pointsOutOf10: score.pointsOutOf10,
           starsOutOf5: score.starsOutOf5,
           scoreLabel: score.scoreLabel,
@@ -6905,17 +7307,8 @@ export class Platform {
       if (!['QUEUED', 'PROCESSING', 'COMPLETED', 'REJECTED'].includes(attempt.status)) {
         throw new ApiError('AUDIO_UNAVAILABLE', 404);
       }
-      const cutoff = computeRetentionCutoff(new Date(), this.retentionDays * 86_400_000);
-      if (
-        isAttemptExpiredByRetention(
-          {
-            status: attempt.status,
-            createdAt: attempt.createdAt,
-            completedAt: (attempt as { completedAt?: Date | null }).completedAt ?? null,
-          },
-          cutoff,
-        )
-      ) {
+      const cutoff = computeRetentionCutoff(this.now(), (this.retentionDays ?? 30) * 86_400_000);
+      if (this.isAttemptRetentionExpired(attempt, cutoff)) {
         throw new ApiError('AUDIO_UNAVAILABLE', 404);
       }
       if (!attempt.objectKey || !attempt.mimeType) throw new ApiError('AUDIO_UNAVAILABLE', 404);
@@ -7252,17 +7645,32 @@ export class Platform {
               gameParsed.targetText ?? gameParsed.word ?? '',
             ).trim();
             const targetCandidate = cleanWord.toLocaleLowerCase('vi-VN');
+            const canonicalCandidate = targetCandidate
+              ? canonicalizeVietnameseTextOrthography(targetCandidate)
+              : '';
             const matchesExactWord = (row: { targetText?: unknown; title?: unknown }): boolean => {
               const normTarget =
                 typeof row.targetText === 'string'
                   ? normalizeVietnameseText(row.targetText).toLocaleLowerCase('vi-VN')
                   : '';
-              if (normTarget && normTarget === targetCandidate) return true;
+              if (
+                normTarget &&
+                (normTarget === targetCandidate ||
+                  (Boolean(canonicalCandidate) &&
+                    canonicalizeVietnameseTextOrthography(normTarget) === canonicalCandidate))
+              ) {
+                return true;
+              }
               const normTitle =
                 typeof row.title === 'string'
                   ? normalizeVietnameseText(row.title).toLocaleLowerCase('vi-VN')
                   : '';
-              return Boolean(normTitle && normTitle === targetCandidate);
+              return Boolean(
+                normTitle &&
+                  (normTitle === targetCandidate ||
+                    (Boolean(canonicalCandidate) &&
+                      canonicalizeVietnameseTextOrthography(normTitle) === canonicalCandidate)),
+              );
             };
 
             let matchedExercise: { id: string } | null = null;
@@ -7270,14 +7678,17 @@ export class Platform {
               cleanWord.length > 0 &&
               typeof (transaction.exercise as { findFirst?: unknown })?.findFirst === 'function'
             ) {
+              const lookupVariants = Array.from(
+                new Set([cleanWord, canonicalCandidate].filter(Boolean)),
+              );
               const firstRow = await transaction.exercise.findFirst({
                 where: {
                   approved: true,
                   enabled: true,
-                  OR: [
-                    { targetText: { equals: cleanWord, mode: 'insensitive' } },
-                    { title: { equals: cleanWord, mode: 'insensitive' } },
-                  ],
+                  OR: lookupVariants.flatMap(variant => [
+                    { targetText: { equals: variant, mode: 'insensitive' as const } },
+                    { title: { equals: variant, mode: 'insensitive' as const } },
+                  ]),
                 },
                 orderBy: { id: 'asc' },
               });
@@ -7294,7 +7705,7 @@ export class Platform {
               const rows = await transaction.exercise.findMany({
                 where: { approved: true, enabled: true },
                 select: { id: true, targetText: true, title: true },
-                take: 500,
+                take: 2000,
               });
               const exactRow = rows.find(r => matchesExactWord(r));
               if (exactRow) {

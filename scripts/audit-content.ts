@@ -189,18 +189,53 @@ export function parseAndVerifyWavBuffer(
     };
   }
 
+  const riffSize = buffer.readUInt32LE(4);
+  const containerEnd = 8 + riffSize === buffer.length - 4 ? buffer.length : 8 + riffSize;
+  if (
+    riffSize < 32 ||
+    !Number.isSafeInteger(containerEnd) ||
+    containerEnd > buffer.length ||
+    buffer.length - containerEnd > 64
+  ) {
+    return {
+      valid: false,
+      sampleRate: 0,
+      channels: 0,
+      bitsPerSample: 0,
+      durationSeconds: 0,
+      rms: 0,
+      errorCode: 'INVALID_RIFF_CONTAINER_SIZE',
+    };
+  }
+
   let offset = 12;
+  let hasFmt = false;
   let audioFormat = 0;
   let channels = 0;
   let sampleRate = 0;
+  let byteRate = 0;
+  let blockAlign = 0;
   let bitsPerSample = 0;
   let pcmData: Buffer | null = null;
+  let trailingAfterData = 0;
 
-  while (offset + 8 <= buffer.length) {
+  while (offset < containerEnd) {
+    if (offset + 8 > containerEnd) {
+      return {
+        valid: false,
+        sampleRate,
+        channels,
+        bitsPerSample,
+        durationSeconds: 0,
+        rms: 0,
+        errorCode: 'TRUNCATED_WAV_CHUNK',
+      };
+    }
     const chunkId = buffer.subarray(offset, offset + 4).toString('ascii');
     const chunkSize = buffer.readUInt32LE(offset + 4);
     const chunkStart = offset + 8;
-    if (chunkStart + chunkSize > buffer.length) {
+    const chunkEnd = chunkStart + chunkSize;
+    if (!Number.isSafeInteger(chunkEnd) || chunkEnd > containerEnd) {
       return {
         valid: false,
         sampleRate,
@@ -212,7 +247,18 @@ export function parseAndVerifyWavBuffer(
       };
     }
     if (chunkId === 'fmt ') {
-      if (chunkSize < 16) {
+      if (hasFmt) {
+        return {
+          valid: false,
+          sampleRate,
+          channels,
+          bitsPerSample,
+          durationSeconds: 0,
+          rms: 0,
+          errorCode: 'DUPLICATE_FMT_CHUNK',
+        };
+      }
+      if (chunkSize !== 16 && chunkSize !== 18 && chunkSize !== 40) {
         return {
           valid: false,
           sampleRate: 0,
@@ -226,14 +272,74 @@ export function parseAndVerifyWavBuffer(
       audioFormat = buffer.readUInt16LE(chunkStart);
       channels = buffer.readUInt16LE(chunkStart + 2);
       sampleRate = buffer.readUInt32LE(chunkStart + 4);
+      byteRate = buffer.readUInt32LE(chunkStart + 8);
+      blockAlign = buffer.readUInt16LE(chunkStart + 12);
       bitsPerSample = buffer.readUInt16LE(chunkStart + 14);
+      hasFmt = true;
     } else if (chunkId === 'data') {
-      pcmData = buffer.subarray(chunkStart, chunkStart + chunkSize);
-      break;
+      if (!hasFmt) {
+        return {
+          valid: false,
+          sampleRate,
+          channels,
+          bitsPerSample,
+          durationSeconds: 0,
+          rms: 0,
+          errorCode: 'DATA_BEFORE_FMT_CHUNK',
+        };
+      }
+      if (pcmData !== null) {
+        return {
+          valid: false,
+          sampleRate,
+          channels,
+          bitsPerSample,
+          durationSeconds: 0,
+          rms: 0,
+          errorCode: 'DUPLICATE_DATA_CHUNK',
+        };
+      }
+      if (chunkSize <= 0) {
+        return {
+          valid: false,
+          sampleRate,
+          channels,
+          bitsPerSample,
+          durationSeconds: 0,
+          rms: 0,
+          errorCode: 'EMPTY_PCM_DATA',
+        };
+      }
+      pcmData = buffer.subarray(chunkStart, chunkEnd);
+    } else if (pcmData !== null) {
+      trailingAfterData += 8 + chunkSize + (chunkSize & 1);
+      if (trailingAfterData > 65_536) {
+        return {
+          valid: false,
+          sampleRate,
+          channels,
+          bitsPerSample,
+          durationSeconds: 0,
+          rms: 0,
+          errorCode: 'EXCESSIVE_TRAILING_CHUNKS',
+        };
+      }
     }
-    offset = chunkStart + chunkSize + (chunkSize % 2);
+    const pad = chunkSize & 1;
+    offset = chunkEnd < containerEnd ? chunkEnd + pad : chunkEnd;
   }
 
+  if (!hasFmt) {
+    return {
+      valid: false,
+      sampleRate: 0,
+      channels: 0,
+      bitsPerSample: 0,
+      durationSeconds: 0,
+      rms: 0,
+      errorCode: 'INVALID_FMT_CHUNK',
+    };
+  }
   if (!pcmData) {
     return {
       valid: false,
@@ -289,8 +395,30 @@ export function parseAndVerifyWavBuffer(
       errorCode: `INVALID_BIT_DEPTH_${bitsPerSample}`,
     };
   }
+  if (blockAlign !== 2 || byteRate !== sampleRate * 2) {
+    return {
+      valid: false,
+      sampleRate,
+      channels,
+      bitsPerSample,
+      durationSeconds: 0,
+      rms: 0,
+      errorCode: 'INVALID_WAV_BYTE_RATE_OR_ALIGN',
+    };
+  }
+  if (pcmData.length < blockAlign || pcmData.length % blockAlign !== 0) {
+    return {
+      valid: false,
+      sampleRate,
+      channels,
+      bitsPerSample,
+      durationSeconds: 0,
+      rms: 0,
+      errorCode: 'UNALIGNED_PCM_DATA',
+    };
+  }
 
-  const sampleCount = Math.floor(pcmData.length / 2);
+  const sampleCount = pcmData.length / 2;
   if (sampleCount === 0) {
     return {
       valid: false,

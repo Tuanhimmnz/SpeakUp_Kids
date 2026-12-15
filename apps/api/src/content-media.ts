@@ -85,10 +85,82 @@ export function ensureModelCatWavSync(): string {
   return target;
 }
 
+export function isStructurallyValidWav(bytes: Buffer): boolean {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 44) return false;
+  if (
+    bytes.subarray(0, 4).toString('ascii') !== 'RIFF' ||
+    bytes.subarray(8, 12).toString('ascii') !== 'WAVE'
+  ) {
+    return false;
+  }
+  const riffSize = bytes.readUInt32LE(4);
+  if (riffSize < 32) return false;
+  const containerEnd = 8 + riffSize === bytes.length - 4 ? bytes.length : 8 + riffSize;
+  if (
+    !Number.isSafeInteger(containerEnd) ||
+    containerEnd > bytes.length ||
+    bytes.length - containerEnd > 64
+  ) {
+    return false;
+  }
+
+  let offset = 12;
+  let hasFmt = false;
+  let blockAlign = 0;
+  let dataSize = -1;
+  let trailingAfterData = 0;
+
+  while (offset < containerEnd) {
+    if (offset + 8 > containerEnd) return false;
+    const chunkId = bytes.subarray(offset, offset + 4).toString('ascii');
+    const chunkSize = bytes.readUInt32LE(offset + 4);
+    const bodyStart = offset + 8;
+    const bodyEnd = bodyStart + chunkSize;
+    if (!Number.isSafeInteger(bodyEnd) || bodyEnd > containerEnd) return false;
+
+    if (chunkId === 'fmt ') {
+      if (hasFmt || (chunkSize !== 16 && chunkSize !== 18 && chunkSize !== 40)) {
+        return false;
+      }
+      const audioFormat = bytes.readUInt16LE(bodyStart);
+      const channels = bytes.readUInt16LE(bodyStart + 2);
+      const sampleRate = bytes.readUInt32LE(bodyStart + 4);
+      const byteRate = bytes.readUInt32LE(bodyStart + 8);
+      const fmtBlockAlign = bytes.readUInt16LE(bodyStart + 12);
+      const bitsPerSample = bytes.readUInt16LE(bodyStart + 14);
+      const validFormat =
+        (audioFormat === 1 &&
+          (bitsPerSample === 8 ||
+            bitsPerSample === 16 ||
+            bitsPerSample === 24 ||
+            bitsPerSample === 32)) ||
+        (audioFormat === 3 && (bitsPerSample === 32 || bitsPerSample === 64));
+      if (!validFormat) return false;
+      if (channels < 1 || channels > 8) return false;
+      if (sampleRate <= 0 || sampleRate > 384000) return false;
+      if (fmtBlockAlign <= 0 || fmtBlockAlign !== channels * (bitsPerSample / 8)) return false;
+      if (byteRate !== sampleRate * fmtBlockAlign) return false;
+      hasFmt = true;
+      blockAlign = fmtBlockAlign;
+    } else if (chunkId === 'data') {
+      if (!hasFmt || dataSize >= 0 || chunkSize <= 0) return false;
+      dataSize = chunkSize;
+    } else if (dataSize >= 0) {
+      trailingAfterData += 8 + chunkSize + (chunkSize & 1);
+      if (trailingAfterData > 65_536) return false;
+    }
+
+    const pad = chunkSize & 1;
+    offset = bodyEnd < containerEnd ? bodyEnd + pad : bodyEnd;
+  }
+
+  return hasFmt && blockAlign > 0 && dataSize >= blockAlign && dataSize % blockAlign === 0;
+}
+
 export function sniffMediaMime(bytes: Buffer): string | null {
   if (!bytes || bytes.length < 12) return null;
   if (bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WAVE') {
-    return 'audio/wav';
+    return isStructurallyValidWav(bytes) ? 'audio/wav' : null;
   }
   if (bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') {
     return 'image/webp';
