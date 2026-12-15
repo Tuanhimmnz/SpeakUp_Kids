@@ -47,7 +47,23 @@ export const MOBILE_GAME_V31_TITLES: Readonly<Record<GameTypeValue, string>> = {
 export function formatMobileVoiceAiOutcomeCheer(
   outcome: GameVoiceTurnOutcomeValue,
   gameType: GameTypeValue,
+  options?: {
+    readonly targetText?: string | null;
+    readonly paceBand?: 'SLOW' | 'NATURAL' | 'FAST' | string | null;
+  },
 ): string {
+  if (gameType === 'G3' && options?.targetText) {
+    const cleanWords = normalizeVietnameseText(options.targetText)
+      .split(/\s+/)
+      .filter(Boolean);
+    if (cleanWords.length >= 3) {
+      return buildMobileG3StoryRhythmEncouragement({
+        targetText: options.targetText,
+        outcome,
+        paceBand: options.paceBand,
+      });
+    }
+  }
   if (outcome === 'BULLSEYE') {
     if (gameType === 'G1') return GAME_MESSAGES.exactCelebrationG1;
     if (gameType === 'G2') return GAME_MESSAGES.exactCelebrationG2;
@@ -60,6 +76,41 @@ export function formatMobileVoiceAiOutcomeCheer(
     return 'Micro chưa nghe rõ tiếng bé — mình ghé gần micro và cất giọng vang hơn một chút nhé!';
   }
   return GAME_MESSAGES.retryPrompt;
+}
+
+export function buildMobileG3StoryRhythmEncouragement(params: {
+  readonly targetText?: string | null;
+  readonly outcome: GameVoiceTurnOutcomeValue;
+  readonly paceBand?: 'SLOW' | 'NATURAL' | 'FAST' | string | null;
+}): string {
+  const syllables = normalizeVietnameseText(params.targetText ?? '')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (syllables.length < 3) {
+    if (params.outcome === 'BULLSEYE') return GAME_MESSAGES.exactCelebrationG3;
+    if (params.outcome === 'CLOSE_HIT') return GAME_MESSAGES.closeEncouragement;
+    if (params.outcome === 'NO_SPEECH') {
+      return 'Micro chưa nghe rõ tiếng bé — mình ghé gần micro và cất giọng vang hơn một chút nhé!';
+    }
+    return GAME_MESSAGES.retryPrompt;
+  }
+
+  if (params.outcome === 'BULLSEYE') {
+    if (params.paceBand === 'SLOW') {
+      return 'Nhịp kể chuyện chậm rãi và tròn tiếng! Cổng truyện thần kỳ đã mở!';
+    }
+    if (params.paceBand === 'FAST') {
+      return 'Giọng kể rất hào hứng và sáng rõ từng nhịp! Cổng truyện thần kỳ đã mở!';
+    }
+    return 'Nhịp nối từng cụm chữ rất mượt mà! Cổng truyện thần kỳ đã mở!';
+  }
+  if (params.outcome === 'CLOSE_HIT') {
+    return 'Câu chuyện gần trọn nhịp rồi — mình ngân nhẹ giữa các cụm chữ thêm một lần nhé!';
+  }
+  if (params.outcome === 'NO_SPEECH') {
+    return 'Micro chưa nghe trọn câu kể — bé ghé gần micro và đọc thong thả từng nhịp nhé!';
+  }
+  return 'Mình nối nhịp mở, nhịp nối và nhịp ngân thật êm cho câu chuyện này nhé!';
 }
 
 export type MobileThreePartQualitativeStatus = 'Sáng rõ' | 'Lắng nghe thêm';
@@ -426,4 +477,92 @@ export function buildMobileSpeechGameDailyTurnPayload(
     idempotencyKey,
     ...(cleanConfused ? { confusedGroup: cleanConfused } : {}),
   });
+}
+
+// ============================================================================
+// v2.8.0: OTP Resend Cooldown & Paste Sanitizer, ParentGate Hold A11y & Album Sort
+// ============================================================================
+
+export const MOBILE_OTP_RESEND_COOLDOWN_SEC = 60;
+export const MOBILE_OTP_RESEND_COOLDOWN_MS = 60_000;
+
+export function sanitizeMobileOtpPastedDigits(rawInput: string | null | undefined): string {
+  if (!rawInput) return '';
+  return rawInput.replace(/[^0-9]/g, '').slice(0, 6);
+}
+
+export function computeMobileOtpResendRemainingSec(
+  cooldownUntilMs: number | null | undefined,
+  nowMs: number = Date.now(),
+): number {
+  if (
+    typeof cooldownUntilMs !== 'number' ||
+    !Number.isFinite(cooldownUntilMs) ||
+    cooldownUntilMs <= nowMs
+  ) {
+    return 0;
+  }
+  return Math.max(
+    1,
+    Math.min(MOBILE_OTP_RESEND_COOLDOWN_SEC, Math.ceil((cooldownUntilMs - nowMs) / 1000)),
+  );
+}
+
+export function formatMobileOtpResendCooldownLabelVi(remainingSec: number): string {
+  const cleanSec = Number.isFinite(remainingSec) ? Math.max(0, Math.trunc(remainingSec)) : 0;
+  if (cleanSec > 0) {
+    return `Gửi lại mã OTP sau ${cleanSec} giây`;
+  }
+  return 'Gửi lại mã OTP';
+}
+
+export interface MobileParentGateHoldAccessibilityValue {
+  readonly min: 0;
+  readonly max: 100;
+  readonly now: number;
+  readonly text: string;
+}
+
+export function buildMobileParentGateHoldAccessibilityValue(
+  holdElapsedMs: number,
+  totalHoldMs: number = 3000,
+): MobileParentGateHoldAccessibilityValue {
+  const safeTotal = Number.isFinite(totalHoldMs) && totalHoldMs > 0 ? totalHoldMs : 3000;
+  const clampedMs = Math.max(
+    0,
+    Math.min(safeTotal, Number.isFinite(holdElapsedMs) ? holdElapsedMs : 0),
+  );
+  const now = Math.max(0, Math.min(100, Math.round((clampedMs * 100) / safeTotal)));
+  const totalSecText = (safeTotal / 1000).toFixed(1);
+  const text =
+    clampedMs <= 0
+      ? 'Chưa nhấn giữ, cần giữ liên tục 3 giây'
+      : clampedMs >= safeTotal
+        ? 'Đã giữ đủ 3 giây xác nhận'
+        : `Đang giữ ${(clampedMs / 1000).toFixed(1)} trên ${totalSecText} giây`;
+  return {
+    min: 0,
+    max: 100,
+    now,
+    text,
+  };
+}
+
+export function sortMobileStickerCatalogUnlockedFirst<
+  T extends { readonly id: string; readonly unlockSessionCount: number },
+>(catalog: readonly T[], unlockedIds: ReadonlySet<string> | readonly string[]): T[] {
+  const unlockedSet =
+    unlockedIds instanceof Set ? unlockedIds : new Set<string>(unlockedIds as readonly string[]);
+  const unlockedItems: T[] = [];
+  const lockedItems: T[] = [];
+  for (const item of catalog) {
+    if (unlockedSet.has(item.id)) {
+      unlockedItems.push(item);
+    } else {
+      lockedItems.push(item);
+    }
+  }
+  unlockedItems.sort((a, b) => a.unlockSessionCount - b.unlockSessionCount);
+  lockedItems.sort((a, b) => a.unlockSessionCount - b.unlockSessionCount);
+  return [...unlockedItems, ...lockedItems];
 }

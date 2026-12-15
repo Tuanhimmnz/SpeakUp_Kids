@@ -9,6 +9,15 @@ import {
 } from 'react-native';
 import { tokens } from '../theme/tokens';
 import {
+  MOBILE_OTP_RESEND_COOLDOWN_MS,
+  MOBILE_OTP_RESEND_COOLDOWN_SEC,
+  buildMobileParentGateHoldAccessibilityValue,
+  computeMobileOtpResendRemainingSec,
+  formatMobileOtpResendCooldownLabelVi,
+  sanitizeMobileOtpPastedDigits,
+  sortMobileStickerCatalogUnlockedFirst,
+} from './speech-games-logic';
+import {
   MASCOT_LABELS,
   PARENT_GATE_HOLD_MS,
   STICKER_CATALOG,
@@ -34,17 +43,24 @@ export const MOBILE_AA_COLORS = {
 
 export {
   MASCOT_LABELS,
+  MOBILE_OTP_RESEND_COOLDOWN_MS,
+  MOBILE_OTP_RESEND_COOLDOWN_SEC,
   PARENT_GATE_HOLD_MS,
   STICKER_CATALOG,
+  buildMobileParentGateHoldAccessibilityValue,
+  computeMobileOtpResendRemainingSec,
   computeUnlockedStickerIds,
   createMobileParentGateState,
   evaluateMobileParentGateHoldAndMath,
   evaluateMobileParentGateMath,
   evaluatePasswordStrength,
+  formatMobileOtpResendCooldownLabelVi,
   getParentGateRemainingLockSec,
   isParentGateHoldComplete,
+  sanitizeMobileOtpPastedDigits,
   shouldHideMobileExerciseTargetText,
   shouldHideTargetTextInChildMode,
+  sortMobileStickerCatalogUnlockedFirst,
   type MobileMascotState,
   type MobileStickerItem,
 };
@@ -109,6 +125,7 @@ export function StickerAlbumCard({
   unlockedStickerIds?: string[];
 }) {
   const unlockedSet = new Set(computeUnlockedStickerIds(completedSessions, unlockedStickerIds));
+  const orderedStickers = sortMobileStickerCatalogUnlockedFirst(STICKER_CATALOG, unlockedSet);
 
   return (
     <View
@@ -143,13 +160,17 @@ export function StickerAlbumCard({
       >
         Mỗi phiên hoàn thành giúp mở thêm nhãn dán mới. Không tính theo kết quả khớp hay chuỗi ngày.
       </Text>
-      {STICKER_CATALOG.map(sticker => {
+      {orderedStickers.map(sticker => {
         const unlocked = unlockedSet.has(sticker.id);
         return (
           <View
             key={sticker.id}
             testID={`child.album.item.${sticker.id}`}
+            accessible
+            accessibilityLabel={`${sticker.title}: ${unlocked ? 'Đã có trong bộ sưu tập' : sticker.description}`}
             style={{
+              minHeight: 48,
+              justifyContent: 'center',
               padding: tokens.spacing[3],
               borderRadius: tokens.radius.lg,
               backgroundColor: unlocked
@@ -381,8 +402,12 @@ export function ParentGatePrompt({
           <Pressable
             testID="child.parent-gate.hold"
             accessibilityRole="button"
-            accessibilityState={{ disabled: holdElapsedMs >= 3000 }}
+            accessibilityState={{ disabled: holdElapsedMs >= PARENT_GATE_HOLD_MS }}
             accessibilityLabel="Nhấn và giữ liên tục 3 giây để xác nhận người lớn"
+            accessibilityValue={buildMobileParentGateHoldAccessibilityValue(
+              holdElapsedMs,
+              PARENT_GATE_HOLD_MS,
+            )}
             onPressIn={beginHold}
             onPressOut={endHold}
             style={{
@@ -472,6 +497,7 @@ export function OtpCodeInput({
   onCancel,
   recipientMasked,
   disabled = false,
+  initialCooldownSec = MOBILE_OTP_RESEND_COOLDOWN_SEC,
 }: {
   value: string;
   onChange: (code: string) => void;
@@ -480,8 +506,29 @@ export function OtpCodeInput({
   onCancel?: () => void;
   recipientMasked?: string;
   disabled?: boolean;
+  initialCooldownSec?: number;
 }) {
-  const clean = value.replace(/\D/g, '').slice(0, 6);
+  const clean = sanitizeMobileOtpPastedDigits(value);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [cooldownUntilMs, setCooldownUntilMs] = useState(() =>
+    initialCooldownSec > 0 ? Date.now() + Math.trunc(initialCooldownSec) * 1000 : 0,
+  );
+
+  useEffect(() => {
+    if (cooldownUntilMs <= Date.now()) return;
+    const timer = setInterval(() => {
+      const tickNow = Date.now();
+      setNowMs(tickNow);
+      if (tickNow >= cooldownUntilMs) {
+        clearInterval(timer);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownUntilMs]);
+
+  const remainingCooldownSec = computeMobileOtpResendRemainingSec(cooldownUntilMs, nowMs);
+  const resendDisabled = Boolean(disabled) || remainingCooldownSec > 0;
+  const resendLabel = formatMobileOtpResendCooldownLabelVi(remainingCooldownSec);
 
   return (
     <View testID="auth.otp.container" style={{ gap: tokens.spacing[3] }}>
@@ -501,11 +548,11 @@ export function OtpCodeInput({
         testID="auth.otp.input"
         accessibilityLabel="Nhập mã xác thực OTP 6 chữ số"
         keyboardType="number-pad"
-        maxLength={6}
+        maxLength={18}
         editable={!disabled}
         value={clean}
         onChangeText={(next: string) => {
-          const digits = next.replace(/\D/g, '').slice(0, 6);
+          const digits = sanitizeMobileOtpPastedDigits(next);
           onChange(digits);
           if (digits.length === 6) {
             onSubmit(digits);
@@ -548,17 +595,35 @@ export function OtpCodeInput({
         <Pressable
           testID="auth.otp.resend"
           accessibilityRole="button"
-          accessibilityLabel="Gửi lại mã OTP"
-          accessibilityState={{ disabled: Boolean(disabled) }}
-          disabled={disabled}
-          onPress={onResend}
+          accessibilityLabel={resendLabel}
+          accessibilityState={{ disabled: resendDisabled }}
+          disabled={resendDisabled}
+          onPress={() => {
+            if (resendDisabled) return;
+            const clickNow = Date.now();
+            setNowMs(clickNow);
+            setCooldownUntilMs(clickNow + MOBILE_OTP_RESEND_COOLDOWN_MS);
+            onResend();
+          }}
           style={{
             minHeight: tokens.touchTarget.adultAndroidMinDp,
             justifyContent: 'center',
             paddingVertical: 10,
+            opacity: resendDisabled ? 0.55 : 1,
           }}
         >
-          <Text style={{ color: MOBILE_AA_COLORS.brandTealSolid }}>Gửi lại mã OTP</Text>
+          <Text
+            testID="mobile.otp.resendCooldown"
+            style={{
+              color: resendDisabled
+                ? tokens.hsl(tokens.themes.adultLight.textMuted)
+                : MOBILE_AA_COLORS.brandTealSolid,
+              fontFamily: tokens.typography.fonts.ui,
+              fontWeight: '700',
+            }}
+          >
+            {resendLabel}
+          </Text>
         </Pressable>
       )}
       {onCancel && (
