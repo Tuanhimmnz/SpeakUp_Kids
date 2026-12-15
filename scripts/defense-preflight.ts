@@ -19,7 +19,7 @@ export interface PreflightCheckResult {
 
 export interface DefensePreflightReport {
   schemaVersion: 2;
-  version: 'v2.7.0';
+  version: 'v2.8.0';
   generatedAt: string;
   mode: 'full-live' | 'offline-static';
   calibrated: false;
@@ -746,14 +746,14 @@ export async function runDefensePreflight(options?: {
 
     checks.push({
       id: 'PF-19',
-      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb & Contour v2.7.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)',
+      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb, Contour & Telemetry v2.8.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)',
       passed: registryValid && cacheOk,
       detail: `F1=${f1.toFixed(4)}, finalCodaF1=${typeof finalCodaF1 === 'number' ? finalCodaF1.toFixed(4) : 'n/a'}, falsePraise=${(falsePraise * 100).toFixed(2)}%, McNemar=35:2, scoreP50=${scoreP50 ?? 'n/a'}ms, quickP50=${quickP50 ?? 'n/a'}ms · ${cacheDetail}`,
     });
   } catch {
     checks.push({
       id: 'PF-19',
-      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb & Contour v2.7.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)',
+      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb, Contour & Telemetry v2.8.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)',
       passed: false,
       detail: 'PRON_ONNX_MODEL_REGISTRY_VERIFY_FAILED',
     });
@@ -762,7 +762,7 @@ export async function runDefensePreflight(options?: {
   const passedCount = checks.filter(c => c.passed).length;
   return {
     schemaVersion: 2,
-    version: 'v2.7.0',
+    version: 'v2.8.0',
     generatedAt: new Date().toISOString(),
     mode: offlineOnly ? 'offline-static' : 'full-live',
     calibrated: false,
@@ -814,7 +814,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
   }
 
-  console.log(`\n=== SPEAKUP KIDS v2.7.0 — PRE-SUBMISSION & DEFENSE PREFLIGHT (${report.mode}) ===`);
+  console.log(`\n=== SPEAKUP KIDS v2.8.0 — PRE-SUBMISSION & DEFENSE PREFLIGHT (${report.mode}) ===`);
   for (const check of report.checks) {
     const tag = check.passed ? '[PASS]' : '[FAIL]';
     console.log(`${tag} ${check.id} — ${check.title}: ${check.detail}`);
