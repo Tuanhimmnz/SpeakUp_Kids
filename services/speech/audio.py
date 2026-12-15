@@ -23,6 +23,25 @@ CLIPPING_LEVEL = 0.99
 CLIPPED_RATIO = 0.08
 ALLOWED_CONTAINERS = frozenset({"wav", "matroska,webm", "mov,mp4,m4a,3gp,3g2,mj2", "ogg"})
 _FLOAT_SAMPLE_FORMATS = frozenset({"flt", "fltp", "dbl", "dblp"})
+_FAST_WAV_RATES = frozenset({16000, 32000, 48000})
+_WAV_EXTENSIBLE_TAG = 0xFFFE
+_KSDATAFORMAT_GUID_TAIL = b"\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71"
+_FIR_NUM_TAPS = 31
+_FIR_HALF_TAPS = _FIR_NUM_TAPS // 2
+_FIR_CUTOFF_HZ = 7200.0
+
+
+def _build_blackman_lowpass_fir(cutoff_hz: float, sample_rate: int) -> np.ndarray:
+    """Precompute symmetric 31-tap Blackman-windowed low-pass FIR with exact DC unity gain."""
+    norm_fc = (2.0 * float(cutoff_hz)) / float(sample_rate)
+    k = np.arange(_FIR_NUM_TAPS, dtype=np.float64) - float(_FIR_HALF_TAPS)
+    windowed = (norm_fc * np.sinc(norm_fc * k)) * np.blackman(_FIR_NUM_TAPS)
+    windowed /= float(np.sum(windowed))
+    return windowed.astype(np.float32)
+
+
+_FIR_LP_32K_DIV2 = _build_blackman_lowpass_fir(_FIR_CUTOFF_HZ, 32000)
+_FIR_LP_48K_DIV3 = _build_blackman_lowpass_fir(_FIR_CUTOFF_HZ, 48000)
 
 
 class InvalidAudioError(ValueError):
@@ -174,6 +193,187 @@ def _try_decode_pcm16k_wav_fast(payload: bytes) -> Optional[DecodedAudio]:
     return DecodedAudio(samples, duration, rms, clipping, code, peak)
 
 
+def _downmix_stereo_antiphase_safe(pcm: np.ndarray) -> np.ndarray:
+    left = pcm[0::2]
+    right = pcm[1::2]
+    downmixed = ((left + right) * np.float32(0.5)).astype(np.float32, copy=False)
+    if left.size > 0:
+        l64 = left.astype(np.float64)
+        r64 = right.astype(np.float64)
+        d64 = downmixed.astype(np.float64)
+        rms_l = float(np.sqrt(np.dot(l64, l64) / l64.size))
+        rms_r = float(np.sqrt(np.dot(r64, r64) / r64.size))
+        rms_sum = float(np.sqrt(np.dot(d64, d64) / d64.size))
+        max_lr = max(rms_l, rms_r)
+        if max_lr > 0.0 and rms_sum < 0.25 * max_lr:
+            return (left if rms_l >= rms_r else right).astype(np.float32, copy=True)
+    return downmixed
+
+
+def _decimate_mono_to_16k(mono: np.ndarray, decim: int) -> np.ndarray:
+    if decim == 1 or mono.size == 0:
+        return mono
+    kernel = _FIR_LP_32K_DIV2 if decim == 2 else _FIR_LP_48K_DIV3
+    padded = np.pad(mono, (_FIR_HALF_TAPS, _FIR_HALF_TAPS), mode="edge")
+    windows = np.lib.stride_tricks.sliding_window_view(padded, _FIR_NUM_TAPS)[::decim]
+    return (windows @ kernel).astype(np.float32, copy=False)
+
+
+def _try_decode_multiformat_wav_fast(payload: bytes) -> Optional[DecodedAudio]:
+    """Zero-PyAV fast path for uncompressed RIFF/WAVE across 16/24-bit PCM, 32-bit IEEE float,
+    ``WAVE_FORMAT_EXTENSIBLE`` (``0xFFFE``), mono/stereo, and ``16000 / 32000 / 48000 Hz``.
+
+    Standard ``16-bit PCM`` at ``16000 Hz`` (`audio_format == 1`) is left exclusively to
+    ``_try_decode_pcm16k_wav_fast`` so its bit-for-bit behavior and direct unit spies remain untouched.
+    Raises ``InvalidAudioError`` on ``NaN``/``Inf`` IEEE-float samples; returns ``None`` on any
+    unsupported rate/codec (e.g. ``44100 Hz``, ADPCM) to fall back cleanly to PyAV.
+    """
+    n_bytes = len(payload)
+    if n_bytes < 44 or n_bytes > MAX_PAYLOAD_BYTES:
+        return None
+    if payload[:4] != b"RIFF" or payload[8:12] != b"WAVE":
+        return None
+    riff_size = struct.unpack_from("<I", payload, 4)[0]
+    riff_end = 8 + riff_size
+    if riff_size < 36 or riff_end > n_bytes or (n_bytes - riff_end) > 1:
+        return None
+
+    offset = 12
+    fmt_seen = False
+    raw_audio_format = 0
+    effective_format = 0  # 1 = PCM (16/24-bit), 3 = IEEE float (32-bit)
+    channels = 0
+    sample_rate = 0
+    bits_per_sample = 0
+    data_start = -1
+    data_len = -1
+
+    while offset + 8 <= riff_end:
+        chunk_id = payload[offset : offset + 4]
+        chunk_size = struct.unpack_from("<I", payload, offset + 4)[0]
+        chunk_data_start = offset + 8
+        chunk_data_end = chunk_data_start + chunk_size
+        if chunk_data_end > riff_end:
+            return None
+        if chunk_id == b"fmt ":
+            if fmt_seen or chunk_size < 16:
+                return None
+            (
+                audio_format,
+                ch,
+                sr,
+                byte_rate,
+                block_align,
+                bps,
+            ) = struct.unpack_from("<HHIIHH", payload, chunk_data_start)
+            if ch not in (1, 2) or sr not in _FAST_WAV_RATES:
+                return None
+
+            if audio_format == 1:
+                if bps not in (16, 24):
+                    return None
+                if bps == 16 and sr == SAMPLE_RATE:
+                    # Handled exclusively by _try_decode_pcm16k_wav_fast
+                    return None
+                eff_fmt = 1
+            elif audio_format == 3:
+                if bps != 32:
+                    return None
+                eff_fmt = 3
+            elif audio_format == _WAV_EXTENSIBLE_TAG:
+                if chunk_size < 40:
+                    return None
+                cb_size, valid_bits, _chan_mask, sub_tag = struct.unpack_from(
+                    "<HHII", payload, chunk_data_start + 16
+                )
+                guid_tail = payload[chunk_data_start + 28 : chunk_data_start + 40]
+                if cb_size < 22 or guid_tail != _KSDATAFORMAT_GUID_TAIL:
+                    return None
+                if valid_bits not in (0, bps):
+                    return None
+                if sub_tag == 1 and bps in (16, 24):
+                    eff_fmt = 1
+                elif sub_tag == 3 and bps == 32:
+                    eff_fmt = 3
+                else:
+                    return None
+            else:
+                return None
+
+            bytes_per_sample = bps // 8
+            expected_align = ch * bytes_per_sample
+            if block_align != expected_align or byte_rate != sr * expected_align:
+                return None
+
+            fmt_seen = True
+            raw_audio_format = audio_format
+            effective_format = eff_fmt
+            channels = ch
+            sample_rate = sr
+            bits_per_sample = bps
+        elif chunk_id == b"data":
+            if not fmt_seen or data_start >= 0:
+                return None
+            data_start = chunk_data_start
+            data_len = chunk_size
+        pad = chunk_size & 1
+        if pad and chunk_data_end < riff_end and chunk_data_end + 1 > n_bytes:
+            return None
+        offset = chunk_data_end + pad
+
+    if not fmt_seen or data_start < 0 or data_len <= 0 or raw_audio_format == 0:
+        return None
+    bytes_per_sample = bits_per_sample // 8
+    frame_bytes = channels * bytes_per_sample
+    if data_len % frame_bytes != 0:
+        return None
+
+    decim = sample_rate // SAMPLE_RATE
+    total_in_frames = data_len // frame_bytes
+    max_decoded_in_frames = MAX_DECODED_SAMPLES * decim
+    max_buffered_in_frames = MAX_BUFFERED_SAMPLES * decim
+    kept_in_frames = min(total_in_frames, max_buffered_in_frames)
+
+    if effective_format == 3:
+        full_view = memoryview(payload)[data_start : data_start + total_in_frames * frame_bytes]
+        all_floats = np.frombuffer(full_view, dtype="<f4")
+        if not np.all(np.isfinite(all_floats)):
+            raise InvalidAudioError()
+        pcm = np.clip(all_floats[: kept_in_frames * channels], -1.0, 1.0).astype(np.float32, copy=True)
+    elif bits_per_sample == 16:
+        kept_view = memoryview(payload)[data_start : data_start + kept_in_frames * frame_bytes]
+        pcm = np.frombuffer(kept_view, dtype="<i2").astype(np.float32) / np.float32(32768.0)
+    else:
+        # 24-bit little-endian signed two's-complement PCM
+        kept_view = memoryview(payload)[data_start : data_start + kept_in_frames * frame_bytes]
+        u8 = np.frombuffer(kept_view, dtype=np.uint8).reshape(-1, 3)
+        u24 = (
+            u8[:, 0].astype(np.int32)
+            | (u8[:, 1].astype(np.int32) << 8)
+            | (u8[:, 2].astype(np.int32) << 16)
+        )
+        s24 = (u24 ^ 0x800000) - 0x800000
+        pcm = s24.astype(np.float32) / np.float32(8388608.0)
+
+    mono_raw = _downmix_stereo_antiphase_safe(pcm) if channels == 2 else pcm
+
+    effective_in_frames = kept_in_frames if total_in_frames > max_decoded_in_frames else total_in_frames
+    duration = effective_in_frames / float(sample_rate)
+    raw_f64 = mono_raw.astype(np.float64)
+    rms = float(np.sqrt(np.dot(raw_f64, raw_f64) / raw_f64.size))
+    abs_raw = np.abs(mono_raw)
+    clipping = float(np.count_nonzero(abs_raw >= CLIPPING_LEVEL) / mono_raw.size)
+    peak = float(np.max(abs_raw))
+
+    samples = _decimate_mono_to_16k(mono_raw, decim)
+    code = (
+        "TOO_LONG"
+        if total_in_frames > max_decoded_in_frames
+        else classify_raw_quality(duration, rms, clipping)
+    )
+    return DecodedAudio(samples, duration, rms, clipping, code, peak)
+
+
 def _decode_audio_pyav_fallback(payload: bytes) -> DecodedAudio:
     """PyAV container sniffer, decoder, s16 mono 16 kHz resampler, and raw quality classifier."""
     if not payload or len(payload) > MAX_PAYLOAD_BYTES:
@@ -312,4 +512,7 @@ def decode_audio(payload: bytes) -> DecodedAudio:
     fast_decoded = _try_decode_pcm16k_wav_fast(payload)
     if fast_decoded is not None:
         return fast_decoded
+    fast_multi = _try_decode_multiformat_wav_fast(payload)
+    if fast_multi is not None:
+        return fast_multi
     return _decode_audio_pyav_fallback(payload)

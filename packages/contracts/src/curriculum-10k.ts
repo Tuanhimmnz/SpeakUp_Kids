@@ -7,12 +7,14 @@
 
 import { z } from 'zod';
 import {
+  analyzeVietnameseSyllable,
   analyzeVietnameseText,
   stripVietnameseDiacritics,
   type AgeBandType,
   type ContentTopic,
   type ContentUnitType,
   type InteractionModeType,
+  type VietnameseSyllableAnalysis,
   type VietnameseTone,
 } from './vietnamese.ts';
 import {
@@ -45,6 +47,22 @@ export type PhonologicalPairGroup =
   | 'c/k/q'
   | 'hỏi/ngã'
   | 'other';
+
+export const CANONICAL_PHONEME_GROUPS_10 = [
+  'l/n',
+  'tr/ch',
+  's/x',
+  'r/d/gi',
+  'ng/ngh',
+  'c/k/q',
+  'hỏi/ngã',
+  'n/ng',
+  't/c',
+  'm/p',
+] as const;
+
+export const PhonemeContrastGroup10 = z.enum(CANONICAL_PHONEME_GROUPS_10);
+export type PhonemeContrastGroup10Type = z.infer<typeof PhonemeContrastGroup10>;
 
 export interface Curriculum10kEntry {
   readonly id: string;
@@ -369,6 +387,146 @@ export function matchesPhonologicalPairGroup(
   return detectPhonologicalPairGroup(text) === pairFilter;
 }
 
+const EXPLICIT_GROUP_10_ALIASES: Readonly<Record<string, PhonemeContrastGroup10Type>> = {
+  'l/n': 'l/n',
+  'n/l': 'l/n',
+  'tr/ch': 'tr/ch',
+  'ch/tr': 'tr/ch',
+  's/x': 's/x',
+  'x/s': 's/x',
+  'r/d/gi': 'r/d/gi',
+  'd/gi/r': 'r/d/gi',
+  'd/gi': 'r/d/gi',
+  'r/gi': 'r/d/gi',
+  'ng/ngh': 'ng/ngh',
+  'ngh/ng': 'ng/ngh',
+  'c/k/q': 'c/k/q',
+  'c/k/qu': 'c/k/q',
+  'k/c/q': 'c/k/q',
+  'hỏi/ngã': 'hỏi/ngã',
+  'ngã/hỏi': 'hỏi/ngã',
+  'hoi/nga': 'hỏi/ngã',
+  'nga/hoi': 'hỏi/ngã',
+  'thanh hỏi/thanh ngã': 'hỏi/ngã',
+  'n/ng': 'n/ng',
+  'ng/n': 'n/ng',
+  't/c': 't/c',
+  'c/t': 't/c',
+  'm/p': 'm/p',
+  'p/m': 'm/p',
+};
+
+function normalizeExplicitPhonemeGroup10(
+  explicitPair: string | null | undefined,
+): PhonemeContrastGroup10Type | null {
+  if (typeof explicitPair !== 'string') {
+    return null;
+  }
+  const cleaned = explicitPair
+    .normalize('NFC')
+    .toLowerCase()
+    .trim()
+    .replace(/\s*\/\s*/g, '/')
+    .replace(/(^|\/)-+/g, '$1')
+    .replace(/\s+/g, ' ');
+  if (!cleaned) {
+    return null;
+  }
+  return EXPLICIT_GROUP_10_ALIASES[cleaned] ?? null;
+}
+
+function extractVietnameseRhymeCoda(rhyme: string): string {
+  if (rhyme.endsWith('ng')) return 'ng';
+  if (rhyme.endsWith('nh')) return 'nh';
+  if (rhyme.endsWith('ch')) return 'ch';
+  if (rhyme.endsWith('n')) return 'n';
+  if (rhyme.endsWith('t')) return 't';
+  if (rhyme.endsWith('c')) return 'c';
+  if (rhyme.endsWith('m')) return 'm';
+  if (rhyme.endsWith('p')) return 'p';
+  return '';
+}
+
+function collectValidVietnameseSyllables(targetText: string): VietnameseSyllableAnalysis[] {
+  const direct = analyzeVietnameseText(targetText);
+  if (direct.valid) {
+    return direct.syllables;
+  }
+  const stripped = stripPunctuationTokens(targetText);
+  if (!stripped) {
+    return [];
+  }
+  const cleanAnalysis = analyzeVietnameseText(stripped);
+  if (cleanAnalysis.valid) {
+    return cleanAnalysis.syllables;
+  }
+  const out: VietnameseSyllableAnalysis[] = [];
+  for (const token of stripped.split(/\s+/)) {
+    const syl = analyzeVietnameseSyllable(token);
+    if (syl.valid) {
+      out.push(syl);
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure 10-group phonological matcher (`0` `node:*` imports, Mobile `F-04` safe) supporting all
+ * 10 canonical Vietnamese contrast groups (`l/n..hỏi/ngã` + final codas `n/ng`, `t/c`, `m/p`).
+ */
+export function matchesCanonicalPhonemeGroup10(
+  targetText: string,
+  group: PhonemeContrastGroup10Type,
+  explicitPair?: string | null,
+): boolean {
+  if (normalizeExplicitPhonemeGroup10(explicitPair) === group) {
+    return true;
+  }
+  if (typeof targetText !== 'string' || !targetText.trim()) {
+    return false;
+  }
+  if (
+    group === 'l/n' ||
+    group === 'tr/ch' ||
+    group === 's/x' ||
+    group === 'r/d/gi' ||
+    group === 'ng/ngh' ||
+    group === 'c/k/q' ||
+    group === 'hỏi/ngã'
+  ) {
+    if (matchesPhonologicalPairGroup(targetText, group)) {
+      return true;
+    }
+    const validSyls = collectValidVietnameseSyllables(targetText);
+    if (validSyls.length === 0) {
+      return false;
+    }
+    if (group === 'l/n') return validSyls.some(s => s.initial === 'l' || s.initial === 'n');
+    if (group === 'tr/ch') return validSyls.some(s => s.initial === 'tr' || s.initial === 'ch');
+    if (group === 's/x') return validSyls.some(s => s.initial === 's' || s.initial === 'x');
+    if (group === 'r/d/gi') {
+      return validSyls.some(s => s.initial === 'r' || s.initial === 'd' || s.initial === 'gi');
+    }
+    if (group === 'ng/ngh') return validSyls.some(s => s.initial === 'ng' || s.initial === 'ngh');
+    if (group === 'c/k/q') {
+      return validSyls.some(s => s.initial === 'c' || s.initial === 'k' || s.initial === 'qu');
+    }
+    return validSyls.some(s => s.tone === 'hỏi' || s.tone === 'ngã');
+  }
+
+  const syllables = collectValidVietnameseSyllables(targetText);
+  if (syllables.length === 0) {
+    return false;
+  }
+  for (const syl of syllables) {
+    const coda = extractVietnameseRhymeCoda(syl.rhyme);
+    if (group === 'n/ng' && (coda === 'n' || coda === 'ng')) return true;
+    if (group === 't/c' && (coda === 't' || coda === 'c')) return true;
+    if (group === 'm/p' && (coda === 'm' || coda === 'p')) return true;
+  }
+  return false;
+}
+
 let cachedCatalog: Curriculum10kEntry[] | null = null;
 
 /**
@@ -523,9 +681,11 @@ export function interleaveExercisesFeatured<T extends SortableCurriculumExercise
 
     const img = item.promptImage?.trim() ?? '';
     const isV37Img = img.startsWith('/illustrations/v37-diverse/');
+    const isV39Img = img.startsWith('/illustrations/v39-expanded/');
+    const isV40Img = img.startsWith('/illustrations/v40-mega/');
     const isLnImg = img.startsWith('/illustrations/ln-v1/');
     const isItemImg = img.startsWith('/illustrations/items/');
-    const isBespokeImg = isV37Img || isLnImg || isItemImg;
+    const isBespokeImg = isV37Img || isV39Img || isV40Img || isLnImg || isItemImg;
     const isGenericPlaceholder =
       !img || img.includes('island-stage') || img.startsWith('/illustrations/topics/');
 
@@ -548,7 +708,7 @@ export function interleaveExercisesFeatured<T extends SortableCurriculumExercise
         : 2;
 
     let richness = 0;
-    if (isV37Img) richness += 26;
+    if (isV37Img || isV39Img || isV40Img) richness += 26;
     else if (isLnImg) richness += 24;
     else if (isItemImg) richness += 20;
     else if (!isGenericPlaceholder) richness += 8;

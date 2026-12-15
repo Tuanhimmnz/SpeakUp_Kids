@@ -4,7 +4,13 @@ import {
   normalizeVietnameseText,
   stripUnicodeFormatChars,
 } from './vietnamese.ts';
-import { ExerciseSortMode } from './curriculum-10k.ts';
+import {
+  CANONICAL_PHONEME_GROUPS_10,
+  ExerciseSortMode,
+  PhonemeContrastGroup10,
+  matchesCanonicalPhonemeGroup10,
+  type PhonemeContrastGroup10Type,
+} from './curriculum-10k.ts';
 import { CANONICAL_PUBLIC_ASSET_PATH } from './ui-guardrails.ts';
 import {
   DailyStreakSummary,
@@ -279,21 +285,12 @@ export const AdherenceReport = z.object({
   reason: z.enum(['NO_SCHEDULE_IMPLEMENTED', 'SCHEDULED_PLAN_SESSIONS']),
 }).strict();
 
-export const CANONICAL_PHONEME_GROUPS_10 = [
-  'l/n',
-  'tr/ch',
-  's/x',
-  'r/d/gi',
-  'ng/ngh',
-  'c/k/q',
-  'hỏi/ngã',
-  'n/ng',
-  't/c',
-  'm/p',
-] as const;
-
-export const PhonemeContrastGroup10 = z.enum(CANONICAL_PHONEME_GROUPS_10);
-export type PhonemeContrastGroup10Type = z.infer<typeof PhonemeContrastGroup10>;
+export {
+  CANONICAL_PHONEME_GROUPS_10,
+  PhonemeContrastGroup10,
+  matchesCanonicalPhonemeGroup10,
+  type PhonemeContrastGroup10Type,
+};
 
 export const PhonemeMasteryTier = z.enum([
   'STEADY',
