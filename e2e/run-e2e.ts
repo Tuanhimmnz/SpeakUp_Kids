@@ -592,6 +592,218 @@ async function auditPageTextZoom200(
   };
 }
 
+async function auditAboutMobileZoom200NoOverflow(
+  page: Page,
+  scopeLabel: string,
+): Promise<Zoom200AuditMetrics> {
+  const baseMetrics = await auditPageTextZoom200(page, '/about', scopeLabel);
+
+  const expandedMeasured = await page.evaluate(async () => {
+    const root = document.documentElement;
+    const prevInlineFontSize = root.style.getPropertyValue('font-size');
+    const prevInlinePriority = root.style.getPropertyPriority('font-size');
+    const mainEl = document.querySelector('main') ?? document.body;
+    const detailsList = Array.from(mainEl.querySelectorAll('details'));
+    const prevDetailsOpen = detailsList.map(d => d.open);
+
+    root.style.setProperty('font-size', '200%', 'important');
+    for (const d of detailsList) {
+      d.open = true;
+    }
+    void document.body.offsetHeight;
+    await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
+    try {
+      const innerWidth = window.innerWidth;
+      const scrollWidth = root.scrollWidth;
+      const overflowingItems: string[] = [];
+      const selector = [
+        '.badge',
+        '.tone-card-badge',
+        '.pop-sticker',
+        '.tone-card',
+        '.about-surface-card',
+        '.about-journey-card',
+        '.about-island-card',
+        '.about-law-card',
+      ].join(', ');
+
+      for (const el of Array.from(mainEl.querySelectorAll(selector))) {
+        const htmlEl = el as HTMLElement;
+        if (htmlEl.closest('[hidden], [aria-hidden="true"]')) continue;
+        const st = window.getComputedStyle(htmlEl);
+        if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) {
+          continue;
+        }
+        const r = htmlEl.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (r.left < -1.5 || r.right > innerWidth + 1.5) {
+          const hint =
+            htmlEl.getAttribute('data-testid') ||
+            (htmlEl.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 28) ||
+            htmlEl.tagName.toLowerCase();
+          overflowingItems.push(
+            `${htmlEl.tagName.toLowerCase()}[${hint}](left=${Math.round(r.left * 10) / 10},right=${Math.round(r.right * 10) / 10},vw=${innerWidth})`,
+          );
+        }
+      }
+
+      return {
+        innerWidth,
+        scrollWidth,
+        horizontalOverflowPx: Math.max(0, scrollWidth - innerWidth),
+        overflowingItems,
+      };
+    } finally {
+      for (let i = 0; i < detailsList.length; i += 1) {
+        detailsList[i]!.open = prevDetailsOpen[i]!;
+      }
+      if (prevInlineFontSize) {
+        root.style.setProperty('font-size', prevInlineFontSize, prevInlinePriority);
+      } else {
+        root.style.removeProperty('font-size');
+      }
+      void document.body.offsetHeight;
+    }
+  });
+
+  assert.equal(
+    expandedMeasured.horizontalOverflowPx,
+    0,
+    `K4-02: /about at 360x740 + 200% text scaling (all details expanded) overflowed (${expandedMeasured.scrollWidth} > ${expandedMeasured.innerWidth}) on ${scopeLabel}`,
+  );
+  assert.deepEqual(
+    expandedMeasured.overflowingItems,
+    [],
+    `K4-02: /about at 360x740 + 200% text scaling had overflowing element(s) on ${scopeLabel}: ${expandedMeasured.overflowingItems.join(', ')}`,
+  );
+
+  return baseMetrics;
+}
+
+async function auditMobileTurnStepper2x2(page: Page, scopeLabel: string): Promise<void> {
+  const stepperLoc = page.getByTestId('child.practice.stepper');
+  await stepperLoc.waitFor({ state: 'visible', timeout: 10_000 });
+  await stepperLoc.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+
+  const stepperReport = await page.evaluate(() => {
+    const stepper = document.querySelector('[data-testid="child.practice.stepper"]') as HTMLElement | null;
+    if (!stepper) return null;
+    const innerWidth = window.innerWidth;
+    const sr = stepper.getBoundingClientRect();
+    const stepEls = Array.from(stepper.querySelectorAll(':scope > .turn-step')) as HTMLElement[];
+
+    const steps = stepEls.map((el, idx) => {
+      const r = el.getBoundingClientRect();
+      const spans = Array.from(el.querySelectorAll(':scope > span')) as HTMLElement[];
+      const dotRect = spans[0]?.getBoundingClientRect() ?? null;
+      const labelRect = spans[1]?.getBoundingClientRect() ?? null;
+      return {
+        idx,
+        text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        left: Math.round(r.left * 100) / 100,
+        right: Math.round(r.right * 100) / 100,
+        top: Math.round(r.top * 100) / 100,
+        bottom: Math.round(r.bottom * 100) / 100,
+        width: Math.round(r.width * 100) / 100,
+        height: Math.round(r.height * 100) / 100,
+        clientWidth: el.clientWidth,
+        scrollWidth: el.scrollWidth,
+        insideStepper:
+          r.left >= sr.left - 1.5 &&
+          r.right <= sr.right + 1.5 &&
+          r.top >= sr.top - 1.5 &&
+          r.bottom <= sr.bottom + 1.5,
+        dotLabelSeparated:
+          dotRect !== null &&
+          labelRect !== null &&
+          dotRect.width > 0 &&
+          labelRect.width > 0 &&
+          dotRect.right <= labelRect.left + 1.5 &&
+          labelRect.right <= r.right + 1.5,
+      };
+    });
+
+    const overlappingPairs: string[] = [];
+    for (let i = 0; i < steps.length; i += 1) {
+      for (let j = i + 1; j < steps.length; j += 1) {
+        const a = steps[i]!;
+        const b = steps[j]!;
+        if (
+          a.right > b.left + 1 &&
+          a.left < b.right - 1 &&
+          a.bottom > b.top + 1 &&
+          a.top < b.bottom - 1
+        ) {
+          overlappingPairs.push(`step${i + 1}<->step${j + 1}`);
+        }
+      }
+    }
+
+    return {
+      innerWidth,
+      stepperLeft: Math.round(sr.left * 100) / 100,
+      stepperRight: Math.round(sr.right * 100) / 100,
+      stepperWidth: Math.round(sr.width * 100) / 100,
+      steps,
+      overlappingPairs,
+    };
+  });
+
+  assert.ok(stepperReport, `K4-01: Expected [data-testid="child.practice.stepper"] on / (${scopeLabel})`);
+  assert.ok(
+    stepperReport.stepperWidth > 0 &&
+      stepperReport.stepperLeft >= -1.5 &&
+      stepperReport.stepperRight <= stepperReport.innerWidth + 1.5,
+    `K4-01: .turn-stepper exceeded viewport bounds on / (${scopeLabel}): ${JSON.stringify(stepperReport)}`,
+  );
+  assert.equal(
+    stepperReport.steps.length,
+    4,
+    `K4-01: Expected 4 .turn-step items in .turn-stepper on / (${scopeLabel}), got ${stepperReport.steps.length}`,
+  );
+  assert.deepEqual(
+    stepperReport.overlappingPairs,
+    [],
+    `K4-01: .turn-step boxes overlapped on / (${scopeLabel}): ${stepperReport.overlappingPairs.join(', ')} (${JSON.stringify(stepperReport.steps)})`,
+  );
+
+  const [s0, s1, s2, s3] = stepperReport.steps as [
+    (typeof stepperReport.steps)[number],
+    (typeof stepperReport.steps)[number],
+    (typeof stepperReport.steps)[number],
+    (typeof stepperReport.steps)[number],
+  ];
+  assert.ok(
+    Math.abs(s0.top - s1.top) <= 6 &&
+      s1.left >= s0.right - 1 &&
+      Math.abs(s2.top - s3.top) <= 6 &&
+      s3.left >= s2.right - 1 &&
+      s2.top >= Math.max(s0.bottom, s1.bottom) - 1 &&
+      Math.abs(s0.left - s2.left) <= 4 &&
+      Math.abs(s1.left - s3.left) <= 4,
+    `K4-01: Expected 2x2 grid layout for .turn-stepper on narrow mobile / (${scopeLabel}), got ${JSON.stringify(stepperReport.steps)}`,
+  );
+
+  for (const st of stepperReport.steps) {
+    assert.equal(
+      st.insideStepper,
+      true,
+      `K4-01: Step #${st.idx + 1} ("${st.text}") escaped .turn-stepper container on / (${scopeLabel}): ${JSON.stringify(st)}`,
+    );
+    assert.ok(
+      st.scrollWidth <= st.clientWidth + 1,
+      `K4-01: Step #${st.idx + 1} ("${st.text}") overflowed cell width (${st.scrollWidth} > ${st.clientWidth}) on / (${scopeLabel})`,
+    );
+    assert.equal(
+      st.dotLabelSeparated,
+      true,
+      `K4-01: Step #${st.idx + 1} ("${st.text}") badge/label clipped or overlapped on / (${scopeLabel}): ${JSON.stringify(st)}`,
+    );
+  }
+}
+
 async function auditKeyboardTabFocusVisible(
   page: Page,
   route: string,
@@ -1491,6 +1703,10 @@ async function main(): Promise<void> {
             keyboardTabAudits.push(
               await auditKeyboardTabFocusVisible(auditPage, route, `guest:${vp.label}`),
             );
+          } else if (vp.label === 'mobile-360x740' && route === '/about') {
+            zoom200Audits.push(
+              await auditAboutMobileZoom200NoOverflow(auditPage, `guest:${vp.label}`),
+            );
           }
 
           // v2.8.0: Verify 1-tap 0,8× Guest Quick-Try slow-listen toggle on guest /
@@ -2022,10 +2238,15 @@ async function main(): Promise<void> {
                 await auditKeyboardTabFocusVisible(authAuditPage, route, `auth-parent:${vp.label}`),
               );
             }
+          } else if (vp.label === 'mobile-360x740' && route === '/about') {
+            zoom200Audits.push(
+              await auditAboutMobileZoom200NoOverflow(authAuditPage, `auth-parent:${vp.label}`),
+            );
           }
 
-          // U-02: Floating bottom dock must NOT overlap child.practice.record-btn on mobile
+          // U-02 & K4-01: Mobile 2x2 .turn-stepper non-overlap + floating dock non-overlap on /
           if (route === '/' && (vp.label === 'mobile-390x844' || vp.label === 'mobile-360x740')) {
+            await auditMobileTurnStepper2x2(authAuditPage, `auth-parent:${vp.label}`);
             const recBtn = authAuditPage.getByTestId('child.practice.record-btn');
             await recBtn.scrollIntoViewIfNeeded();
             const dockLoc = authAuditPage.getByTestId('child.experience.dock');
