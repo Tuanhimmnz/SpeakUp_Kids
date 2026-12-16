@@ -56,8 +56,8 @@ Lệnh đơn `npx tsx scripts/local-stack.ts` ([scripts/local-stack.ts](scripts/
 2. Tự tạo môi trường ảo Python `.venv` (nếu chưa có), cài đặt thư viện `services/speech/requirements.txt` và đối chiếu mã băm SHA-256 trọng số mô hình theo [models/registry.json](models/registry.json) ([scripts/bootstrap-models.ts](scripts/bootstrap-models.ts)).
 3. Khởi động cụm lưu trữ cô lập trên giao diện loopback (`PostgreSQL 17` tại `127.0.0.1:55432`, `Redis 7` tại `127.0.0.1:56379`, `S3Proxy` tại `127.0.0.1:4569`) và đợi sẵn sàng kết nối TCP ([scripts/portable-infra.ts](scripts/portable-infra.ts)).
 4. Sinh trình kết nối Prisma và áp dụng toàn bộ 14 bản di trú lược đồ (`prisma migrate deploy`).
-5. Đồng bộ và kiểm chứng mã băm SHA-256 của `159` tệp âm thanh mẫu tiếng Việt `CC0-1.0` **trước khi** nạp danh mục bài tập.
-6. Nạp danh mục bài tập tiếng Việt vào PostgreSQL (`apps/api/src/seed.ts`).
+5. Đồng bộ và kiểm chứng mã băm SHA-256 của `159` tệp âm thanh mẫu tiếng Việt `CC0-1.0` cùng `3.064` tệp âm thanh Giáo trình 5 Bậc **trước khi** nạp danh mục bài tập.
+6. Nạp đủ **`2.606` bài tập tiếng Việt đã duyệt** (`188` bài nền tảng `CC0` + `2.418` bài Giáo trình 5 Bậc) vào PostgreSQL (`apps/api/src/seed.ts` & `scripts/seed-v30-5stage-curriculum.ts`).
 7. Khởi tạo bộ 3 tài khoản minh họa cục bộ (`@speakup.local`) kèm hồ sơ bé và lịch sử luyện tập mẫu ([scripts/seed-demo-accounts.ts](scripts/seed-demo-accounts.ts)).
 8. Dựng bản sản xuất giao diện Web Next.js (`next build`).
 9. Bật hộp thư OTP cục bộ (`:1025` / `:8025`), dịch vụ giọng nói ONNX (`:8001`), cổng API (`:4000`), tiến trình hàng đợi nền (`worker`), giao diện Web sản xuất (`http://localhost:3100`) và xác nhận toàn bộ điểm kiểm tra sức khỏe trả `HTTP 200`.
@@ -113,12 +113,14 @@ npx tsx scripts/bootstrap-models.ts
 # 2. Cửa sổ 1 — Hạ tầng lưu trữ (PostgreSQL :55432, Redis :56379, S3Proxy :4569)
 npm run infra:portable
 
-# 3. Khởi tạo lược đồ, đồng bộ âm thanh mẫu CC0 rồi nạp bài học & tài khoản minh họa
+# 3. Khởi tạo lược đồ, đồng bộ âm thanh mẫu CC0 + Giáo trình 5 Bậc rồi nạp đủ 2.606 bài học & tài khoản minh họa
 npm run db:generate
 npm run db:deploy
 npm run audio:sync
 npm run audio:verify
+npx tsx scripts/bootstrap-models.ts --skip-asr --sync-curriculum-audio
 npm run db:seed
+npx tsx --tsconfig apps/api/tsconfig.json scripts/seed-v30-5stage-curriculum.ts
 npx tsx --tsconfig apps/api/tsconfig.json scripts/seed-demo-accounts.ts
 
 # 4. Cửa sổ 2 — Hộp thư OTP cục bộ (SMTP 127.0.0.1:1025 / Web UI http://127.0.0.1:8025)

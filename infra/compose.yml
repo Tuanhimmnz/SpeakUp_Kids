@@ -23,7 +23,7 @@ x-app-build: &local-app-build
     COPY docs/data ./docs/data
     COPY models ./models
     COPY docs/evidence/curated-vietnamese-audio-manifest.json ./docs/evidence/curated-vietnamese-audio-manifest.json
-    RUN npm run audio:sync
+    RUN npm run audio:sync && npx tsx scripts/bootstrap-models.ts --skip-asr --sync-curriculum-audio
     ARG NEXT_PUBLIC_API_URL=http://localhost:4000/v1
     ARG NEXT_PUBLIC_APP_ENV=local
     ENV NEXT_PUBLIC_API_URL=$${NEXT_PUBLIC_API_URL}
@@ -162,6 +162,7 @@ services:
       - >-
         npx prisma migrate deploy --schema apps/api/prisma/schema.prisma &&
         npx tsx apps/api/src/seed.ts &&
+        npx tsx --tsconfig apps/api/tsconfig.json scripts/seed-v30-5stage-curriculum.ts &&
         npx tsx --tsconfig apps/api/tsconfig.json scripts/seed-demo-accounts.ts
     volumes:
       - ../.local:/app/.local

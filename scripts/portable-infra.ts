@@ -245,9 +245,27 @@ async function sha256OfFile(filename: string): Promise<string> {
   return hash.digest('hex');
 }
 
+async function resolveLocalGitOriginPortableCache(): Promise<string | null> {
+  try {
+    const { stdout } = await command('git', ['config', '--get', 'remote.origin.url'], {
+      cwd: root,
+      windowsHide: true,
+      timeout: 5000,
+    });
+    const originUrl = stdout.trim();
+    if (!originUrl || /^[a-z][a-z0-9+.-]*:\/\//i.test(originUrl) || originUrl.startsWith('git@')) {
+      return null;
+    }
+    const candidate = join(resolve(root, originUrl), '.cache', 'portable');
+    return existsSync(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
 async function prepare(artifact: (typeof artifacts)[number]) {
   const filename = safePath(join(cache, artifact.name));
-  const sharedDir = process.env.SPEAKUP_PORTABLE_CACHE_DIR?.trim();
+  const sharedDir = process.env.SPEAKUP_PORTABLE_CACHE_DIR?.trim() || (await resolveLocalGitOriginPortableCache());
   if (!(await exists(filename)) && sharedDir) {
     const mirrorCandidate = join(resolve(sharedDir), artifact.name);
     if ((await exists(mirrorCandidate)) && (await sha256OfFile(mirrorCandidate)) === artifact.sha256) {

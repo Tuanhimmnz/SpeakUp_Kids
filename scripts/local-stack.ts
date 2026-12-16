@@ -6,8 +6,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { parse as parseDotenv } from 'dotenv';
-import { bootstrapLocalModels } from './bootstrap-models.ts';
-import { seedDemoAccounts } from './seed-demo-accounts.ts';
+import { bootstrapLocalModels, syncCurriculumStudioAudio } from './bootstrap-models.ts';
 import { ensureLocalEnv } from './setup-local.ts';
 
 const execFileAsync = promisify(execFile);
@@ -143,6 +142,32 @@ function spawnLoggedService(
   return { name, proc, gracefulStdinStop: options.gracefulStdinStop };
 }
 
+async function waitForMailpitOtp(mailpitHttpPort: number, email: string, sinceMs: number): Promise<string> {
+  const target = email.toLowerCase();
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    const res = await fetch(`http://127.0.0.1:${mailpitHttpPort}/api/v1/messages`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        messages?: Array<{ to?: string[]; otpCode?: string | null; receivedAt?: string }>;
+      };
+      const hit = [...(json.messages ?? [])]
+        .reverse()
+        .find(
+          m =>
+            m.otpCode &&
+            (!m.receivedAt || Date.parse(m.receivedAt) >= sinceMs - 1500) &&
+            (m.to ?? []).some(addr => addr.toLowerCase().includes(target)),
+        );
+      if (hit?.otpCode) return hit.otpCode;
+    }
+    await new Promise(r => setTimeout(r, 200));
+  }
+  throw new Error(`DEMO_ADMIN_OTP_TIMEOUT:${target}`);
+}
+
 export async function runLocalStack(): Promise<void> {
   const rootDir = resolve('.');
   const logDir = join(rootDir, '.local', 'stack');
@@ -178,9 +203,10 @@ export async function runLocalStack(): Promise<void> {
   let mailpitHttpPort = Number(childEnv.MAILPIT_HTTP_PORT || 8025);
 
   if (portOffset > 0) {
-    pgPort = 25432 + (portOffset % 10000);
-    redisPort = 26379 + (portOffset % 10000);
-    s3Port = 14569 + (portOffset % 10000);
+    const slot = portOffset % 10000;
+    pgPort = 25432 + slot;
+    redisPort = 26379 + slot;
+    s3Port = 14569 + slot;
     apiPort = 4000 + portOffset;
     webPort = 3100 + portOffset;
     speechPort = 8001 + portOffset;
@@ -211,12 +237,12 @@ export async function runLocalStack(): Promise<void> {
     'http://127.0.0.1:3000',
   ].join(',');
 
-  // Synchronize process.env for in-process helpers
   Object.assign(process.env, childEnv);
 
   const tsxCli = join(rootDir, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   const prismaCli = join(rootDir, 'node_modules', 'prisma', 'build', 'index.js');
   const nextCli = join(rootDir, 'node_modules', 'next', 'dist', 'bin', 'next');
+  const demoAccountsMdPath = join(rootDir, '.local', 'demo-accounts.md');
 
   const owned: OwnedService[] = [];
   let stopping = false;
@@ -230,7 +256,7 @@ export async function runLocalStack(): Promise<void> {
         try {
           svc.proc.stdin.write('stop\n');
           await new Promise<void>(resolveWait => {
-            const t = setTimeout(() => resolveWait(), 8000);
+            const t = setTimeout(() => resolveWait(), 10_000);
             svc.proc.once('exit', () => {
               clearTimeout(t);
               resolveWait();
@@ -307,61 +333,69 @@ export async function runLocalStack(): Promise<void> {
       }
     }
 
-    // 4. Prisma client + migrations
+    // 4. Prisma client + migrations (always generate before any subprocess imports @prisma/client)
     console.log('[4/9] Sinh trình kết nối Prisma và áp dụng lược đồ cơ sở dữ liệu...');
-    if (!existsSync(join(rootDir, 'node_modules', '.prisma', 'client', 'index.js'))) {
-      await execFileAsync(process.execPath, [prismaCli, 'generate', '--schema', 'apps/api/prisma/schema.prisma'], {
-        cwd: rootDir,
-        env: childEnv,
-        windowsHide: true,
-        timeout: 90_000,
-      });
-    }
+    await execFileAsync(process.execPath, [prismaCli, 'generate', '--schema', 'apps/api/prisma/schema.prisma'], {
+      cwd: rootDir,
+      env: childEnv,
+      windowsHide: true,
+      timeout: 90_000,
+    });
     await execFileAsync(
       process.execPath,
       [prismaCli, 'migrate', 'deploy', '--schema', 'apps/api/prisma/schema.prisma'],
       { cwd: rootDir, env: childEnv, windowsHide: true, timeout: 90_000 },
     );
 
-    // 5. Curated audio sync BEFORE db:seed (fixes ST-02!)
-    console.log('[5/9] Đồng bộ và kiểm tra mã băm 159 tệp âm thanh mẫu tiếng Việt CC0...');
+    // 5. Curated CC0 audio + 5-Stage Curriculum WAV sync BEFORE db:seed
+    console.log('[5/9] Đồng bộ và kiểm chứng mã băm kho âm thanh tiếng Việt (159 WAV CC0 + 3.064 WAV Giáo trình 5 Bậc)...');
+    const curriculumAudioReport = await syncCurriculumStudioAudio({ rootDir });
     await execFileAsync(process.execPath, [tsxCli, 'scripts/sync-curated-vietnamese-audio.ts'], {
       cwd: rootDir,
       env: childEnv,
       windowsHide: true,
-      timeout: 180_000,
+      timeout: 600_000,
     });
+    console.log(
+      `[5/9] Âm thanh tiếng Việt: đã xác thực ${
+        curriculumAudioReport.alreadyVerified +
+        curriculumAudioReport.copiedFromMirror +
+        curriculumAudioReport.downloadedFromHttps
+      }/${curriculumAudioReport.totalFiles} tệp WAV.`,
+    );
 
-    // 6. Seed exercise catalog
-    console.log('[6/9] Nạp danh mục bài tập luyện phát âm tiếng Việt...');
+    // 6. Seed exercise catalog (188 CURATED_CC0 + 2,418 5-Stage Curriculum = 2,606 APPROVED)
+    console.log('[6/9] Nạp đủ 2.606 bài tập Giáo trình 5 Bậc đã duyệt vào cơ sở dữ liệu...');
     await execFileAsync(process.execPath, [tsxCli, 'apps/api/src/seed.ts'], {
       cwd: rootDir,
       env: childEnv,
       windowsHide: true,
       timeout: 90_000,
     });
-    if (
-      existsSync(join(rootDir, 'apps', 'web', 'public', 'audio', 'curriculum-v30')) &&
-      existsSync(join(rootDir, 'scripts', 'seed-v30-5stage-curriculum.ts'))
-    ) {
+    if (curriculumAudioReport.missingCount === 0 && existsSync(join(rootDir, 'scripts', 'seed-v30-5stage-curriculum.ts'))) {
       await execFileAsync(
         process.execPath,
         [tsxCli, '--tsconfig', 'apps/api/tsconfig.json', 'scripts/seed-v30-5stage-curriculum.ts'],
-        { cwd: rootDir, env: childEnv, windowsHide: true, timeout: 120_000 },
-      ).catch(() => undefined);
+        {
+          cwd: rootDir,
+          env: childEnv,
+          windowsHide: true,
+          timeout: 180_000,
+          maxBuffer: 16 * 1024 * 1024,
+        },
+      );
     }
 
-    // 7. Seed local demo accounts
+    // 7. Seed local demo accounts (spawned after prisma generate so fresh clones never hit uninitialized PrismaClient)
     console.log('[7/9] Khởi tạo bộ tài khoản minh họa cục bộ (@speakup.local) và hồ sơ Bé Minh An...');
-    const demoSeed = await seedDemoAccounts({
-      rootDir,
-      databaseUrl: childEnv.DATABASE_URL,
-      webPort,
-      apiPort,
-      speechPort,
-      mailpitHttpPort,
-      smtpPort,
-    });
+    const { stdout: seedDemoOut } = await execFileAsync(
+      process.execPath,
+      [tsxCli, '--tsconfig', 'apps/api/tsconfig.json', 'scripts/seed-demo-accounts.ts'],
+      { cwd: rootDir, env: childEnv, windowsHide: true, timeout: 60_000 },
+    );
+    if (seedDemoOut.trim()) {
+      console.log(seedDemoOut.trim());
+    }
 
     // 8. Build Next.js production web app (respecting .local/build.lock)
     const buildIdPath = join(rootDir, 'apps', 'web', '.next', 'BUILD_ID');
@@ -471,10 +505,66 @@ export async function runLocalStack(): Promise<void> {
     ]);
 
     if (verifyAndExit) {
+      // Check DB exercise counts via subprocess using generated PrismaClient
+      const dbCountOut = await execFileAsync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          [
+            "import { PrismaClient } from '@prisma/client';",
+            `const db = new PrismaClient({ datasources: { db: { url: ${JSON.stringify(childEnv.DATABASE_URL)} } } });`,
+            "const approvedCount = await db.exercise.count({ where: { status: 'APPROVED', approved: true, enabled: true } });",
+            "const byStage = await db.exercise.groupBy({ by: ['curriculumStage'], where: { status: 'APPROVED', approved: true, enabled: true }, _count: true });",
+            "const demoUsers = await db.user.count({ where: { email: { endsWith: '@speakup.local' } } });",
+            'console.log(JSON.stringify({ approvedCount, byStage, demoUsers }));',
+            'await db.$disconnect();',
+          ].join(' '),
+        ],
+        { cwd: rootDir, env: childEnv, windowsHide: true, timeout: 30_000 },
+      );
+      const dbSummary = JSON.parse(dbCountOut.stdout.trim()) as {
+        approvedCount: number;
+        byStage: Array<{ curriculumStage: string; _count: number }>;
+        demoUsers: number;
+      };
+      if (dbSummary.approvedCount < 2606) {
+        throw new Error(`EXPECTED_2606_APPROVED_EXERCISES_GOT:${dbSummary.approvedCount}`);
+      }
+      if (dbSummary.demoUsers !== 3) {
+        throw new Error(`EXPECTED_3_DEMO_USERS_GOT:${dbSummary.demoUsers}`);
+      }
+
+      // Check Web routes + Speech /ready
+      for (const route of ['/', '/about', '/hoc', '/library', '/mua-chu', '/non-la-jump', '/phu-huynh', '/quan-tri/thu-mau', '/voice-lab', '/workspace']) {
+        const res = await fetch(`${webBase}${route}`, { signal: AbortSignal.timeout(10_000) });
+        if (res.status !== 200) {
+          throw new Error(`WEB_ROUTE_CHECK_FAILED:${route}:${res.status}`);
+        }
+      }
+      const speechReadyRes = await fetch(`${speechBase}/ready`, { signal: AbortSignal.timeout(10_000) });
+      if (speechReadyRes.status !== 200) {
+        throw new Error(`SPEECH_READY_CHECK_FAILED:${speechReadyRes.status}`);
+      }
+      const speechReadyJson = (await speechReadyRes.json()) as { pronReady?: boolean };
+      if (!speechReadyJson.pronReady) {
+        throw new Error('SPEECH_PRON_NOT_READY');
+      }
+
+      // Check all 3 demo accounts (@speakup.local) login + Bé Minh An /daily-path
       const secretsRaw = JSON.parse(
         await readFile(join(rootDir, '.local', 'stack', 'demo-secrets.json'), 'utf8'),
-      ) as { parentEmail: string; parentPassword: string };
-      const loginRes = await fetch(`${apiBase}/auth/otp/login`, {
+      ) as {
+        parentEmail: string;
+        parentPassword: string;
+        specialistEmail: string;
+        specialistPassword: string;
+        adminEmail: string;
+        adminPassword: string;
+      };
+
+      // 1) Parent login + /children + /daily-path
+      const parentLoginRes = await fetch(`${apiBase}/auth/otp/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -483,20 +573,77 @@ export async function runLocalStack(): Promise<void> {
         }),
         signal: AbortSignal.timeout(15_000),
       });
-      if (!loginRes.ok) {
-        throw new Error(`DEMO_LOGIN_CHECK_FAILED:${loginRes.status}`);
-      }
-      const loginJson = (await loginRes.json()) as { accessToken?: string };
-      if (!loginJson.accessToken) {
-        throw new Error('DEMO_LOGIN_MISSING_ACCESS_TOKEN');
-      }
+      if (!parentLoginRes.ok) throw new Error(`PARENT_LOGIN_FAILED:${parentLoginRes.status}`);
+      const parentJson = (await parentLoginRes.json()) as { accessToken?: string };
+      if (!parentJson.accessToken) throw new Error('PARENT_MISSING_ACCESS_TOKEN');
+
       const childrenRes = await fetch(`${apiBase}/children`, {
-        headers: { Authorization: `Bearer ${loginJson.accessToken}` },
+        headers: { Authorization: `Bearer ${parentJson.accessToken}` },
         signal: AbortSignal.timeout(15_000),
       });
-      if (!childrenRes.ok) {
-        throw new Error(`DEMO_CHILDREN_CHECK_FAILED:${childrenRes.status}`);
-      }
+      if (!childrenRes.ok) throw new Error(`PARENT_CHILDREN_FAILED:${childrenRes.status}`);
+      const childrenList = (await childrenRes.json()) as Array<{ id: string; nickname: string }>;
+      const minhAn = childrenList.find(c => c.nickname === 'Bé Minh An');
+      if (!minhAn) throw new Error('MINH_AN_PROFILE_MISSING');
+
+      const dailyPathRes = await fetch(`${apiBase}/children/${minhAn.id}/daily-path`, {
+        headers: { Authorization: `Bearer ${parentJson.accessToken}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (dailyPathRes.status !== 200) throw new Error(`MINH_AN_DAILY_PATH_FAILED:${dailyPathRes.status}`);
+
+      // 2) Specialist login + assigned /children
+      const specLoginRes = await fetch(`${apiBase}/auth/otp/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: secretsRaw.specialistEmail,
+          password: secretsRaw.specialistPassword,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!specLoginRes.ok) throw new Error(`SPECIALIST_LOGIN_FAILED:${specLoginRes.status}`);
+      const specJson = (await specLoginRes.json()) as { accessToken?: string };
+      if (!specJson.accessToken) throw new Error('SPECIALIST_MISSING_ACCESS_TOKEN');
+      const specChildrenRes = await fetch(`${apiBase}/children`, {
+        headers: { Authorization: `Bearer ${specJson.accessToken}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (specChildrenRes.status !== 200) throw new Error(`SPECIALIST_CHILDREN_FAILED:${specChildrenRes.status}`);
+
+      // 3) Admin login + 2FA OTP via Mailpit + /admin/overview
+      const adminSinceMs = Date.now();
+      const adminStep1Res = await fetch(`${apiBase}/auth/otp/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: secretsRaw.adminEmail,
+          password: secretsRaw.adminPassword,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!adminStep1Res.ok) throw new Error(`ADMIN_STEP1_FAILED:${adminStep1Res.status}`);
+      const adminStep1Json = (await adminStep1Res.json()) as { mfaPendingToken?: string };
+      if (!adminStep1Json.mfaPendingToken) throw new Error('ADMIN_MISSING_MFA_TOKEN');
+      const otpCode = await waitForMailpitOtp(mailpitHttpPort, secretsRaw.adminEmail, adminSinceMs);
+      const adminStep2Res = await fetch(`${apiBase}/auth/otp/login/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mfaPendingToken: adminStep1Json.mfaPendingToken,
+          code: otpCode,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!adminStep2Res.ok) throw new Error(`ADMIN_STEP2_FAILED:${adminStep2Res.status}`);
+      const adminStep2Json = (await adminStep2Res.json()) as { accessToken?: string };
+      if (!adminStep2Json.accessToken) throw new Error('ADMIN_MISSING_ACCESS_TOKEN');
+      const adminOverviewRes = await fetch(`${apiBase}/admin/overview`, {
+        headers: { Authorization: `Bearer ${adminStep2Json.accessToken}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (adminOverviewRes.status !== 200) throw new Error(`ADMIN_OVERVIEW_FAILED:${adminOverviewRes.status}`);
+
       console.log(
         JSON.stringify({
           event: 'LOCAL_STACK_VERIFIED_OK',
@@ -504,7 +651,11 @@ export async function runLocalStack(): Promise<void> {
           apiUrl: apiBase,
           speechUrl: speechBase,
           mailpitUrl: `http://127.0.0.1:${mailpitHttpPort}`,
-          demoAccountsFile: demoSeed.demoAccountsFile,
+          approvedExercises: dbSummary.approvedCount,
+          stages: dbSummary.byStage,
+          demoUsers: dbSummary.demoUsers,
+          childNickname: minhAn.nickname,
+          demoAccountsFile: demoAccountsMdPath,
         }),
       );
       await stopOwnedServices();
@@ -520,7 +671,7 @@ export async function runLocalStack(): Promise<void> {
         `  - Cổng dịch vụ API           : ${apiBase} (/health -> 200)`,
         `  - Dịch vụ chấm phát âm       : ${speechBase} (${modelReport.pronVerified ? '/ready -> 200' : '/health -> 200, thiếu trọng số ONNX ngoại tuyến'})`,
         `  - Hộp thư xác thực OTP       : http://127.0.0.1:${mailpitHttpPort}`,
-        `  - Tài khoản minh họa cục bộ  : ${demoSeed.demoAccountsFile}`,
+        `  - Tài khoản minh họa cục bộ  : ${demoAccountsMdPath}`,
         ' Nhấn Ctrl+C hoặc gõ "stop" rồi Enter để tắt sạch toàn bộ tiến trình.',
         '====================================================================',
       ].join('\n'),
