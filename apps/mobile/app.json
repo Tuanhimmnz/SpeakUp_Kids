@@ -4,6 +4,7 @@
     "slug": "speakup-kids",
     "scheme": "speakup-local",
     "version": "0.4.0",
+    "platforms": ["ios", "android"],
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "ios": {

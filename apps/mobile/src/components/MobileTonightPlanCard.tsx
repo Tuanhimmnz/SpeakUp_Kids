@@ -253,8 +253,8 @@ export function MobileTonightPlanCard({
         <Text
           style={{
             fontFamily: tokens.typography.fonts.ui,
-            fontSize: 11,
-            letterSpacing: 1.1,
+            fontSize: 14,
+            letterSpacing: 0.8,
             fontWeight: '700',
             color: tokens.hsl(tokens.themes.adultLight.textMuted),
           }}
@@ -262,6 +262,7 @@ export function MobileTonightPlanCard({
           ĐỒNG HÀNH TẠI NHÀ · 5 PHÚT TỐI NAY
         </Text>
         <Text
+          maxFontSizeMultiplier={2}
           style={{
             fontFamily: tokens.typography.fonts.reading,
             fontSize: 22,
@@ -276,8 +277,8 @@ export function MobileTonightPlanCard({
           testID="mobile.adult.tonightProfileMeta"
           style={{
             fontFamily: tokens.typography.fonts.ui,
-            fontSize: 13,
-            lineHeight: 20,
+            fontSize: 16,
+            lineHeight: 24,
             color: tokens.hsl(tokens.themes.adultLight.textMuted),
           }}
         >
@@ -289,17 +290,17 @@ export function MobileTonightPlanCard({
         <View
           style={{
             paddingVertical: 6,
-            paddingHorizontal: 10,
+            paddingHorizontal: 12,
             borderRadius: tokens.radius.pill,
             backgroundColor: '#CCFBF1',
           }}
         >
-          <Text style={{ fontWeight: '700', fontSize: 12, color: '#115E59' }}>{plan.labelVi}</Text>
+          <Text style={{ fontWeight: '700', fontSize: 14, color: '#115E59' }}>{plan.labelVi}</Text>
         </View>
         <View
           style={{
             paddingVertical: 6,
-            paddingHorizontal: 10,
+            paddingHorizontal: 12,
             borderRadius: tokens.radius.pill,
             backgroundColor: tokens.hsl(tokens.themes.adultLight.surfaceRaised),
             borderWidth: 1,
@@ -309,7 +310,7 @@ export function MobileTonightPlanCard({
           <Text
             style={{
               fontWeight: '700',
-              fontSize: 12,
+              fontSize: 14,
               color: tokens.hsl(tokens.themes.adultLight.text),
             }}
           >
@@ -319,16 +320,40 @@ export function MobileTonightPlanCard({
         <View
           style={{
             paddingVertical: 6,
-            paddingHorizontal: 10,
+            paddingHorizontal: 12,
             borderRadius: tokens.radius.pill,
             backgroundColor: '#E0F2FE',
           }}
         >
-          <Text style={{ fontWeight: '700', fontSize: 12, color: '#0369A1' }}>
+          <Text style={{ fontWeight: '700', fontSize: 14, color: '#0369A1' }}>
             {plan.totalMinutes} phút · 3 bước nhỏ
           </Text>
         </View>
       </View>
+
+      {Boolean(plan.dialectNoteVi) && (
+        <View
+          testID="mobile.adult.tonightDialectNote"
+          style={{
+            padding: 12,
+            borderRadius: tokens.radius.md,
+            backgroundColor: '#F0FDF4',
+            borderWidth: 1,
+            borderColor: '#BBF7D0',
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: tokens.typography.fonts.ui,
+              fontSize: 16,
+              lineHeight: 24,
+              color: '#14532D',
+            }}
+          >
+            {plan.dialectNoteVi}
+          </Text>
+        </View>
+      )}
 
       <View
         testID="mobile.adult.tonightAudioBar"
@@ -562,6 +587,7 @@ export function MobileTonightPlanCard({
                   onPress={() => onSelectGroup(grp)}
                   style={{
                     minHeight: 48,
+                    minWidth: 48,
                     paddingHorizontal: 14,
                     borderRadius: tokens.radius.md,
                     borderWidth: 1.5,
@@ -638,7 +664,7 @@ export function MobileTonightPlanCard({
             <Text
               style={{
                 fontFamily: tokens.typography.fonts.ui,
-                fontSize: 15,
+                fontSize: 16,
                 fontWeight: '700',
                 color: tokens.hsl(tokens.themes.adultLight.text),
               }}
@@ -648,8 +674,8 @@ export function MobileTonightPlanCard({
             <Text
               style={{
                 fontFamily: tokens.typography.fonts.ui,
-                fontSize: 14,
-                lineHeight: 22,
+                fontSize: 16,
+                lineHeight: 24,
                 color: tokens.hsl(tokens.themes.adultLight.text),
               }}
             >

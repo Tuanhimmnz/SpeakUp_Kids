@@ -41,7 +41,7 @@ import {
 } from '@speakup/contracts';
 import { API_BASE, removeRecording } from '../api';
 import { sharedMobilePendingTurnQueue } from '../daily-path-mobile';
-import { hasMobileMessage, message as mobileMessage } from '../messages';
+import { hasMobileMessage, message as mobileMessage, resolveMobileErrorMessageVi } from '../messages';
 import {
   applyMobileAudioPlayerRate,
   bindDefaultExpoFileSystemCache,
@@ -630,7 +630,9 @@ export function MobileSpeechGamesHub({
       if (!ctrl.signal.aborted && !unmountedRef.current && clientKeyRef.current === sessionSnapshotKey) {
         const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
         setVoiceTurnNotice(
-          hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
+          hasMobileMessage(code)
+            ? mobileMessage(code)
+            : resolveMobileErrorMessageVi(code) || mapErrorCodeToVietnameseMessage(code),
         );
       }
     } finally {
@@ -1201,14 +1203,15 @@ export function MobileSpeechGamesHub({
         <Text
           style={{
             fontFamily: tokens.typography.fonts.ui,
-            fontSize: 12,
-            letterSpacing: 1,
+            fontSize: 14,
+            letterSpacing: 0.8,
             color: tokens.hsl(tokens.themes.child.textMuted),
           }}
         >
-          ĐẤU TRƯỜNG GIỌNG NÓI 4D · KHÍCH LỆ NỖ LỰC
+          GÓC TRÒ CHƠI GIỌNG NÓI · KHÍCH LỆ NỖ LỰC
         </Text>
         <Text
+          maxFontSizeMultiplier={tokens.typography.maxFontScale.child}
           style={{
             fontFamily: tokens.typography.fonts.ui,
             fontSize: tokens.typography.child.title.fontSize,
@@ -1584,8 +1587,8 @@ export function MobileSpeechGamesHub({
                 thách đã khám phá cùng Chích
               </Text>
               {machineState.mode === 'VOICE_AI_LIVE' && (
-                <Text testID="mobile.game.voiceAiSummaryCount" style={{ fontWeight: '700', color: '#177875' }}>
-                  Lượt giọng AI tỏa sáng:{' '}
+                <Text testID="mobile.game.voiceAiSummaryCount" style={{ fontWeight: '700', fontSize: 18, color: '#177875' }}>
+                  Lượt phát âm tỏa sáng:{' '}
                   {(machineState.aiExactCount ?? 0) + (machineState.aiCloseCount ?? 0)}
                 </Text>
               )}
@@ -1672,14 +1675,14 @@ export function MobileSpeechGamesHub({
                       gap: 10,
                     }}
                   >
-                    <Text style={{ fontSize: 13, color: tokens.hsl(tokens.themes.adultLight.text) }}>
-                      Người lớn đồng hành: Giữ nút 0.6 giây để xác nhận lượt đọc của bé
+                    <Text style={{ fontSize: 16, lineHeight: 24, color: tokens.hsl(tokens.themes.adultLight.text) }}>
+                      Người lớn đồng hành: Giữ nút 0,6 giây để xác nhận lượt đọc của bé
                       {hideTargetText ? ` · Từ mục tiêu: “${currentTarget.targetText}”` : ''}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                       <MobileAdultHoldButton
                         label="Đạt"
-                        sublabel="Giữ 0.6s"
+                        sublabel="Giữ 0,6 giây"
                         testID="mobile.game.btn.EXACT"
                         disabled={adultButtonsDisabled}
                         accentColor={MOBILE_AA_COLORS.brandTealSolid}
@@ -1688,7 +1691,7 @@ export function MobileSpeechGamesHub({
                       {machineState.allowCloseOption && (
                         <MobileAdultHoldButton
                           label="Gần đạt"
-                          sublabel="Giữ 0.6s"
+                          sublabel="Giữ 0,6 giây"
                           testID="mobile.game.btn.CLOSE"
                           disabled={adultButtonsDisabled}
                           accentColor={MOBILE_AA_COLORS.brandSkySolid}
@@ -1697,7 +1700,7 @@ export function MobileSpeechGamesHub({
                       )}
                       <MobileAdultHoldButton
                         label="Nói lại nhé"
-                        sublabel="Giữ 0.6s"
+                        sublabel="Giữ 0,6 giây"
                         testID="mobile.game.btn.RETRY"
                         disabled={adultButtonsDisabled}
                         accentColor="#9A3412"
@@ -1811,6 +1814,7 @@ export function MobileSpeechGamesHub({
                   {!hideTargetText && (
                     <Text
                       testID="mobile.game.targetText"
+                      maxFontSizeMultiplier={tokens.typography.maxFontScale.child}
                       style={{
                         fontSize: 30,
                         fontWeight: '800',
@@ -2073,20 +2077,20 @@ export function MobileSpeechGamesHub({
                       gap: 10,
                     }}
                   >
-                    <Text style={{ fontWeight: '700', color: tokens.hsl(tokens.themes.child.text) }}>
+                    <Text style={{ fontWeight: '700', fontSize: 18, lineHeight: 26, color: tokens.hsl(tokens.themes.child.text) }}>
                       {machineState.phase === 'PAUSED'
-                        ? 'Micro AI đã tạm dừng — bấm Tiếp tục để chơi tiếp.'
+                        ? 'Micro đã tạm dừng — bấm Tiếp tục để chơi tiếp.'
                         : voiceAnalyzing
-                          ? 'Chim Chích AI đang lắng nghe từng âm tiết của bé…'
+                          ? 'Chim Chích đang lắng nghe từng âm tiết của bé…'
                           : machineState.phase === 'LISTEN_PROMPT'
                             ? 'Đang phát giọng mẫu — micro tự mở ngay khi mẫu dứt!'
                             : voiceRecording
-                              ? 'Micro AI đang thu giọng bé — nói xong bấm Gửi giọng nhé!'
-                              : 'Sẵn sàng mở micro AI cho lượt của bé!'}
+                              ? 'Micro đang thu giọng bé — nói xong bấm Gửi giọng nhé!'
+                              : 'Sẵn sàng mở micro cho lượt nói của bé!'}
                     </Text>
 
                     {voiceTurnNotice !== '' && (
-                      <Text accessibilityRole="alert" style={{ color: '#895106', fontWeight: '600' }}>
+                      <Text accessibilityRole="alert" style={{ color: '#895106', fontWeight: '600', fontSize: 16, lineHeight: 24 }}>
                         {voiceTurnNotice}
                       </Text>
                     )}
@@ -2106,8 +2110,8 @@ export function MobileSpeechGamesHub({
                         }
                       }}
                       style={{
-                        minHeight: 56,
-                        paddingHorizontal: 18,
+                        minHeight: 64,
+                        paddingHorizontal: 20,
                         borderRadius: tokens.radius.lg,
                         backgroundColor: '#B43413',
                         opacity: machineState.phase !== 'WAIT_SPEECH' || voiceAnalyzing ? 0.5 : 1,
@@ -2115,9 +2119,9 @@ export function MobileSpeechGamesHub({
                         alignItems: 'center',
                       }}
                     >
-                      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 17 }}>
+                      <Text maxFontSizeMultiplier={tokens.typography.maxFontScale.child} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 18 }}>
                         {voiceAnalyzing
-                          ? 'Đang gửi giọng AI…'
+                          ? 'Đang gửi giọng của bé…'
                           : voiceRecording
                             ? 'Gửi giọng / Phóng tia sáng!'
                             : 'Mở micro nói cùng Chích'}
@@ -2397,7 +2401,9 @@ export function MobileSpeechGamesPanel({
       setUsingOfflineCatalog(false);
       const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
       setLoadError(
-        hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
+        hasMobileMessage(code)
+          ? mobileMessage(code)
+          : resolveMobileErrorMessageVi(code) || mapErrorCodeToVietnameseMessage(code),
       );
     } finally {
       if (loadGenRef.current === myGen) {
@@ -2428,11 +2434,11 @@ export function MobileSpeechGamesPanel({
               gap: 8,
             }}
           >
-            <Text style={{ fontWeight: '700', color: tokens.hsl(tokens.themes.adultLight.text) }}>
+            <Text style={{ fontWeight: '700', fontSize: 16, color: tokens.hsl(tokens.themes.adultLight.text) }}>
               Bậc tháp luyện nói 5 bậc:
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
                 {MOBILE_STAGE_CHIPS.map(chip => {
                   const selected = stageFilter === chip.id;
                   return (
@@ -2444,6 +2450,7 @@ export function MobileSpeechGamesPanel({
                       onPress={() => setStageFilter(chip.id)}
                       style={{
                         minHeight: 48,
+                        minWidth: 48,
                         paddingHorizontal: 12,
                         borderRadius: tokens.radius.md,
                         borderWidth: 1,
@@ -2480,10 +2487,10 @@ export function MobileSpeechGamesPanel({
               gap: 8,
             }}
           >
-            <Text style={{ fontWeight: '700', color: tokens.hsl(tokens.themes.adultLight.text) }}>
-              Cặp âm ưu tiên trong lượt chơi 4D:
+            <Text style={{ fontWeight: '700', fontSize: 16, color: tokens.hsl(tokens.themes.adultLight.text) }}>
+              Cặp âm ưu tiên trong lượt chơi:
             </Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {MOBILE_PHONOLOGICAL_PAIR_CHIPS.map(chip => {
                 const selected = pairFocus === chip.id;
                 return (
@@ -2495,6 +2502,7 @@ export function MobileSpeechGamesPanel({
                     onPress={() => setPairFocus(chip.id)}
                     style={{
                       minHeight: 48,
+                      minWidth: 48,
                       paddingHorizontal: 12,
                       borderRadius: tokens.radius.md,
                       borderWidth: 1,
@@ -2565,7 +2573,7 @@ export function MobileSpeechGamesPanel({
         </View>
       )}
       {loading && !hasLoadedOnce ? (
-        <Text style={{ padding: 12 }}>Đang chuẩn bị Đấu trường Trò chơi 4D…</Text>
+        <Text style={{ padding: 12, fontSize: 18 }}>Đang chuẩn bị góc trò chơi giọng nói…</Text>
       ) : (
         <MobileSpeechGamesHub
           targetsG1={targetsG1}
@@ -2616,25 +2624,25 @@ export function MobileAdultGameSummary({
   return (
     <View testID="mobile.adult.gameSummary" style={{ padding: 16, gap: 8 }}>
       <Text style={{ fontWeight: '800', fontSize: 18 }}>
-        Tóm tắt Đấu trường Trò chơi 4D ({summary.windowDays} ngày)
+        Tóm tắt góc trò chơi giọng nói ({summary.windowDays} ngày)
       </Text>
-      <Text>
+      <Text style={{ fontSize: 16, lineHeight: 24 }}>
         Tổng phiên chơi: {summary.totalSessions} ({summary.completedSessions} phiên hoàn tất)
       </Text>
-      <Text>
+      <Text style={{ fontSize: 16, lineHeight: 24 }}>
         Thử thách đã hoàn thành: {summary.totalTargetsCompleted}/{summary.totalTargetsSeen} · Sao
         thưởng: {summary.totalStarsEarned}
       </Text>
       <View style={{ gap: 4, marginTop: 4 }}>
-        <Text style={{ fontWeight: '700' }}>Theo 3 trò chơi 4D:</Text>
+        <Text style={{ fontWeight: '700', fontSize: 16 }}>Theo 3 trò chơi giọng nói:</Text>
         {byGameLines.map(line => (
-          <Text key={line}>• {line}</Text>
+          <Text key={line} style={{ fontSize: 16, lineHeight: 24 }}>• {line}</Text>
         ))}
       </View>
       <View style={{ gap: 4, marginTop: 4 }}>
-        <Text style={{ fontWeight: '700' }}>Theo chế độ giọng nói:</Text>
+        <Text style={{ fontWeight: '700', fontSize: 16 }}>Theo chế độ giọng nói:</Text>
         {byModeLines.map(line => (
-          <Text key={line}>• {line}</Text>
+          <Text key={line} style={{ fontSize: 16, lineHeight: 24 }}>• {line}</Text>
         ))}
       </View>
       <Pressable

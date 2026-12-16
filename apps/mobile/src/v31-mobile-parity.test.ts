@@ -161,9 +161,9 @@ function makeCompletedAttempt(transcript: string | null, feedbackCode: 'TARGET_M
 }
 
 test('MOB-01: VOICE_AI_LIVE & G3 Story Quest preserve aiExactCount/aiCloseCount/aiRetryCount/curriculumStage and render G3 + VOICE_AI_LIVE adult summary with 0% & 0 forbidden terms', () => {
-  assert.equal(MOBILE_GAME_V31_TITLES.G1, 'Phi Đội Nón Lá 4D');
+  assert.equal(MOBILE_GAME_V31_TITLES.G1, 'Phi Đội Nón Lá');
   assert.equal(MOBILE_GAME_V31_TITLES.G2, 'Vườn Pha Lê 6 Thanh Điệu');
-  assert.equal(MOBILE_GAME_V31_TITLES.G3, 'Truyện Kể Tương Tác 4D');
+  assert.equal(MOBILE_GAME_V31_TITLES.G3, 'Truyện Kể Tương Tác');
 
   const g3Targets: GameTargetItem[] = Array.from({ length: 5 }, (_, idx) => ({
     exerciseId: `33333333-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
@@ -281,9 +281,9 @@ test('MOB-01: VOICE_AI_LIVE & G3 Story Quest preserve aiExactCount/aiCloseCount/
 
   const summaryLines = formatMobileAdultGameSummaryLines(parsedSummary);
   const allSummaryText = [...summaryLines.byGameLines, ...summaryLines.byModeLines].join(' | ');
-  assert.equal(allSummaryText.includes('Truyện Kể Tương Tác 4D (G3): 2 phiên · 8 thử thách · 14 sao'), true);
+  assert.equal(allSummaryText.includes('Truyện Kể Tương Tác: 2 phiên · 8 thử thách · 14 sao'), true);
   assert.equal(
-    allSummaryText.includes('AI Giọng nói Thật (4 phiên): Trúng đích 15 · Gần trúng 6 · Thử lại 2'),
+    allSummaryText.includes('Máy nghe bé nói (4 phiên): Trúng đích 15 · Gần trúng 6 · Thử lại 2'),
     true,
   );
   assert.equal(allSummaryText.includes('%'), false);

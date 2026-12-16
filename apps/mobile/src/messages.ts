@@ -1,18 +1,22 @@
-import { ErrorResponse } from '@speakup/contracts';
+import { ErrorResponse, mapErrorCodeToVietnameseMessage } from '@speakup/contracts';
 
 const messages: Record<string, string> = {
   EXERCISE_UNAVAILABLE: 'Bài không còn khả dụng cho hồ sơ này. Tải lại gợi ý và chọn bài khác.',
-  SPECIALIST_USE_WEB: 'Bản Android dành cho phụ huynh. Chuyên viên đăng nhập web tại /workspace để review và xem báo cáo.',
+  SPECIALIST_USE_WEB: 'Ứng dụng di động dành cho phụ huynh. Chuyên viên đăng nhập trên trang web đồng hành để xem báo cáo.',
   AUDIO_INTERRUPTED: 'Thiết bị đã ngắt ghi âm. Bản ghi tạm được bỏ; hãy thử lại.',
-  APP_BACKGROUNDED: 'Mic đã dừng khi app vào nền hoặc hộp thoại quyền mở. Nhấn ghi âm khi trở lại.',
-  AUDIO_FOCUS_LOST: 'Mic đã dừng vì app mất focus. Đóng bảng thông báo hoặc hộp thoại và thử lại.',
-  MIC_PERMISSION_DENIED: 'Mic chưa được cấp quyền. Người lớn có thể mở Cài đặt ứng dụng và thử lại.',
-  NETWORK_UNAVAILABLE: 'Chưa kết nối được máy chủ local. Giữ nguyên lần luyện và thử lại; không bấm tạo lần mới.',
-  RECORDING_DISCARDED: 'Đã dừng mic và bỏ bản ghi tạm khi ứng dụng bị gián đoạn. Hãy ghi lại khi sẵn sàng.',
+  APP_BACKGROUNDED: 'Micro đã dừng khi ứng dụng chuyển ra nền hoặc mở hộp thoại quyền. Nhấn ghi âm khi trở lại.',
+  AUDIO_FOCUS_LOST: 'Micro đã tạm dừng vì thiết bị chuyển âm thanh sang tác vụ khác. Đóng bảng thông báo và thử lại.',
+  MIC_PERMISSION_DENIED: 'Micro chưa được cấp quyền. Người lớn có thể mở Cài đặt ứng dụng và thử lại.',
+  RECORDER_ERROR: 'Chưa mở được micro trên thiết bị. Vui lòng đóng ứng dụng khác đang dùng âm thanh rồi thử lại.',
+  INVALID_AUDIO: 'Bản thu âm chưa rõ hoặc quá ngắn. Mình bấm thu âm và nói trọn lời lại nhé.',
+  AUDIO_TOO_LONG: 'Bản thu âm hơi dài so với lượt đọc ngắn. Mình đọc gọn từng tiếng rồi bấm gửi nhé.',
+  CHILD_ASSENT_REQUIRED: 'Bé từ 7 tuổi cần bấm "Con sẵn sàng!" trước khi mở micro luyện nói.',
+  NETWORK_UNAVAILABLE: 'Chưa kết nối được máy chủ. Giữ nguyên lần luyện và thử lại; không bấm tạo lần mới.',
+  RECORDING_DISCARDED: 'Đã dừng micro và bỏ bản ghi tạm khi ứng dụng bị gián đoạn. Hãy ghi lại khi sẵn sàng.',
   LOCAL_CLEANUP_FAILED: 'Chưa xác minh xóa bản ghi tạm. Dừng luyện và khởi động lại ứng dụng.',
-  INVALID_CREDENTIALS: 'Email hoặc mật khẩu chưa đúng.',
+  INVALID_CREDENTIALS: 'Thông tin đăng nhập hoặc mật khẩu chưa đúng.',
   ACCOUNT_EXISTS: 'Tài khoản đã có. Hãy đăng nhập.',
-  EMAIL_ALREADY_IN_USE: 'Địa chỉ email này đã được đăng ký tài khoản. Vui lòng chuyển sang đăng nhập.',
+  EMAIL_ALREADY_IN_USE: 'Địa chỉ hộp thư này đã được đăng ký tài khoản. Vui lòng chuyển sang đăng nhập.',
   INVALID_INPUT: 'Kiểm tra lại thông tin. Mật khẩu cần ít nhất 12 ký tự.',
   OTP_COOLDOWN: 'Mã xác thực vừa được gửi. Vui lòng đợi khoảng một phút trước khi yêu cầu gửi lại.',
   OTP_EXPIRED: 'Mã xác thực đã hết hạn hiệu lực. Vui lòng bấm gửi lại mã mới để tiếp tục.',
@@ -24,7 +28,7 @@ const messages: Record<string, string> = {
   FORBIDDEN: 'Tài khoản hiện không có quyền thực hiện thao tác này.',
   PAYLOAD_TOO_LARGE: 'Tệp âm thanh vượt quá dung lượng cho phép. Vui lòng thu âm ngắn gọn hơn và gửi lại.',
   SERVER_UNAVAILABLE: 'Máy chủ đang tạm bận hoặc bảo trì ngắn. Vui lòng đợi vài giây rồi thử lại.',
-  CONSENT_REQUIRED: 'Quyền audio đã thay đổi. Tải lại hồ sơ trước khi tiếp tục.',
+  CONSENT_REQUIRED: 'Quyền đồng ý thu âm đã thay đổi. Tải lại hồ sơ trước khi tiếp tục.',
   SESSION_CLOSED: 'Phiên đã kết thúc. Nhấn ghi âm lần nữa để mở phiên mới.',
   SESSION_BUSY: 'Còn lần luyện chưa xong. Kiểm tra lại kết quả hoặc chọn hủy phiên.',
   RESULT_PENDING: 'Chưa có kết quả. Kiểm tra lại cùng lần luyện.',
@@ -39,6 +43,14 @@ export const hasMobileMessage = (code: string) =>
 
 export const message = (code: string) =>
   messages[code] ?? 'Hệ thống chưa hoàn tất thao tác. Không tính là bé làm chưa đúng.';
+
+export function resolveMobileErrorMessageVi(rawCodeOrMessage: string): string {
+  const clean = (rawCodeOrMessage ?? '').trim();
+  if (!clean) return '';
+  if (hasMobileMessage(clean)) return message(clean);
+  if (/^[A-Z0-9_]+$/.test(clean)) return mapErrorCodeToVietnameseMessage(clean);
+  return clean;
+}
 
 export function classifyMobileHttpStatusErrorCode(status: number): string {
   if (status === 413) return 'PAYLOAD_TOO_LARGE';

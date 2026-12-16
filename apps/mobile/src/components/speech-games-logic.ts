@@ -39,9 +39,9 @@ export interface MobileGameSessionSavePayload {
 }
 
 export const MOBILE_GAME_V31_TITLES: Readonly<Record<GameTypeValue, string>> = {
-  G1: 'Phi Đội Nón Lá 4D',
+  G1: 'Phi Đội Nón Lá',
   G2: 'Vườn Pha Lê 6 Thanh Điệu',
-  G3: 'Truyện Kể Tương Tác 4D',
+  G3: 'Truyện Kể Tương Tác',
 };
 
 export function formatMobileVoiceAiOutcomeCheer(
@@ -295,12 +295,12 @@ export function formatMobileAdultGameSummaryLines(summary: GameSummaryResponseTy
   };
   return {
     byGameLines: [
-      `${MOBILE_GAME_V31_TITLES.G1} (G1): ${summary.byGame.G1.sessions} phiên · ${summary.byGame.G1.targetsCompleted} thử thách · ${summary.byGame.G1.starsEarned} sao`,
-      `${MOBILE_GAME_V31_TITLES.G2} (G2): ${summary.byGame.G2.sessions} phiên · ${summary.byGame.G2.targetsCompleted} thử thách · ${summary.byGame.G2.starsEarned} sao`,
-      `${MOBILE_GAME_V31_TITLES.G3} (G3): ${g3.sessions} phiên · ${g3.targetsCompleted} thử thách · ${g3.starsEarned} sao`,
+      `${MOBILE_GAME_V31_TITLES.G1}: ${summary.byGame.G1.sessions} phiên · ${summary.byGame.G1.targetsCompleted} thử thách · ${summary.byGame.G1.starsEarned} sao`,
+      `${MOBILE_GAME_V31_TITLES.G2}: ${summary.byGame.G2.sessions} phiên · ${summary.byGame.G2.targetsCompleted} thử thách · ${summary.byGame.G2.starsEarned} sao`,
+      `${MOBILE_GAME_V31_TITLES.G3}: ${g3.sessions} phiên · ${g3.targetsCompleted} thử thách · ${g3.starsEarned} sao`,
     ],
     byModeLines: [
-      `AI Giọng nói Thật (${voiceAi.sessions} phiên): Trúng đích ${voiceAi.aiExactCount} · Gần trúng ${voiceAi.aiCloseCount} · Thử lại ${voiceAi.aiRetryCount}`,
+      `Máy nghe bé nói (${voiceAi.sessions} phiên): Trúng đích ${voiceAi.aiExactCount} · Gần trúng ${voiceAi.aiCloseCount} · Thử lại ${voiceAi.aiRetryCount}`,
       `Chơi cùng bố mẹ (${summary.byMode.ADULT_CONFIRM.sessions} phiên): Đạt ${summary.byMode.ADULT_CONFIRM.adultExactCount} · Gần đạt ${summary.byMode.ADULT_CONFIRM.adultCloseCount} · Nói lại ${summary.byMode.ADULT_CONFIRM.adultRetryCount}`,
       `Cảm biến hơi nói (${summary.byMode.SOLO_EFFORT.sessions} phiên): ${summary.byMode.SOLO_EFFORT.soloVoiceTriggers} lượt phát hiện giọng nói`,
     ],

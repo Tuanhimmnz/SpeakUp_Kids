@@ -170,7 +170,7 @@ test('V200-M2 (P1-M2): daily-path-mobile.ts is pure (0 react-native, 0 node:*, 0
   assert.equal(MOBILE_LEARNER_PROFILE_LABELS.NORTH_STANDARD, 'Chuẩn Tiếng Việt miền Bắc');
   assert.equal(
     MOBILE_LEARNER_PROFILE_LABELS.ETHNIC_MINORITY,
-    'Tăng cường Tiếng Việt (dân tộc thiểu số)',
+    'Tăng cường Tiếng Việt vùng đa ngữ',
   );
 
   const summary = formatMobileStreakAndGoalSummary({

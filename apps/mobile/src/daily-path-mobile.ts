@@ -23,7 +23,7 @@ import {
 
 export const MOBILE_LEARNER_PROFILE_LABELS: Readonly<Record<LearnerProfileType, string>> = {
   NORTH_STANDARD: 'Chuẩn Tiếng Việt miền Bắc',
-  ETHNIC_MINORITY: 'Tăng cường Tiếng Việt (dân tộc thiểu số)',
+  ETHNIC_MINORITY: 'Tăng cường Tiếng Việt vùng đa ngữ',
 };
 
 export const MOBILE_DAILY_GOAL_MINUTES_OPTIONS: readonly {
@@ -1961,3 +1961,26 @@ export class MobilePendingDailyTurnQueue {
 }
 
 export const sharedMobilePendingTurnQueue = new MobilePendingDailyTurnQueue();
+
+export const MOBILE_DAILY_VOICE_MAX_DURATION_MS = 14_000;
+
+export type MobileDailyRecordingTarget = 'LESSON' | 'REPAIR' | 'WORD_RAIN' | 'NON_LA_JUMP';
+
+export function shouldAutoStopMobileDailyRecording(
+  elapsedMs: number,
+  maxDurationMs: number = MOBILE_DAILY_VOICE_MAX_DURATION_MS,
+): boolean {
+  const safeMax = Number.isFinite(maxDurationMs) && maxDurationMs > 0 ? maxDurationMs : MOBILE_DAILY_VOICE_MAX_DURATION_MS;
+  return Number.isFinite(elapsedMs) && elapsedMs >= safeMax;
+}
+
+export function isUnexpectedMobileRecorderHalt(
+  status: { readonly hasError?: boolean | null; readonly isFinished?: boolean | null } | null | undefined,
+  activeTarget: MobileDailyRecordingTarget | null,
+  isStoppingIntentionally: boolean,
+): boolean {
+  if (!activeTarget || isStoppingIntentionally || !status) {
+    return false;
+  }
+  return Boolean(status.hasError || status.isFinished);
+}

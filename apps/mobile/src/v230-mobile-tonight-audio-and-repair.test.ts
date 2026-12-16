@@ -310,7 +310,7 @@ test('V230-M3: MobileDailyPath true 0.8 | 1.0 playback rate defaults & Mistake-R
   // Preserve MOBILE_LEARNER_PROFILE_LABELS.ETHNIC_MINORITY invariant
   assert.equal(
     MOBILE_LEARNER_PROFILE_LABELS.ETHNIC_MINORITY,
-    'Tăng cường Tiếng Việt (dân tộc thiểu số)',
+    'Tăng cường Tiếng Việt vùng đa ngữ',
   );
 
   // Playback rate defaults & toggle

@@ -124,15 +124,17 @@ export function StickerAlbumCard({
   completedSessions?: number;
   unlockedStickerIds?: string[];
 }) {
+  const [expanded, setExpanded] = useState(false);
   const unlockedSet = new Set(computeUnlockedStickerIds(completedSessions, unlockedStickerIds));
   const orderedStickers = sortMobileStickerCatalogUnlockedFirst(STICKER_CATALOG, unlockedSet);
+  const visibleStickers = expanded ? orderedStickers : orderedStickers.slice(0, 4);
 
   return (
     <View
       testID="child.album.card"
       accessibilityLabel={`Bộ sưu tập nhãn dán nỗ lực: đã mở ${unlockedSet.size} trên ${STICKER_CATALOG.length}`}
       style={{
-        padding: tokens.spacing[5],
+        padding: tokens.spacing[4],
         borderRadius: tokens.radius.xl,
         backgroundColor: tokens.hsl(tokens.themes.child.surface),
         borderWidth: 1,
@@ -140,66 +142,113 @@ export function StickerAlbumCard({
         gap: tokens.spacing[3],
       }}
     >
-      <Text
+      <View
         style={{
-          fontFamily: tokens.typography.fonts.reading,
-          fontSize: tokens.typography.child.heading.fontSize,
-          lineHeight: tokens.typography.child.heading.lineHeight,
-          color: tokens.hsl(tokens.themes.child.text),
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: tokens.spacing[2],
         }}
       >
-        Album nhãn dán nỗ lực ({unlockedSet.size}/{STICKER_CATALOG.length})
-      </Text>
+        <Text
+          maxFontSizeMultiplier={tokens.typography.maxFontScale.child}
+          style={{
+            fontFamily: tokens.typography.fonts.reading,
+            fontSize: tokens.typography.child.heading.fontSize,
+            lineHeight: tokens.typography.child.heading.lineHeight,
+            color: tokens.hsl(tokens.themes.child.text),
+          }}
+        >
+          Album nhãn dán ({unlockedSet.size}/{STICKER_CATALOG.length})
+        </Text>
+        <Pressable
+          testID="child.album.toggleExpand"
+          accessibilityRole="button"
+          accessibilityLabel={expanded ? 'Thu gọn bộ sưu tập nhãn dán' : 'Xem đủ 12 nhãn dán'}
+          onPress={() => setExpanded(prev => !prev)}
+          style={{
+            minHeight: 48,
+            minWidth: 48,
+            paddingHorizontal: tokens.spacing[3],
+            paddingVertical: tokens.spacing[2],
+            borderRadius: tokens.radius.md,
+            borderWidth: 1,
+            borderColor: tokens.hsl(tokens.themes.child.border),
+            backgroundColor: tokens.hsl(tokens.themes.child.surfaceRaised),
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: tokens.typography.fonts.ui,
+              fontSize: 16,
+              fontWeight: '700',
+              color: MOBILE_AA_COLORS.brandTealSolid,
+            }}
+          >
+            {expanded ? 'Thu gọn' : 'Xem tất cả'}
+          </Text>
+        </Pressable>
+      </View>
       <Text
         style={{
           fontFamily: tokens.typography.fonts.ui,
-          fontSize: tokens.typography.adult.body.fontSize,
-          lineHeight: tokens.typography.adult.body.lineHeight,
+          fontSize: 16,
+          lineHeight: 24,
           color: tokens.hsl(tokens.themes.child.textMuted),
         }}
       >
-        Mỗi phiên hoàn thành giúp mở thêm nhãn dán mới. Không tính theo kết quả khớp hay chuỗi ngày.
+        Mỗi phiên hoàn thành mở thêm một nhãn dán mới theo nỗ lực của bé.
       </Text>
-      {orderedStickers.map(sticker => {
-        const unlocked = unlockedSet.has(sticker.id);
-        return (
-          <View
-            key={sticker.id}
-            testID={`child.album.item.${sticker.id}`}
-            accessible
-            accessibilityLabel={`${sticker.title}: ${unlocked ? 'Đã có trong bộ sưu tập' : sticker.description}`}
-            style={{
-              minHeight: 48,
-              justifyContent: 'center',
-              padding: tokens.spacing[3],
-              borderRadius: tokens.radius.lg,
-              backgroundColor: unlocked
-                ? tokens.hsl(tokens.brand['brand-mint'], 0.14)
-                : tokens.hsl(tokens.themes.child.surfaceRaised),
-              opacity: unlocked ? 1 : 0.6,
-            }}
-          >
-            <Text
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing[2] }}>
+        {visibleStickers.map(sticker => {
+          const unlocked = unlockedSet.has(sticker.id);
+          return (
+            <View
+              key={sticker.id}
+              testID={`child.album.item.${sticker.id}`}
+              accessible
+              accessibilityLabel={`${sticker.title}: ${unlocked ? 'Đã có trong bộ sưu tập' : sticker.description}`}
               style={{
-                fontFamily: tokens.typography.fonts.ui,
-                fontSize: tokens.typography.child.caption.fontSize,
-                color: tokens.hsl(tokens.themes.child.text),
+                minHeight: 48,
+                flexGrow: 1,
+                flexBasis: 148,
+                justifyContent: 'center',
+                padding: tokens.spacing[3],
+                borderRadius: tokens.radius.lg,
+                backgroundColor: unlocked
+                  ? tokens.hsl(tokens.brand['brand-mint'], 0.14)
+                  : tokens.hsl(tokens.themes.child.surfaceRaised),
+                opacity: unlocked ? 1 : 0.65,
               }}
             >
-              {sticker.title}
-            </Text>
-            <Text
-              style={{
-                fontFamily: tokens.typography.fonts.ui,
-                fontSize: tokens.typography.adult.caption.fontSize,
-                color: tokens.hsl(tokens.themes.child.textMuted),
-              }}
-            >
-              {unlocked ? 'Đã có trong bộ sưu tập' : sticker.description}
-            </Text>
-          </View>
-        );
-      })}
+              <Text
+                style={{
+                  fontFamily: tokens.typography.fonts.ui,
+                  fontSize: 18,
+                  lineHeight: 24,
+                  fontWeight: '700',
+                  color: tokens.hsl(tokens.themes.child.text),
+                }}
+              >
+                {sticker.title}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: tokens.typography.fonts.ui,
+                  fontSize: 14,
+                  lineHeight: 20,
+                  color: tokens.hsl(tokens.themes.child.textMuted),
+                }}
+              >
+                {unlocked ? 'Đã mở trong bộ sưu tập' : sticker.description}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 }

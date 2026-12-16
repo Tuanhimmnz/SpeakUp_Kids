@@ -66,7 +66,7 @@ import {
   resolveMobileBackgroundLockTransition,
   resolveMobileOpenAdultSettingsTransition,
 } from './src/components/ui-kit-logic';
-import { hasMobileMessage, message } from './src/messages';
+import { hasMobileMessage, message, resolveMobileErrorMessageVi } from './src/messages';
 import {
   MOBILE_PHONOLOGICAL_PAIR_CHIPS,
   MOBILE_STAGE_CHIPS,
@@ -113,6 +113,7 @@ export default function App() {
   const [pairFilter, setPairFilter] = useState<ExercisePairFilter>('ALL');
   const [stageFilter, setStageFilter] = useState<ExerciseStageFilter>('ALL');
   const [deckSeed, setDeckSeed] = useState<number | null>(null);
+  const [deckFiltersOpen, setDeckFiltersOpen] = useState(false);
   const [sessionRole, setSessionRole] = useState<z.infer<typeof UserRole> | null>(null);
   const [adminOverview, setAdminOverview] = useState<z.infer<typeof AdminOverviewResponse> | null>(
     null,
@@ -233,6 +234,7 @@ export default function App() {
             pinnedPairs: editFocusPairs,
             phonemeGroupMastery: progress?.phonemeGroupMastery,
             focusGroupOverride: tonightGroupOverride,
+            dialectMode: child.dialectMode ?? null,
           })
         : null,
     [
@@ -291,6 +293,7 @@ export default function App() {
     setUnitFilter('ALL');
     setPairFilter('ALL');
     setStageFilter('ALL');
+    setDeckFiltersOpen(false);
     const nextSeed = resetSeed ? null : deckSeed;
     if (resetSeed) setDeckSeed(null);
     const nextPool = buildFilteredMobileDeck(pool, 'ALL', 'ALL', nextSeed, 'ALL', 'ALL');
@@ -888,8 +891,13 @@ export default function App() {
 
   if (!fontsLoaded) {
     return (
-      <SafeAreaView>
-        <Text>Đang mở góc luyện…</Text>
+      <SafeAreaView
+        style={[
+          styles.safe,
+          { justifyContent: 'center', alignItems: 'center', padding: 24 },
+        ]}
+      >
+        <Text style={styles.subtitle}>Đang mở góc luyện…</Text>
       </SafeAreaView>
     );
   }
@@ -916,18 +924,22 @@ export default function App() {
           <Text style={[styles.brand, { flexShrink: 1 }]}>
             SpeakUp<Text style={styles.brandAccent}> Kids</Text>
           </Text>
-          <Text style={styles.badge}>{Platform.OS === 'ios' ? 'iOS' : 'ANDROID'} · LOCAL</Text>
+          <Text style={styles.badge}>Đồng hành gia đình</Text>
         </View>
-        <Text style={styles.hero}>{'Mỗi lời nói,\nmột bước nhỏ.'}</Text>
+        <Text maxFontSizeMultiplier={2} style={styles.hero}>
+          {'Mỗi lời nói,\nmột bước nhỏ.'}
+        </Text>
         <Text style={styles.subtitle}>Góc luyện nói cùng người đồng hành</Text>
         <Text style={styles.notice}>
-          Bản kiểm thử đồ án. Chỉ dùng hồ sơ tổng hợp và audio người lớn. Công cụ hỗ trợ luyện nói
-          giáo dục tại nhà, không thay thế đánh giá y khoa hay can thiệp chuyên môn.
+          Công cụ hỗ trợ luyện nói giáo dục tại nhà cùng cha mẹ, không thay thế đánh giá y khoa
+          hay can thiệp chuyên môn.
         </Text>
 
         {error !== '' && (
           <Text accessibilityRole="alert" style={styles.error}>
-            {hasMobileMessage(error) ? message(error) : mapErrorCodeToVietnameseMessage(error)}
+            {hasMobileMessage(error)
+              ? message(error)
+              : resolveMobileErrorMessageVi(error) || mapErrorCodeToVietnameseMessage(error)}
           </Text>
         )}
 
@@ -935,9 +947,8 @@ export default function App() {
           <View style={styles.card}>
             <Text style={styles.title}>Người lớn mở góc luyện</Text>
             <Text style={styles.body}>
-              {Platform.OS === 'ios'
-                ? 'Máy chủ chạy trên máy tính. iPhone cần địa chỉ HTTPS nội bộ và chứng chỉ tin cậy; không dùng adb reverse. Chỉ kiểm thử với hồ sơ tổng hợp.'
-                : 'Máy chủ chạy trên máy tính. Kết nối Android bằng USB và adb reverse trước khi đăng nhập.'}
+              Đăng nhập tài khoản phụ huynh hoặc người giám hộ để mở góc luyện nói và theo dõi tiến
+              bộ của bé.
             </Text>
             {otpStep ? (
               <OtpCodeInput
@@ -957,10 +968,10 @@ export default function App() {
               />
             ) : (
               <>
-                <Text style={styles.label}>Email</Text>
+                <Text style={styles.label}>Hộp thư điện tử</Text>
                 <TextInput
                   testID="email"
-                  accessibilityLabel="Email"
+                  accessibilityLabel="Hộp thư điện tử"
                   autoCapitalize="none"
                   keyboardType="email-address"
                   value={email}
@@ -985,7 +996,7 @@ export default function App() {
                   }}
                 />
                 <Button
-                  title="Tạo tài khoản local"
+                  title="Tạo tài khoản mới"
                   secondary
                   disabled={pending || !ready}
                   onPress={() => {
@@ -995,15 +1006,16 @@ export default function App() {
               </>
             )}
             <Text style={styles.small}>
-              Token và mật khẩu không lưu trên thiết bị. Mở lại ứng dụng cần đăng nhập.
+              Phiên đăng nhập và mật khẩu không lưu trên thiết bị. Khi mở lại ứng dụng, người lớn
+              đăng nhập lại.
             </Text>
           </View>
         ) : isMobileAdminOrStudioRole(sessionRole) ? (
           <View testID="mobile-admin-overview-card" style={styles.card}>
             <Text style={styles.eyebrow}>
               {sessionRole === 'ADMIN'
-                ? 'MASTER ADMIN CMS 360 · DI ĐỘNG'
-                : 'STUDIO BIÊN TẬP HỌC LIỆU 5 BẬC · DI ĐỘNG'}
+                ? 'QUẢN TRỊ HỆ THỐNG · DI ĐỘNG'
+                : 'BIÊN TẬP HỌC LIỆU 5 BẬC · DI ĐỘNG'}
             </Text>
             <Text style={styles.title}>
               {sessionRole === 'ADMIN'
@@ -1012,11 +1024,12 @@ export default function App() {
             </Text>
             {adminOverview ? (
               <View style={styles.details}>
-                <Text style={styles.label}>Chỉ số vận hành tổng hợp (KPIs)</Text>
+                <Text style={styles.label}>Chỉ số vận hành tổng hợp</Text>
                 <Text style={styles.body}>
                   Tài khoản: {adminOverview.accounts.totalUsers} (Gia đình:{' '}
                   {adminOverview.accounts.parentCount} · Biên tập:{' '}
-                  {adminOverview.accounts.editorCount} · Admin: {adminOverview.accounts.adminCount})
+                  {adminOverview.accounts.editorCount} · Quản trị:{' '}
+                  {adminOverview.accounts.adminCount})
                 </Text>
                 <Text style={styles.body}>
                   Hồ sơ bé: {adminOverview.children.totalChildren} (Đang bật đồng ý:{' '}
@@ -1033,7 +1046,7 @@ export default function App() {
                   Hoạt động 7 ngày: {adminOverview.activity7d.practiceSessions} phiên luyện ·{' '}
                   {adminOverview.activity7d.matchedAttempts}/
                   {adminOverview.activity7d.practiceAttempts} lượt khớp mục tiêu ·{' '}
-                  {adminOverview.activity7d.gameSessions} phiên game 4D ·{' '}
+                  {adminOverview.activity7d.gameSessions} phiên trò chơi ·{' '}
                   {adminOverview.activity7d.totalStarsEarned} sao thưởng
                 </Text>
 
@@ -1048,15 +1061,12 @@ export default function App() {
 
                 <Text style={styles.label}>Trạng thái Dịch vụ Nội bộ</Text>
                 <Text style={styles.small}>
-                  • Nhận diện giọng nói (ASR):{' '}
+                  • Dịch vụ nhận diện giọng nói:{' '}
                   {adminOverview.services.speechReady ? 'Sẵn sàng' : 'Đang chờ'}
-                  {adminOverview.services.speechModel
-                    ? ` (${adminOverview.services.speechModel})`
-                    : ''}
                 </Text>
                 <Text style={styles.small}>
-                  • Trợ lý AI Ngôn ngữ: {adminOverview.services.aiReady ? 'Sẵn sàng' : 'Đang chờ'}
-                  {adminOverview.services.aiModel ? ` (${adminOverview.services.aiModel})` : ''}
+                  • Dịch vụ gợi ý đồng hành:{' '}
+                  {adminOverview.services.aiReady ? 'Sẵn sàng' : 'Đang chờ'}
                 </Text>
               </View>
             ) : (
@@ -1138,8 +1148,7 @@ export default function App() {
                   {child?.consentActive && (
                     <Button
                       testID="close-adult-settings-button"
-                      title="Khóa cài đặt người lớn"
-                      secondary
+                      title="Quay lại góc luyện của bé"
                       onPress={() => setAdultSectionUnlocked(false)}
                     />
                   )}
@@ -1159,8 +1168,8 @@ export default function App() {
                 </View>
                 <TextInput
                   testID="nickname"
-                  accessibilityLabel="Biệt danh hồ sơ test"
-                  placeholder="Biệt danh hồ sơ test"
+                  accessibilityLabel="Biệt danh của bé"
+                  placeholder="Biệt danh của bé"
                   value={nickname}
                   onChangeText={setNickname}
                   maxLength={40}
@@ -1179,7 +1188,7 @@ export default function App() {
                   />
                 </View>
                 <Button
-                  title="Thêm hồ sơ test"
+                  title="Thêm hồ sơ bé"
                   secondary
                   disabled={!nickname.trim() || pending}
                   onPress={() => {
@@ -1342,7 +1351,7 @@ export default function App() {
                         revocationPending === child.id
                           ? 'Xác nhận lại thu hồi quyền'
                           : child.consentActive
-                            ? 'Thu hồi quyền audio'
+                            ? 'Thu hồi quyền thu âm'
                             : 'Tôi là người giám hộ và đồng ý'
                       }
                       secondary={child.consentActive}
@@ -1363,7 +1372,7 @@ export default function App() {
               </View>
             )}
 
-            {child?.consentActive && revocationPending !== child.id && (
+            {child?.consentActive && !adultSectionUnlocked && revocationPending !== child.id && (
               <>
                 {child.ageBand === '7-8' && (
                   <View testID="mobile-child-assent-card" style={styles.card}>
@@ -1468,180 +1477,6 @@ export default function App() {
 
                 {activityTab === 'PRACTICE' ? (
                   <>
-                    <View style={styles.wrap}>
-                      {(
-                        [
-                          { id: 'ALL', label: 'Tất cả chế độ' },
-                          { id: 'PICTURE_NAMING', label: 'Nhìn hình' },
-                          { id: 'LISTEN_REPEAT', label: 'Nghe nhắc lại' },
-                          { id: 'CHOICE_SPEAK', label: 'Chọn từ' },
-                        ] as const
-                      ).map(chip => (
-                        <Button
-                          key={chip.id}
-                          testID={`mode-chip-${chip.id}`}
-                          title={chip.label}
-                          compact
-                          selected={modeFilter === chip.id}
-                          secondary={modeFilter !== chip.id}
-                          disabled={pending}
-                          onPress={() => {
-                            void perform(async () => {
-                              const current = scope.current.capture();
-                              await cancel.current?.();
-                              if (!current()) return;
-                              setModeFilter(chip.id);
-                              const nextPool = buildFilteredMobileDeck(
-                                exercises,
-                                chip.id,
-                                unitFilter,
-                                deckSeed,
-                                pairFilter,
-                                stageFilter,
-                              );
-                              if (
-                                nextPool.length > 0 &&
-                                !nextPool.some(entry => entry.id === exerciseId)
-                              ) {
-                                setExerciseId(nextPool[0]!.id);
-                              }
-                              setRevealPictureCompanion(false);
-                              setPracticeKey(value => value + 1);
-                            });
-                          }}
-                        />
-                      ))}
-                    </View>
-
-                    <View style={styles.wrap}>
-                      {(
-                        [
-                          { id: 'ALL', label: 'Mọi độ dài' },
-                          { id: 'WORD', label: 'Từ đơn' },
-                          { id: 'PHRASE', label: 'Cụm từ' },
-                          { id: 'SENTENCE', label: 'Câu ngắn' },
-                        ] as const
-                      ).map(chip => (
-                        <Button
-                          key={chip.id}
-                          testID={`unit-chip-${chip.id}`}
-                          title={chip.label}
-                          compact
-                          selected={unitFilter === chip.id}
-                          secondary={unitFilter !== chip.id}
-                          disabled={pending}
-                          onPress={() => {
-                            void perform(async () => {
-                              const current = scope.current.capture();
-                              await cancel.current?.();
-                              if (!current()) return;
-                              setUnitFilter(chip.id);
-                              const nextPool = buildFilteredMobileDeck(
-                                exercises,
-                                modeFilter,
-                                chip.id,
-                                deckSeed,
-                                pairFilter,
-                                stageFilter,
-                              );
-                              if (
-                                nextPool.length > 0 &&
-                                !nextPool.some(entry => entry.id === exerciseId)
-                              ) {
-                                setExerciseId(nextPool[0]!.id);
-                              }
-                              setRevealPictureCompanion(false);
-                              setPracticeKey(value => value + 1);
-                            });
-                          }}
-                        />
-                      ))}
-                    </View>
-
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.row}
-                    >
-                      {MOBILE_PHONOLOGICAL_PAIR_CHIPS.map(chip => (
-                        <Button
-                          key={chip.id}
-                          testID={`pair-chip-${chip.id}`}
-                          title={chip.label}
-                          compact
-                          selected={pairFilter === chip.id}
-                          secondary={pairFilter !== chip.id}
-                          disabled={pending}
-                          onPress={() => {
-                            void perform(async () => {
-                              const current = scope.current.capture();
-                              await cancel.current?.();
-                              if (!current()) return;
-                              setPairFilter(chip.id);
-                              const nextPool = buildFilteredMobileDeck(
-                                exercises,
-                                modeFilter,
-                                unitFilter,
-                                deckSeed,
-                                chip.id,
-                                stageFilter,
-                              );
-                              if (
-                                nextPool.length > 0 &&
-                                !nextPool.some(entry => entry.id === exerciseId)
-                              ) {
-                                setExerciseId(nextPool[0]!.id);
-                              }
-                              setRevealPictureCompanion(false);
-                              setPracticeKey(value => value + 1);
-                            });
-                          }}
-                        />
-                      ))}
-                    </ScrollView>
-
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.row}
-                    >
-                      {MOBILE_STAGE_CHIPS.map(chip => (
-                        <Button
-                          key={chip.id}
-                          testID={`stage-chip-${chip.id}`}
-                          title={chip.label}
-                          compact
-                          selected={stageFilter === chip.id}
-                          secondary={stageFilter !== chip.id}
-                          disabled={pending}
-                          onPress={() => {
-                            void perform(async () => {
-                              const current = scope.current.capture();
-                              await cancel.current?.();
-                              if (!current()) return;
-                              setStageFilter(chip.id);
-                              const nextPool = buildFilteredMobileDeck(
-                                exercises,
-                                modeFilter,
-                                unitFilter,
-                                deckSeed,
-                                pairFilter,
-                                chip.id,
-                              );
-                              if (
-                                nextPool.length > 0 &&
-                                !nextPool.some(entry => entry.id === exerciseId)
-                              ) {
-                                setExerciseId(nextPool[0]!.id);
-                              }
-                              setRevealPictureCompanion(false);
-                              setPracticeKey(value => value + 1);
-                            });
-                          }}
-                        />
-                      ))}
-                    </ScrollView>
-
                     {filteredExercises.length > 0 && exercise ? (
                       <>
                         {(() => {
@@ -1652,146 +1487,344 @@ export default function App() {
                           const windowStart = Math.floor(activeIdx / 6) * 6;
                           return (
                             <>
-                              <Text testID="mobile-deck-position" style={styles.small}>
-                                Bài {activeIdx + 1}/{filteredExercises.length}
-                              </Text>
-                              <View style={styles.wrap}>
-                                <Button
-                                  testID="mobile-deck-prev"
-                                  title="Bài trước"
-                                  secondary
-                                  disabled={pending || filteredExercises.length <= 1}
-                                  onPress={() => {
-                                    void perform(async () => {
-                                      const prev = stepDeckExercise(
-                                        filteredExercises,
-                                        exercise.id,
-                                        -1,
-                                        true,
-                                      );
-                                      if (!prev || prev.id === exercise.id) return;
-                                      const current = scope.current.capture();
-                                      await cancel.current?.();
-                                      if (!current()) return;
-                                      setExerciseId(prev.id);
-                                      setRevealPictureCompanion(false);
-                                      setPracticeKey(value => value + 1);
-                                    });
-                                  }}
-                                />
-                                <Button
-                                  testID="mobile-deck-shuffle"
-                                  title="Xáo bộ học"
-                                  secondary={deckSeed === null}
-                                  disabled={pending || filteredExercises.length <= 1}
-                                  onPress={() => {
-                                    void perform(async () => {
-                                      const current = scope.current.capture();
-                                      await cancel.current?.();
-                                      if (!current()) return;
-                                      const nextSeed = (deckSeed ?? 20261117) + 1;
-                                      setDeckSeed(nextSeed);
-                                      const nextPool = buildFilteredMobileDeck(
-                                        exercises,
-                                        modeFilter,
-                                        unitFilter,
-                                        nextSeed,
-                                        pairFilter,
-                                        stageFilter,
-                                      );
-                                      if (nextPool[0]) {
-                                        setExerciseId(nextPool[0].id);
-                                      }
-                                      setRevealPictureCompanion(false);
-                                      setPracticeKey(value => value + 1);
-                                    });
-                                  }}
-                                />
-                                {deckSeed !== null && (
+                              <View style={styles.header}>
+                                <Text testID="mobile-deck-position" style={styles.label}>
+                                  Bài {activeIdx + 1}/{filteredExercises.length}
+                                </Text>
+                                <View style={styles.row}>
                                   <Button
-                                    testID="mobile-deck-order"
-                                    title="Thứ tự gốc"
+                                    testID="mobile-deck-prev"
+                                    title="Bài trước"
+                                    compact
                                     secondary
-                                    disabled={pending}
+                                    disabled={pending || filteredExercises.length <= 1}
                                     onPress={() => {
                                       void perform(async () => {
+                                        const prev = stepDeckExercise(
+                                          filteredExercises,
+                                          exercise.id,
+                                          -1,
+                                          true,
+                                        );
+                                        if (!prev || prev.id === exercise.id) return;
                                         const current = scope.current.capture();
                                         await cancel.current?.();
                                         if (!current()) return;
-                                        setDeckSeed(null);
-                                        const nextPool = buildFilteredMobileDeck(
-                                          exercises,
-                                          modeFilter,
-                                          unitFilter,
-                                          null,
-                                          pairFilter,
-                                          stageFilter,
-                                        );
-                                        if (nextPool[0]) {
-                                          setExerciseId(nextPool[0].id);
-                                        }
+                                        setExerciseId(prev.id);
                                         setRevealPictureCompanion(false);
                                         setPracticeKey(value => value + 1);
                                       });
                                     }}
                                   />
-                                )}
-                                <Button
-                                  testID="mobile-deck-next"
-                                  title="Bài tiếp"
-                                  secondary
-                                  disabled={pending || filteredExercises.length <= 1}
-                                  onPress={() => {
-                                    void perform(async () => {
-                                      const next = stepDeckExercise(
-                                        filteredExercises,
-                                        exercise.id,
-                                        1,
-                                        true,
-                                      );
-                                      if (!next || next.id === exercise.id) return;
-                                      const current = scope.current.capture();
-                                      await cancel.current?.();
-                                      if (!current()) return;
-                                      setExerciseId(next.id);
-                                      setRevealPictureCompanion(false);
-                                      setPracticeKey(value => value + 1);
-                                    });
-                                  }}
-                                />
+                                  <Button
+                                    testID="mobile-deck-next"
+                                    title="Bài tiếp"
+                                    compact
+                                    secondary
+                                    disabled={pending || filteredExercises.length <= 1}
+                                    onPress={() => {
+                                      void perform(async () => {
+                                        const next = stepDeckExercise(
+                                          filteredExercises,
+                                          exercise.id,
+                                          1,
+                                          true,
+                                        );
+                                        if (!next || next.id === exercise.id) return;
+                                        const current = scope.current.capture();
+                                        await cancel.current?.();
+                                        if (!current()) return;
+                                        setExerciseId(next.id);
+                                        setRevealPictureCompanion(false);
+                                        setPracticeKey(value => value + 1);
+                                      });
+                                    }}
+                                  />
+                                  <Button
+                                    testID="mobile-deck-filter-toggle"
+                                    title={deckFiltersOpen ? 'Thu gọn bộ lọc' : 'Đổi bài & bộ lọc'}
+                                    compact
+                                    selected={deckFiltersOpen}
+                                    secondary={!deckFiltersOpen}
+                                    disabled={pending}
+                                    onPress={() => setDeckFiltersOpen(prev => !prev)}
+                                  />
+                                </View>
                               </View>
-                              <View style={styles.wrap}>
-                                {filteredExercises
-                                  .slice(windowStart, windowStart + 6)
-                                  .map((entry, idx) => {
-                                    const label = shouldHideTargetTextInChildMode(
-                                      entry.interactionMode,
-                                    )
-                                      ? `Hình đố vui #${windowStart + idx + 1}`
-                                      : entry.interactionMode === 'CHOICE_SPEAK'
-                                        ? `Chọn từ #${windowStart + idx + 1}`
-                                        : entry.title;
-                                    return (
+                              {deckFiltersOpen && (
+                                <View testID="mobile-deck-filter-drawer" style={styles.card}>
+                                  <View style={styles.wrap}>
+                                    {(
+                                      [
+                                        { id: 'ALL', label: 'Tất cả chế độ' },
+                                        { id: 'PICTURE_NAMING', label: 'Nhìn hình' },
+                                        { id: 'LISTEN_REPEAT', label: 'Nghe nhắc lại' },
+                                        { id: 'CHOICE_SPEAK', label: 'Chọn từ' },
+                                      ] as const
+                                    ).map(chip => (
                                       <Button
-                                        key={entry.id}
-                                        title={label}
-                                        selected={entry.id === exercise.id}
-                                        secondary={entry.id !== exercise.id}
+                                        key={chip.id}
+                                        testID={`mode-chip-${chip.id}`}
+                                        title={chip.label}
+                                        compact
+                                        selected={modeFilter === chip.id}
+                                        secondary={modeFilter !== chip.id}
                                         disabled={pending}
                                         onPress={() => {
                                           void perform(async () => {
                                             const current = scope.current.capture();
                                             await cancel.current?.();
                                             if (!current()) return;
-                                            setExerciseId(entry.id);
+                                            setModeFilter(chip.id);
+                                            const nextPool = buildFilteredMobileDeck(
+                                              exercises,
+                                              chip.id,
+                                              unitFilter,
+                                              deckSeed,
+                                              pairFilter,
+                                              stageFilter,
+                                            );
+                                            if (
+                                              nextPool.length > 0 &&
+                                              !nextPool.some(entry => entry.id === exerciseId)
+                                            ) {
+                                              setExerciseId(nextPool[0]!.id);
+                                            }
                                             setRevealPictureCompanion(false);
                                             setPracticeKey(value => value + 1);
                                           });
                                         }}
                                       />
-                                    );
-                                  })}
-                              </View>
+                                    ))}
+                                  </View>
+
+                                  <View style={styles.wrap}>
+                                    {(
+                                      [
+                                        { id: 'ALL', label: 'Mọi độ dài' },
+                                        { id: 'WORD', label: 'Từ đơn' },
+                                        { id: 'PHRASE', label: 'Cụm từ' },
+                                        { id: 'SENTENCE', label: 'Câu ngắn' },
+                                      ] as const
+                                    ).map(chip => (
+                                      <Button
+                                        key={chip.id}
+                                        testID={`unit-chip-${chip.id}`}
+                                        title={chip.label}
+                                        compact
+                                        selected={unitFilter === chip.id}
+                                        secondary={unitFilter !== chip.id}
+                                        disabled={pending}
+                                        onPress={() => {
+                                          void perform(async () => {
+                                            const current = scope.current.capture();
+                                            await cancel.current?.();
+                                            if (!current()) return;
+                                            setUnitFilter(chip.id);
+                                            const nextPool = buildFilteredMobileDeck(
+                                              exercises,
+                                              modeFilter,
+                                              chip.id,
+                                              deckSeed,
+                                              pairFilter,
+                                              stageFilter,
+                                            );
+                                            if (
+                                              nextPool.length > 0 &&
+                                              !nextPool.some(entry => entry.id === exerciseId)
+                                            ) {
+                                              setExerciseId(nextPool[0]!.id);
+                                            }
+                                            setRevealPictureCompanion(false);
+                                            setPracticeKey(value => value + 1);
+                                          });
+                                        }}
+                                      />
+                                    ))}
+                                  </View>
+
+                                  <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    contentContainerStyle={styles.row}
+                                  >
+                                    {MOBILE_PHONOLOGICAL_PAIR_CHIPS.map(chip => (
+                                      <Button
+                                        key={chip.id}
+                                        testID={`pair-chip-${chip.id}`}
+                                        title={chip.label}
+                                        compact
+                                        selected={pairFilter === chip.id}
+                                        secondary={pairFilter !== chip.id}
+                                        disabled={pending}
+                                        onPress={() => {
+                                          void perform(async () => {
+                                            const current = scope.current.capture();
+                                            await cancel.current?.();
+                                            if (!current()) return;
+                                            setPairFilter(chip.id);
+                                            const nextPool = buildFilteredMobileDeck(
+                                              exercises,
+                                              modeFilter,
+                                              unitFilter,
+                                              deckSeed,
+                                              chip.id,
+                                              stageFilter,
+                                            );
+                                            if (
+                                              nextPool.length > 0 &&
+                                              !nextPool.some(entry => entry.id === exerciseId)
+                                            ) {
+                                              setExerciseId(nextPool[0]!.id);
+                                            }
+                                            setRevealPictureCompanion(false);
+                                            setPracticeKey(value => value + 1);
+                                          });
+                                        }}
+                                      />
+                                    ))}
+                                  </ScrollView>
+
+                                  <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    contentContainerStyle={styles.row}
+                                  >
+                                    {MOBILE_STAGE_CHIPS.map(chip => (
+                                      <Button
+                                        key={chip.id}
+                                        testID={`stage-chip-${chip.id}`}
+                                        title={chip.label}
+                                        compact
+                                        selected={stageFilter === chip.id}
+                                        secondary={stageFilter !== chip.id}
+                                        disabled={pending}
+                                        onPress={() => {
+                                          void perform(async () => {
+                                            const current = scope.current.capture();
+                                            await cancel.current?.();
+                                            if (!current()) return;
+                                            setStageFilter(chip.id);
+                                            const nextPool = buildFilteredMobileDeck(
+                                              exercises,
+                                              modeFilter,
+                                              unitFilter,
+                                              deckSeed,
+                                              pairFilter,
+                                              chip.id,
+                                            );
+                                            if (
+                                              nextPool.length > 0 &&
+                                              !nextPool.some(entry => entry.id === exerciseId)
+                                            ) {
+                                              setExerciseId(nextPool[0]!.id);
+                                            }
+                                            setRevealPictureCompanion(false);
+                                            setPracticeKey(value => value + 1);
+                                          });
+                                        }}
+                                      />
+                                    ))}
+                                  </ScrollView>
+
+                                  <View style={styles.wrap}>
+                                    <Button
+                                      testID="mobile-deck-shuffle"
+                                      title="Xáo bộ học"
+                                      compact
+                                      secondary={deckSeed === null}
+                                      disabled={pending || filteredExercises.length <= 1}
+                                      onPress={() => {
+                                        void perform(async () => {
+                                          const current = scope.current.capture();
+                                          await cancel.current?.();
+                                          if (!current()) return;
+                                          const nextSeed = (deckSeed ?? 20261117) + 1;
+                                          setDeckSeed(nextSeed);
+                                          const nextPool = buildFilteredMobileDeck(
+                                            exercises,
+                                            modeFilter,
+                                            unitFilter,
+                                            nextSeed,
+                                            pairFilter,
+                                            stageFilter,
+                                          );
+                                          if (nextPool[0]) {
+                                            setExerciseId(nextPool[0].id);
+                                          }
+                                          setRevealPictureCompanion(false);
+                                          setPracticeKey(value => value + 1);
+                                        });
+                                      }}
+                                    />
+                                    {deckSeed !== null && (
+                                      <Button
+                                        testID="mobile-deck-order"
+                                        title="Thứ tự gốc"
+                                        compact
+                                        secondary
+                                        disabled={pending}
+                                        onPress={() => {
+                                          void perform(async () => {
+                                            const current = scope.current.capture();
+                                            await cancel.current?.();
+                                            if (!current()) return;
+                                            setDeckSeed(null);
+                                            const nextPool = buildFilteredMobileDeck(
+                                              exercises,
+                                              modeFilter,
+                                              unitFilter,
+                                              null,
+                                              pairFilter,
+                                              stageFilter,
+                                            );
+                                            if (nextPool[0]) {
+                                              setExerciseId(nextPool[0].id);
+                                            }
+                                            setRevealPictureCompanion(false);
+                                            setPracticeKey(value => value + 1);
+                                          });
+                                        }}
+                                      />
+                                    )}
+                                  </View>
+
+                                  <View style={styles.wrap}>
+                                    {filteredExercises
+                                      .slice(windowStart, windowStart + 6)
+                                      .map((entry, idx) => {
+                                        const label = shouldHideTargetTextInChildMode(
+                                          entry.interactionMode,
+                                        )
+                                          ? `Hình đố vui #${windowStart + idx + 1}`
+                                          : entry.interactionMode === 'CHOICE_SPEAK'
+                                            ? `Chọn từ #${windowStart + idx + 1}`
+                                            : entry.title;
+                                        return (
+                                          <Button
+                                            key={entry.id}
+                                            title={label}
+                                            compact
+                                            selected={entry.id === exercise.id}
+                                            secondary={entry.id !== exercise.id}
+                                            disabled={pending}
+                                            onPress={() => {
+                                              void perform(async () => {
+                                                const current = scope.current.capture();
+                                                await cancel.current?.();
+                                                if (!current()) return;
+                                                setExerciseId(entry.id);
+                                                setDeckFiltersOpen(false);
+                                                setRevealPictureCompanion(false);
+                                                setPracticeKey(value => value + 1);
+                                              });
+                                            }}
+                                          />
+                                        );
+                                      })}
+                                  </View>
+                                </View>
+                              )}
                             </>
                           );
                         })()}
@@ -2218,21 +2251,20 @@ export default function App() {
                                 : entry.effectiveDecision === 'NEEDS_REVIEW'
                                   ? 'Cần xem lại'
                                   : 'Chưa có quan sát hợp lệ'}{' '}
-                            · revision {entry.effectiveRevision}
+                            · lần duyệt {entry.effectiveRevision}
                           </Text>
                         </View>
                       ))}
                       <Text style={styles.small}>
-                        Cửa sổ 14 ngày local, phiên bắt đầu trong khoảng; kết quả review mới nhất,
-                        không đếm hai lần. Đây là thống kê quan sát giáo dục, không phải thang đo
-                        phát âm hay kết luận chuyên môn. Chưa hiệu chuẩn trên giọng trẻ; chưa có lịch
-                        tính adherence.
+                        Tổng hợp 14 ngày gần nhất theo kết quả xem lại mới nhất, mỗi lượt tính một
+                        lần. Đây là thống kê quan sát giáo dục tại nhà, không phải thang đo phát âm
+                        hay kết luận chuyên môn; chưa hiệu chuẩn trên giọng trẻ.
                       </Text>
                     </>
                   ) : (
                     <Text style={styles.body}>
-                      Chưa tải nhật ký. Có thể xem báo cáo chi tiết và quyền chuyên viên trên web
-                      tại /workspace.
+                      Chưa tải nhật ký. Người lớn có thể xem báo cáo chi tiết trên trang web dành
+                      cho phụ huynh và chuyên viên.
                     </Text>
                   )}
                 </View>
@@ -2243,8 +2275,8 @@ export default function App() {
                   {recommendations ? (
                     <>
                       <Text style={styles.small}>
-                        14 ngày gần nhất · kế hoạch revision {recommendations.planRevision} · chưa
-                        hiệu chuẩn
+                        14 ngày gần nhất · bản kế hoạch số {recommendations.planRevision} · chưa
+                        hiệu chuẩn trên giọng trẻ
                       </Text>
                       {recommendations.items.map(item => (
                         <View key={item.exercise.id} style={styles.history}>
@@ -2273,7 +2305,9 @@ export default function App() {
                                 setPairFilter('ALL');
                                 setStageFilter('ALL');
                                 setDeckSeed(null);
+                                setDeckFiltersOpen(false);
                                 setRevealPictureCompanion(false);
+                                setAdultSectionUnlocked(false);
                                 setActivityTab('PRACTICE');
                                 setExerciseId(item.exercise.id);
                                 setPracticeKey(value => value + 1);
@@ -2290,8 +2324,8 @@ export default function App() {
                     </>
                   ) : (
                     <Text style={styles.body}>
-                      Tải gợi ý từ kết quả thực; lỗi kỹ thuật không tính vào kết quả của trẻ. Người
-                      lớn chỉnh kế hoạch và ghim bài trên web /workspace.
+                      Tải gợi ý từ kết quả luyện thực tế; lỗi kỹ thuật không tính vào kết quả của
+                      trẻ. Người lớn có thể chỉnh kế hoạch và ghim bài trên trang web đồng hành.
                     </Text>
                   )}
                 </View>
@@ -2320,13 +2354,13 @@ export default function App() {
                 />
                 {child && (
                   <Button
-                    title="Xóa hồ sơ test"
+                    title="Xóa hồ sơ bé"
                     secondary
                     disabled={pending}
                     onPress={() =>
                       Alert.alert(
                         'Xóa hồ sơ?',
-                        'Hồ sơ sẽ bị khóa và yêu cầu dọn audio. Không đồng nghĩa xóa mọi bản sao lưu.',
+                        'Hồ sơ sẽ bị khóa và yêu cầu dọn toàn bộ bản thu âm.',
                         [
                           { text: 'Giữ lại', style: 'cancel' },
                           {
@@ -2355,15 +2389,15 @@ export default function App() {
                   />
                 )}
                 <Text style={styles.small}>
-                  Đăng xuất chỉ xóa dữ liệu tạm trên app, không thu hồi consent hoặc xóa audio
-                  server.
+                  Đăng xuất chỉ xóa dữ liệu tạm trên thiết bị, không thu hồi quyền đồng ý hoặc xóa
+                  bản thu trên máy chủ.
                 </Text>
               </>
             )}
           </>
         )}
         <Text style={styles.footer}>
-          {'SpeakUp Kids · SEP490\nLuyện tập có người lớn đồng hành'}
+          {'SpeakUp Kids\nLuyện nói tại nhà cùng người lớn đồng hành'}
         </Text>
       </ScrollView>
     </SafeAreaView>

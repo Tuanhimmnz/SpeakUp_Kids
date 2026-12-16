@@ -41,7 +41,7 @@ import {
   shouldHideMobileExerciseTargetText,
   shouldHideTargetTextInChildMode,
 } from './components/ui-kit';
-import { hasMobileMessage, message as mobileMessage } from './messages';
+import { hasMobileMessage, message as mobileMessage, resolveMobileErrorMessageVi } from './messages';
 import {
   MOBILE_DEFAULT_EXERCISE_SORT_MODE,
   MOBILE_DIALECT_MODE_LABELS,
@@ -298,7 +298,9 @@ export function PracticePanelSurface({
         </Text>
       </View>
 
-      <Text style={styles.title}>{resolvePracticeHeaderTitle(exercise)}</Text>
+      <Text maxFontSizeMultiplier={tokens.typography.maxFontScale.child} style={styles.title}>
+        {resolvePracticeHeaderTitle(exercise)}
+      </Text>
 
       {!hideAnswerStrictly && Boolean(exercise.dialoguePrompt?.trim()) && (
         <View
@@ -373,6 +375,7 @@ export function PracticePanelSurface({
         >
           <Text
             testID="practice-target-text"
+            maxFontSizeMultiplier={tokens.typography.maxFontScale.child}
             style={{
               fontFamily: 'Literata',
               fontSize: 28,
@@ -550,17 +553,105 @@ export function PracticePanelSurface({
         </View>
       )}
 
-      <Text style={styles.prompt}>{resolvePracticeChildPrompt(exercise, phase, result)}</Text>
+      <Text maxFontSizeMultiplier={tokens.typography.maxFontScale.child} style={styles.prompt}>
+        {resolvePracticeChildPrompt(exercise, phase, result)}
+      </Text>
 
-      <Text style={styles.body}>
+      <Text style={[styles.body, { fontSize: 18, lineHeight: 26 }]}>
         Tối đa 14 giây. Micro chỉ mở khi bấm ghi âm. Im lặng hoặc trục trặc micro không tính vào lượt luyện của bé.
       </Text>
+
+      {error !== '' && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error === 'AUDIO_PLAYBACK_FAILED'
+            ? MOBILE_SAMPLE_PLAYBACK_ERROR_MESSAGE
+            : hasMobileMessage(error)
+              ? mobileMessage(error)
+              : resolveMobileErrorMessageVi(error) || mapErrorCodeToVietnameseMessage(error)}
+        </Text>
+      )}
+
+      {onRecoverInterruptedAudio &&
+        isRecoverableMobileAudioInterruption({
+          phase,
+          error,
+          consentActive,
+          assentDeclined,
+        }) && (
+          <View
+            testID="mobile.practice.interruptedRecoveryCard"
+            style={{
+              padding: 12,
+              borderRadius: tokens.radius.lg,
+              backgroundColor: '#CCFBF1',
+              borderWidth: 1,
+              borderColor: '#0F766E',
+              gap: 8,
+            }}
+          >
+            <Text style={[styles.small, { color: '#115E59', fontWeight: '700', fontSize: 16, lineHeight: 24 }]}>
+              Cuộc gọi hoặc âm thanh hệ thống vừa làm micro tạm nghỉ. Thẻ bài của bé vẫn giữ nguyên!
+            </Text>
+            <Pressable
+              testID="mobile.practice.recoverInterruptedAudioBtn"
+              accessibilityRole="button"
+              accessibilityLabel="Mở lại mic để bé nói tiếp"
+              disabled={isPlayingModelAudio || isSpeakerCooldown || isPreflightActive}
+              onPress={onRecoverInterruptedAudio}
+              style={{
+                minHeight: 48,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderRadius: tokens.radius.lg,
+                backgroundColor: '#177875',
+                justifyContent: 'center',
+                alignItems: 'center',
+                opacity:
+                  isPlayingModelAudio || isSpeakerCooldown || isPreflightActive ? 0.55 : 1,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: 'Nunito',
+                  fontSize: 18,
+                  fontWeight: '800',
+                  color: '#FFFFFF',
+                }}
+              >
+                Mở lại mic để bé nói tiếp
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
+      {assentDeclined && phase !== 'CLOSED' && (
+        <Text testID="mobile-assent-declined-notice" style={styles.notice}>
+          Không sao cả! Khi nào con sẵn sàng thì bấm &quot;Con sẵn sàng!&quot; ở trên để mở micro nhé.
+        </Text>
+      )}
+
+      {phase === 'CLOSED' ? (
+        <Text style={styles.notice}>Phiên đã kết thúc. Chọn lại bài luyện để mở phiên mới.</Text>
+      ) : (
+        <Button
+          testID="record-button"
+          primaryChildCta
+          disabled={recordDisabled}
+          title={recordButtonLabel}
+          onPress={onStartOrStop}
+        />
+      )}
+
+      {phase === 'ERROR' && (
+        <Button title="Thử lại cùng lần luyện" secondary onPress={onRetry} />
+      )}
 
       {onRunMicPreflight && phase !== 'CLOSED' && (
         <View style={{ gap: 8 }}>
           <Button
             testID="mic-preflight-button"
             secondary
+            compact
             disabled={
               active ||
               phase === 'RECORDING' ||
@@ -592,100 +683,18 @@ export function PracticePanelSurface({
         </View>
       )}
 
-      {error !== '' && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error === 'AUDIO_PLAYBACK_FAILED'
-            ? MOBILE_SAMPLE_PLAYBACK_ERROR_MESSAGE
-            : hasMobileMessage(error)
-              ? mobileMessage(error)
-              : mapErrorCodeToVietnameseMessage(error)}
-        </Text>
-      )}
-
-      {onRecoverInterruptedAudio &&
-        isRecoverableMobileAudioInterruption({
-          phase,
-          error,
-          consentActive,
-          assentDeclined,
-        }) && (
-          <View
-            testID="mobile.practice.interruptedRecoveryCard"
-            style={{
-              padding: 12,
-              borderRadius: tokens.radius.lg,
-              backgroundColor: '#CCFBF1',
-              borderWidth: 1,
-              borderColor: '#0F766E',
-              gap: 8,
-            }}
-          >
-            <Text style={[styles.small, { color: '#115E59', fontWeight: '700' }]}>
-              Cuộc gọi hoặc âm thanh hệ thống vừa làm micro tạm nghỉ. Thẻ bài của bé vẫn giữ nguyên!
-            </Text>
-            <Pressable
-              testID="mobile.practice.recoverInterruptedAudioBtn"
-              accessibilityRole="button"
-              accessibilityLabel="Mở lại mic để bé nói tiếp"
-              disabled={isPlayingModelAudio || isSpeakerCooldown || isPreflightActive}
-              onPress={onRecoverInterruptedAudio}
-              style={{
-                minHeight: 48,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-                borderRadius: tokens.radius.lg,
-                backgroundColor: '#177875',
-                justifyContent: 'center',
-                alignItems: 'center',
-                opacity:
-                  isPlayingModelAudio || isSpeakerCooldown || isPreflightActive ? 0.55 : 1,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: 'Nunito',
-                  fontSize: 16,
-                  fontWeight: '800',
-                  color: '#FFFFFF',
-                }}
-              >
-                Mở lại mic để bé nói tiếp
-              </Text>
-            </Pressable>
-          </View>
-        )}
-
-      {assentDeclined && phase !== 'CLOSED' && (
-        <Text testID="mobile-assent-declined-notice" style={styles.notice}>
-          Không sao cả! Khi nào con sẵn sàng thì bấm &quot;Con sẵn sàng!&quot; ở trên để mở micro nhé.
-        </Text>
-      )}
-
-      {phase === 'CLOSED' ? (
-        <Text style={styles.notice}>Phiên đã kết thúc. Chọn lại bài luyện để mở phiên mới.</Text>
-      ) : (
-        <Button
-          testID="record-button"
-          disabled={recordDisabled}
-          title={recordButtonLabel}
-          onPress={onStartOrStop}
-        />
-      )}
-
-      {phase === 'ERROR' && (
-        <Button title="Thử lại cùng lần luyện" secondary onPress={onRetry} />
-      )}
-
       <View style={styles.row}>
         <Button
           title="Kết thúc phiên"
           secondary
+          compact
           disabled={active || phase === 'RECORDING'}
           onPress={() => onClose('completion')}
         />
         <Button
           title="Hủy phiên"
           secondary
+          compact
           disabled={active || phase === 'RECORDING'}
           onPress={() => onClose('cancellation')}
         />
@@ -703,8 +712,8 @@ export function PracticePanelSurface({
                 secondary
                 title={
                   parentGradeOpen
-                    ? 'Ẩn phần kết quả AI chấm (để bé luyện tiếp)'
-                    : 'Phụ huynh bấm xem AI chấm mấy điểm'
+                    ? 'Ẩn nhận xét chi tiết (để bé luyện tiếp)'
+                    : 'Phụ huynh xem nhận xét chi tiết lượt nói'
                 }
                 onPress={onToggleParentGrade}
               />
@@ -747,7 +756,7 @@ export function PracticePanelSurface({
                 });
                 return (
                   <View testID="mobile-ai-grade-card" style={styles.details}>
-                    <Text style={styles.eyebrow}>KẾT QUẢ AI CHẤM KHÍCH LỆ CHO BÉ</Text>
+                    <Text style={styles.eyebrow}>NHẬN XÉT ĐỒNG HÀNH DÀNH CHO PHỤ HUYNH</Text>
                     {parentGradeLoading ? (
                       <Text style={styles.body}>Đang tải kết quả đối sánh chi tiết…</Text>
                     ) : (
@@ -773,7 +782,7 @@ export function PracticePanelSurface({
                           {hidePictureSecret
                             ? '(ẩn đến khi hoàn tất gọi tên hình)'
                             : exercise.targetText}{' '}
-                          · AI nhận diện:{' '}
+                          · Hệ thống nghe được:{' '}
                           {cleanObserved
                             ? `“${cleanObserved}”`
                             : parentGradeFetchFailed

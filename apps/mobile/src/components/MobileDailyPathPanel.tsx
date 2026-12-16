@@ -30,6 +30,7 @@ import { API_BASE, removeRecording } from '../api';
 import {
   MOBILE_DAILY_MASTERY_LABELS,
   MOBILE_DAILY_TURN_KIND_LABELS,
+  MOBILE_DAILY_VOICE_MAX_DURATION_MS,
   MOBILE_MISTAKE_REPAIR_BONUS_XP,
   appendUniqueMobileMissedTurn,
   buildMobileDailyTurnPayload,
@@ -45,15 +46,21 @@ import {
   formatMobileLessonIntroBanner,
   formatMobileLessonTurnCountTabLabel,
   formatMobileStreakAndGoalSummary,
+  isUnexpectedMobileRecorderHalt,
   resolveMobileDefaultPlaybackRate,
   resolveMobileNonLaJumpQuickVoiceOutcome,
   resolveMobileWordRainQuickVoiceOutcome,
   sharedMobilePendingTurnQueue,
   toggleMobilePlaybackRate,
   type MobileAudioPlaybackRate,
+  type MobileDailyRecordingTarget,
   type MobileNonLaJumpAction,
 } from '../daily-path-mobile';
-import { hasMobileMessage, message as mobileMessage } from '../messages';
+import {
+  hasMobileMessage,
+  message as mobileMessage,
+  resolveMobileErrorMessageVi,
+} from '../messages';
 import {
   generateClientUUID,
   resolveMobileAssetUrl,
@@ -151,15 +158,75 @@ export function MobileDailyPathPanel({
   const nonLaJumpRoundStartedAtRef = useRef<number>(Date.now());
   const lastTappedWordRainRoundRef = useRef<number>(-1);
   const lastActedNonLaJumpRoundRef = useRef<number>(-1);
+  const activeRecordingTargetRef = useRef<MobileDailyRecordingTarget | null>(null);
+  const intentionalStopRef = useRef<boolean>(false);
+  const recordCapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoStopCallbackRef = useRef<((target: MobileDailyRecordingTarget) => void) | null>(null);
 
-  const recorder = useAudioRecorder({
-    ...RecordingPresets.HIGH_QUALITY,
-    numberOfChannels: 1,
-    sampleRate: 16000,
-    bitRate: 64000,
-    isMeteringEnabled: true,
-    directory: 'cache',
-  });
+  const clearRecordingCapTimer = useCallback(() => {
+    if (recordCapTimerRef.current !== null) {
+      clearTimeout(recordCapTimerRef.current);
+      recordCapTimerRef.current = null;
+    }
+  }, []);
+
+  const safeDeleteDailyTempRecording = useCallback((uri: string | null | undefined) => {
+    if (!uri) return;
+    try {
+      removeRecording(uri);
+    } catch {}
+  }, []);
+
+  const recorder = useAudioRecorder(
+    {
+      ...RecordingPresets.HIGH_QUALITY,
+      numberOfChannels: 1,
+      sampleRate: 16000,
+      bitRate: 64000,
+      isMeteringEnabled: true,
+      directory: 'cache',
+    },
+    status => {
+      if (
+        isUnexpectedMobileRecorderHalt(
+          status,
+          activeRecordingTargetRef.current,
+          intentionalStopRef.current,
+        )
+      ) {
+        clearRecordingCapTimer();
+        activeRecordingTargetRef.current = null;
+        safeDeleteDailyTempRecording(recorder.uri ?? status.url);
+        if (!unmountedRef.current) {
+          setIsRecordingVoice(false);
+          setIsRecordingRepairVoice(false);
+          setIsRecordingWordRainVoice(false);
+          setIsRecordingNonLaVoice(false);
+          setErrorMsg(resolveMobileErrorMessageVi('AUDIO_INTERRUPTED'));
+        }
+        void setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+      }
+    },
+  );
+
+  const armRecordingCapTimer = useCallback(
+    (target: MobileDailyRecordingTarget) => {
+      clearRecordingCapTimer();
+      intentionalStopRef.current = false;
+      activeRecordingTargetRef.current = target;
+      recordCapTimerRef.current = setTimeout(() => {
+        recordCapTimerRef.current = null;
+        if (
+          !unmountedRef.current &&
+          activeRecordingTargetRef.current === target &&
+          !intentionalStopRef.current
+        ) {
+          autoStopCallbackRef.current?.(target);
+        }
+      }, MOBILE_DAILY_VOICE_MAX_DURATION_MS);
+    },
+    [clearRecordingCapTimer],
+  );
 
   const stopAudio = useCallback(() => {
     if (playerRef.current) {
@@ -174,6 +241,9 @@ export function MobileDailyPathPanel({
   }, []);
 
   const stopRecorderCleanly = useCallback(async () => {
+    clearRecordingCapTimer();
+    activeRecordingTargetRef.current = null;
+    intentionalStopRef.current = true;
     try {
       const status = recorder.getStatus();
       const pendingUri = recorder.uri ?? status.url;
@@ -181,12 +251,11 @@ export function MobileDailyPathPanel({
         await recorder.stop();
       }
       const finalUri = recorder.uri ?? recorder.getStatus().url ?? pendingUri;
-      if (finalUri) {
-        try {
-          removeRecording(finalUri);
-        } catch {}
-      }
-    } catch {}
+      safeDeleteDailyTempRecording(finalUri);
+    } catch {
+    } finally {
+      intentionalStopRef.current = false;
+    }
     if (!unmountedRef.current) {
       setIsRecordingVoice(false);
       setIsRecordingRepairVoice(false);
@@ -194,7 +263,7 @@ export function MobileDailyPathPanel({
       setIsRecordingNonLaVoice(false);
     }
     await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
-  }, [recorder]);
+  }, [clearRecordingCapTimer, recorder, safeDeleteDailyTempRecording]);
 
   const applySyncedTurnStats = useCallback(
     (parsedRes: CompleteDailyTurnResponseType) => {
@@ -279,11 +348,12 @@ export function MobileDailyPathPanel({
     });
     return () => {
       unmountedRef.current = true;
+      clearRecordingCapTimer();
       sub.remove();
       stopAudio();
       void stopRecorderCleanly();
     };
-  }, [flushPendingTurns, stopAudio, stopRecorderCleanly]);
+  }, [clearRecordingCapTimer, flushPendingTurns, stopAudio, stopRecorderCleanly]);
 
   const loadDailyPath = useCallback(
     async (unitOverride?: string | null) => {
@@ -316,7 +386,9 @@ export function MobileDailyPathPanel({
         if (unmountedRef.current || loadSeqRef.current !== mySeq) return;
         const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
         setErrorMsg(
-          hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
+          hasMobileMessage(code)
+            ? mobileMessage(code)
+            : resolveMobileErrorMessageVi(code) || mapErrorCodeToVietnameseMessage(code),
         );
       } finally {
         if (!unmountedRef.current && loadSeqRef.current === mySeq) {
@@ -547,11 +619,7 @@ export function MobileDailyPathPanel({
         }
         return true;
       }
-      setErrorMsg(
-        hasMobileMessage(outcome.code)
-          ? mobileMessage(outcome.code)
-          : mapErrorCodeToVietnameseMessage(outcome.code),
-      );
+      setErrorMsg(resolveMobileErrorMessageVi(outcome.code));
       return false;
     },
     [
@@ -584,9 +652,7 @@ export function MobileDailyPathPanel({
       } catch (err) {
         if (!unmountedRef.current) {
           const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
-          setErrorMsg(
-            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
-          );
+          setErrorMsg(resolveMobileErrorMessageVi(code));
         }
       } finally {
         if (!unmountedRef.current) {
@@ -608,6 +674,9 @@ export function MobileDailyPathPanel({
   const toggleVoiceRecordingForTurn = useCallback(async () => {
     if (!activeTurn || submitting) return;
     if (isRecordingVoice) {
+      clearRecordingCapTimer();
+      activeRecordingTargetRef.current = null;
+      intentionalStopRef.current = true;
       setSubmitting(true);
       let recordedUri: string | null = null;
       try {
@@ -615,6 +684,7 @@ export function MobileDailyPathPanel({
         if (status.isRecording || status.canRecord) {
           await recorder.stop();
         }
+        intentionalStopRef.current = false;
         recordedUri = recorder.uri ?? recorder.getStatus().url ?? null;
         setIsRecordingVoice(false);
         await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
@@ -642,8 +712,6 @@ export function MobileDailyPathPanel({
             ? 'Chim Chích nghe rất rõ giọng của con! Bấm Tiếp tục sang lượt mới nhé!'
             : parsedVoice.articulatoryTip,
         );
-        // R5 P2-3: Immediately persist the ASR verdict with stable ${runId}_${turnIndex} idempotency key
-        // while keeping the 3-part feedback visible until the child taps Next.
         try {
           const saved = await persistLessonTurn(mappedVerdict, { advanceOnSuccess: false });
           if (!unmountedRef.current) {
@@ -657,11 +725,10 @@ export function MobileDailyPathPanel({
       } catch (err) {
         if (!unmountedRef.current) {
           const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
-          setErrorMsg(
-            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
-          );
+          setErrorMsg(resolveMobileErrorMessageVi(code));
         }
       } finally {
+        intentionalStopRef.current = false;
         if (recordedUri) {
           try {
             removeRecording(recordedUri);
@@ -675,12 +742,13 @@ export function MobileDailyPathPanel({
     }
 
     stopAudio();
+    setErrorMsg('');
     try {
       const perm = await AudioModule.getRecordingPermissionsAsync();
       const granted =
         perm.granted || (await AudioModule.requestRecordingPermissionsAsync()).granted;
       if (!granted) {
-        setErrorMsg('MIC_PERMISSION_DENIED');
+        setErrorMsg(resolveMobileErrorMessageVi('MIC_PERMISSION_DENIED'));
         return;
       }
       await setAudioModeAsync({
@@ -691,16 +759,19 @@ export function MobileDailyPathPanel({
       });
       await recorder.prepareToRecordAsync();
       recorder.record();
+      armRecordingCapTimer('LESSON');
       setIsRecordingVoice(true);
-      setBannerNotice('Micro đang lắng nghe — nói xong bé bấm Gửi giọng nhé!');
+      setBannerNotice('Micro đang lắng nghe (tối đa 14 giây) — nói xong bé bấm Gửi giọng nhé!');
     } catch {
       await stopRecorderCleanly();
-      setErrorMsg('RECORDER_ERROR');
+      setErrorMsg(resolveMobileErrorMessageVi('RECORDER_ERROR'));
     }
   }, [
     activeTurn,
     api,
+    armRecordingCapTimer,
     childId,
+    clearRecordingCapTimer,
     isRecordingVoice,
     persistLessonTurn,
     recorder,
@@ -803,17 +874,11 @@ export function MobileDailyPathPanel({
           advanceOrFinishMistakeRepair();
           return;
         }
-        setErrorMsg(
-          hasMobileMessage(outcome.code)
-            ? mobileMessage(outcome.code)
-            : mapErrorCodeToVietnameseMessage(outcome.code),
-        );
+        setErrorMsg(resolveMobileErrorMessageVi(outcome.code));
       } catch (err) {
         if (!unmountedRef.current) {
           const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
-          setErrorMsg(
-            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
-          );
+          setErrorMsg(resolveMobileErrorMessageVi(code));
         }
       } finally {
         if (!unmountedRef.current) {
@@ -837,6 +902,9 @@ export function MobileDailyPathPanel({
   const toggleRepairVoiceRecording = useCallback(async () => {
     if (!activeRepairTurn || !dailyPath || submitting) return;
     if (isRecordingRepairVoice) {
+      clearRecordingCapTimer();
+      activeRecordingTargetRef.current = null;
+      intentionalStopRef.current = true;
       setSubmitting(true);
       let recordedUri: string | null = null;
       try {
@@ -844,6 +912,7 @@ export function MobileDailyPathPanel({
         if (status.isRecording || status.canRecord) {
           await recorder.stop();
         }
+        intentionalStopRef.current = false;
         recordedUri = recorder.uri ?? recorder.getStatus().url ?? null;
         setIsRecordingRepairVoice(false);
         await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
@@ -892,11 +961,10 @@ export function MobileDailyPathPanel({
       } catch (err) {
         if (!unmountedRef.current) {
           const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
-          setErrorMsg(
-            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
-          );
+          setErrorMsg(resolveMobileErrorMessageVi(code));
         }
       } finally {
+        intentionalStopRef.current = false;
         if (recordedUri) {
           try {
             removeRecording(recordedUri);
@@ -910,12 +978,13 @@ export function MobileDailyPathPanel({
     }
 
     stopAudio();
+    setErrorMsg('');
     try {
       const perm = await AudioModule.getRecordingPermissionsAsync();
       const granted =
         perm.granted || (await AudioModule.requestRecordingPermissionsAsync()).granted;
       if (!granted) {
-        setErrorMsg('MIC_PERMISSION_DENIED');
+        setErrorMsg(resolveMobileErrorMessageVi('MIC_PERMISSION_DENIED'));
         return;
       }
       await setAudioModeAsync({
@@ -926,19 +995,22 @@ export function MobileDailyPathPanel({
       });
       await recorder.prepareToRecordAsync();
       recorder.record();
+      armRecordingCapTimer('REPAIR');
       setIsRecordingRepairVoice(true);
-      setBannerNotice('Micro đang lắng nghe — đọc xong từ ôn bé bấm Gửi giọng nhé!');
+      setBannerNotice('Micro đang lắng nghe (tối đa 14 giây) — đọc xong từ ôn bé bấm Gửi giọng nhé!');
     } catch {
       await stopRecorderCleanly();
-      setErrorMsg('RECORDER_ERROR');
+      setErrorMsg(resolveMobileErrorMessageVi('RECORDER_ERROR'));
     }
   }, [
     activeRepairTurn,
     advanceOrFinishMistakeRepair,
     api,
     applySyncedTurnStats,
+    armRecordingCapTimer,
     childDataEpoch,
     childId,
+    clearRecordingCapTimer,
     dailyPath,
     isRecordingRepairVoice,
     recorder,
@@ -951,6 +1023,9 @@ export function MobileDailyPathPanel({
   const toggleWordRainVoiceRecording = useCallback(async () => {
     if (submitting) return;
     if (isRecordingWordRainVoice) {
+      clearRecordingCapTimer();
+      activeRecordingTargetRef.current = null;
+      intentionalStopRef.current = true;
       setSubmitting(true);
       setErrorMsg('');
       const roundSnapshot = wordRainRound;
@@ -961,6 +1036,7 @@ export function MobileDailyPathPanel({
         if (status.isRecording || status.canRecord) {
           await recorder.stop();
         }
+        intentionalStopRef.current = false;
         recordedUri = recorder.uri ?? recorder.getStatus().url ?? null;
         setIsRecordingWordRainVoice(false);
         await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
@@ -968,7 +1044,6 @@ export function MobileDailyPathPanel({
           setWordRainBanner('Micro chưa nghe kịp — bé bấm mở micro và đọc to giọt chữ nhé!');
           return;
         }
-        // POST /children/:id/pronunciation-quick?candidates=...
         const quickEndpoint = buildMobileWordRainQuickEndpoint(childId, roundSnapshot);
         const rawQuick = await api.request(quickEndpoint, 'POST', {
           recordingUri: recordedUri,
@@ -1015,11 +1090,10 @@ export function MobileDailyPathPanel({
       } catch (err) {
         if (!unmountedRef.current) {
           const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
-          setErrorMsg(
-            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
-          );
+          setErrorMsg(resolveMobileErrorMessageVi(code));
         }
       } finally {
+        intentionalStopRef.current = false;
         if (recordedUri) {
           try {
             removeRecording(recordedUri);
@@ -1033,12 +1107,13 @@ export function MobileDailyPathPanel({
     }
 
     stopAudio();
+    setErrorMsg('');
     try {
       const perm = await AudioModule.getRecordingPermissionsAsync();
       const granted =
         perm.granted || (await AudioModule.requestRecordingPermissionsAsync()).granted;
       if (!granted) {
-        setErrorMsg('MIC_PERMISSION_DENIED');
+        setErrorMsg(resolveMobileErrorMessageVi('MIC_PERMISSION_DENIED'));
         return;
       }
       await setAudioModeAsync({
@@ -1049,17 +1124,20 @@ export function MobileDailyPathPanel({
       });
       await recorder.prepareToRecordAsync();
       recorder.record();
+      armRecordingCapTimer('WORD_RAIN');
       setIsRecordingWordRainVoice(true);
-      setWordRainBanner('Micro đang lắng nghe — đọc xong giọt chữ bé bấm Gửi giọng nhé!');
+      setWordRainBanner('Micro đang lắng nghe (tối đa 14 giây) — đọc xong giọt chữ bé bấm Gửi giọng nhé!');
     } catch {
       await stopRecorderCleanly();
-      setErrorMsg('RECORDER_ERROR');
+      setErrorMsg(resolveMobileErrorMessageVi('RECORDER_ERROR'));
     }
   }, [
     api,
     applySyncedTurnStats,
+    armRecordingCapTimer,
     childDataEpoch,
     childId,
+    clearRecordingCapTimer,
     isRecordingWordRainVoice,
     recorder,
     stopAudio,
@@ -1124,6 +1202,9 @@ export function MobileDailyPathPanel({
   const toggleNonLaJumpVoiceRecording = useCallback(async () => {
     if (submitting) return;
     if (isRecordingNonLaVoice) {
+      clearRecordingCapTimer();
+      activeRecordingTargetRef.current = null;
+      intentionalStopRef.current = true;
       setSubmitting(true);
       setErrorMsg('');
       const roundSnapshot = nonLaJumpRound;
@@ -1134,6 +1215,7 @@ export function MobileDailyPathPanel({
         if (status.isRecording || status.canRecord) {
           await recorder.stop();
         }
+        intentionalStopRef.current = false;
         recordedUri = recorder.uri ?? recorder.getStatus().url ?? null;
         setIsRecordingNonLaVoice(false);
         await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
@@ -1190,11 +1272,10 @@ export function MobileDailyPathPanel({
       } catch (err) {
         if (!unmountedRef.current) {
           const code = err instanceof Error ? err.message : 'NETWORK_UNAVAILABLE';
-          setErrorMsg(
-            hasMobileMessage(code) ? mobileMessage(code) : mapErrorCodeToVietnameseMessage(code),
-          );
+          setErrorMsg(resolveMobileErrorMessageVi(code));
         }
       } finally {
+        intentionalStopRef.current = false;
         if (recordedUri) {
           try {
             removeRecording(recordedUri);
@@ -1208,12 +1289,13 @@ export function MobileDailyPathPanel({
     }
 
     stopAudio();
+    setErrorMsg('');
     try {
       const perm = await AudioModule.getRecordingPermissionsAsync();
       const granted =
         perm.granted || (await AudioModule.requestRecordingPermissionsAsync()).granted;
       if (!granted) {
-        setErrorMsg('MIC_PERMISSION_DENIED');
+        setErrorMsg(resolveMobileErrorMessageVi('MIC_PERMISSION_DENIED'));
         return;
       }
       await setAudioModeAsync({
@@ -1224,17 +1306,20 @@ export function MobileDailyPathPanel({
       });
       await recorder.prepareToRecordAsync();
       recorder.record();
+      armRecordingCapTimer('NON_LA_JUMP');
       setIsRecordingNonLaVoice(true);
-      setNonLaJumpBanner('Micro đang lắng nghe — đọc xong từ vượt chướng ngại bé bấm Gửi nhé!');
+      setNonLaJumpBanner('Micro đang lắng nghe (tối đa 14 giây) — đọc xong từ vượt chướng ngại bé bấm Gửi nhé!');
     } catch {
       await stopRecorderCleanly();
-      setErrorMsg('RECORDER_ERROR');
+      setErrorMsg(resolveMobileErrorMessageVi('RECORDER_ERROR'));
     }
   }, [
     api,
     applySyncedTurnStats,
+    armRecordingCapTimer,
     childDataEpoch,
     childId,
+    clearRecordingCapTimer,
     isRecordingNonLaVoice,
     nonLaJumpRound,
     nonLaJumpRoundIdx,
@@ -1242,6 +1327,25 @@ export function MobileDailyPathPanel({
     stopAudio,
     stopRecorderCleanly,
     submitting,
+  ]);
+
+  useEffect(() => {
+    autoStopCallbackRef.current = target => {
+      if (target === 'LESSON') {
+        void toggleVoiceRecordingForTurn();
+      } else if (target === 'REPAIR') {
+        void toggleRepairVoiceRecording();
+      } else if (target === 'WORD_RAIN') {
+        void toggleWordRainVoiceRecording();
+      } else if (target === 'NON_LA_JUMP') {
+        void toggleNonLaJumpVoiceRecording();
+      }
+    };
+  }, [
+    toggleNonLaJumpVoiceRecording,
+    toggleRepairVoiceRecording,
+    toggleVoiceRecordingForTurn,
+    toggleWordRainVoiceRecording,
   ]);
 
   const listenSelectChoices = useMemo(() => {
@@ -1285,14 +1389,15 @@ export function MobileDailyPathPanel({
         <Text
           style={{
             fontFamily: tokens.typography.fonts.ui,
-            fontSize: 12,
-            letterSpacing: 1,
+            fontSize: 14,
+            letterSpacing: 0.8,
             color: tokens.hsl(tokens.themes.child.textMuted),
           }}
         >
           LỘ TRÌNH HÔM NAY · ÔN LẶP NGẮT QUÃNG 5 HỘP
         </Text>
         <Text
+          maxFontSizeMultiplier={tokens.typography.maxFontScale.child}
           style={{
             fontFamily: tokens.typography.fonts.reading,
             fontSize: 22,
@@ -1369,13 +1474,13 @@ export function MobileDailyPathPanel({
             gap: 6,
           }}
         >
-          <Text style={{ fontWeight: '800', color: MOBILE_AA_COLORS.brandTealSolid }}>
+          <Text style={{ fontWeight: '800', fontSize: 18, color: MOBILE_AA_COLORS.brandTealSolid }}>
             {summaryView.headlineVi}
           </Text>
-          <Text style={{ fontSize: 13, color: tokens.hsl(tokens.themes.child.text) }}>
-            {summaryView.profileLabelVi} · {summaryView.xpBadgeVi}
+          <Text style={{ fontSize: 16, color: tokens.hsl(tokens.themes.child.text) }}>
+            {summaryView.xpBadgeVi}
           </Text>
-          <Text style={{ fontSize: 13, color: tokens.hsl(tokens.themes.child.textMuted) }}>
+          <Text style={{ fontSize: 16, color: tokens.hsl(tokens.themes.child.textMuted) }}>
             {summaryView.freezeBadgeVi} · {summaryView.reviewBadgeVi}
           </Text>
           {dailyPath?.ethnicMinorityBreakdown && (
@@ -1556,18 +1661,56 @@ export function MobileDailyPathPanel({
         <Text
           accessibilityRole="alert"
           style={{
-            padding: 12,
+            padding: 16,
             borderRadius: tokens.radius.md,
             backgroundColor: '#FEF2F2',
             color: '#991B1B',
+            fontSize: 16,
+            lineHeight: 24,
           }}
         >
-          {errorMsg}
+          {resolveMobileErrorMessageVi(errorMsg)}
         </Text>
       )}
 
       {loading && !dailyPath ? (
-        <Text style={{ padding: 12 }}>Đang mở lộ trình hôm nay cho bé…</Text>
+        <Text style={{ padding: 12, fontSize: 18 }}>Đang mở lộ trình hôm nay cho bé…</Text>
+      ) : !dailyPath ? (
+        <View
+          testID="mobile.dailyPath.emptyOrError"
+          style={{
+            padding: 16,
+            borderRadius: tokens.radius.lg,
+            backgroundColor: tokens.hsl(tokens.themes.child.surfaceRaised),
+            borderWidth: 1,
+            borderColor: tokens.hsl(tokens.themes.child.border),
+            gap: 12,
+          }}
+        >
+          <Text style={{ fontSize: 18, lineHeight: 26, color: tokens.hsl(tokens.themes.child.text) }}>
+            Chưa mở được lộ trình hôm nay. Kiểm tra kết nối rồi bấm tải lại nhé.
+          </Text>
+          <Pressable
+            testID="mobile.dailyPath.reloadBtn"
+            accessibilityRole="button"
+            disabled={loading}
+            onPress={() => {
+              void loadDailyPath(selectedUnitId);
+            }}
+            style={{
+              minHeight: 48,
+              paddingHorizontal: 16,
+              borderRadius: tokens.radius.md,
+              backgroundColor: MOBILE_AA_COLORS.brandTealSolid,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>
+              Tải lại lộ trình
+            </Text>
+          </Pressable>
+        </View>
       ) : subMode === 'WORD_RAIN' ? (
         <View
           testID="mobile.wordRain.panel"
@@ -1588,8 +1731,8 @@ export function MobileDailyPathPanel({
               Giọt chữ tỏa sáng: {wordRainCaughtCount}
             </Text>
           </View>
-          <Text style={{ color: '#0F172A' }}>{wordRainBanner}</Text>
-          <Text style={{ fontSize: 13, color: '#334155' }}>
+          <Text style={{ fontSize: 18, lineHeight: 26, color: '#0F172A' }}>{wordRainBanner}</Text>
+          <Text style={{ fontSize: 16, lineHeight: 24, color: '#334155' }}>
             Nhóm âm: {wordRainRound.phonemeGroup} · {wordRainRound.articulatoryHint}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -1598,7 +1741,7 @@ export function MobileDailyPathPanel({
               accessibilityRole="button"
               onPress={() => void playModelAudioPath(wordRainRound.modelAudio)}
               style={{
-                minHeight: 50,
+                minHeight: 52,
                 borderRadius: tokens.radius.md,
                 backgroundColor: MOBILE_AA_COLORS.brandSkySolid,
                 justifyContent: 'center',
@@ -1607,7 +1750,7 @@ export function MobileDailyPathPanel({
                 flexGrow: 1,
               }}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>
                 Nghe giọng mẫu giọt chữ cần đón
               </Text>
             </Pressable>
@@ -1618,8 +1761,8 @@ export function MobileDailyPathPanel({
               disabled={submitting}
               onPress={() => void toggleWordRainVoiceRecording()}
               style={{
-                minHeight: 50,
-                borderRadius: tokens.radius.md,
+                minHeight: 64,
+                borderRadius: tokens.radius.lg,
                 backgroundColor: '#B43413',
                 justifyContent: 'center',
                 alignItems: 'center',
@@ -1628,7 +1771,7 @@ export function MobileDailyPathPanel({
                 opacity: submitting ? 0.6 : 1,
               }}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+              <Text maxFontSizeMultiplier={tokens.typography.maxFontScale.child} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 18 }}>
                 {isRecordingWordRainVoice
                   ? 'Đang thu giọng · Bấm đón chữ'
                   : 'Mở micro đọc đón giọt chữ'}
@@ -1694,7 +1837,7 @@ export function MobileDailyPathPanel({
             </Text>
           </View>
 
-          <Text style={{ color: '#0F172A' }}>{nonLaJumpBanner}</Text>
+          <Text style={{ fontSize: 18, lineHeight: 26, color: '#0F172A' }}>{nonLaJumpBanner}</Text>
 
           <View
             style={{
@@ -1706,16 +1849,17 @@ export function MobileDailyPathPanel({
               gap: 4,
             }}
           >
-            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F766E' }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F766E' }}>
               Chướng ngại phía trước: {nonLaJumpRound.obstacleLabelVi} ({nonLaJumpRound.actionVerbVi})
             </Text>
             <Text
               testID="mobile.nonLaJump.requiredPhrase"
+              maxFontSizeMultiplier={tokens.typography.maxFontScale.child}
               style={{ fontSize: 24, fontWeight: '800', color: '#064E3B' }}
             >
               {nonLaJumpRound.requiredPhrase}
             </Text>
-            <Text style={{ fontSize: 13, color: '#334155' }}>
+            <Text style={{ fontSize: 16, lineHeight: 24, color: '#334155' }}>
               Nhóm âm: {nonLaJumpRound.phonemeGroup} · {nonLaJumpRound.articulatoryHint}
             </Text>
           </View>
@@ -1727,7 +1871,7 @@ export function MobileDailyPathPanel({
                 accessibilityRole="button"
                 onPress={() => void playModelAudioPath(nonLaJumpRound.modelAudio)}
                 style={{
-                  minHeight: 50,
+                  minHeight: 52,
                   borderRadius: tokens.radius.md,
                   backgroundColor: MOBILE_AA_COLORS.brandSkySolid,
                   justifyContent: 'center',
@@ -1736,7 +1880,7 @@ export function MobileDailyPathPanel({
                   flexGrow: 1,
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>
                   Nghe mẫu từ vượt đường làng
                 </Text>
               </Pressable>
@@ -1748,8 +1892,8 @@ export function MobileDailyPathPanel({
               disabled={submitting}
               onPress={() => void toggleNonLaJumpVoiceRecording()}
               style={{
-                minHeight: 50,
-                borderRadius: tokens.radius.md,
+                minHeight: 64,
+                borderRadius: tokens.radius.lg,
                 backgroundColor: '#B43413',
                 justifyContent: 'center',
                 alignItems: 'center',
@@ -1758,7 +1902,7 @@ export function MobileDailyPathPanel({
                 opacity: submitting ? 0.6 : 1,
               }}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+              <Text maxFontSizeMultiplier={tokens.typography.maxFontScale.child} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 18 }}>
                 {isRecordingNonLaVoice
                   ? 'Đang nghe giọng · Bấm vượt chặng'
                   : 'Mở micro đọc vượt chướng ngại'}
@@ -1881,6 +2025,7 @@ export function MobileDailyPathPanel({
                 {repairQueue.length})
               </Text>
               <Text
+                maxFontSizeMultiplier={tokens.typography.maxFontScale.child}
                 style={{
                   fontSize: 26,
                   fontWeight: '800',
@@ -1890,7 +2035,7 @@ export function MobileDailyPathPanel({
               >
                 {activeRepairTurn.exercise.targetText}
               </Text>
-              <Text style={{ fontSize: 13, color: tokens.hsl(tokens.themes.child.textMuted) }}>
+              <Text style={{ fontSize: 16, lineHeight: 24, color: tokens.hsl(tokens.themes.child.textMuted) }}>
                 {activeRepairTurn.exercise.articulatoryHint}
               </Text>
               {activeRepairTurn.exercise.modelAudio && (
@@ -1909,7 +2054,7 @@ export function MobileDailyPathPanel({
                     paddingHorizontal: 16,
                   }}
                 >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>
                     Nghe mẫu chậm 0,8× từng tiếng
                   </Text>
                 </Pressable>
@@ -1920,7 +2065,7 @@ export function MobileDailyPathPanel({
                 disabled={submitting}
                 onPress={() => void toggleRepairVoiceRecording()}
                 style={{
-                  minHeight: 50,
+                  minHeight: 64,
                   borderRadius: tokens.radius.lg,
                   backgroundColor: '#B43413',
                   justifyContent: 'center',
@@ -1929,7 +2074,7 @@ export function MobileDailyPathPanel({
                   opacity: submitting ? 0.6 : 1,
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}>
+                <Text maxFontSizeMultiplier={tokens.typography.maxFontScale.child} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 18 }}>
                   {isRecordingRepairVoice
                     ? 'Đang thu giọng ôn · Bấm để gửi'
                     : `Mở micro đọc lại (+${MOBILE_MISTAKE_REPAIR_BONUS_XP} hạt nắng)`}
@@ -2007,6 +2152,7 @@ export function MobileDailyPathPanel({
               {!hideLessonTargetText && (
                 <Text
                   testID="mobile.dailyPath.targetText"
+                  maxFontSizeMultiplier={tokens.typography.maxFontScale.child}
                   style={{
                     fontSize: 28,
                     fontWeight: '800',
@@ -2019,7 +2165,7 @@ export function MobileDailyPathPanel({
               )}
 
               {!hideLessonTargetText && (
-                <Text style={{ fontSize: 13, color: tokens.hsl(tokens.themes.child.textMuted) }}>
+                <Text style={{ fontSize: 16, lineHeight: 24, color: tokens.hsl(tokens.themes.child.textMuted) }}>
                   {activeTurn.exercise.articulatoryHint}
                 </Text>
               )}
@@ -2084,7 +2230,7 @@ export function MobileDailyPathPanel({
                     disabled={submitting}
                     onPress={() => void toggleVoiceRecordingForTurn()}
                     style={{
-                      minHeight: 54,
+                      minHeight: 64,
                       borderRadius: tokens.radius.lg,
                       backgroundColor: '#B43413',
                       justifyContent: 'center',
@@ -2092,7 +2238,7 @@ export function MobileDailyPathPanel({
                       paddingHorizontal: 16,
                     }}
                   >
-                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>
+                    <Text maxFontSizeMultiplier={tokens.typography.maxFontScale.child} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 18 }}>
                       {isRecordingVoice
                         ? 'Đang thu giọng · Bấm để gửi'
                         : 'Mở micro nói cùng Chim Chích'}
@@ -2204,7 +2350,43 @@ export function MobileDailyPathPanel({
                 </View>
               )}
             </View>
-          ) : null}
+          ) : (
+            <View
+              testID="mobile.dailyPath.emptyTurns"
+              style={{
+                padding: 16,
+                borderRadius: tokens.radius.lg,
+                backgroundColor: tokens.hsl(tokens.themes.child.surfaceRaised),
+                borderWidth: 1,
+                borderColor: tokens.hsl(tokens.themes.child.border),
+                gap: 12,
+              }}
+            >
+              <Text style={{ fontSize: 18, lineHeight: 26, color: tokens.hsl(tokens.themes.child.text) }}>
+                Chặng học hiện chưa có lượt mới. Bé có thể tải lại lộ trình hoặc chọn chặng khác nhé.
+              </Text>
+              <Pressable
+                testID="mobile.dailyPath.reloadEmptyTurnsBtn"
+                accessibilityRole="button"
+                disabled={loading}
+                onPress={() => {
+                  void loadDailyPath(selectedUnitId);
+                }}
+                style={{
+                  minHeight: 48,
+                  paddingHorizontal: 16,
+                  borderRadius: tokens.radius.md,
+                  backgroundColor: MOBILE_AA_COLORS.brandTealSolid,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>
+                  Tải lại lộ trình
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </>
       )}
     </View>
