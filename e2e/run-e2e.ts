@@ -10,7 +10,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { PrismaClient } from '@prisma/client';
-import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright-core';
+import {
+  chromium,
+  webkit,
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+} from 'playwright-core';
 import {
   AiFilterSuggestResponse,
   DailyPathResponse,
@@ -52,6 +59,14 @@ declare global {
       forced16kAudioCtxCount: number;
       mp4RecorderUsedCount: number;
       webmRejectedCount: number;
+      armGestureCheck: () => void;
+      readGestureCheck: () => {
+        armed: boolean;
+        gestureStartedSeq: number | null;
+        gumCalledSeq: number | null;
+        fetchesBetweenGestureAndGum: string[];
+        audioCtxBetweenGestureAndGum: number;
+      };
     };
   }
 }
@@ -1234,13 +1249,60 @@ async function installIphoneSafariMediaEmulation(
 ): Promise<void> {
   await ctx.addInitScript(
     (cfg: { mode: 'safari-mp4-only' | 'wkwebview-no-mediarecorder'; fmp4Base64: string }) => {
+      let eventSeq = 0;
+      let gestureArmed = false;
+      let gestureStartedSeq: number | null = null;
+      let gumCalledSeq: number | null = null;
+      let fetchesBetweenGestureAndGum: string[] = [];
+      let audioCtxBetweenGestureAndGum = 0;
+
+      const onCaptureUserGesture = () => {
+        if (gestureArmed && gestureStartedSeq === null) {
+          gestureStartedSeq = ++eventSeq;
+        }
+      };
+      window.addEventListener('pointerdown', onCaptureUserGesture, true);
+      window.addEventListener('touchstart', onCaptureUserGesture, true);
+      window.addEventListener('click', onCaptureUserGesture, true);
+
       const audit = {
         gumCalls: 0,
         forced16kAudioCtxCount: 0,
         mp4RecorderUsedCount: 0,
         webmRejectedCount: 0,
+        armGestureCheck: () => {
+          gestureArmed = true;
+          gestureStartedSeq = null;
+          gumCalledSeq = null;
+          fetchesBetweenGestureAndGum = [];
+          audioCtxBetweenGestureAndGum = 0;
+        },
+        readGestureCheck: () => ({
+          armed: gestureArmed,
+          gestureStartedSeq,
+          gumCalledSeq,
+          fetchesBetweenGestureAndGum: [...fetchesBetweenGestureAndGum],
+          audioCtxBetweenGestureAndGum,
+        }),
       };
       window.__SPEAKUP_IOS_MIC_AUDIT__ = audit;
+
+      // Spy on window.fetch between user gesture start and navigator.mediaDevices.getUserMedia
+      if (typeof window.fetch === 'function') {
+        const origFetch = window.fetch.bind(window);
+        window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+          if (gestureArmed && gestureStartedSeq !== null && gumCalledSeq === null) {
+            const urlLabel =
+              typeof input === 'string'
+                ? input
+                : input instanceof URL
+                  ? input.toString()
+                  : (input?.url ?? 'unknown');
+            fetchesBetweenGestureAndGum.push(urlLabel);
+          }
+          return origFetch(input, init);
+        }) as typeof window.fetch;
+      }
 
       // Spy on AudioContext options: iOS WebKit rejects or glitches on forced { sampleRate: 16000 }
       const OrigAudioCtx =
@@ -1250,6 +1312,9 @@ async function installIphoneSafariMediaEmulation(
         const WrappedAudioCtx = function (this: AudioContext, opts?: AudioContextOptions) {
           if (opts && typeof opts.sampleRate === 'number' && opts.sampleRate === 16000) {
             audit.forced16kAudioCtxCount += 1;
+          }
+          if (gestureArmed && gestureStartedSeq !== null && gumCalledSeq === null) {
+            audioCtxBetweenGestureAndGum += 1;
           }
           return opts ? new OrigAudioCtx(opts) : new OrigAudioCtx();
         } as unknown as typeof AudioContext;
@@ -1265,6 +1330,13 @@ async function installIphoneSafariMediaEmulation(
         const origGum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
         navigator.mediaDevices.getUserMedia = (constraints?: MediaStreamConstraints) => {
           audit.gumCalls += 1;
+          if (gestureArmed && gumCalledSeq === null) {
+            if (gestureStartedSeq === null) {
+              gestureStartedSeq = ++eventSeq;
+            }
+            gumCalledSeq = ++eventSeq;
+            gestureArmed = false;
+          }
           return origGum(constraints);
         };
       }
@@ -1458,10 +1530,16 @@ async function confirmGuestMicConsentIfVisible(targetPage: Page): Promise<void> 
   }
 }
 
-async function advanceHocPlayerToSpeakingTurn(targetPage: Page): Promise<void> {
+async function advanceHocPlayerToSpeakingTurn(
+  targetPage: Page,
+  options?: { skipGuestBannerPreClick?: boolean },
+): Promise<void> {
+  const skipGuestBanner = options?.skipGuestBannerPreClick ?? false;
   for (let step = 0; step < 5; step += 1) {
     await grant78ChildAssentIfVisible(targetPage);
-    await confirmGuestMicConsentIfVisible(targetPage);
+    if (!skipGuestBanner) {
+      await confirmGuestMicConsentIfVisible(targetPage);
+    }
     const speakBtn = targetPage.getByTestId('hoc.speak.record-btn');
     if ((await speakBtn.count()) > 0 && (await speakBtn.isVisible())) {
       return;
@@ -1479,6 +1557,35 @@ async function advanceHocPlayerToSpeakingTurn(targetPage: Page): Promise<void> {
   await targetPage.getByTestId('hoc.speak.record-btn').waitFor({ state: 'visible', timeout: 10_000 });
 }
 
+async function assertZeroFetchBeforeGumOnTap(
+  targetPage: Page,
+  label: string,
+  performTap: () => Promise<void>,
+): Promise<void> {
+  const gumBefore = await targetPage.evaluate(() => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0);
+  await targetPage.evaluate(() => window.__SPEAKUP_IOS_MIC_AUDIT__?.armGestureCheck());
+  await performTap();
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    const cur = await targetPage.evaluate(() => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0);
+    if (cur > gumBefore) break;
+    await sleep(60);
+  }
+  const gumAfter = await targetPage.evaluate(() => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0);
+  const gestureReport = await targetPage.evaluate(() =>
+    window.__SPEAKUP_IOS_MIC_AUDIT__?.readGestureCheck(),
+  );
+  assert.ok(
+    gumAfter > gumBefore && gestureReport?.gumCalledSeq !== null,
+    `${label}: Expected first tap to invoke navigator.mediaDevices.getUserMedia immediately (before=${gumBefore}, after=${gumAfter}, report=${JSON.stringify(gestureReport)})`,
+  );
+  assert.deepEqual(
+    gestureReport?.fetchesBetweenGestureAndGum ?? [],
+    [],
+    `${label}: Expected 0 fetch() calls between user tap and getUserMedia(), found ${JSON.stringify(gestureReport?.fetchesBetweenGestureAndGum)}`,
+  );
+}
+
 interface Flow6IosGateParams {
   browser: Browser;
   db: PrismaClient;
@@ -1493,9 +1600,15 @@ interface Flow6IosGateParams {
   createdVoiceSampleSpeakers: Set<string>;
 }
 
+interface FlowStorageStatesResult {
+  guardianStorageState: Awaited<ReturnType<BrowserContext['storageState']>>;
+  adminStorageState: Awaited<ReturnType<BrowserContext['storageState']>>;
+  fmp4Base64: string;
+}
+
 async function runFlow6IosMicrophoneAndMultiContainerGate(
   params: Flow6IosGateParams,
-): Promise<void> {
+): Promise<FlowStorageStatesResult> {
   const {
     browser,
     db,
@@ -1748,7 +1861,7 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
   const iphoneGuestPage = await iphoneGuestCtx.newPage();
   attachErrorCollectors(iphoneGuestPage, 'iphone-safari-guest', collectors);
 
-  // 1) Guest /: home.voice-deck.try-ln-mic must react visibly or navigate cleanly (never dead/silent)
+  // 1) Guest /: 1-tap primary trial microphone CTA opens getUserMedia immediately (0 fetch before getUserMedia)
   await iphoneGuestPage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
   const iosCapsCheck = await iphoneGuestPage.evaluate(() => ({
     webmSupported: window.MediaRecorder.isTypeSupported('audio/webm'),
@@ -1761,27 +1874,28 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
     `M-05B: Expected iPhone Safari MediaRecorder to reject audio/webm* and support audio/mp4, got ${JSON.stringify(iosCapsCheck)}`,
   );
 
-  const tryLnMicLoc = iphoneGuestPage.getByTestId('home.voice-deck.try-ln-mic');
+  const guestHomeMicSel =
+    '[data-testid="home.guest.try-mic-btn"], [data-testid="home.guest.record-btn"], [data-testid="home.quick-try.mic-btn"], [data-testid="home.voice-deck.try-ln-mic"]';
+  const tryLnMicLoc = iphoneGuestPage.locator(guestHomeMicSel).first();
   await tryLnMicLoc.waitFor({ state: 'visible', timeout: 10_000 });
   await tryLnMicLoc.scrollIntoViewIfNeeded();
-  const beforeTryUrl = iphoneGuestPage.url();
-  await tryLnMicLoc.tap();
-  await sleep(500);
-  const afterTryUrl = iphoneGuestPage.url();
-  if (afterTryUrl === beforeTryUrl) {
-    const inlineFeedbackCount = await iphoneGuestPage
-      .locator(
-        '[data-testid="home.voice-deck.mic-status"], [data-testid*="quick-try"][role="status"], [data-testid*="voice-deck"] [role="status"], [data-testid="voice-lab.record-btn"], .guest-voice-pill-card.playing',
-      )
-      .count();
-    assert.ok(
-      inlineFeedbackCount > 0,
-      'M-05B: Tapping home.voice-deck.try-ln-mic on Guest / must navigate to /voice-lab or display visible quick-try feedback',
-    );
+  await assertZeroFetchBeforeGumOnTap(iphoneGuestPage, 'I-05 Guest / 1-tap mic', async () => {
+    await tryLnMicLoc.tap();
+  });
+  await sleep(850);
+  // Stop inline guest home recording if still active so stream releases cleanly
+  const guestHomeStopLoc = iphoneGuestPage
+    .locator(
+      '[data-testid="home.guest.stop-mic-btn"], [data-testid="home.guest.try-mic-btn"][aria-pressed="true"], [data-testid="home.voice-deck.try-ln-mic"][aria-pressed="true"]',
+    )
+    .first();
+  if ((await guestHomeStopLoc.count()) > 0 && (await guestHomeStopLoc.isVisible())) {
+    await guestHomeStopLoc.tap();
+    await sleep(300);
   }
 
-  // 2) Guest /voice-lab: tapping voice-lab.record-btn while adult-consent is unchecked shows reminder/focus,
-  //    then checking adult-consent records & scores HTTP 200 on iPhone Safari (0 audio/webm)
+  // 2) Guest /voice-lab: adult-consent defaults to unchecked (v25), HTML disabled === false,
+  //    and 1st tap directly on voice-lab.record-btn auto-confirms consent + calls getUserMedia (0 fetch before getUserMedia) -> HTTP 200
   await iphoneGuestPage.goto(`${WEB_BASE}/voice-lab`, { waitUntil: 'networkidle' });
   const vlConsent = iphoneGuestPage.getByTestId('voice-lab.adult-consent');
   const vlRecordBtn = iphoneGuestPage.getByTestId('voice-lab.record-btn');
@@ -1795,34 +1909,29 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
     'M-05B: voice-lab.record-btn must not have HTML disabled=true on iPhone Safari when adult-consent is unchecked',
   );
 
-  await vlRecordBtn.scrollIntoViewIfNeeded();
-  // Playwright treats aria-disabled="true" as disabled in actionability checks, whereas iOS Safari fires touch/click
-  // on aria-disabled buttons that lack HTML disabled; force:true delivers the real touchscreen tap to verify reminder UX.
-  await vlRecordBtn.tap({ force: true });
-  await sleep(300);
-  const reminderAfterUncheckedTap = await iphoneGuestPage.evaluate(() => {
-    const activeTestId = document.activeElement?.getAttribute('data-testid') ?? '';
-    const hintEl =
-      document.querySelector('[data-testid="voice-lab.consent-hint"]') ??
-      document.querySelector('[data-testid="voice-lab.error"]') ??
-      document.querySelector('.voice-lab-recorder-bar [role="alert"], .voice-lab-recorder-bar [role="status"]');
-    const hintText = (hintEl?.textContent ?? '').trim();
-    return { activeTestId, hintText };
-  });
-  assert.ok(
-    reminderAfterUncheckedTap.activeTestId === 'voice-lab.adult-consent' ||
-      reminderAfterUncheckedTap.hintText.length >= 8,
-    `M-05B: Expected tapping voice-lab.record-btn without consent to focus consent checkbox or surface clear Vietnamese reminder, got ${JSON.stringify(reminderAfterUncheckedTap)}`,
-  );
-
-  await vlConsent.scrollIntoViewIfNeeded();
-  await vlConsent.check();
   const vlTranscribePromise = iphoneGuestPage.waitForResponse(
     res => res.url().includes('/voice-lab/transcribe') && res.request().method() === 'POST',
     { timeout: 20_000 },
   );
-  await vlRecordBtn.tap();
+  await vlRecordBtn.scrollIntoViewIfNeeded();
+  const vlAriaDisabled = await vlRecordBtn.getAttribute('aria-disabled');
+  await assertZeroFetchBeforeGumOnTap(
+    iphoneGuestPage,
+    'I-05 Guest /voice-lab 1-tap mic',
+    async () => {
+      if (vlAriaDisabled === 'true') {
+        await vlRecordBtn.tap({ force: true });
+      } else {
+        await vlRecordBtn.tap();
+      }
+    },
+  );
   await iphoneGuestPage.getByTestId('voice-lab.stop-btn').waitFor({ state: 'visible', timeout: 8_000 });
+  assert.equal(
+    await vlConsent.isChecked(),
+    true,
+    'I-05: 1st tap on voice-lab.record-btn must auto-check voice-lab.adult-consent and begin recording',
+  );
   await sleep(900);
   const [vlTranscribeRes] = await Promise.all([
     vlTranscribePromise,
@@ -1835,13 +1944,12 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
   );
   await iphoneGuestPage.getByTestId('voice-lab.result').waitFor({ state: 'visible', timeout: 15_000 });
 
-  // 3) Guest /hoc on iPhone Safari: confirm adult guest mic & score speaking turn via POST /voice-lab/transcribe
+  // 3) Guest /hoc on iPhone Safari: 1-tap direct hoc.speak.record-btn (NO pre-click on guest banner) -> 0 fetch before getUserMedia -> HTTP 200
   await iphoneGuestPage.goto(`${WEB_BASE}/hoc`, { waitUntil: 'networkidle' });
   await iphoneGuestPage.getByTestId('hoc.start-today-lesson').waitFor({ state: 'visible', timeout: 15_000 });
   await iphoneGuestPage.getByTestId('hoc.start-today-lesson').tap();
   await iphoneGuestPage.getByTestId('hoc.lesson.player').waitFor({ state: 'visible', timeout: 15_000 });
-  await advanceHocPlayerToSpeakingTurn(iphoneGuestPage);
-  await confirmGuestMicConsentIfVisible(iphoneGuestPage);
+  await advanceHocPlayerToSpeakingTurn(iphoneGuestPage, { skipGuestBannerPreClick: true });
 
   const guestHocScorePromise = iphoneGuestPage.waitForResponse(
     res => res.url().includes('/voice-lab/transcribe') && res.request().method() === 'POST',
@@ -1849,14 +1957,9 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
   );
   const guestHocRecBtn = iphoneGuestPage.getByTestId('hoc.speak.record-btn');
   await guestHocRecBtn.scrollIntoViewIfNeeded();
-  await guestHocRecBtn.tap();
-  if (!(await iphoneGuestPage.locator('[data-testid="hoc.speak.record-btn"].hoc-recording').count())) {
-    await sleep(200);
-    if (!(await iphoneGuestPage.locator('[data-testid="hoc.speak.record-btn"].hoc-recording').count())) {
-      await confirmGuestMicConsentIfVisible(iphoneGuestPage);
-      await guestHocRecBtn.tap();
-    }
-  }
+  await assertZeroFetchBeforeGumOnTap(iphoneGuestPage, 'I-05 Guest /hoc 1-tap mic', async () => {
+    await guestHocRecBtn.tap();
+  });
   await iphoneGuestPage
     .locator('[data-testid="hoc.speak.record-btn"].hoc-recording')
     .waitFor({ state: 'visible', timeout: 8_000 });
@@ -1872,26 +1975,19 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
   );
   await iphoneGuestPage.getByTestId('hoc.syllable-feedback').waitFor({ state: 'visible', timeout: 12_000 });
 
-  // 4) Guest /mua-chu on iPhone Safari: word-rain.guest-mic-consent-btn -> start round -> live /voice-lab/transcribe
+  // 4) Guest /mua-chu on iPhone Safari: 1-tap direct word-rain.start-btn (NO pre-click on guest banner) -> 0 fetch before getUserMedia -> HTTP 200
   await iphoneGuestPage.goto(`${WEB_BASE}/mua-chu`, { waitUntil: 'networkidle' });
-  const wrGuestConsentBtn = iphoneGuestPage.getByTestId('word-rain.guest-mic-consent-btn');
-  await wrGuestConsentBtn.waitFor({ state: 'visible', timeout: 15_000 });
-  await wrGuestConsentBtn.scrollIntoViewIfNeeded();
-  await wrGuestConsentBtn.tap();
-
-  const gumBeforeGuestWr = await iphoneGuestPage.evaluate(
-    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
+  const guestWrStartBtn = iphoneGuestPage.getByTestId('word-rain.start-btn');
+  await guestWrStartBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  await guestWrStartBtn.scrollIntoViewIfNeeded();
+  await assertZeroFetchBeforeGumOnTap(
+    iphoneGuestPage,
+    'I-05 Guest /mua-chu 1-tap start mic',
+    async () => {
+      await guestWrStartBtn.tap();
+    },
   );
-  await iphoneGuestPage.getByTestId('word-rain.start-btn').scrollIntoViewIfNeeded();
-  await iphoneGuestPage.getByTestId('word-rain.start-btn').tap();
-  await sleep(1100);
-  const gumAfterGuestWr = await iphoneGuestPage.evaluate(
-    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
-  );
-  assert.ok(
-    gumAfterGuestWr > gumBeforeGuestWr,
-    `M-05B: Expected Guest /mua-chu after word-rain.guest-mic-consent-btn to open microphone (before=${gumBeforeGuestWr}, after=${gumAfterGuestWr})`,
-  );
+  await sleep(600);
   const guestWrCardsDeadline = Date.now() + 5_000;
   while (Date.now() < guestWrCardsDeadline) {
     const hasCard = await iphoneGuestPage.evaluate(() => {
@@ -1918,24 +2014,17 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
     `M-05B: Expected Guest /mua-chu speech turn to score via POST /voice-lab/transcribe (HTTP 200), got ${guestWrTranscribeRes.status()}`,
   );
 
-  // 5) Guest /non-la-jump on iPhone Safari: nonla-runner.guest-mic-consent-btn -> start -> opens mic
+  // 5) Guest /non-la-jump on iPhone Safari: 1-tap direct nonla-runner.start-btn (NO pre-click on guest banner) -> 0 fetch before getUserMedia
   await iphoneGuestPage.goto(`${WEB_BASE}/non-la-jump`, { waitUntil: 'networkidle' });
-  const nlrGuestConsentBtn = iphoneGuestPage.getByTestId('nonla-runner.guest-mic-consent-btn');
-  await nlrGuestConsentBtn.waitFor({ state: 'visible', timeout: 15_000 });
-  await nlrGuestConsentBtn.scrollIntoViewIfNeeded();
-  await nlrGuestConsentBtn.tap();
-  const gumBeforeGuestNlr = await iphoneGuestPage.evaluate(
-    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
-  );
-  await iphoneGuestPage.getByTestId('nonla-runner.start-btn').scrollIntoViewIfNeeded();
-  await iphoneGuestPage.getByTestId('nonla-runner.start-btn').tap();
-  await sleep(700);
-  const gumAfterGuestNlr = await iphoneGuestPage.evaluate(
-    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
-  );
-  assert.ok(
-    gumAfterGuestNlr > gumBeforeGuestNlr,
-    `M-05B: Expected Guest /non-la-jump after nonla-runner.guest-mic-consent-btn to open microphone (before=${gumBeforeGuestNlr}, after=${gumAfterGuestNlr})`,
+  const guestNlrStartBtn = iphoneGuestPage.getByTestId('nonla-runner.start-btn');
+  await guestNlrStartBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  await guestNlrStartBtn.scrollIntoViewIfNeeded();
+  await assertZeroFetchBeforeGumOnTap(
+    iphoneGuestPage,
+    'I-05 Guest /non-la-jump 1-tap start mic',
+    async () => {
+      await guestNlrStartBtn.tap();
+    },
   );
 
   const guestIosAudit = await iphoneGuestPage.evaluate(() => window.__SPEAKUP_IOS_MIC_AUDIT__);
@@ -1986,7 +2075,13 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
     { timeout: 20_000 },
   );
   await iphoneParentPage.getByTestId('hoc.speak.record-btn').scrollIntoViewIfNeeded();
-  await iphoneParentPage.getByTestId('hoc.speak.record-btn').tap();
+  await assertZeroFetchBeforeGumOnTap(
+    iphoneParentPage,
+    'I-05 Parent 7-8yo /hoc 1-tap mic',
+    async () => {
+      await iphoneParentPage.getByTestId('hoc.speak.record-btn').tap();
+    },
+  );
   await iphoneParentPage
     .locator('[data-testid="hoc.speak.record-btn"].hoc-recording')
     .waitFor({ state: 'visible', timeout: 8_000 });
@@ -2016,7 +2111,13 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
     res => /\/v1\/attempts\/[^/]+\/audio/.test(res.url()) && res.request().method() === 'PUT',
     { timeout: 20_000 },
   );
-  await iosHomeRecBtn.tap();
+  await assertZeroFetchBeforeGumOnTap(
+    iphoneParentPage,
+    'I-05 Parent / ChildPracticeView 1-tap mic',
+    async () => {
+      await iosHomeRecBtn.tap();
+    },
+  );
   await iphoneParentPage
     .locator('[data-testid="child.practice.record-btn"][aria-pressed="true"]')
     .waitFor({ state: 'visible', timeout: 6_000 });
@@ -2266,6 +2367,7 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
     `M-05C: Expected HTTP 200 from /voice-lab POST /voice-lab/transcribe in WKWebView (MediaRecorder=undefined), got ${wkVlRes.status()}`,
   );
   await wkParentPage.getByTestId('voice-lab.result').waitFor({ state: 'visible', timeout: 15_000 });
+  currentGuardianStorageState = await wkParentCtx.storageState();
   await wkParentCtx.close();
 
   // 4) WKWebView /quan-tri/thu-mau (typeof MediaRecorder === 'undefined')
@@ -2295,10 +2397,549 @@ async function runFlow6IosMicrophoneAndMultiContainerGate(
   await sleep(800);
   await wkAdminPage.getByTestId('thu-mau.stop-btn').tap();
   await wkAdminPage.getByTestId('thu-mau.wav-meta').waitFor({ state: 'visible', timeout: 8_000 });
+  currentAdminStorageState = await wkAdminCtx.storageState();
   await wkAdminCtx.close();
 
   console.log(
     '[e2e:flow6] PASS — Verified M-05 iOS multi-container binary uploads (fMP4 audio/mp4, video/mp4, empty Content-Type "", ADTS audio/aac, 48 kHz Stereo WAV), iPhone Safari (390x844, audio/mp4-only) across Guest & Parent (incl. 7-8yo assent) & Admin, and WKWebView (MediaRecorder=undefined) WebAudio 16 kHz WAV capture.',
+  );
+
+  return {
+    guardianStorageState: currentGuardianStorageState,
+    adminStorageState: currentAdminStorageState,
+    fmp4Base64,
+  };
+}
+
+interface Flow7WebkitAndMultiRoleParams {
+  browser: Browser;
+  db: PrismaClient;
+  collectors: ErrorCollectorBundle;
+  fmp4Base64: string;
+  northChildId: string;
+  child78Id: string;
+  guardianStorageState: Awaited<ReturnType<BrowserContext['storageState']>>;
+  adminStorageState: Awaited<ReturnType<BrowserContext['storageState']>>;
+  zoom200Audits: Zoom200AuditMetrics[];
+}
+
+async function runFlow7WebkitRetinaAndIosFirstTapGate(
+  params: Flow7WebkitAndMultiRoleParams,
+): Promise<void> {
+  const {
+    browser,
+    db,
+    collectors,
+    fmp4Base64,
+    northChildId,
+    child78Id,
+    zoom200Audits,
+  } = params;
+  let currentGuardianStorageState = params.guardianStorageState;
+  let currentAdminStorageState = params.adminStorageState;
+
+  console.log(
+    '[e2e:flow7] Running I-05 multi-role 1st-tap getUserMedia (0 fetch before getUserMedia for ADMIN !childId, Guest, Parent 4-6/7-8, Zalo WebView) + real Playwright WebKit Retina 3x (390x844 @ 3x) Vietnamese .woff2 & above-the-fold UI gates...',
+  );
+
+  // I-05A.1: ADMIN account WITHOUT childId (hasAuth === true && childId === null — default VPS account!)
+  //          Must unlock 1-tap synchronous getUserMedia (0 fetch before getUserMedia) & score ONNX 200 via /voice-lab/transcribe
+  const adminTrialCtx = await createCleanContext(browser, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+    locale: 'vi-VN',
+    userAgent: IPHONE_15_SAFARI_UA,
+    storageState: currentAdminStorageState,
+  });
+  await installIphoneSafariMediaEmulation(adminTrialCtx, 'safari-mp4-only', fmp4Base64);
+  const adminTrialPage = await adminTrialCtx.newPage();
+  attachErrorCollectors(adminTrialPage, 'iphone-admin-no-child', collectors);
+
+  // 1) ADMIN (!childId) on /: child.practice.record-btn enabled -> 1-tap getUserMedia (0 fetch before getUserMedia) -> /voice-lab/transcribe 200
+  await adminTrialPage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
+  const adminHomeRecBtn = adminTrialPage.getByTestId('child.practice.record-btn');
+  await adminHomeRecBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  assert.equal(
+    await adminHomeRecBtn.evaluate(el => (el as HTMLButtonElement).disabled),
+    false,
+    'I-05A: Expected child.practice.record-btn to be enabled for ADMIN account without childId on /',
+  );
+  const adminHomeScorePromise = adminTrialPage.waitForResponse(
+    res => res.url().includes('/voice-lab/transcribe') && res.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  await adminHomeRecBtn.scrollIntoViewIfNeeded();
+  await assertZeroFetchBeforeGumOnTap(
+    adminTrialPage,
+    'I-05A ADMIN (!childId) / 1-tap mic',
+    async () => {
+      await adminHomeRecBtn.tap();
+    },
+  );
+  await adminTrialPage
+    .locator('[data-testid="child.practice.record-btn"][aria-pressed="true"]')
+    .waitFor({ state: 'visible', timeout: 6_000 });
+  await sleep(900);
+  if (
+    (await adminTrialPage
+      .locator('[data-testid="child.practice.record-btn"][aria-pressed="true"]')
+      .count()) > 0
+  ) {
+    await adminHomeRecBtn.tap();
+  }
+  const adminHomeScoreRes = await adminHomeScorePromise;
+  assert.equal(
+    adminHomeScoreRes.status(),
+    200,
+    `I-05A: Expected HTTP 200 from POST /voice-lab/transcribe for ADMIN (!childId) on /, got ${adminHomeScoreRes.status()}`,
+  );
+
+  // 2) ADMIN (!childId) on SpeechGamesHub (/ -> child.dock.games -> start-game-G2)
+  await adminTrialPage.getByTestId('child.dock.games').scrollIntoViewIfNeeded();
+  await adminTrialPage.getByTestId('child.dock.games').tap();
+  await adminTrialPage.getByTestId('child.games.view').waitFor({ state: 'visible', timeout: 15_000 });
+  await adminTrialPage.getByTestId('start-game-G2').waitFor({ state: 'visible', timeout: 15_000 });
+  await adminTrialPage.getByTestId('start-game-G2').scrollIntoViewIfNeeded();
+  await adminTrialPage.getByTestId('start-game-G2').tap();
+  await adminTrialPage.getByTestId('game-stage-G2').waitFor({ state: 'visible', timeout: 15_000 });
+  await adminTrialPage.getByTestId('game-exit-btn').tap();
+
+  // 3) ADMIN (!childId) on /hoc: 1-tap hoc.speak.record-btn -> 0 fetch before getUserMedia -> /voice-lab/transcribe 200
+  await adminTrialPage.goto(`${WEB_BASE}/hoc`, { waitUntil: 'networkidle' });
+  await adminTrialPage.getByTestId('hoc.start-today-lesson').waitFor({ state: 'visible', timeout: 15_000 });
+  await adminTrialPage.getByTestId('hoc.start-today-lesson').tap();
+  await adminTrialPage.getByTestId('hoc.lesson.player').waitFor({ state: 'visible', timeout: 15_000 });
+  await advanceHocPlayerToSpeakingTurn(adminTrialPage, { skipGuestBannerPreClick: true });
+  const adminHocScorePromise = adminTrialPage.waitForResponse(
+    res => res.url().includes('/voice-lab/transcribe') && res.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  const adminHocRecBtn = adminTrialPage.getByTestId('hoc.speak.record-btn');
+  await adminHocRecBtn.scrollIntoViewIfNeeded();
+  await assertZeroFetchBeforeGumOnTap(
+    adminTrialPage,
+    'I-05A ADMIN (!childId) /hoc 1-tap mic',
+    async () => {
+      await adminHocRecBtn.tap();
+    },
+  );
+  await adminTrialPage
+    .locator('[data-testid="hoc.speak.record-btn"].hoc-recording')
+    .waitFor({ state: 'visible', timeout: 8_000 });
+  await sleep(950);
+  if ((await adminTrialPage.locator('[data-testid="hoc.speak.record-btn"].hoc-recording').count()) > 0) {
+    await adminHocRecBtn.tap();
+  }
+  const adminHocScoreRes = await adminHocScorePromise;
+  assert.equal(
+    adminHocScoreRes.status(),
+    200,
+    `I-05A: Expected HTTP 200 from POST /voice-lab/transcribe for ADMIN (!childId) on /hoc, got ${adminHocScoreRes.status()}`,
+  );
+  await adminTrialPage.getByTestId('hoc.syllable-feedback').waitFor({ state: 'visible', timeout: 12_000 });
+
+  // 4) ADMIN (!childId) on /mua-chu: 1-tap word-rain.start-btn -> 0 fetch before getUserMedia -> /voice-lab/transcribe 200
+  await adminTrialPage.goto(`${WEB_BASE}/mua-chu`, { waitUntil: 'networkidle' });
+  const adminWrStartBtn = adminTrialPage.getByTestId('word-rain.start-btn');
+  await adminWrStartBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  await adminWrStartBtn.scrollIntoViewIfNeeded();
+  await assertZeroFetchBeforeGumOnTap(
+    adminTrialPage,
+    'I-05A ADMIN (!childId) /mua-chu 1-tap start mic',
+    async () => {
+      await adminWrStartBtn.tap();
+    },
+  );
+  const adminWrCardsDeadline = Date.now() + 5_000;
+  while (Date.now() < adminWrCardsDeadline) {
+    const hasCard = await adminTrialPage.evaluate(() => {
+      const st = window.__SPEAKUP_TEST_WORD_RAIN__?.getState?.();
+      return Boolean(st && st.phase === 'Falling' && st.cards.length > 0);
+    });
+    if (hasCard) break;
+    await sleep(80);
+  }
+  const adminWrScorePromise = adminTrialPage.waitForResponse(
+    res => res.url().includes('/voice-lab/transcribe') && res.request().method() === 'POST',
+    { timeout: 15_000 },
+  );
+  await adminTrialPage.evaluate(async (b64: string) => {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    await window.__SPEAKUP_TEST_WORD_RAIN__?.injectWavBlob?.(new Blob([bytes], { type: 'audio/mp4' }));
+  }, fmp4Base64);
+  const adminWrScoreRes = await adminWrScorePromise;
+  assert.equal(
+    adminWrScoreRes.status(),
+    200,
+    `I-05A: Expected HTTP 200 from POST /voice-lab/transcribe for ADMIN (!childId) on /mua-chu, got ${adminWrScoreRes.status()}`,
+  );
+
+  // 5) ADMIN (!childId) on /non-la-jump: 1-tap nonla-runner.start-btn -> 0 fetch before getUserMedia
+  await adminTrialPage.goto(`${WEB_BASE}/non-la-jump`, { waitUntil: 'networkidle' });
+  const adminNlrStartBtn = adminTrialPage.getByTestId('nonla-runner.start-btn');
+  await adminNlrStartBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  await adminNlrStartBtn.scrollIntoViewIfNeeded();
+  await assertZeroFetchBeforeGumOnTap(
+    adminTrialPage,
+    'I-05A ADMIN (!childId) /non-la-jump 1-tap start mic',
+    async () => {
+      await adminNlrStartBtn.tap();
+    },
+  );
+  currentAdminStorageState = await adminTrialCtx.storageState();
+  await adminTrialCtx.close();
+
+  // I-05A.2: iOS In-App WebView (Zalo / Messenger UA string) detection & Safari guidance banner
+  const zaloIosUa =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Zalo/24.06.01';
+  const zaloCtx = await createCleanContext(browser, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+    locale: 'vi-VN',
+    userAgent: zaloIosUa,
+  });
+  const zaloPage = await zaloCtx.newPage();
+  attachErrorCollectors(zaloPage, 'iphone-zalo-webview', collectors);
+  await zaloPage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
+  await zaloPage.getByTestId('ios.inapp.mic-banner').waitFor({ state: 'visible', timeout: 10_000 });
+  await zaloPage.getByTestId('ios.inapp.test-mic-btn').waitFor({ state: 'visible', timeout: 10_000 });
+  const zaloBodyText = await zaloPage.getByTestId('ios.inapp.mic-banner').innerText();
+  assert.ok(
+    /Safari/i.test(zaloBodyText),
+    'I-05A: Expected Zalo iOS In-App WebView UA string to display clear "Mở bằng Safari" guidance on /',
+  );
+  await zaloCtx.close();
+
+  // I-05A.3: Parent with consentActive === false on / shows actionable 1-tap child.practice.enable-consent-btn, then restore consentActive === true
+  await db.childProfile.update({
+    where: { id: northChildId },
+    data: { consentActive: false },
+  });
+  try {
+    const revokedHomeCtx = await createCleanContext(browser, {
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      deviceScaleFactor: 3,
+      locale: 'vi-VN',
+      userAgent: IPHONE_15_SAFARI_UA,
+      storageState: currentGuardianStorageState,
+    });
+    const revokedHomePage = await revokedHomeCtx.newPage();
+    attachErrorCollectors(revokedHomePage, 'iphone-consent-revoked-home', collectors);
+    await withExpectedAuthFailure(collectors, async () => {
+      await revokedHomePage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
+      const headerChildSel = revokedHomePage.locator('select.header-child-pill').first();
+      if ((await headerChildSel.count()) > 0) {
+        await headerChildSel.selectOption(northChildId);
+        await sleep(300);
+      }
+    });
+    await revokedHomePage
+      .getByTestId('child.practice.enable-consent-btn')
+      .waitFor({ state: 'visible', timeout: 10_000 });
+    currentGuardianStorageState = await revokedHomeCtx.storageState();
+    await revokedHomeCtx.close();
+  } finally {
+    await db.childProfile.update({
+      where: { id: northChildId },
+      data: { consentActive: true },
+    });
+  }
+
+  // I-05B: Real Playwright WebKit Retina 3x (webkit.launch(), 390x844, deviceScaleFactor: 3, isMobile: true, hasTouch: true)
+  const webkitBrowser = await webkit.launch({ headless: true });
+  try {
+    const wkRetinaGuestCtx = await webkitBrowser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true,
+      locale: 'vi-VN',
+      userAgent: IPHONE_15_SAFARI_UA,
+    });
+    await wkRetinaGuestCtx.addInitScript('window.__name = function(fn) { return fn; };');
+    const wkGuestPage = await wkRetinaGuestCtx.newPage();
+    attachErrorCollectors(wkGuestPage, 'webkit-retina3x-guest', collectors);
+
+    const observedFontUrls: string[] = [];
+    wkGuestPage.on('response', res => {
+      const u = res.url();
+      const ct = res.headers()['content-type'] ?? '';
+      if (/\.(?:woff2?|ttf|otf)(?:\?|$)/i.test(u) || ct.includes('font')) {
+        observedFontUrls.push(`${res.status()}:${u}`);
+      }
+    });
+
+    const belowFoldCtas: string[] = [];
+
+    // Helper inside real WebKit 390x844 @ 3x to verify header opacity/height, 0 link underlines, and above-the-fold CTA
+    const auditWebkitIphoneSurface = async (
+      targetPage: Page,
+      routeLabel: string,
+      primaryCtaSelector: string,
+    ): Promise<void> => {
+      await targetPage.evaluate(() => window.scrollTo(0, 0));
+      await targetPage.evaluate(() => document.fonts.ready);
+
+      const surfaceMetrics = await targetPage.evaluate(() => {
+        const headerEl = document.querySelector('.app-shell-top') as HTMLElement | null;
+        let headerHeight = 0;
+        let headerOpaque = true;
+        let headerBackdropNone = true;
+        if (headerEl) {
+          const rect = headerEl.getBoundingClientRect();
+          headerHeight = Math.round(rect.height * 10) / 10;
+          const st = window.getComputedStyle(headerEl);
+          const bf = (
+            st.backdropFilter ||
+            (st as unknown as { webkitBackdropFilter?: string }).webkitBackdropFilter ||
+            'none'
+          ).trim();
+          headerBackdropNone = bf === 'none' || bf === '';
+          const bg = st.backgroundColor || '';
+          const rgbaMatch = bg.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/i);
+          if (rgbaMatch) {
+            headerOpaque = Number(rgbaMatch[1]) >= 0.99;
+          } else if (bg === 'transparent') {
+            headerOpaque = false;
+          }
+        }
+
+        const pillLinks = Array.from(
+          document.querySelectorAll(
+            'a.child-dock-pill, a.child-daily-routine-btn, a.secondary, a.chip-btn, a.pop-btn, a.guest-voice-shuffle-btn, a.nlr-mini-btn, a.wr-btn',
+          ),
+        ) as HTMLElement[];
+        const underlinedLinks: string[] = [];
+        for (const a of pillLinks) {
+          const st = window.getComputedStyle(a);
+          if (st.display === 'none' || st.visibility === 'hidden') continue;
+          const td = `${st.textDecorationLine} ${st.textDecoration}`;
+          if (td.includes('underline')) {
+            underlinedLinks.push(`${a.className}:${(a.textContent ?? '').trim().slice(0, 24)}`);
+          }
+        }
+
+        const innerW = window.innerWidth;
+        const scrollW = document.documentElement.scrollWidth;
+        return {
+          headerHeight,
+          headerOpaque,
+          headerBackdropNone,
+          underlinedLinks,
+          overflowPx: Math.max(0, scrollW - innerW),
+          bodyFontFamily: window.getComputedStyle(document.body).fontFamily,
+        };
+      });
+
+      assert.equal(
+        surfaceMetrics.overflowPx,
+        0,
+        `I-05B WebKit 3x (${routeLabel}): Expected 0px horizontal overflow, got ${surfaceMetrics.overflowPx}px`,
+      );
+      if (surfaceMetrics.headerHeight > 0) {
+        assert.ok(
+          surfaceMetrics.headerHeight <= 72,
+          `I-05B WebKit 3x (${routeLabel}): Expected single-row mobile header height <= 72px, got ${surfaceMetrics.headerHeight}px`,
+        );
+        assert.equal(
+          surfaceMetrics.headerOpaque && surfaceMetrics.headerBackdropNone,
+          true,
+          `I-05B WebKit 3x (${routeLabel}): Expected opaque mobile header with backdrop-filter:none (opaque=${surfaceMetrics.headerOpaque}, backdropNone=${surfaceMetrics.headerBackdropNone})`,
+        );
+      }
+      assert.deepEqual(
+        surfaceMetrics.underlinedLinks,
+        [],
+        `I-05B WebKit 3x (${routeLabel}): Found unwanted text-decoration:underline on pill/button Link(s): ${surfaceMetrics.underlinedLinks.join(', ')}`,
+      );
+
+      const ctaLoc = targetPage.locator(primaryCtaSelector).first();
+      await ctaLoc.waitFor({ state: 'visible', timeout: 15_000 });
+      const ctaBox = await ctaLoc.boundingBox();
+      if (!ctaBox || ctaBox.y < 0 || ctaBox.y + ctaBox.height > 844) {
+        belowFoldCtas.push(
+          `${routeLabel} (${primaryCtaSelector}): y=${Math.round(ctaBox?.y ?? -1)}, bottom=${Math.round((ctaBox?.y ?? 0) + (ctaBox?.height ?? 0))} > 844`,
+        );
+      }
+    };
+
+    // 1) WebKit Retina 3x Guest /: typography (.woff2 static weights, 0 variable nunito.ttf hairline) + above-the-fold CTA
+    await wkGuestPage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
+    await auditWebkitIphoneSurface(
+      wkGuestPage,
+      'guest:/',
+      '[data-testid="home.guest.try-mic-btn"], [data-testid="home.guest.record-btn"], [data-testid="home.quick-try.mic-btn"], [data-testid="home.voice-deck.try-ln-mic"]',
+    );
+
+    const fontAudit = await wkGuestPage.evaluate(async () => {
+      await document.fonts.ready;
+      const faces = Array.from(document.fonts).map(f => ({
+        family: f.family,
+        weight: f.weight,
+        status: f.status,
+      }));
+      const variableHairlineFaces = faces.filter(f => /\b200\s+1000\b/.test(f.weight));
+
+      // Render composite Vietnamese diacritics at weight 400 vs 800 on 3x canvas in real WebKit CoreText
+      const sampleVi = 'Tiếng Việt Bắc Bộ: ấ ẫ ệ ử ợ đ ơ ư';
+      const bodyFamily = window.getComputedStyle(document.body).fontFamily;
+      const measureInk = (weight: number) => {
+        const c = document.createElement('canvas');
+        c.width = 960;
+        c.height = 120;
+        const g = c.getContext('2d');
+        if (!g) return { width: 0, ink: 0 };
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.fillStyle = '#000000';
+        g.font = `${weight} 42px ${bodyFamily}`;
+        const m = g.measureText(sampleVi);
+        g.fillText(sampleVi, 16, 76);
+        const data = g.getImageData(0, 0, c.width, c.height).data;
+        let ink = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i]! < 200) ink += 1;
+        }
+        return { width: m.width, ink };
+      };
+      const w400 = measureInk(400);
+      const w800 = measureInk(800);
+      const h1El = document.querySelector('h1');
+      const h1Weight = h1El ? Number.parseInt(window.getComputedStyle(h1El).fontWeight, 10) || 0 : 0;
+      return { faces, variableHairlineFaces, w400, w800, h1Weight };
+    });
+
+    assert.equal(
+      observedFontUrls.some(u => /nunito.*\.ttf/i.test(u)),
+      false,
+      `I-02 WebKit 3x: Legacy variable nunito.ttf must not be served (${observedFontUrls.join(', ')})`,
+    );
+    assert.equal(
+      observedFontUrls.some(u => /^200:.*\.woff2(?:\?|$)/i.test(u)),
+      true,
+      `I-02 WebKit 3x: Expected HTTP 200 static .woff2 font asset(s) from self, observed: ${observedFontUrls.join(', ')}`,
+    );
+    assert.deepEqual(
+      fontAudit.variableHairlineFaces,
+      [],
+      `I-02 WebKit 3x: Expected 0 variable '200 1000' FontFace registrations, found ${JSON.stringify(fontAudit.variableHairlineFaces)}`,
+    );
+    assert.ok(
+      fontAudit.w800.ink > fontAudit.w400.ink * 1.08,
+      `I-02 WebKit 3x: Expected bold (800) Vietnamese diacritic glyphs to render heavier ink than regular (400) in WebKit CoreText (w400=${JSON.stringify(fontAudit.w400)}, w800=${JSON.stringify(fontAudit.w800)})`,
+    );
+
+    // 2) WebKit Retina 3x Guest /hoc (map CTA + U33-P1-01 profile tabs non-overlap + lesson speaking record CTA above the fold)
+    await wkGuestPage.goto(`${WEB_BASE}/hoc`, { waitUntil: 'networkidle' });
+    await auditWebkitIphoneSurface(wkGuestPage, 'guest:/hoc', '[data-testid="hoc.start-today-lesson"]');
+    const hocNorthTabBox = await wkGuestPage.getByTestId('hoc.profile.north').boundingBox();
+    const hocEthnicTabBox = await wkGuestPage.getByTestId('hoc.profile.ethnic').boundingBox();
+    assert.ok(
+      hocNorthTabBox &&
+        hocEthnicTabBox &&
+        (hocNorthTabBox.x + hocNorthTabBox.width <= hocEthnicTabBox.x + 1 ||
+          hocNorthTabBox.y + hocNorthTabBox.height <= hocEthnicTabBox.y + 1),
+      `U33-P1-01 WebKit 3x: Expected hoc.profile.north (${JSON.stringify(hocNorthTabBox)}) and hoc.profile.ethnic (${JSON.stringify(hocEthnicTabBox)}) not to overlap on Guest /hoc`,
+    );
+    await wkGuestPage.getByTestId('hoc.start-today-lesson').tap();
+    await wkGuestPage.getByTestId('hoc.lesson.player').waitFor({ state: 'visible', timeout: 15_000 });
+    await advanceHocPlayerToSpeakingTurn(wkGuestPage, { skipGuestBannerPreClick: true });
+    await auditWebkitIphoneSurface(
+      wkGuestPage,
+      'guest:/hoc:speak-turn',
+      '[data-testid="hoc.speak.record-btn"]',
+    );
+
+    // 3) WebKit Retina 3x Guest /mua-chu, /non-la-jump, /voice-lab (above-the-fold CTA + hidden floating back-to-top)
+    await wkGuestPage.goto(`${WEB_BASE}/mua-chu`, { waitUntil: 'networkidle' });
+    await auditWebkitIphoneSurface(wkGuestPage, 'guest:/mua-chu', '[data-testid="word-rain.start-btn"]');
+
+    await wkGuestPage.goto(`${WEB_BASE}/non-la-jump`, { waitUntil: 'networkidle' });
+    await auditWebkitIphoneSurface(
+      wkGuestPage,
+      'guest:/non-la-jump',
+      '[data-testid="nonla-runner.start-btn"]',
+    );
+
+    await wkGuestPage.goto(`${WEB_BASE}/voice-lab`, { waitUntil: 'networkidle' });
+    await auditWebkitIphoneSurface(wkGuestPage, 'guest:/voice-lab', '[data-testid="voice-lab.record-btn"]');
+    await wkGuestPage.evaluate(() => window.scrollTo(0, 520));
+    await sleep(200);
+    const floatingBackToTopVisibleOnVoiceLab = await wkGuestPage.evaluate(() => {
+      const candidates = Array.from(
+        document.querySelectorAll(
+          '[data-testid*="back-to-top"], [data-testid*="scroll-top"], .back-to-top-btn, .scroll-top-btn, button[aria-label*="Đầu trang"], button[title*="Đầu trang"]',
+        ),
+      ) as HTMLElement[];
+      return candidates.some(el => {
+        const st = window.getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) > 0 && r.width > 0 && r.height > 0;
+      });
+    });
+    assert.equal(
+      floatingBackToTopVisibleOnVoiceLab,
+      false,
+      'I-03.4 WebKit 3x: Floating "Đầu trang" button must be hidden on interactive /voice-lab route',
+    );
+    await wkRetinaGuestCtx.close();
+
+    // 4) WebKit Retina 3x Authenticated Parent: / above-the-fold child.practice.record-btn + 2x2 stepper, and /phu-huynh 360x740 200% zoom 0px overflow
+    const wkRetinaParentCtx = await webkitBrowser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true,
+      locale: 'vi-VN',
+      userAgent: IPHONE_15_SAFARI_UA,
+      storageState: currentGuardianStorageState,
+    });
+    await wkRetinaParentCtx.addInitScript('window.__name = function(fn) { return fn; };');
+    const wkParentRetinaPage = await wkRetinaParentCtx.newPage();
+    attachErrorCollectors(wkParentRetinaPage, 'webkit-retina3x-parent', collectors);
+
+    await wkParentRetinaPage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
+    await grant78ChildAssentIfVisible(wkParentRetinaPage);
+    await auditWebkitIphoneSurface(
+      wkParentRetinaPage,
+      'auth-parent:/',
+      '[data-testid="child.practice.record-btn"]',
+    );
+    await wkParentRetinaPage
+      .getByTestId('child.practice.assist-drawer')
+      .waitFor({ state: 'attached', timeout: 10_000 });
+    await auditMobileTurnStepper2x2(wkParentRetinaPage, 'webkit-retina3x:auth-parent:390x844');
+
+    await wkParentRetinaPage.setViewportSize({ width: 360, height: 740 });
+    await wkParentRetinaPage.goto(`${WEB_BASE}/phu-huynh`, { waitUntil: 'networkidle' });
+    zoom200Audits.push(
+      await auditPageTextZoom200(
+        wkParentRetinaPage,
+        '/phu-huynh',
+        'webkit-retina3x:auth-parent:mobile-360x740',
+      ),
+    );
+    await wkRetinaParentCtx.close();
+
+    assert.deepEqual(
+      belowFoldCtas,
+      [],
+      `I-03/I-05B WebKit 3x (390x844): Primary Mic/Start CTA(s) exceeded first-screen fold (y + height <= 844):\n${belowFoldCtas.join('\n')}`,
+    );
+  } finally {
+    await webkitBrowser.close();
+  }
+
+  console.log(
+    '[e2e:flow7] PASS — Verified I-05 0-fetch-before-getUserMedia on 1st tap (Guest, ADMIN !childId, Parent 4-6 & 7-8), Zalo iOS WebView Safari banner, and real Playwright WebKit Retina 3x (.woff2 Be Vietnam Pro / Nunito Vietnamese glyphs, opaque 1-row header, 0 link underlines, above-the-fold Mic CTAs <= 844px, /phu-huynh 360x740 200% zoom 0px overflow).',
   );
 }
 
@@ -2917,6 +3558,10 @@ async function main(): Promise<void> {
             zoom200Audits.push(
               await auditAboutMobileZoom200NoOverflow(auditPage, `guest:${vp.label}`),
             );
+          } else if (vp.label === 'mobile-360x740' && route === '/phu-huynh') {
+            zoom200Audits.push(
+              await auditPageTextZoom200(auditPage, route, `guest:${vp.label}`),
+            );
           }
 
           // v2.8.0: Verify 1-tap 0,8× Guest Quick-Try slow-listen toggle on guest /
@@ -3451,6 +4096,10 @@ async function main(): Promise<void> {
           } else if (vp.label === 'mobile-360x740' && route === '/about') {
             zoom200Audits.push(
               await auditAboutMobileZoom200NoOverflow(authAuditPage, `auth-parent:${vp.label}`),
+            );
+          } else if (vp.label === 'mobile-360x740' && route === '/phu-huynh') {
+            zoom200Audits.push(
+              await auditPageTextZoom200(authAuditPage, route, `auth-parent:${vp.label}`),
             );
           }
 
@@ -5562,7 +6211,7 @@ async function main(): Promise<void> {
         `[e2e:flow5] PASS — Recorded & uploaded 5 16kHz WAV samples across 3 anonymized speakers; 60/20/20 export verified (train=${exportManifest.countsBySplit.train}, val=${exportManifest.countsBySplit.val}, test=${exportManifest.countsBySplit.test}, speakerDisjointVerified=true).`,
       );
 
-      await runFlow6IosMicrophoneAndMultiContainerGate({
+      const flow6States = await runFlow6IosMicrophoneAndMultiContainerGate({
         browser,
         db,
         collectors,
@@ -5574,6 +6223,18 @@ async function main(): Promise<void> {
         initialAdminStorageState: currentAdminStorageState,
         createdVoiceSampleIds,
         createdVoiceSampleSpeakers,
+      });
+
+      await runFlow7WebkitRetinaAndIosFirstTapGate({
+        browser,
+        db,
+        collectors,
+        fmp4Base64: flow6States.fmp4Base64,
+        northChildId: northChild.id,
+        child78Id: child78Row.id,
+        guardianStorageState: flow6States.guardianStorageState,
+        adminStorageState: flow6States.adminStorageState,
+        zoom200Audits,
       });
 
       // v2.8.0: Re-verify :8001/ready pronTelemetry after all browser ONNX pronunciation flows complete
@@ -5642,6 +6303,7 @@ async function main(): Promise<void> {
           flow4b_plan10GroupsAndSpeechGamesHub: 'PASS',
           flow5_adminContentModerationAndThuMauExport: 'PASS',
           flow6_iphoneSafariWkWebViewAndMultiContainerAudio: 'PASS',
+          flow7_webkitRetina3xAndMultiRoleFirstTapMic: 'PASS',
         },
         lcpMeasurements,
         tapTargetHeightsPx: tapTargetHeights,
