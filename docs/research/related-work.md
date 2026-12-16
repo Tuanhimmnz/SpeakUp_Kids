@@ -1,7 +1,7 @@
 # Tổng Quan Công Trình Nghiên Cứu Liên Quan và Đối Sánh Hệ Thống Cho Nền Tảng SpeakUp Kids
 
 - **Mã hạng mục**: `K-01` (Tổng quan học thuật và bảng đối sánh trực diện phục vụ mốc kiểm tra tiến độ `11–15/01/2027` và hồ sơ bảo vệ Đồ án Tốt nghiệp `22/02/2027`)
-- **Định vị học thuật & đạo đức**: Nền tảng giáo dục hỗ trợ trẻ 4–8 tuổi thực hành phát âm tiếng Việt và giúp phụ huynh cùng chuyên viên theo dõi tiến bộ phi lâm sàng tại gia đình. Toàn bộ phép đo mô hình hiện hành trong kho mã nguồn tuân thủ nghiêm ngặt `childConsentFieldDataUsed = false` (hai cổng `G5-01` và `G5-03` được công bố trung thực ở trạng thái `NOT_VERIFIED`; xem [eval-final.md](../ai/eval-final.md), [limitations-matrix.md](../defense/limitations-matrix.md) và hồ sơ xin cấp quyền ngữ liệu tại [data-request-letters.md](./data-request-letters.md)).
+- **Định vị học thuật & đạo đức**: Nền tảng giáo dục hỗ trợ trẻ 4–8 tuổi thực hành phát âm tiếng Việt và giúp phụ huynh cùng chuyên viên theo dõi tiến bộ phi lâm sàng tại gia đình. Toàn bộ phép đo mô hình hiện hành trong kho mã nguồn tuân thủ nghiêm ngặt `childConsentFieldDataUsed = false` (hai cổng `G5-01` và `G5-03` được công bố trung thực ở trạng thái `NOT_VERIFIED`; xem [eval-final.md](../ai/eval-final.md), [limitations-matrix.md](../defense/limitations-matrix.md), hồ sơ ngữ liệu giọng đọc chuẩn nguồn mở tại [standard-speech-corpora.md](./standard-speech-corpora.md) và hồ sơ xin cấp quyền ngữ liệu trẻ em tại [data-request-letters.md](./data-request-letters.md)).
 
 ---
 
