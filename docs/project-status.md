@@ -1,17 +1,17 @@
-# Trạng Thái Dự Án SpeakUp Kids (`v3.0.0`)
+# Trạng Thái Dự Án SpeakUp Kids (`v3.1.0`)
 
 - **Đề tài Đồ án Tốt nghiệp**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"*
 - **Sinh viên thực hiện**: **Dương Trọng Tuấn** — MSV `1771020715` — Lớp `CNTT 17-08` — Khoa Công nghệ thông tin, Trường Đại học Đại Nam
 - **Giảng viên hướng dẫn**: **ThS. Lê Tuấn Anh**
-- **Phiên bản hiện hành**: **`v3.0.0`** (Cập nhật ngày `16/12/2026`, múi giờ `Asia/Ho_Chi_Minh`)
+- **Phiên bản hiện hành**: **`v3.1.0`** (Cập nhật ngày `16/12/2026`, múi giờ `Asia/Ho_Chi_Minh`)
 - **Kho mã nguồn chính thức**: `https://github.com/Tuanhimmnz/SpeakUp_Kids.git` (nhánh phát triển `speakup-main`)
 - **Máy chủ sản xuất trực tuyến (HTTPS)**: https://speakup.160-250-133-168.sslip.io ([vps-runbook.md](ops/vps-runbook.md))
 
 ---
 
-## 1. Tổng Quan Trạng Thái Kỹ Thuật Hiện Hành (`v3.0.0`)
+## 1. Tổng Quan Trạng Thái Kỹ Thuật Hiện Hành (`v3.1.0`)
 
-Nền tảng **SpeakUp Kids `v3.0.0`** đã hoàn thiện toàn bộ 5 luồng nghiệp vụ cốt lõi (đăng ký/OTP/đăng nhập giữ phiên `F5` → khởi tạo hồ sơ trẻ & cấp đồng thuận → thực hành phát âm & chấm âm vị thời gian thực → phụ huynh và chuyên viên theo dõi tiến bộ → quản trị viên kiểm duyệt học liệu 5 Bậc & vận hành phòng thu mẫu), đồng bộ 100% giữa mã nguồn, bộ kiểm thử tự động và hồ sơ thuyết minh – bảo vệ Đồ án Tốt nghiệp.
+Nền tảng **SpeakUp Kids `v3.1.0`** đã hoàn thiện toàn bộ 5 luồng nghiệp vụ cốt lõi (đăng ký/OTP/đăng nhập giữ phiên `F5` → khởi tạo hồ sơ trẻ & cấp đồng thuận → thực hành phát âm & chấm âm vị thời gian thực → phụ huynh và chuyên viên theo dõi tiến bộ → quản trị viên kiểm duyệt học liệu 5 Bậc & vận hành phòng thu mẫu), đồng bộ 100% giữa mã nguồn, bộ kiểm thử tự động và hồ sơ thuyết minh – bảo vệ Đồ án Tốt nghiệp.
 
 | Hạng mục hệ thống | Trạng thái & Số liệu kiểm chứng thực tế | Nguồn đối chứng |
 |---|---|---|
@@ -32,9 +32,9 @@ Toàn bộ kho mã được kiểm soát chặt chẽ qua 10 cổng kiểm đị
 
 1. **Kiểm kiểu tĩnh Monorepo (`npm run typecheck`)**: **ĐẠT** (`0` lỗi trên `contracts`, `api`, `web`, `scripts`).
 2. **Kiểm kiểu tĩnh Di động (`npm run typecheck:mobile`)**: **ĐẠT** (`0` lỗi trên cả TypeScript `5.9.3` và `6.0.3`).
-3. **Kiểm thử đơn vị & tích hợp Monorepo (`npm test`)**: **`431/431` bài đạt** (`73` contracts + `178` API + `180` Web).
+3. **Kiểm thử đơn vị & tích hợp Monorepo (`npm test`)**: **`434/434` bài đạt** (`73` contracts + `178` API + `183` Web).
 4. **Kiểm thử ứng dụng Di động (`npm run test:mobile`)**: **`147/147` bài đạt** (+ đóng gói sạch `npx expo export` cho `ios` & `android`).
-5. **Kiểm thử dịch vụ Tiếng nói & Kịch bản Python**: **`165/165` bài giọng nói đạt** (`services/speech`) và **`46/47` bài kịch bản đạt** (`scripts/test_*.py`, `1` bài bỏ qua có chủ đích do runtime sản xuất chỉ nạp `onnxruntime`, không nạp `torch`).
+5. **Kiểm thử dịch vụ Tiếng nói & Kịch bản Python**: **`170/170` bài giọng nói đạt** (`services/speech`) và **`46/47` bài kịch bản đạt** (`scripts/test_*.py`, `1` bài bỏ qua có chủ đích do runtime sản xuất chỉ nạp `onnxruntime`, không nạp `torch`).
 6. **Kiểm toán tuân thủ pháp lý Việt Nam (`npm run check:vnlaw`)**: **`10` `GREEN_PASS`, `1` `GRAY_NA`, `0` `RED_FIX_NOW`** trên 6 văn bản pháp luật (`91/2025/QH15`, `356/2025/NĐ-CP`, `102/2016/QH13`, `24/2018/QH14`, `116/2025/QH15`, `134/2025/QH15`).
 7. **Kiểm toán học liệu nghiêm ngặt (`npx tsx scripts/audit-content.ts --strict`)**: **`2.606 / 2.606` bài `APPROVED` hợp lệ** (`invalidCount = 0`).
 8. **Kiểm định cấu trúc tài liệu & hợp đồng (`npm run validate:docs`)**: **ĐẠT** (bảo toàn mã băm đề cương nguồn, `15` yêu cầu, `46` hạng mục backlog, `10` giai đoạn, `>= 5` biểu đồ tuần tự, `98` thao tác OpenAPI và `100%` liên kết nội bộ hợp lệ).
@@ -43,7 +43,12 @@ Toàn bộ kho mã được kiểm soát chặt chẽ qua 10 cổng kiểm đị
 
 ---
 
-## 3. Các Hạng Mục Hoàn Thiện Trọng Tâm Trong Đợt Chốt `v3.0.0`
+## 3. Các Hạng Mục Nghiên Cứu & Hoàn Thiện Trọng Tâm Trong `v3.0.0` – `v3.1.0`
+
+- **Nghiên cứu học thuật, độ bền mô phỏng giọng trẻ & hồ sơ kiểm tra tiến độ `v3.1.0` (không mở rộng tính năng)**:
+  - Tổng hợp `13` công trình khoa học có DOI kiểm chứng được ([related-work.md](research/related-work.md)) bao phủ `VLSP 2023 VMD` (tập giọng trẻ 5–7 tuổi của `SoICT–HUST` & Hội Tâm lý – Giáo dục học Việt Nam), `LingWav2Vec2`, chuỗi nghiên cứu chuẩn âm vị trẻ Bắc Bộ `PCC-S`/`PCC-D` của Ben Phạm & Sharynne McLeod (2016, 2019) và bảng đối sánh trực diện 7 tiêu chí với `Speech Blubs`, `Duolingo ABC`, `Khan Academy Kids`, `VietSLP / VSA`, kèm bộ công văn xin cấp quyền ngữ liệu tại [data-request-letters.md](research/data-request-letters.md).
+  - Thiết lập kịch bản đánh giá độ bền mô phỏng nâng cao độ (`+2/+4/+6` nửa cung) và dịch formant / phổ (`×1,10/×1,20`) trên tập xác thực `.local/data/manifests/val_eval.jsonl` (`N = 94`, `childConsentFieldDataUsed = false`, `0` chạm tập `test`, [child-robustness-v31.md](ai/experiments/child-robustness-v31.md)); nâng trần theo dõi `MAX_F0_HZ = 620 Hz` và chuẩn hóa bao hình formant cepstral 2 chiều giữ `0/94` lệch phán quyết trên mẫu gốc (`l/n F1 = 96,30%` với `0,00%` khen nhầm) đồng thời nâng `freq_axis_x1.20` thêm `+1,94` điểm phần trăm (`+2,00 pp` trên `adult_clean`).
+  - Hoàn thiện hồ sơ kiểm tra tiến độ `50–60%` kỳ `11–15/01/2027` ([progress-check-2027-01.md](defense/progress-check-2027-01.md), [progress-slides-outline.md](defense/progress-slides-outline.md), [advisor-meeting-brief.md](defense/advisor-meeting-brief.md)), tinh chỉnh lời dẫn cặp `l/n` trên `/phu-huynh` theo hướng rèn chuẩn chính tả học đường phi bệnh lý (`PCC-S`/`PCC-D`), chuyển thanh bước `.turn-stepper` sang lưới `2×2` dưới `480px` và đạt `0px` tràn ngang trên `/about` ở `360×740` khi phóng chữ `200%`.
 
 - **Xử lý dứt điểm hiệu năng và tương tranh Backend (`apps/api`, `services/speech`)**:
   - Loại bỏ việc giữ khóa `ChildProfile FOR UPDATE` trên truy vấn chỉ đọc `GET /v1/children/:id/daily-path` (vẫn bảo toàn tuyệt đối khóa `FOR UPDATE` ở mọi giao dịch ghi và thu hồi đồng thuận), đưa thời gian đáp ứng khi ấm xuống `< 30 ms` và triệt tiêu lỗi `500 P2028`.
@@ -66,6 +71,7 @@ Toàn bộ kho mã được kiểm soát chặt chẽ qua 10 cổng kiểm đị
 | **Giáo trình 5 Bậc & Trò chơi Giọng nói (`v1.0 → v1.9`)** | Mở rộng và kiểm toán kho **`2.606` bài `APPROVED`** phủ 10 nhóm âm vị qua 5 Bậc (`3.227` WAV `16 kHz`, `504` SVG cơ sở), lộ trình hằng ngày `/hoc` với 5 hộp ôn tập Leitner, Góc Phụ huynh `/phu-huynh` (`0` `%`), Phòng thu mẫu `/quan-tri/thu-mau` và đường ống thu âm trình duyệt `16 kHz PCM FIR`. |
 | **Mô hình Âm vị ONNX Bắc Bộ (`v2.0 → v2.9`)** | Huấn luyện, lượng tử hóa `int8` và hiệu chuẩn bất giao người đọc mô hình **`wav2vec2-vi-north-pron-v2`** (`F1 = 89,86%`, `falsePraiseRate = 1,59%`, `P50 = 29,87 / 46,43 ms`), vector hóa lô CTC `3,4×–3,9×`, tiền xử lý micro khử xung/lọc hài nguồn/khử vang lớp học có điều kiện và nhãn chính tả học đường dùng chung. |
 | **Hoàn thiện Đồng bộ & Chốt Hồ sơ (`v3.0.0`)** | Cứng hóa toàn diện 5 luồng nghiệp vụ chính trên cả `13` tuyến Web (`:3100`) và Mobile (`147` kiểm thử), dựng máy một lệnh `scripts/local-stack.ts` kèm tài khoản mẫu `@speakup.local`, khôi phục phiên `F5` bằng cookie `HttpOnly` và chuẩn hóa toàn bộ hồ sơ thuyết minh 6 chương + gói bảo vệ 15 trang chiếu. |
+| **Nghiên cứu, Độ bền Mô phỏng & Hồ sơ Tiến độ (`v3.1.0`)** | Bổ sung khảo sát `13` nguồn khoa học (`VLSP 2023 VMD`, `LingWav2Vec2`, `PCC-S`/`PCC-D`) + đối sánh 4 ứng dụng/công cụ, thực nghiệm độ bền mô phỏng cao độ/formant trên `val_eval.jsonl` (`N = 94`, `170` test giọng nói Python), tinh chỉnh lời dẫn `l/n` phi bệnh lý + sửa tràn chữ `200%` trên `360×740` (`434` test Monorepo) và đóng gói hồ sơ kiểm tra tiến độ `11–15/01/2027`. |
 
 ---
 

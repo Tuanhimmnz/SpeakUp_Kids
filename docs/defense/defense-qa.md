@@ -1,9 +1,9 @@
-# Bộ 18 Câu Hỏi Phản Biện Chuyên Sâu và Đáp Án Kỹ Thuật — SpeakUp Kids (`v3.0.0`)
+# Bộ 21 Câu Hỏi Phản Biện Chuyên Sâu và Đáp Án Kỹ Thuật — SpeakUp Kids (`v3.1.0`)
 
-- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống phần mềm: **SpeakUp Kids `v3.0.0`**)
+- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống phần mềm: **SpeakUp Kids `v3.1.0`**)
 - **Sinh viên thực hiện**: **Dương Trọng Tuấn** (MSV `1771020715`, Lớp `CNTT 17-08`, Khoa Công nghệ thông tin — Trường Đại học Đại Nam) · Giảng viên hướng dẫn: **ThS. Lê Tuấn Anh**
 
-Tài liệu này tổng hợp câu trả lời súc tích, chính xác về mặt kỹ thuật kèm dẫn chứng tệp mã nguồn và bằng chứng kiểm thử cho **18 câu hỏi chuyên môn trọng tâm** dự kiến từ Hội đồng Chấm Đồ án Tốt nghiệp.
+Tài liệu này tổng hợp câu trả lời súc tích, chính xác về mặt kỹ thuật kèm dẫn chứng tệp mã nguồn và bằng chứng kiểm thử cho **21 câu hỏi chuyên môn trọng tâm** dự kiến từ Hội đồng Chấm Đồ án Tốt nghiệp.
 
 ---
 
@@ -224,3 +224,43 @@ Hệ thống kết hợp **khóa dòng bi quan (`SELECT ... FOR UPDATE`) trên m
    - Tầng thu âm WebAudio trích trực tiếp luồng mẫu PCM từ nút âm thanh, lọc thông thấp chống gập phổ bằng bộ lọc đối xứng `17-tap Sinc` cửa sổ Hann (`fc = 7.600 Hz`) trước khi hạ mẫu xuống `16.000 Hz` và đóng gói `RIFF PCM WAV` không nén (`attachWebAudioLosslessWavTap`).
    - Giải pháp này bảo toàn thêm **`+5,671 dB`** năng lượng dải cao `4,0–7,6 kHz`, đồng thời giúp dịch vụ Python `:8001` đi thẳng vào đường giải mã nhanh `Zero-PyAV` chỉ tốn **`0,341 ms`** thay vì phải giải mã container nén phức tạp.
 - **Dẫn chứng**: `apps/web/app/components/speech-games/voice-turn-recorder.ts`, `services/speech/audio.py`, [eval-final.md](../ai/eval-final.md).
+
+---
+
+## Câu 19 (Ranh giới dữ liệu trẻ em & Thực nghiệm độ bền mô phỏng): Vì sao đồ án chưa tự thu âm trẻ em 4–8 tuổi để huấn luyện mô hình ngay, đã đánh giá độ bền trước giọng cao/formant cao như thế nào, và kế hoạch tiếp cận ngữ liệu trẻ thật ra sao?
+
+**Trả lời kỹ thuật**:
+1. **Ràng buộc pháp lý và đạo đức nghiên cứu (`childConsentFieldDataUsed = false`)**:
+   - Giọng nói trẻ em là dữ liệu cá nhân nhạy cảm thuộc diện bảo vệ đặc biệt theo **Điều 24 Luật Bảo vệ dữ liệu cá nhân `91/2025/QH15`**, **Nghị định `356/2025/NĐ-CP`** và **Điều 21, Điều 54 Luật Trẻ em `102/2016/QH13`**. Trong khuôn khổ thời gian đồ án đại học chưa có hội đồng thẩm định đạo đức (IRB) và văn bản chấp thuận thu mẫu thực địa tại trường mầm non, việc tự ý thu âm trẻ nhỏ để huấn luyện mô hình là vi phạm chuẩn mực đạo đức; do đó đồ án giữ trung thực cờ `childConsentFieldDataUsed = false` và trạng thái `G5-01 / G5-03 = NOT_VERIFIED`.
+2. **Thực nghiệm đánh giá độ bền mô phỏng biến đổi cao độ và formant trên `val_eval.jsonl` (`N = 94`, `0` chạm tập `test`)**:
+   - Để kiểm tra khách quan hành vi của bộ chấm `wav2vec2-vi-north-pron-v2` trước đặc trưng thanh đạo ngắn và tần số cơ bản $F_0$ cao của trẻ nhỏ (dựa trên cơ sở VTLN của Lee & Rose, 1998 và tăng cường $F_0$/formant của Yeung et al., ICASSP 2021; Johnson et al., ICASSP 2022), đồ án xây dựng kịch bản thực nghiệm tái lập `100%` (`scripts/experiments/eval_child_robustness_val.py`) chạy **độc quyền trên tập xác thực `.local/data/manifests/val_eval.jsonl` (`N = 94`, tuyệt đối không chạm `test.jsonl` / `test_eval.jsonl`)**.
+   - Thực nghiệm đo lường đầy đủ `F1`, `Accuracy`, `falsePraiseRate`, `Tone Acc` và phân rã 5 nhóm lỗi Bắc Bộ (`l/n`, `s/x`, `tr/ch`, `thanh điệu / hỏi-ngã`, `âm cuối`) qua các mức nâng cao độ **`+2`, `+4`, `+6` nửa cung**, dịch bao hình formant **`×1,10`, `×1,20`** và co giãn đồng thời trục tần số – tốc độ phổ **`×1,10`, `×1,20`**: nhờ nâng trần theo dõi `MAX_F0_HZ = 620 Hz` và bổ sung chuẩn hóa bao hình formant cepstral 2 chiều (`normalize_child_acoustic_2d_16k`), mô hình giữ **`0 / 94` lệch phán quyết** trên `val_eval.jsonl` gốc (`F1 = 86,87%`), giữ cặp trọng tâm **`l/n` ở mức `F1 = 96,30%` với `0,00%` khen nhầm** trên toàn bộ biến thể formant/trục tần số, cải thiện `formant_x1.20` thêm **`+1,49` điểm phần trăm** và `freq_axis_x1.20` thêm **`+1,94` điểm phần trăm** (`+2,00 pp` lên `86,21%` trên `adult_clean` `N = 54`), đồng thời khống chế tỷ lệ khen nhầm luôn **`<= 12,77% < 15%`**. Toàn bộ báo cáo đóng dấu minh bạch là **DỮ LIỆU MÔ PHỎNG TRÊN TẬP XÁC THỰC NGƯỜI LỚN** (không gọi là giọng trẻ thật). Khi tín hiệu vượt ngưỡng tin cậy âm học, hệ thống chủ động đưa lượt thu vào vùng an toàn `UNCLEAR` để phụ huynh nghe lại ở tốc độ `0,8×` thay vì chấm sai hoặc khen nhầm.
+3. **Hạ tầng sẵn sàng và văn bản xin cấp quyền ngữ liệu nghiên cứu**:
+   - Hệ thống đã hoàn thiện sẵn phân hệ thu mẫu ẩn danh `/quan-tri/thu-mau` (kiểm định tức thời `SNR`, tỷ lệ cắt đỉnh, chia gói bất giao người đọc `60/20/20`) cùng bộ dự thảo công văn học thuật xin tiếp cận phi thương mại tập ngữ liệu giọng trẻ 5–7 tuổi của kỳ thi **VLSP 2023 Vietnamese Mispronunciation Detection** (do Trường CNTT&TT – ĐH Bách khoa Hà Nội `SoICT–HUST` và Hội Tâm lý – Giáo dục học Việt Nam xây dựng) và đề cương xin phép trường mầm non tại `docs/research/data-request-letters.md`.
+- **Dẫn chứng**: [limitations-matrix.md](limitations-matrix.md), [recording-protocol.md](../data/recording-protocol.md), [data-request-letters.md](../research/data-request-letters.md), [child-robustness-v31.md](../ai/experiments/child-robustness-v31.md), `scripts/experiments/eval_child_robustness_val.py`.
+
+---
+
+## Câu 20 (Âm ngữ học phương ngữ Bắc Bộ): Hiện tượng nói lẫn `l/n` ở đồng bằng Bắc Bộ khác gì rối loạn âm lời nói bệnh lý theo khung `PCC-S` / `PCC-D`, và hệ thống phản ánh điều đó vào lời dẫn phụ huynh như thế nào?
+
+**Trả lời kỹ thuật**:
+1. **Phân biệt biến thể phương ngữ cộng đồng với rối loạn âm lời nói bệnh lý (`PCC-S` vs `PCC-D`)**:
+   - Các nghiên cứu chuẩn hóa phát triển âm lời nói trẻ em miền Bắc Việt Nam của **Ben Phạm & Sharynne McLeod** (*IJSLP 2016*; *JSLHR 2019* trên `N = 195` trẻ Bắc Bộ) và **McLeod et al.** (*JSLHR 2023*) chỉ ra rằng tại nhiều cộng đồng vùng đồng bằng sông Hồng, hiện tượng hoán đổi hoặc đồng nhất cặp phụ âm đầu `/l/` – `/n/` xuất hiện ngay trong môi trường giao tiếp gia đình của người lớn.
+   - Vì vậy, âm ngữ học hiện đại sử dụng cặp chỉ số kép: **`PCC-S` (Percentage of Consonants Correct – Standard)** đối chiếu với chuẩn phát âm – chính tả học đường, và **`PCC-D` (Percentage of Consonants Correct – Dialect)** chấp nhận các biến thể phương ngữ tự nhiên của cộng đồng để **không chẩn đoán nhầm biến thể phương ngữ là rối loạn âm lời nói bệnh lý (Speech Sound Disorder)**.
+2. **Thiết kế sư phạm rèn chuẩn chính tả học đường, tôn trọng phương ngữ trên `/hoc` và `/phu-huynh`**:
+   - SpeakUp Kids định vị bài tập cặp `l/n` là công cụ hỗ trợ trẻ **làm quen chuẩn phát âm – phân biệt chính tả trường học** khi chuẩn bị vào lớp 1 (tương ứng mục tiêu `PCC-S` trong giờ tập đọc – chính tả), hoàn toàn không dùng thuật ngữ bệnh lý hay gán nhãn *"rối loạn"* trên thẻ theo dõi tuần `L/N`, thẻ *Gợi ý 5 phút tối nay cùng con* và chân trang **Phiếu theo dõi tuần A4**.
+   - Lời dẫn trên `/phu-huynh` hướng dẫn phụ huynh đồng hành nhẹ nhàng qua cảm nhận vị trí đầu lưỡi (`hai bên lưỡi`, `cánh mũi`, nghe đối chiếu chậm `0,8×`) và chỉ khuyến nghị tham vấn chuyên viên âm ngữ khi trẻ gặp khó khăn kéo dài trên nhiều nhóm âm làm ảnh hưởng khả năng giao tiếp hằng ngày.
+- **Dẫn chứng**: `apps/web/app/phu-huynh/guardian-tonight-plan.ts`, `apps/web/app/_ui/guardian-dashboard.tsx`, `apps/web/app/phu-huynh/guardian-overview-helpers.ts`, [related-work.md](../research/related-work.md).
+
+---
+
+## Câu 21 (Đối sánh sản phẩm & Đóng góp thực tiễn): SpeakUp Kids khác biệt cụ thể ở những điểm nào so với Speech Blubs, Duolingo ABC, Khan Academy Kids và bộ công cụ VietSLP?
+
+**Trả lời kỹ thuật**:
+1. **So với các ứng dụng luyện nói và học vần quốc tế (`Speech Blubs`, `Duolingo ABC`, `Khan Academy Kids`)**:
+   - **Ngôn ngữ và tầng chấm âm học**: Cả `Speech Blubs`, `Duolingo ABC` và `Khan Academy Kids` đều tập trung vào tiếng Anh (hoặc một số ngôn ngữ châu Âu), **chưa hỗ trợ tiếng Việt**, không có bộ phân tích 6 thanh điệu quỹ đạo $F_0$ hay 10 âm cuối không bật hơi tiếng Việt; hoạt động trong `Duolingo ABC` và `Khan Academy Kids` chủ yếu là chạm màn hình, còn `Speech Blubs` xử lý trên đám mây thuê bao thương mại.
+   - **Đóng góp của SpeakUp Kids**: Vận hành mô hình chấm âm vị – 6 thanh Bắc Bộ `wav2vec2-vi-north-pron-v2` (`int8` ONNX) ngay trên CPU nội bộ (`P50 = 29,87 ms`, `0` truyền âm thanh trẻ lên đám mây bên thứ ba), điều khiển trực tiếp 5 trò chơi tương tác giọng nói 60 FPS và kết nối Giáo trình 5 Bậc (`2.606` bài) với thuật toán ôn tập ngắt quãng 5 hộp Leitner.
+2. **So với bộ công cụ đánh giá âm ngữ lâm sàng tiếng Việt (`VietSLP` / `Vietnamese Speech Assessment – VSA` của TS. Giang T. Pham & TS. Ben Phạm)**:
+   - `VietSLP / VSA` là bộ công cụ và bảng từ chuẩn hóa phục vụ **nhà chuyên môn / chuyên viên âm ngữ** thực hiện lượng giá lâm sàng thủ công, không phải nền tảng phần mềm tương tác tự luyện hằng ngày tại gia đình và không tích hợp động cơ chấm phát âm thời gian thực.
+   - **SpeakUp Kids đóng vai trò bổ khuyết phi lâm sàng**: Kế thừa trực tiếp nền tảng lý thuyết âm vị Bắc Bộ (`PCC-S`/`PCC-D`) từ các công trình học thuật của nhóm tác giả VietSLP để chuyển hóa thành lộ trình luyện tập vui vẻ 5–10 phút mỗi tối tại nhà cho trẻ và phụ huynh (`0` ký hiệu `%`, gương khẩu hình RAM, phiếu tuần A4), đồng thời cung cấp không gian `/workspace/specialist` để chuyên viên xem lịch sử 14 ngày và ghi nhận xét hiệu đính `ReviewRevision` khi gia đình chủ động chia sẻ.
+- **Dẫn chứng**: [related-work.md](../research/related-work.md), [CHUONG-2-CO-SO-LY-THUYET-NGU-AM-VA-PHOWHISPER.md](../thesis-report/CHUONG-2-CO-SO-LY-THUYET-NGU-AM-VA-PHOWHISPER.md), `services/speech/pron/scorer.py`.

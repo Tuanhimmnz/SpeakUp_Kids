@@ -1,4 +1,4 @@
-# Kịch Bản Trình Diễn Trực Tiếp 5–7 Phút và Phương Án Dự Phòng (`v3.0.0`)
+# Kịch Bản Trình Diễn Trực Tiếp 5–7 Phút và Phương Án Dự Phòng (`v3.1.0`)
 
 Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**5–7 phút**) trước Hội đồng Chấm Đồ án Tốt nghiệp trên hệ thống **SpeakUp Kids** đang vận hành thật tại địa chỉ cục bộ **`http://localhost:3100`** (hoặc máy chủ trực tuyến dự phòng **`https://speakup.160-250-133-168.sslip.io`**), bao phủ trọn vẹn 5 luồng nghiệp vụ cốt lõi và đối chiếu khớp 100% với giao diện hiện hành.
 
@@ -23,6 +23,15 @@ flowchart LR
     S3 --> S4["Chặng 4 (4:15–5:30): Góc /phu-huynh (0%, Thẻ 5 phút, Phiếu A4) & Chuyên viên"]
     S4 --> S5["Chặng 5 (5:30–6:45): Quản trị OTP 2 lớp duyệt học liệu -> /library & /quan-tri/thu-mau"]
 ```
+
+### 2.1. Chế độ trình diễn trọng tâm `7 phút` cho Kỳ kiểm tra tiến độ `50–60%` (`11–15/01/2027`)
+
+Khi trình bày tại đợt kiểm tra tiến độ giữa kỳ của Khoa CNTT hoặc buổi làm việc trực tiếp với Giảng viên hướng dẫn (chi tiết tại [progress-check-2027-01.md](progress-check-2027-01.md) và [advisor-meeting-brief.md](advisor-meeting-brief.md)), sinh viên ưu tiên nhấn sâu luồng **phát hiện và theo dõi lỗi phát âm miền Bắc (`l/n`, `s/x`, `tr/ch`, `hỏi/ngã`, âm cuối)** theo thứ tự tinh gọn:
+1. **`0:00 – 1:30` (`/voice-lab`)**: Thu trực tiếp cặp *"nón lá"* (chuẩn) và *"lón lá"* (cố ý lẫn `n → l`) cùng một cặp âm cuối (`-t/-c`) để chứng minh `wav2vec2-vi-north-pron-v2` (`int8` ONNX, `~30 ms`) bắt trúng vị trí âm đầu/vần thay vì tự sửa hộ như mô hình chép lời mức từ.
+2. **`1:30 – 3:00` (Đăng nhập + `F5` + `/hoc`)**: Kiểm chứng khôi phục phiên cookie `HttpOnly` (`0` khóa Web Storage), mở gương khẩu hình cục bộ trong RAM, nghe đối chiếu chậm `0,8×` (`Mẫu → Con`) và quan sát thẻ từ đi vào hộp ôn tập Leitner.
+3. **`3:00 – 4:15` (`/mua-chu`)**: Chơi trực tiếp 1 lượt bắt từ rơi bằng giọng nói thật ở 60 khung hình/giây qua `/pronunciation-quick` (`P50 = 46,43 ms`).
+4. **`4:15 – 5:45` (`/phu-huynh`)**: Chỉ rõ thẻ theo dõi tuần cặp `L/N`, thẻ *Gợi ý 5 phút tối nay cùng con* và bản xem in **Phiếu theo dõi tuần A4** diễn đạt theo khung âm ngữ học **`PCC-S` / `PCC-D`** (rèn chuẩn phát âm – chính tả học đường, tôn trọng phương ngữ Bắc Bộ, `0` ký hiệu `%`, `0` nhãn bệnh lý) cùng hàng rào đồng thuận `dataEpoch`.
+5. **`5:45 – 7:00` (`/workspace/specialist` & `/quan-tri/thu-mau`)**: Điểm nhanh báo cáo 14 ngày của chuyên viên và phòng thu mẫu bất giao người đọc `60/20/20` sẵn sàng cho giai đoạn thu mẫu hợp pháp tiếp theo.
 
 ---
 

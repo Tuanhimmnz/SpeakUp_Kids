@@ -19,7 +19,7 @@ export interface PreflightCheckResult {
 
 export interface DefensePreflightReport {
   schemaVersion: 2;
-  version: 'v3.0.0';
+  version: 'v3.1.0';
   generatedAt: string;
   mode: 'full-live' | 'offline-static';
   calibrated: false;
@@ -782,7 +782,7 @@ export async function runDefensePreflight(options?: {
   const passedCount = checks.filter(c => c.passed).length;
   return {
     schemaVersion: 2,
-    version: 'v3.0.0',
+    version: 'v3.1.0',
     generatedAt: new Date().toISOString(),
     mode: offlineOnly ? 'offline-static' : 'full-live',
     calibrated: false,
@@ -834,7 +834,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
   }
 
-  console.log(`\n=== SPEAKUP KIDS v3.0.0 — PRE-SUBMISSION & DEFENSE PREFLIGHT (${report.mode}) ===`);
+  console.log(`\n=== SPEAKUP KIDS v3.1.0 — PRE-SUBMISSION & DEFENSE PREFLIGHT (${report.mode}) ===`);
   for (const check of report.checks) {
     const tag = check.passed ? '[PASS]' : '[FAIL]';
     console.log(`${tag} ${check.id} — ${check.title}: ${check.detail}`);

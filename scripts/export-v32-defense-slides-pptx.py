@@ -460,7 +460,7 @@ def build_15_slides() -> list[SlideBuilder]:
         7.35,
         2.50,
         [
-            ("SPEAKUP KIDS v3.0.0", 30, "FACC15", True, "l"),
+            ("SPEAKUP KIDS v3.1.0", 30, "FACC15", True, "l"),
             ("Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ", 16.5, "F8FAFC", True, "l"),
             ("SV: Dương Trọng Tuấn (MSV 1771020715 · Lớp CNTT 17-08) · GVHD: ThS. Lê Tuấn Anh · 13 Tuyến Web · 98 OpenAPI Ops · 27 Mô hình Prisma", 10.8, "94A3B8", False, "l"),
         ],
@@ -506,13 +506,13 @@ def build_15_slides() -> list[SlideBuilder]:
         4.55,
         2.30,
         1.92,
-        badge_text="SỐ LIỆU v3.0.0",
+        badge_text="SỐ LIỆU v3.1.0",
         title="Quy mô Kiểm chứng",
         bullets=[
             "2.606 bài 5 Bậc · 3.227 WAV",
             "ONNX F1 = 89,86% (+19,05 pp)",
             "CPU P50: 29,87 / 46,43 ms",
-            "431+147+165 Tests · 19/19",
+            "434+147+170 Tests · 19/19",
         ],
         accent_hex="0EA5E9",
         fill_hex="1E293B",
@@ -815,7 +815,7 @@ def build_15_slides() -> list[SlideBuilder]:
     s7.add_header_and_footer(
         "Trang 7 · Tối ưu Độ trễ CPU ONNX & Nhánh Dự phòng PhoWhisper",
         f"ONNX CPU 29,87 ms / 46,43 ms · Zero-PyAV 0,341 ms & PhoWhisper ({asr['pinned_count']} Cấu hình)",
-        "Suy luận onnxruntime CPU int8 phi khóa 1,59× (0 phụ thuộc torch, 165/165 test giọng nói + 46/47 test kịch bản) đạt P50 = 29,87 ms & 46,43 ms.",
+        "Suy luận onnxruntime CPU int8 phi khóa 1,59× (0 phụ thuộc torch, 170/170 test giọng nói + 46/47 test kịch bản) đạt P50 = 29,87 ms & 46,43 ms.",
         accent_hex="D97706",
     )
     s7.add_card(
@@ -1130,7 +1130,7 @@ def build_15_slides() -> list[SlideBuilder]:
     s13.add_header_and_footer(
         "Trang 13 · Hệ thống 10 Cổng Kiểm định Tự động & Triển khai Thực tế",
         "10 Cổng Kiểm định Tự động · Dựng Máy Một Lệnh & Triển khai HTTPS VPS (13 Tuyến)",
-        "Đạt 10/10 cổng tự động (431 Monorepo, 147 Mobile, 165 Speech Python, 19/19 preflight, E2E 85 mặt cắt 0 lỗi) & 8 container healthy trên VPS HTTPS.",
+        "Đạt 10/10 cổng tự động (434 Monorepo, 147 Mobile, 170 Speech Python, 19/19 preflight, E2E 85 mặt cắt 0 lỗi) & 8 container healthy trên VPS HTTPS.",
         accent_hex="2563EB",
     )
     s13.add_table(
@@ -1155,7 +1155,7 @@ def build_15_slides() -> list[SlideBuilder]:
         7.55,
         1.84,
         badge_text="TỔNG HỢP 10 CỔNG KIỂM ĐỊNH & HẠ TẦNG DỰNG MỘT LỆNH",
-        title="19/19 Preflight · 431+147+165+46/47 Tests · E2E 85/85 Mặt cắt",
+        title="19/19 Preflight · 434+147+170+46/47 Tests · E2E 85/85 Mặt cắt",
         bullets=[
             "Một lệnh npx tsx scripts/local-stack.ts dựng trọn cụm :3100/:4000/:8001/:8025/:55432 + 3 tài khoản mẫu @speakup.local.",
             "E2E 13/13 tuyến × 3 khung hình (0 lỗi 404/500/console) · VPS HTTPS 8 container healthy: speakup.160-250-133-168.sslip.io.",
@@ -1219,8 +1219,8 @@ def build_15_slides() -> list[SlideBuilder]:
     s15 = SlideBuilder(15, dark_mode=True)
     s15.add_header_and_footer(
         "Trang 15 · Kết luận Đóng góp, Giới hạn Trung thực & Hướng Phát triển",
-        "Tổng kết Đóng góp v3.0.0, Ma trận Giới hạn Trung thực & Lộ trình Nghiên cứu IRB",
-        "Hoàn thiện đồng bộ hệ thống v3.0.0 (13 tuyến :3100, 98 OpenAPI / 27 Models, ONNX F1 = 89,86%, 431+147+165 tests) & công bố trung thực giới hạn.",
+        "Tổng kết Đóng góp v3.1.0, Ma trận Giới hạn Trung thực & Lộ trình Nghiên cứu IRB",
+        "Hoàn thiện đồng bộ hệ thống v3.1.0 (13 tuyến :3100, 98 OpenAPI / 27 Models, ONNX F1 = 89,86%, 434+147+170 tests) & công bố trung thực giới hạn.",
         accent_hex="F59E0B",
     )
     s15.add_card(
@@ -1325,7 +1325,7 @@ def write_pptx(slides: list[SlideBuilder], out_path: Path) -> dict[str, object]:
         'xmlns:dcterms="http://purl.org/dc/terms/" '
         'xmlns:dcmitype="http://purl.org/dc/dcmitype/" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-        '<dc:title>Bộ 15 Trang Trình Chiếu Bảo Vệ Đồ Án Tốt Nghiệp — SpeakUp Kids v3.0.0 (Dương Trọng Tuấn 1771020715)</dc:title>'
+        '<dc:title>Bộ 15 Trang Trình Chiếu Bảo Vệ Đồ Án Tốt Nghiệp — SpeakUp Kids v3.1.0 (Dương Trọng Tuấn 1771020715)</dc:title>'
         '<dc:creator>SpeakUp Kids Engineering</dc:creator>'
         '<cp:lastModifiedBy>SpeakUp Kids Engineering</cp:lastModifiedBy>'
         f'<dcterms:created xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:created>'
@@ -1541,7 +1541,7 @@ def write_pptx(slides: list[SlideBuilder], out_path: Path) -> dict[str, object]:
     sha256_hex = hashlib.sha256(raw_pptx).hexdigest()
     return {
         "schemaVersion": 1,
-        "version": "v3.0.0",
+        "version": "v3.1.0",
         "generatedAt": now_iso,
         "outputPath": str(out_path.relative_to(ROOT)).replace("\\", "/"),
         "slideCount": len(slides),

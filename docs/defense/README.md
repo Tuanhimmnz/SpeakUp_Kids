@@ -1,4 +1,4 @@
-# Gói Tài Liệu Bảo Vệ Đồ Án Tốt Nghiệp — SpeakUp Kids (`v3.0.0`)
+# Gói Tài Liệu Bảo Vệ Đồ Án Tốt Nghiệp — SpeakUp Kids (`v3.1.0`)
 
 Thư mục `docs/defense/` tập hợp toàn bộ tài liệu điều phối buổi bảo vệ Đồ án Tốt nghiệp cho đề tài **"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"** (hệ thống phần mềm **SpeakUp Kids**, sinh viên thực hiện: **Dương Trọng Tuấn** — MSV `1771020715` — Lớp `CNTT 17-08`, giảng viên hướng dẫn: **ThS. Lê Tuấn Anh**, Khoa Công nghệ thông tin — Trường Đại học Đại Nam).
 
@@ -15,9 +15,12 @@ Thư mục `docs/defense/` tập hợp toàn bộ tài liệu điều phối bu�
 | 1 | [README.md](README.md) *(tài liệu này)* | Tổng quan gói bảo vệ, bản đồ liên kết tài liệu kỹ thuật và danh mục kiểm tra chuẩn bị theo mốc thời gian (`T-7 ngày`, `T-1 ngày`, `T-15 phút`). |
 | 2 | [demo-runbook.md](demo-runbook.md) | Kịch bản trình diễn trực tiếp **5–7 phút (5 chặng khép kín)** trên giao diện thực tế `http://localhost:3100` (hoặc máy chủ dự phòng HTTPS) bám sát 5 luồng nghiệp vụ cốt lõi và bộ tài khoản mẫu `@speakup.local`, kèm phương án dự phòng **B1** và **B2**. |
 | 3 | [slides-outline.md](slides-outline.md) | Đề cương chi tiết **15 trang trình chiếu (tỷ lệ `16:9`)** trước Hội đồng, đối chiếu đồng bộ với cuốn thuyết minh 6 chương và tệp `docs/thesis-report/Slide_Bao_Ve_Do_An_SpeakUp_Kids_V32_15_Slides.pptx`. |
-| 4 | [defense-qa.md](defense-qa.md) | Bộ **18 câu hỏi và trả lời chuyên môn** dự kiến từ Hội đồng (ngữ âm tiếng Việt, mô hình chấm âm vị ONNX, gióng hàng âm tiết Needleman–Wunsch, khóa tương tranh `FOR UPDATE` + `dataEpoch`, sổ cái xóa JSONL sau sao lưu, thu âm `16 kHz PCM FIR` và giới hạn đạo đức) kèm dẫn chứng tệp mã nguồn. |
+| 4 | [defense-qa.md](defense-qa.md) | Bộ **21 câu hỏi và trả lời chuyên môn** dự kiến từ Hội đồng (ngữ âm tiếng Việt, mô hình chấm âm vị ONNX, gióng hàng âm tiết Needleman–Wunsch, khóa tương tranh `FOR UPDATE` + `dataEpoch`, sổ cái xóa JSONL sau sao lưu, thu âm `16 kHz PCM FIR`, thực nghiệm độ bền mô phỏng `val_eval`, khung phương ngữ `PCC-S`/`PCC-D` và đối sánh ứng dụng) kèm dẫn chứng tệp mã nguồn. |
 | 5 | [limitations-matrix.md](limitations-matrix.md) | Bảng phân loại **4 cấp độ bằng chứng (`E-1` → `E-4`)** và ma trận đối chiếu trung thực toàn bộ **15 yêu cầu (`R-01` đến `R-15`)**, chỉ rõ phần đã kiểm chứng, phần đạt một phần và phần giữ trạng thái `NOT_VERIFIED`. |
 | 6 | [thesis-report-chapters-guide.md](thesis-report-chapters-guide.md) | Khung cấu trúc 6 chương cuốn Thuyết minh Đồ án Tốt nghiệp đối chiếu đề cương Khoa CNTT kèm **Bảng Số Liệu Chuẩn Hóa** toàn kho mã nguồn. |
+| 7 | [progress-check-2027-01.md](progress-check-2027-01.md) | Hồ sơ kiểm tra tiến độ đợt **`50–60%` (kỳ `11–15/01/2027`)** bám sát lộ trình Khoa CNTT Trường ĐH Đại Nam: bảng 4 cột *Đã hoàn thành / Đang hoàn thiện / Chưa kiểm chứng thực địa (`G5-01/G5-03`) / Nội dung xin ý kiến GVHD* và kịch bản demo `7 phút`. |
+| 8 | [progress-slides-outline.md](progress-slides-outline.md) | Đề cương **7 trang trình chiếu (`16:9`)** cho buổi kiểm tra tiến độ `11–15/01/2027` (`8 phút` trình bày + `7 phút` demo trực tiếp). |
+| 9 | [advisor-meeting-brief.md](advisor-meeting-brief.md) | Bản tóm tắt 1 trang súc tích phục vụ buổi họp báo cáo tiến độ tối thứ Sáu với Giảng viên hướng dẫn **ThS. Lê Tuấn Anh**. |
 
 ---
 
@@ -25,7 +28,7 @@ Thư mục `docs/defense/` tập hợp toàn bộ tài liệu điều phối bu�
 
 - **Đề cương, quyết định kiến trúc và thuật ngữ**: [Đề cương triển khai phiên bản 2](../proposal/SpeakUp_Kids_Proposal_v2.md), [ADR-0017](../adr/0017-v30-unified-cms-5stage-and-4d-voice-games.md), [ADR-0018](../adr/0018-contrastive-ln-minimal-pair-scoring.md), [GLOSSARY.md](../../GLOSSARY.md).
 - **Kiến trúc, hợp đồng và bảo toàn dữ liệu**: [Thiết kế hệ thống](../architecture/system-design.md), [Định nghĩa chỉ số tiến bộ](../architecture/metrics.md), [Sao lưu, lưu trữ 30 ngày & sổ cái xóa](../architecture/backup-retention.md), [Hợp đồng tích hợp](../contracts/integration.md), [Đặc tả OpenAPI 3.0.3 (`98` thao tác)](../contracts/generated/openapi.json).
-- **Chất lượng, thực nghiệm mô hình và kế hoạch**: [Ma trận truy vết `R-01`–`R-15`](../quality/traceability.md), [Báo cáo đánh giá `eval-final`](../ai/eval-final.md), [Báo cáo thực nghiệm nhận dạng giọng nói](../ai/benchmark-report.md), [Chiến lược kiểm thử](../quality/test-strategy.md), [Backlog dự án](../plan/backlog.md), [Kế hoạch hoàn thiện](../plan/completion-plan.md).
+- **Chất lượng, thực nghiệm mô hình và kế hoạch**: [Ma trận truy vết `R-01`–`R-15`](../quality/traceability.md), [Tổng quan công trình liên quan (`13` nguồn)](../research/related-work.md), [Hồ sơ xin cấp quyền ngữ liệu VLSP & trường mầm non](../research/data-request-letters.md), [Thực nghiệm độ bền mô phỏng giọng trẻ `val_eval`](../ai/experiments/child-robustness-v31.md), [Báo cáo đánh giá `eval-final`](../ai/eval-final.md), [Báo cáo thực nghiệm nhận dạng giọng nói](../ai/benchmark-report.md), [Chiến lược kiểm thử](../quality/test-strategy.md), [Backlog dự án](../plan/backlog.md), [Kế hoạch hoàn thiện](../plan/completion-plan.md).
 - **Hướng dẫn cài đặt và vận hành**: [README gốc](../../README.md), [Sổ tay vận hành VPS HTTPS](../ops/vps-runbook.md), [Sổ tay Android](../android-runbook.md), [Sổ tay iOS](../ios-runbook.md), [Trạng thái dự án](../project-status.md).
 
 ---
