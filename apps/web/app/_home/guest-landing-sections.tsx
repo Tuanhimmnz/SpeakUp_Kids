@@ -246,7 +246,9 @@ export function GuestLandingSections({
             })}
           </div>
         ) : (
-          <p className="muted no-margin">Đang kết nối kho bài học tiếng Việt…</p>
+          <div className="empty-state-box" role="status" data-testid="home.guest.deck-loading">
+            <p className="muted no-margin">Đang kết nối kho bài học tiếng Việt…</p>
+          </div>
         )}
       </section>
 

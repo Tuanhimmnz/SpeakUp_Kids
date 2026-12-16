@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DailyPathResponseType, LearnerProfileType } from '@speakup/contracts';
 import { resolveApiBaseUrl } from '../_ui/api-url';
 import {
+  clearAppSessionAndRevokeCookie,
   getActiveChildId,
   getAppSession,
   setActiveChildId,
@@ -104,7 +105,9 @@ export function useGuardianOverviewState({
   const [internalConsentChecked, setInternalConsentChecked] = useState(false);
   const createConsentChecked = controlledConsentChecked ?? internalConsentChecked;
   const setCreateConsentChecked = controlledSetConsentChecked ?? setInternalConsentChecked;
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<boolean>(() =>
+    Boolean(autoFetch && (initialToken ?? sessionSnap.token) && !hasSeededData),
+  );
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [attemptAudioUrls, setAttemptAudioUrls] = useState<Record<string, string>>(
@@ -285,6 +288,15 @@ export function useGuardianOverviewState({
     setToken(nextToken); void loadChildrenAndData(nextToken);
   }, [loadChildrenAndData]);
 
+  const handleReload = useCallback(() => {
+    if (token) void loadChildrenAndData(token, activeChild?.id);
+  }, [activeChild?.id, loadChildrenAndData, token]);
+
+  const handleLogout = useCallback(() => {
+    setChildrenList([]); setDailyPath(null); setReport(null); setNotice(''); setError('');
+    void clearAppSessionAndRevokeCookie({ timeoutMs: 1200 });
+  }, []);
+
   const todayMinutes = dailyPath?.todayMinutes ?? report?.dailyStreakSummary?.todayMinutes ?? 0;
   const dailyGoalMinutes = dailyPath?.dailyGoalMinutes ?? draftGoalMinutes ?? 5;
   const streakDays = dailyPath?.streakDays ?? report?.dailyStreakSummary?.streakDays ?? activeChild?.streakDays ?? 0;
@@ -328,7 +340,7 @@ export function useGuardianOverviewState({
     sevenDayBars, phonemeRows, weeklyHabitSummary, ethnicBreakdown, unclearItems, tonightPlan,
     showEthnicSplit: draftLearnerProfile === 'ETHNIC_MINORITY' || showEthnicCardManual,
     isStudioRole: user?.role === 'ADMIN' || user?.role === 'CONTENT_EDITOR',
-    handleSelectChild, handleAuthenticated,
+    handleSelectChild, handleAuthenticated, handleReload, handleLogout,
     handleSaveProfileSettings, handleTogglePinPair,
     handleToggleActiveChildConsent, handleCreateChild,
     handleLoadAttemptAudio, handleConfirmAttempt,

@@ -81,15 +81,31 @@ export function GuardianOverviewView(props: GuardianOverviewViewProps) {
                 <span>Phòng thu mẫu</span>
               </Link>
             )}
-            {Boolean(st.token || st.hasSeededData) && (
+            {Boolean(st.activeChild || st.hasSeededData) && (
               <button
                 type="button"
-                className="ph-btn ph-btn-primary"
+                className="ph-btn ph-btn-secondary"
                 onClick={handlePrintA4}
                 data-testid="phu-huynh.print-btn"
               >
                 <PopIcon name="clipboard" size={16} />
                 <span>In phiếu theo dõi tuần (A4)</span>
+              </button>
+            )}
+            {st.user?.maskedEmail && (
+              <span className="ph-badge ph-badge-steady" data-testid="phu-huynh.account-badge">
+                {st.user.maskedEmail.includes('*') ? st.user.maskedEmail : st.user.maskedEmail.replace(/^(.)[^@]*(@.*)$/, '$1***$2')}
+              </span>
+            )}
+            {Boolean(st.token) && (
+              <button
+                type="button"
+                className="ph-btn ph-btn-secondary"
+                onClick={st.handleLogout}
+                data-testid="phu-huynh.logout-btn"
+              >
+                <PopIcon name="unlock" size={16} />
+                <span>Đăng xuất</span>
               </button>
             )}
           </nav>
@@ -112,70 +128,101 @@ export function GuardianOverviewView(props: GuardianOverviewViewProps) {
               </p>
             )}
             {st.error && (
-              <p className="ph-error ph-no-print" role="alert">
-                {st.error}
-              </p>
+              <div className="ph-error ph-no-print" role="alert">
+                <span>{st.error} </span>
+                {Boolean(st.token) && (
+                  <button
+                    type="button"
+                    className="ph-btn ph-btn-secondary"
+                    onClick={st.handleReload}
+                    data-testid="phu-huynh.retry-btn"
+                  >
+                    Tải lại dữ liệu
+                  </button>
+                )}
+              </div>
             )}
-            <GuardianProfileCard
-              activeChild={st.activeChild}
-              childrenList={st.childrenList}
-              draftLearnerProfile={st.draftLearnerProfile}
-              draftGoalMinutes={st.draftGoalMinutes}
-              showEthnicCardManual={st.showEthnicCardManual}
-              newNickname={st.newNickname}
-              newAgeBand={st.newAgeBand}
-              createConsentChecked={st.createConsentChecked}
-              busy={st.busy}
-              onSelectChild={st.handleSelectChild}
-              onChangeLearnerProfile={st.setDraftLearnerProfile}
-              onChangeGoalMinutes={st.setDraftGoalMinutes}
-              onToggleEthnicCardManual={() => st.setShowEthnicCardManual(prev => !prev)}
-              onSaveProfile={e => void st.handleSaveProfileSettings(e)}
-              onToggleActiveChildConsent={granted => void st.handleToggleActiveChildConsent(granted)}
-              onChangeNewNickname={st.setNewNickname}
-              onChangeNewAgeBand={st.setNewAgeBand}
-              onChangeCreateConsent={st.setCreateConsentChecked}
-              onCreateChild={e => void st.handleCreateChild(e)}
-            />
-            <GuardianTonightCard plan={st.tonightPlan} />
-            <GuardianProgressSections
-              todayMinutes={st.todayMinutes}
-              dailyGoalMinutes={st.dailyGoalMinutes}
-              goalMet={st.goalMet}
-              streakDays={st.streakDays}
-              streakFreezes={st.streakFreezes}
-              dueReviewCount={st.dueReviewCount}
-              sevenDayBars={st.sevenDayBars}
-              weeklyHabitSummary={st.weeklyHabitSummary}
-              showEthnicSplit={st.showEthnicSplit}
-              ethnicBreakdown={st.ethnicBreakdown}
-              phonemeRows={st.phonemeRows}
-              pinnedPairs={st.pinnedPairs}
-              pinBusyGroup={st.pinBusyGroup}
-              canPinPairs={Boolean(st.activeChild && st.token)}
-              onTogglePinPair={grp => void st.handleTogglePinPair(grp)}
-            />
-            <GuardianReviewPrintSection
-              activeChild={st.activeChild}
-              learnerProfile={st.draftLearnerProfile}
-              dailyGoalMinutes={st.dailyGoalMinutes}
-              todayMinutes={st.todayMinutes}
-              streakDays={st.streakDays}
-              streakFreezes={st.streakFreezes}
-              dueReviewCount={st.dueReviewCount}
-              sevenDayBars={st.sevenDayBars}
-              phonemeRows={st.phonemeRows}
-              ethnicBreakdown={st.ethnicBreakdown}
-              showEthnicSplit={st.showEthnicSplit}
-              tonightPlan={st.tonightPlan}
-              unclearItems={st.unclearItems}
-              attemptAudioUrls={st.attemptAudioUrls}
-              loadingAudioId={st.loadingAudioId}
-              confirmingAttemptId={st.confirmingAttemptId}
-              onLoadAttemptAudio={id => void st.handleLoadAttemptAudio(id)}
-              onConfirmAttempt={(id, rev, dec) => void st.handleConfirmAttempt(id, rev, dec)}
-              onPrintSheet={handlePrintA4}
-            />
+            {st.busy && !st.hasSeededData && st.childrenList.length === 0 ? (
+              <section
+                className="ph-card ph-no-print"
+                role="status"
+                aria-live="polite"
+                data-testid="phu-huynh.loading-skeleton"
+              >
+                <p className="ph-eyebrow">ĐANG ĐỒNG BỘ DỮ LIỆU</p>
+                <h1 className="ph-title">Đang tải hồ sơ và bảng tiến độ của con…</h1>
+                <p className="ph-subtitle">
+                  Bố mẹ chờ trong giây lát để hệ thống mở lịch luyện nói 7 ngày gần nhất.
+                </p>
+              </section>
+            ) : (
+              <>
+                <GuardianProfileCard
+                  activeChild={st.activeChild}
+                  childrenList={st.childrenList}
+                  draftLearnerProfile={st.draftLearnerProfile}
+                  draftGoalMinutes={st.draftGoalMinutes}
+                  showEthnicCardManual={st.showEthnicCardManual}
+                  newNickname={st.newNickname}
+                  newAgeBand={st.newAgeBand}
+                  createConsentChecked={st.createConsentChecked}
+                  busy={st.busy}
+                  onSelectChild={st.handleSelectChild}
+                  onChangeLearnerProfile={st.setDraftLearnerProfile}
+                  onChangeGoalMinutes={st.setDraftGoalMinutes}
+                  onToggleEthnicCardManual={() => st.setShowEthnicCardManual(prev => !prev)}
+                  onSaveProfile={e => void st.handleSaveProfileSettings(e)}
+                  onToggleActiveChildConsent={granted => void st.handleToggleActiveChildConsent(granted)}
+                  onChangeNewNickname={st.setNewNickname}
+                  onChangeNewAgeBand={st.setNewAgeBand}
+                  onChangeCreateConsent={st.setCreateConsentChecked}
+                  onCreateChild={e => void st.handleCreateChild(e)}
+                />
+                {Boolean(st.activeChild || st.hasSeededData) && (
+                  <>
+                    <GuardianTonightCard plan={st.tonightPlan} />
+                    <GuardianProgressSections
+                      todayMinutes={st.todayMinutes}
+                      dailyGoalMinutes={st.dailyGoalMinutes}
+                      goalMet={st.goalMet}
+                      streakDays={st.streakDays}
+                      streakFreezes={st.streakFreezes}
+                      dueReviewCount={st.dueReviewCount}
+                      sevenDayBars={st.sevenDayBars}
+                      weeklyHabitSummary={st.weeklyHabitSummary}
+                      showEthnicSplit={st.showEthnicSplit}
+                      ethnicBreakdown={st.ethnicBreakdown}
+                      phonemeRows={st.phonemeRows}
+                      pinnedPairs={st.pinnedPairs}
+                      pinBusyGroup={st.pinBusyGroup}
+                      canPinPairs={Boolean(st.activeChild && st.token)}
+                      onTogglePinPair={grp => void st.handleTogglePinPair(grp)}
+                    />
+                    <GuardianReviewPrintSection
+                      activeChild={st.activeChild}
+                      learnerProfile={st.draftLearnerProfile}
+                      dailyGoalMinutes={st.dailyGoalMinutes}
+                      todayMinutes={st.todayMinutes}
+                      streakDays={st.streakDays}
+                      streakFreezes={st.streakFreezes}
+                      dueReviewCount={st.dueReviewCount}
+                      sevenDayBars={st.sevenDayBars}
+                      phonemeRows={st.phonemeRows}
+                      ethnicBreakdown={st.ethnicBreakdown}
+                      showEthnicSplit={st.showEthnicSplit}
+                      tonightPlan={st.tonightPlan}
+                      unclearItems={st.unclearItems}
+                      attemptAudioUrls={st.attemptAudioUrls}
+                      loadingAudioId={st.loadingAudioId}
+                      confirmingAttemptId={st.confirmingAttemptId}
+                      onLoadAttemptAudio={id => void st.handleLoadAttemptAudio(id)}
+                      onConfirmAttempt={(id, rev, dec) => void st.handleConfirmAttempt(id, rev, dec)}
+                      onPrintSheet={handlePrintA4}
+                    />
+                  </>
+                )}
+              </>
+            )}
           </>
         )}
       </main>

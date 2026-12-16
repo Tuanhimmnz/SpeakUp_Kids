@@ -164,6 +164,7 @@ export async function revokeCookieSession(options?: {
   apiUrl?: string;
   fetchImpl?: typeof fetch;
   previousToken?: string;
+  revokeAllDevices?: boolean;
   timeoutMs?: number;
 }): Promise<void> {
   const fetcher = options?.fetchImpl ?? (typeof fetch === 'function' ? fetch : null);
@@ -181,7 +182,7 @@ export async function revokeCookieSession(options?: {
       body: JSON.stringify({ refreshToken: COOKIE_SESSION_LOGOUT_TOKEN }),
     }).catch(() => undefined),
   ];
-  if (options?.previousToken) {
+  if (options?.revokeAllDevices && options?.previousToken) {
     requests.push(
       fetcher(`${apiBase}/auth/devices`, {
         method: 'DELETE',

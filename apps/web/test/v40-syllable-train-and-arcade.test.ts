@@ -492,7 +492,7 @@ test('V40-03: NonLaRunnerArcade 1-Tap Pace Toggle (0.82x vs 1.00x), Combo Streak
     }),
   );
   assert.equal(warmRunnerHtml.includes('data-testid="nonla-arcade.pace-toggle"'), true);
-  assert.equal(warmRunnerHtml.includes('Nhịp Ấm Áp · 0.82×'), true);
+  assert.equal(warmRunnerHtml.includes('Nhịp Ấm Áp · 0,8×'), true);
   assert.equal(warmRunnerHtml.includes('data-testid="nonla-runner.streak"'), true);
   assert.equal(warmRunnerHtml.includes('Chuỗi gió vàng x3'), true);
   assertChildCleanSurface(stripHtmlTags(warmRunnerHtml), 'NonLaRunnerArcade warm');
@@ -507,7 +507,7 @@ test('V40-03: NonLaRunnerArcade 1-Tap Pace Toggle (0.82x vs 1.00x), Combo Streak
     }),
   );
   assert.equal(adventureRunnerHtml.includes('data-testid="nonla-arcade.pace-toggle"'), true);
-  assert.equal(adventureRunnerHtml.includes('Nhịp Phiêu Lưu · 1.00×'), true);
+  assert.equal(adventureRunnerHtml.includes('Nhịp Phiêu Lưu · 1,0×'), true);
   assert.equal(adventureRunnerHtml.includes('data-testid="nonla-runner.streak"'), false);
   assertChildCleanSurface(stripHtmlTags(adventureRunnerHtml), 'NonLaRunnerArcade adventure');
 
@@ -646,7 +646,7 @@ test('V40-03: NonLaRunnerArcade 1-Tap Pace Toggle (0.82x vs 1.00x), Combo Streak
       1,
       `Expected exactly 1 sg-slow-model-btn in ${gameType}`,
     );
-    assert.equal(stageHtml.includes('Nghe Chậm 0.8×'), true);
+    assert.equal(stageHtml.includes('Nghe chậm 0,8×'), true);
     assert.equal(
       stageHtml.includes('sg-voice-slow-btn-featured'),
       true,

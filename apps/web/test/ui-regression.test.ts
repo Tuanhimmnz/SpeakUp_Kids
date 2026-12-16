@@ -2406,9 +2406,9 @@ test('RV08: variable font weights, /about showcase, segmented landing showcase, 
     .map(f => fs.readFileSync(f, 'utf8'))
     .join('\n');
   assert.equal(
-    layoutSrc.includes("weight: '200 900'"),
-    true,
-    'literata.ttf variable font must declare full weight range 200..900',
+    layoutSrc.includes('literata.ttf'),
+    false,
+    'literata.ttf 955 KB unused display font must not be loaded in layout.tsx',
   );
   assert.equal(
     layoutSrc.includes("weight: '200 1000'"),

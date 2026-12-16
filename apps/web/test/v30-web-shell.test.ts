@@ -14,9 +14,14 @@ import {
   AuthenticatedHomeBody,
   type AuthenticatedHomeBodyProps,
 } from '../app/_home/authenticated-home-body';
+import { AboutProductShowcase } from '../app/about/page';
+import { getDefaultWorkspaceHref, getRoleNavTabs } from '../app/_ui/app-shell';
 import { requestOtpCancel } from '../app/_ui/auth-shared';
 import { ChildPracticeView } from '../app/_ui/child-practice-view';
+import { GuardianDashboard } from '../app/_ui/guardian-dashboard';
+import { VOICE_LAB_CONTRAST_GROUPS } from '../app/_ui/non-la-voice-lab';
 import { OnboardingWizard } from '../app/_ui/onboarding-wizard';
+import { GuardianOverviewView } from '../app/phu-huynh/guardian-overview-view';
 import {
   COOKIE_SESSION_LOGOUT_TOKEN,
   COOKIE_SESSION_RESTORE_TOKEN,
@@ -413,7 +418,7 @@ test('V30-WS-03 (B-08): Cookie session F5 restore + logout race guard, OTP TTL e
     assert.equal(racedResult, null);
     assert.equal(getMemorySession().token, '');
 
-    // 4. Explicit cookie logout revocation sends COOKIE_SESSION_LOGOUT_TOKEN + DELETE /auth/devices with keepalive: true
+    // 4. Single-browser logout revokes only current speakup_rt cookie by default; revokeAllDevices: true adds DELETE /auth/devices
     const logoutCalls: Array<{
       url: string;
       method?: string;
@@ -439,11 +444,27 @@ test('V30-WS-03 (B-08): Cookie session F5 restore + logout race guard, OTP TTL e
         return new Response(null, { status: 204 });
       }) as typeof fetch,
     });
-    assert.equal(logoutCalls.length, 2);
+    assert.equal(logoutCalls.length, 1);
     assert.equal(logoutCalls[0]?.credentials, 'include');
     assert.equal(logoutCalls[0]?.keepalive, true);
-    assert.equal(logoutCalls[1]?.method, 'DELETE');
-    assert.equal(logoutCalls[1]?.keepalive, true);
+
+    const allDeviceCalls: Array<{ url: string; method?: string; keepalive?: boolean }> = [];
+    await revokeCookieSession({
+      apiUrl: 'http://localhost:4000/v1',
+      previousToken: 'active-jwt',
+      revokeAllDevices: true,
+      fetchImpl: (async (input, init) => {
+        allDeviceCalls.push({
+          url: String(input),
+          method: init?.method,
+          keepalive: init?.keepalive,
+        });
+        return new Response(null, { status: 204 });
+      }) as typeof fetch,
+    });
+    assert.equal(allDeviceCalls.length, 2);
+    assert.equal(allDeviceCalls[1]?.method, 'DELETE');
+    assert.equal(allDeviceCalls[1]?.keepalive, true);
 
     // 4b. clearAppSessionAndRevokeCookie clears RAM synchronously, awaits cookie wipe, and respects <= 1500ms safety timeout
     setMemorySession('before-logout-jwt', {
@@ -564,4 +585,245 @@ test('V30-WS-03 (B-08): Cookie session F5 restore + logout race guard, OTP TTL e
     true,
   );
   assert.equal(guardianDashboardSrc.toLowerCase().includes('dân tộc'), false);
+});
+
+test('V30-WS-04 (B-17): Design tokens, >= 16px/18px typography, >= 48px/56px touch targets, WCAG AA >= 4.5:1 contrast, confetti grid fix, and zero 360px truncation', () => {
+  const styleCss = fs.readFileSync(path.join(APP_DIR, 'style.css'), 'utf8');
+  const tokensCss = fs.readFileSync(path.join(APP_DIR, 'styles', 'tokens.css'), 'utf8');
+  const baseCss = fs.readFileSync(path.join(APP_DIR, 'styles', 'base.css'), 'utf8');
+  const primitivesCss = fs.readFileSync(path.join(APP_DIR, 'styles', 'primitives.css'), 'utf8');
+  const guestCss = fs.readFileSync(path.join(APP_DIR, 'styles', 'guest.css'), 'utf8');
+  const childCss = fs.readFileSync(path.join(APP_DIR, 'styles', 'child.css'), 'utf8');
+  const pagesCss = fs.readFileSync(path.join(APP_DIR, 'styles', 'pages.css'), 'utf8');
+  const hocCss = fs.readFileSync(path.join(APP_DIR, 'hoc', 'hoc.css'), 'utf8');
+  const wordRainCss = fs.readFileSync(
+    path.join(APP_DIR, 'components', 'word-rain', 'word-rain.css'),
+    'utf8',
+  );
+
+  // 1. style.css imports speech-games.css and tokens.css exposes 4/8/12/16/24/32 spacing + touch + brand tokens
+  assert.equal(
+    styleCss.includes("@import './components/speech-games/speech-games.css';"),
+    true,
+  );
+  for (const tok of [
+    '--space-1: 4px;',
+    '--space-2: 8px;',
+    '--space-3: 12px;',
+    '--space-4: 16px;',
+    '--space-5: 24px;',
+    '--space-6: 32px;',
+    '--touch-min: 48px;',
+    '--touch-child: 56px;',
+    '--brand-primary:',
+    '--text-secondary:',
+    '--surface-teal-soft:',
+  ]) {
+    assert.equal(tokensCss.includes(tok), true, `Expected token ${tok} in tokens.css`);
+  }
+
+  // 2. U-14: Zero font-size < 1rem (16px) in adult/guest CSS and zero font-size < 1.125rem (18px) in child CSS
+  const checkMinFontRem = (cssText: string, minRem: number, label: string) => {
+    for (const m of cssText.matchAll(/font-size\s*:\s*([0-9.]+)(rem|px)/g)) {
+      const val = Number(m[1]);
+      const unit = m[2];
+      const remVal = unit === 'px' ? val / 16 : val;
+      assert.ok(
+        remVal + 1e-6 >= minRem,
+        `${label} font-size ${m[0]} falls below ${minRem}rem`,
+      );
+    }
+  };
+  for (const [label, css] of [
+    ['base.css', baseCss],
+    ['primitives.css', primitivesCss],
+    ['guest.css', guestCss],
+    ['pages.css', pagesCss],
+  ] as const) {
+    checkMinFontRem(css, 1.0, label);
+  }
+  for (const [label, css] of [
+    ['child.css', childCss],
+    ['hoc.css', hocCss],
+    ['word-rain.css', wordRainCss],
+  ] as const) {
+    checkMinFontRem(css, 1.125, label);
+  }
+
+  // 3. U-21: OneShotConfetti overlays out-of-flow inside relative .child-stage-grid (no empty 450px cell)
+  assert.match(primitivesCss, /\.pop-confetti-burst\s*\{[\s\S]*?position:\s*absolute;/);
+  assert.match(childCss, /\.child-stage-grid\s*\{[\s\S]*?position:\s*relative;/);
+
+  // 4. U-19 & WS-12: Left-aligned companion hint list + visible keyboard focus ring
+  assert.match(primitivesCss, /\.companion-hint-list\s*\{[\s\S]*?text-align:\s*left;/);
+  assert.match(primitivesCss, /\.companion-hint-note\s*\{[\s\S]*?text-align:\s*left;/);
+  assert.equal(baseCss.includes(':focus-visible'), true);
+
+  // 5. U-10: Mobile brand logo never shrinks/truncates and /library buttons show full Vietnamese labels
+  assert.match(guestCss, /\.app-brand-group\s*\{[\s\S]*?flex-shrink:\s*0;/);
+  assert.match(pagesCss, /\.library-play-btn\s*\{[\s\S]*?min-width:\s*max-content;/);
+
+  // 6. U-16: WCAG AA >= 4.5:1 contrast on /hoc kicker (#0a524f on #e2f6f3) and /mua-chu primary CTA (#0369a1 on #ffffff)
+  const hexToRgb = (hex: string): [number, number, number] => [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+  assert.ok(contrastRatio(hexToRgb('#0a524f'), hexToRgb('#e2f6f3')) >= 4.5);
+  assert.ok(contrastRatio(hexToRgb('#0369a1'), hexToRgb('#ffffff')) >= 4.5);
+});
+
+test('V30-WS-05 (B-18): Specialist nav & copy sync, 10 Voice Lab groups + child session gate, /phu-huynh states & single primary CTA, and unused font removal', () => {
+  // 1. WS-13 & WS-03/04: Unused literata.ttf removed, ruleVersion hidden, vendor model name absent
+  const layoutSrc = fs.readFileSync(path.join(APP_DIR, 'layout.tsx'), 'utf8');
+  const publicStatsSrc = fs.readFileSync(path.join(APP_DIR, '_ui', 'public-stats.ts'), 'utf8');
+  const uiKitSrc = fs.readFileSync(path.join(APP_DIR, 'components', 'ui-kit.tsx'), 'utf8');
+  const voiceLabPageSrc = fs.readFileSync(path.join(APP_DIR, 'voice-lab', 'page.tsx'), 'utf8');
+  assert.equal(layoutSrc.includes('literata.ttf'), false);
+  assert.equal(/G[e]mini/i.test(publicStatsSrc), false);
+  assert.equal(uiKitSrc.includes('${ruleVersion}'), false);
+
+  // 2. U-18: SPECIALIST & TEACHER navigate to /workspace/specialist and receive specialist-addressed copy
+  assert.equal(getDefaultWorkspaceHref('SPECIALIST'), '/workspace/specialist');
+  const specialistTabs = getRoleNavTabs('SPECIALIST');
+  assert.equal(
+    specialistTabs.every(tab => tab.href.startsWith('/workspace/specialist') || tab.href === '/library'),
+    true,
+  );
+
+  const specChildId = '00000000-0000-4000-8000-000000000911';
+  const specialistDashHtml = renderToStaticMarkup(
+    React.createElement(GuardianDashboard, {
+      apiUrl: 'http://localhost:4000/v1',
+      token: 'spec-jwt',
+      person: {
+        userId: '00000000-0000-4000-8000-000000000999',
+        role: 'SPECIALIST',
+      },
+      childrenList: [
+        {
+          id: specChildId,
+          nickname: 'Bé Minh An',
+          ageBand: '4-6',
+          consentActive: true,
+          dataEpoch: 1,
+        },
+      ],
+      childId: specChildId,
+      from: '',
+      to: '',
+      timeZone: 'Asia/Ho_Chi_Minh',
+      busy: false,
+      report: null,
+      gameSummary: {
+        childId: specChildId,
+        dataEpoch: 1,
+        windowDays: 7,
+        totalSessions: 4,
+        completedSessions: 4,
+        totalDurationSec: 3960,
+        totalTargetsSeen: 12,
+        totalTargetsCompleted: 10,
+        totalStarsEarned: 12,
+        byGame: {
+          G1: { sessions: 4, targetsCompleted: 10, starsEarned: 12 },
+          G2: { sessions: 0, targetsCompleted: 0, starsEarned: 0 },
+          G3: { sessions: 0, targetsCompleted: 0, starsEarned: 0 },
+        },
+        byMode: {
+          VOICE_AI_LIVE: { sessions: 4, aiExactCount: 10, aiCloseCount: 0, aiRetryCount: 0 },
+          ADULT_CONFIRM: { sessions: 0, adultExactCount: 0, adultCloseCount: 0, adultRetryCount: 0 },
+          SOLO_EFFORT: { sessions: 0, soloVoiceTriggers: 0 },
+        },
+        lnSummary: {
+          sessionsWithLn: 4,
+          targetHeardCount: 8,
+          foilHeardCount: 1,
+          unsureCount: 1,
+          parentConfirmedCount: 1,
+          directionLtoN: 0,
+          directionNtoL: 1,
+          listeningCorrect: 4,
+          listeningTotal: 4,
+          targetNCorrect: 4,
+          targetNTotal: 5,
+          targetLCorrect: 4,
+          targetLTotal: 4,
+          prevWindowTargetHeardCount: 4,
+          prevWindowSessionsWithLn: 2,
+          prevWindowTargetNCorrect: 2,
+          prevWindowTargetNTotal: 3,
+          prevWindowTargetLCorrect: 2,
+          prevWindowTargetLTotal: 3,
+        },
+        disclaimer: 'Số liệu quan sát bổ trợ tại nhà.',
+      },
+      review: null,
+      audioBlobUrl: '',
+      audioLoading: false,
+      assignments: [],
+      specialistId: '',
+      decision: 'NEEDS_REVIEW',
+      reason: '',
+      activeSection: 'overview',
+      onSelectSection: () => {},
+      onSelectChild: () => {},
+      onChangeFrom: () => {},
+      onChangeTo: () => {},
+      onChangeTimeZone: () => {},
+      onRefreshReport: () => {},
+      onReloadProfiles: () => {},
+      onChangeSpecialistId: () => {},
+      onUpdateAssignment: () => {},
+      onOpenReview: () => {},
+      onPlayAttemptAudio: () => {},
+      onChangeDecision: () => {},
+      onChangeReason: () => {},
+      onSaveReview: () => {},
+    }),
+  );
+  const specialistPlain = stripHtmlTags(specialistDashHtml);
+  assert.equal(
+    specialistPlain.includes('hỗ trợ chuyên viên theo dõi nhịp tiến bộ'),
+    true,
+  );
+  assert.equal(specialistPlain.includes('Thời gian tập tuần này: 66 phút'), true);
+
+  // 3. U-18 & WS-14: /voice-lab exposes all 10 groups and activates ParentGate when child session is active
+  assert.equal(VOICE_LAB_CONTRAST_GROUPS.length, 10);
+  assert.equal(voiceLabPageSrc.includes('hasActiveChildSession'), true);
+  assert.equal(voiceLabPageSrc.includes('const needsChildSessionGate = false;'), false);
+
+  // 4. U-11 & U-17: /phu-huynh renders loading skeleton, 0-children empty state without fake charts, and 1 primary CTA
+  clearMemorySession();
+  setMemorySession('parent-jwt', {
+    userId: '00000000-0000-4000-8000-000000000955',
+    role: 'PARENT',
+    maskedEmail: 'phu.huynh.private@example.vn',
+  });
+  try {
+    const loadingPhHtml = renderToStaticMarkup(
+      React.createElement(GuardianOverviewView, { autoFetch: true }),
+    );
+    assert.equal(loadingPhHtml.includes('data-testid="phu-huynh.loading-skeleton"'), true);
+
+    const emptyPhHtml = renderToStaticMarkup(
+      React.createElement(GuardianOverviewView, { autoFetch: false }),
+    );
+    assert.equal(emptyPhHtml.includes('data-testid="phu-huynh.empty-children"'), true);
+    assert.equal(emptyPhHtml.includes('data-testid="phu-huynh.logout-btn"'), true);
+    assert.equal(emptyPhHtml.includes('phu.huynh.private@example.vn'), false);
+    assert.equal(emptyPhHtml.includes('p***@example.vn'), true);
+    assert.equal(emptyPhHtml.includes('data-testid="phu-huynh.seven-day-chart"'), false);
+    assert.equal((emptyPhHtml.match(/ph-btn-primary/g) ?? []).length, 1);
+  } finally {
+    clearMemorySession();
+  }
+
+  // 5. U-11: /about body (excluding global AppHeader) has strictly 1 primary .button-link CTA (about.goto-home)
+  const aboutHtml = renderToStaticMarkup(React.createElement(AboutProductShowcase, {}));
+  const primaryAboutBodyLinks = [...aboutHtml.matchAll(/class="([^"]*\bbutton-link\b[^"]*)"/g)].filter(
+    m => !(m[1] ?? '').includes('secondary') && !(m[1] ?? '').includes('app-header-demo-cta'),
+  );
+  assert.equal(primaryAboutBodyLinks.length, 1);
 });

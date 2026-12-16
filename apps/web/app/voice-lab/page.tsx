@@ -7,6 +7,7 @@ import { resolveApiBaseUrl } from '../_ui/api-url';
 import { AppFooter, AppHeader } from '../_ui/app-shell';
 import { NonLaVoiceLab } from '../_ui/non-la-voice-lab';
 import {
+  getActiveChildId,
   getAppSession,
   setAdultGateVerified,
   subscribeMemorySession,
@@ -20,6 +21,9 @@ export default function VoiceLabPage() {
   const [userEmail, setUserEmail] = useState<string | undefined>(
     () => getAppSession().user?.maskedEmail,
   );
+  const [hasActiveChildSession, setHasActiveChildSession] = useState<boolean>(() =>
+    Boolean(getAppSession().token && getActiveChildId()),
+  );
   const [adultVerified, setAdultVerified] = useState<boolean>(
     () => Boolean(getAppSession().adultGateVerified),
   );
@@ -30,11 +34,17 @@ export default function VoiceLabPage() {
       const snap = getAppSession();
       setUserRole(snap.user?.role);
       setUserEmail(snap.user?.maskedEmail);
+      setHasActiveChildSession(Boolean(snap.token && getActiveChildId()));
       setAdultVerified(Boolean(snap.adultGateVerified));
     });
   }, []);
 
-  const needsChildSessionGate = false;
+  const needsChildSessionGate = Boolean(
+    hasActiveChildSession &&
+      !adultVerified &&
+      userRole !== 'ADMIN' &&
+      userRole !== 'CONTENT_EDITOR',
+  );
 
   const handleGuardedAdultHref = (href: string) => {
     if (needsChildSessionGate) {

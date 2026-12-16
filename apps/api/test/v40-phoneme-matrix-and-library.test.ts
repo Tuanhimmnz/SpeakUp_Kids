@@ -403,7 +403,7 @@ test('V40-04: Guardian 10-Group Bento Matrix, A4 print summary, and /library Son
   assert.equal(librarySrc.includes('Song ngữ Bắc–Nam'), false);
   assert.equal(librarySrc.includes('Giọng mẫu chuẩn từng âm'), true);
   assert.equal(librarySrc.includes('Nghe giọng mẫu phát âm rõ từng âm'), true);
-  assert.equal(librarySrc.includes('Đa dạng 5 Bậc &amp; 10 Nhóm âm'), true);
+  assert.equal(librarySrc.includes('Đa dạng 5 chặng &amp; 10 nhóm âm'), true);
   assert.equal(librarySrc.includes('-n / -ng'), true);
   assert.equal(librarySrc.includes('-t / -c'), true);
   assert.equal(librarySrc.includes('-m / -p'), true);

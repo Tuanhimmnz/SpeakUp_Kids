@@ -1691,7 +1691,7 @@ export function ChildPracticeView({
                   )}
 
                   {!focusMode && (
-                    <div className="lesson-stage-chips" role="group" aria-label="Lọc theo 5 bậc ngôn ngữ">
+                    <div className="lesson-stage-chips" role="group" aria-label="Lọc theo 5 chặng ngôn ngữ">
                       <button
                         type="button"
                         className={deckStageFilter === 'ALL' ? 'chip-btn active' : 'chip-btn'}
@@ -2100,7 +2100,7 @@ export function ChildPracticeView({
                           data-testid="child.practice.rate-slow"
                         >
                           <PopIcon name="turtle" size={16} />
-                          <span>0.8x</span>
+                          <span>0,8×</span>
                         </button>
                         <button
                           type="button"
@@ -2111,7 +2111,7 @@ export function ChildPracticeView({
                           data-testid="child.practice.rate-normal"
                         >
                           <PopIcon name="play" size={16} />
-                          <span>1.0x</span>
+                          <span>1,0×</span>
                         </button>
                       </div>
                     )}

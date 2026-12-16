@@ -259,7 +259,7 @@ export function deriveVoiceLabPreviewMinimalFoil(targetText: string): string {
 export function detectVoiceLabCustomPhonologicalPair(
   targetText: string,
   contrastText?: string | null,
-): 'l/n' | 'tr/ch' | 's/x' | 'r/d/gi' | 'hỏi/ngã' | 'n/ng' | 't/c' | 'm/p' | null {
+): VoiceLabContrastGroupKey | null {
   const targetWords = tokenizeVoiceLabCleanWords(targetText);
   if (targetWords.length === 0) return null;
 
@@ -286,6 +286,14 @@ export function detectVoiceLabCustomPhonologicalPair(
           const rdg = new Set(['r', 'd', 'gi']);
           if (rdg.has(a.initial) && rdg.has(b.initial)) {
             return 'r/d/gi';
+          }
+          const ngSet = new Set(['ng', 'ngh']);
+          if (ngSet.has(a.initial) && ngSet.has(b.initial)) {
+            return 'ng/ngh';
+          }
+          const ckqSet = new Set(['c', 'k', 'qu']);
+          if (ckqSet.has(a.initial) && ckqSet.has(b.initial)) {
+            return 'c/k/q';
           }
         }
         if (
@@ -318,7 +326,7 @@ export function detectVoiceLabCustomPhonologicalPair(
 
   const detectAtIndices = (
     indices: readonly number[],
-  ): 'l/n' | 'tr/ch' | 's/x' | 'r/d/gi' | 'hỏi/ngã' | 'n/ng' | 't/c' | 'm/p' | null => {
+  ): VoiceLabContrastGroupKey | null => {
     for (const idx of indices) {
       const syl = analyzeVietnameseSyllable(targetWords[idx]!);
       if (!syl.valid) continue;
@@ -326,6 +334,8 @@ export function detectVoiceLabCustomPhonologicalPair(
       if (syl.initial === 'tr' || syl.initial === 'ch') return 'tr/ch';
       if (syl.initial === 's' || syl.initial === 'x') return 's/x';
       if (syl.initial === 'r' || syl.initial === 'd' || syl.initial === 'gi') return 'r/d/gi';
+      if (syl.initial === 'ng' || syl.initial === 'ngh') return 'ng/ngh';
+      if (syl.initial === 'c' || syl.initial === 'k' || syl.initial === 'qu') return 'c/k/q';
     }
     for (const idx of indices) {
       const syl = analyzeVietnameseSyllable(targetWords[idx]!);
@@ -378,28 +388,28 @@ export interface MispronouncedProofCase {
 export const VOICE_LAB_MISPRONOUNCED_PROOFS: readonly MispronouncedProofCase[] = [
   {
     id: 'lon-la-for-non-la',
-    label: "Thử đọc nhầm: 'lón lá' (mục tiêu: nón lá)",
+    label: 'Mẫu đối chiếu L/N: “lón lá” (từ chuẩn: “nón lá”)',
     audioPath: '/audio/ln-v1/mispronounced-lon-la-for-non-la.wav',
     targetText: 'nón lá',
     contrastText: 'lón lá',
   },
   {
     id: 'non-na-for-non-la',
-    label: "Thử đọc nhầm: 'nón ná' (mục tiêu: nón lá)",
+    label: 'Mẫu đối chiếu L/N: “nón ná” (từ chuẩn: “nón lá”)',
     audioPath: '/audio/ln-v1/mispronounced-non-na-for-non-la.wav',
     targetText: 'nón lá',
     contrastText: 'nón ná',
   },
   {
     id: 'lo-for-no',
-    label: "Thử đọc nhầm: 'lo' (mục tiêu: no)",
+    label: 'Mẫu đối chiếu L/N: “lo” (từ chuẩn: “no”)',
     audioPath: '/audio/ln-v1/mispronounced-lo-for-no.wav',
     targetText: 'no',
     contrastText: 'lo',
   },
   {
     id: 'nam-bai-for-lam-bai',
-    label: "Thử đọc nhầm: 'nàm bài' (mục tiêu: làm bài)",
+    label: 'Mẫu đối chiếu L/N: “nàm bài” (từ chuẩn: “làm bài”)',
     audioPath: '/audio/ln-v1/mispronounced-nam-bai-for-lam-bai.wav',
     targetText: 'làm bài',
     contrastText: 'nàm bài',
@@ -606,6 +616,8 @@ export type VoiceLabContrastGroupKey =
   | 'tr/ch'
   | 's/x'
   | 'r/d/gi'
+  | 'ng/ngh'
+  | 'c/k/q'
   | 'hỏi/ngã'
   | 'n/ng'
   | 't/c'
@@ -1202,6 +1214,140 @@ const CODA_M_P_MINIMAL_PAIR_DECK: readonly MinimalPairDeckCard[] = [
   },
 ] as const;
 
+const NG_NGH_MINIMAL_PAIR_DECK: readonly MinimalPairDeckCard[] = [
+  {
+    id: 'v30-s1-ng-ngh-nga-voi',
+    stage: 'STAGE_1_ARTICULATION',
+    pairBadge: 'Quy tắc NG / NGH',
+    contrastBadge: 'Đối chiếu B · Đi trước e, ê, i',
+    title: 'Ngà voi — Nghe nhạc',
+    targetText: 'ngà voi',
+    contrastText: 'nghe nhạc',
+    targetAudioPath: '/audio/curriculum-v30/v30-s1-ng-ngh-nga-voi.wav',
+    contrastAudioPath: '/audio/curriculum-v30/v30-s1-ng-ngh-nghe-nhac.wav',
+    targetSampleNote: 'Giọng mẫu chuẩn · ngân gốc lưỡi NG trước a: ngà voi',
+    contrastSampleNote: 'Giọng mẫu chuẩn · ngân gốc lưỡi NGH trước e: nghe nhạc',
+    mouthAsset4d: '/assets/4d/mouth-n-nasal-4d.png',
+    articulationTip:
+      'Cả NG và NGH đều nâng gốc lưỡi chạm ngạc mềm để ngân vang qua mũi; viết NGH khi đứng trước nguyên âm e, ê, i.',
+  },
+  {
+    id: 'v30-s1-ng-ngh-ngon-doi',
+    stage: 'STAGE_1_ARTICULATION',
+    pairBadge: 'Nguyên âm o / i',
+    contrastBadge: 'Đối chiếu B · Đi trước e, ê, i',
+    title: 'Ngọn đồi — Nghỉ hè',
+    targetText: 'ngọn đồi',
+    contrastText: 'nghỉ hè',
+    targetAudioPath: '/audio/curriculum-v30/v30-s1-ng-ngh-ngon-doi.wav',
+    contrastAudioPath: '/audio/curriculum-v30/v30-s1-ng-ngh-nghi-he.wav',
+    targetSampleNote: 'Giọng mẫu chuẩn · ngân gốc lưỡi NG trước o: ngọn đồi',
+    contrastSampleNote: 'Giọng mẫu chuẩn · ngân gốc lưỡi NGH trước i: nghỉ hè',
+    mouthAsset4d: '/assets/4d/mouth-n-nasal-4d.png',
+    articulationTip:
+      'Thả lỏng đầu lưỡi ở dưới và mở nhẹ miệng để tiếng ngân ấm từ gốc lưỡi truyền đều sang nguyên âm ở cả "ngọn" và "nghỉ".',
+  },
+  {
+    id: 'v30-s1-ng-ngh-ngo-nep',
+    stage: 'STAGE_1_ARTICULATION',
+    pairBadge: 'Nguyên âm ô / ê',
+    contrastBadge: 'Đối chiếu B · Đi trước e, ê, i',
+    title: 'Ngô nếp — Nghệ vàng',
+    targetText: 'ngô nếp',
+    contrastText: 'nghệ vàng',
+    targetAudioPath: '/audio/curriculum-v30/v30-s1-ng-ngh-ngo-nep.wav',
+    contrastAudioPath: '/audio/curriculum-v30/v30-s1-ng-ngh-nghe-vang.wav',
+    targetSampleNote: 'Giọng mẫu chuẩn · ngân gốc lưỡi NG trước ô: ngô nếp',
+    contrastSampleNote: 'Giọng mẫu chuẩn · ngân gốc lưỡi NGH trước ê: nghệ vàng',
+    mouthAsset4d: '/assets/4d/mouth-n-nasal-4d.png',
+    articulationTip:
+      'Giữ điểm ngân sâu ở gốc lưỡi rồi tròn môi sang ô ở "ngô", hoặc mở môi ngang vừa phải sang ê ở "nghệ".',
+  },
+  {
+    id: 'v30-s1-ng-ngh-ngua-o',
+    stage: 'STAGE_1_ARTICULATION',
+    pairBadge: 'Nguyên âm ư / e',
+    contrastBadge: 'Đối chiếu B · Đi trước e, ê, i',
+    title: 'Ngựa ô — Nghé ọ',
+    targetText: 'ngựa ô',
+    contrastText: 'nghé ọ',
+    targetAudioPath: '/audio/curriculum-v30/v30-s1-ng-ngh-ngua-o.wav',
+    contrastAudioPath: '/audio/curriculum-v30/v30-s1-ng-ngh-nghe-o.wav',
+    targetSampleNote: 'Giọng mẫu chuẩn · ngân gốc lưỡi NG trước ưa: ngựa ô',
+    contrastSampleNote: 'Giọng mẫu chuẩn · ngân gốc lưỡi NGH trước e: nghé ọ',
+    mouthAsset4d: '/assets/4d/mouth-n-nasal-4d.png',
+    articulationTip:
+      'Cảm nhận độ rung ấm ở gốc mũi ngay đầu tiếng "ngựa" và "nghé", sau đó mở rộng khẩu hình theo nguyên âm phía sau.',
+  },
+] as const;
+
+const C_K_Q_MINIMAL_PAIR_DECK: readonly MinimalPairDeckCard[] = [
+  {
+    id: 'v30-s1-c-k-q-ca-co',
+    stage: 'STAGE_1_ARTICULATION',
+    pairBadge: 'Quy tắc C / K',
+    contrastBadge: 'Đối chiếu B · K trước e, ê, i',
+    title: 'Cá cờ — Kẹo vừng',
+    targetText: 'cá cờ',
+    contrastText: 'kẹo vừng',
+    targetAudioPath: '/audio/curriculum-v30/v30-s1-c-k-q-ca-co.wav',
+    contrastAudioPath: '/audio/curriculum-v30/v30-s1-c-k-q-keo-vung.wav',
+    targetSampleNote: 'Giọng mẫu chuẩn · bật gốc lưỡi C trước a, ơ: cá cờ',
+    contrastSampleNote: 'Giọng mẫu chuẩn · bật gốc lưỡi K trước e: kẹo vừng',
+    mouthAsset4d: '/assets/4d/mouth-retroflex-tr-s-4d.png',
+    articulationTip:
+      'Âm đầu C và K cùng bật gọn từ gốc lưỡi trong khi đầu lưỡi giữ thấp sau răng dưới; viết K khi đi trước e, ê, i.',
+  },
+  {
+    id: 'v30-s1-c-k-q-cua-dong',
+    stage: 'STAGE_1_ARTICULATION',
+    pairBadge: 'Nguyên âm u / i',
+    contrastBadge: 'Đối chiếu B · K trước e, ê, i',
+    title: 'Cua đồng — Kính mắt',
+    targetText: 'cua đồng',
+    contrastText: 'kính mắt',
+    targetAudioPath: '/audio/curriculum-v30/v30-s1-c-k-q-cua-dong.wav',
+    contrastAudioPath: '/audio/curriculum-v30/v30-s1-c-k-q-kinh-mat.wav',
+    targetSampleNote: 'Giọng mẫu chuẩn · bật gốc lưỡi C trước ua: cua đồng',
+    contrastSampleNote: 'Giọng mẫu chuẩn · bật gốc lưỡi K trước i: kính mắt',
+    mouthAsset4d: '/assets/4d/mouth-retroflex-tr-s-4d.png',
+    articulationTip:
+      'Bật gọn hơi miệng từ gốc lưỡi ở "cua" và "kính", không đẩy đầu lưỡi ra răng trước như âm T.',
+  },
+  {
+    id: 'v30-s1-c-k-q-co-trang',
+    stage: 'STAGE_1_ARTICULATION',
+    pairBadge: 'Đối chiếu C / QU',
+    contrastBadge: 'Đối chiếu B · QU tròn môi',
+    title: 'Cò trắng — Quả quýt',
+    targetText: 'cò trắng',
+    contrastText: 'quả quýt',
+    targetAudioPath: '/audio/curriculum-v30/v30-s1-c-k-q-co-trang.wav',
+    contrastAudioPath: '/audio/curriculum-v30/v30-s1-c-k-q-qua-quyt.wav',
+    targetSampleNote: 'Giọng mẫu chuẩn · bật gốc lưỡi C môi tự nhiên: cò trắng',
+    contrastSampleNote: 'Giọng mẫu chuẩn · bật gốc lưỡi QU tròn môi: quả quýt',
+    mouthAsset4d: '/assets/4d/mouth-retroflex-tr-s-4d.png',
+    articulationTip:
+      'Ở "cò", bật gốc lưỡi với môi mở tự nhiên; ở "quả quýt", chu tròn hai môi ngay khi bật gốc lưỡi để rõ âm đệm.',
+  },
+  {
+    id: 'v30-s1-c-k-q-cai-keo',
+    stage: 'STAGE_1_ARTICULATION',
+    pairBadge: 'Đối chiếu C-K / QU',
+    contrastBadge: 'Đối chiếu B · QU tròn môi',
+    title: 'Cái kéo — Quạt giấy',
+    targetText: 'cái kéo',
+    contrastText: 'quạt giấy',
+    targetAudioPath: '/audio/curriculum-v30/v30-s1-c-k-q-cai-keo.wav',
+    contrastAudioPath: '/audio/curriculum-v30/v30-s1-c-k-q-quat-giay.wav',
+    targetSampleNote: 'Giọng mẫu chuẩn · nối liền C và K: cái kéo',
+    contrastSampleNote: 'Giọng mẫu chuẩn · bật gốc lưỡi QU tròn môi: quạt giấy',
+    mouthAsset4d: '/assets/4d/mouth-retroflex-tr-s-4d.png',
+    articulationTip:
+      'Giữ nhịp bật gốc lưỡi đều giữa "cái" và "kéo", đối chiếu với động tác chu tròn môi mở nhanh ở "quạt".',
+  },
+] as const;
+
 export const VOICE_LAB_CONTRAST_GROUPS: readonly VoiceLabContrastGroup[] = [
   {
     key: 'l/n',
@@ -1230,6 +1376,20 @@ export const VOICE_LAB_CONTRAST_GROUPS: readonly VoiceLabContrastGroup[] = [
     shortCue: 'Bấm Âm R / Âm D/GI để xem đầu lưỡi nâng mềm & mặt lưỡi êm',
     sagittalPairHint: 'r/d/gi',
     cards: R_D_GI_MINIMAL_PAIR_DECK,
+  },
+  {
+    key: 'ng/ngh',
+    label: 'Quy tắc NG / NGH',
+    shortCue: 'Bấm Âm NG/NGH để xem gốc lưỡi chạm ngạc mềm & quy tắc đi với e, ê, i',
+    sagittalPairHint: 'ng/ngh',
+    cards: NG_NGH_MINIMAL_PAIR_DECK,
+  },
+  {
+    key: 'c/k/q',
+    label: 'Quy tắc C / K / QU',
+    shortCue: 'Bấm Âm C/K và Âm QU để đối chiếu bật gốc lưỡi mở tự nhiên & chu tròn môi',
+    sagittalPairHint: 'c/k/q',
+    cards: C_K_Q_MINIMAL_PAIR_DECK,
   },
   {
     key: 'hỏi/ngã',
@@ -1298,8 +1458,11 @@ function resolveCardMouthAsset(
   fallbackAsset: string,
   groupKey?: VoiceLabContrastGroupKey,
 ): string {
-  if (groupKey === 'n/ng' || groupKey === 'm/p') {
+  if (groupKey === 'n/ng' || groupKey === 'm/p' || groupKey === 'ng/ngh') {
     return '/assets/4d/mouth-n-nasal-4d.png';
+  }
+  if (groupKey === 'c/k/q') {
+    return '/assets/4d/mouth-retroflex-tr-s-4d.png';
   }
   if (groupKey === 't/c') {
     return '/assets/4d/mouth-dental-ch-x-4d.png';
@@ -2230,7 +2393,7 @@ export function NonLaVoiceLab({
     try {
       const tokenToUse = authToken;
       if (!tokenToUse) {
-        setAiCoachingAnswer('Vui lòng đăng nhập tài khoản Người lớn để nhận gợi ý đồng hành từ trợ lý AI.');
+        setAiCoachingAnswer('Vui lòng đăng nhập tài khoản Người lớn để nhận gợi ý trò chơi đồng hành tại nhà.');
         return;
       }
 
@@ -2264,7 +2427,7 @@ export function NonLaVoiceLab({
       };
       if (!mountedRef.current || aiCoachGenRef.current !== reqGen) return;
       if (!res.ok || !body.answer) {
-        setAiCoachingAnswer('Trợ lý AI đang bận hoặc chưa sẵn sàng. Bạn có thể tham khảo mẹo khẩu hình bên trên.');
+        setAiCoachingAnswer('Dịch vụ gợi ý đồng hành đang bận. Bạn có thể tham khảo mẹo khẩu hình bên trên.');
         return;
       }
       setAiCoachingAnswer(body.answer);
@@ -2274,7 +2437,7 @@ export function NonLaVoiceLab({
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
       if (mountedRef.current && aiCoachGenRef.current === reqGen) {
-        setAiCoachingAnswer('Không kết nối được dịch vụ trợ lý AI đồng hành lúc này.');
+        setAiCoachingAnswer('Không kết nối được dịch vụ gợi ý đồng hành lúc này.');
       }
     } finally {
       if (aiCoachAbortRef.current === controller) {
@@ -2448,7 +2611,7 @@ export function NonLaVoiceLab({
     <section
       className={compact ? 'panel voice-lab-shell voice-lab-compact' : 'panel voice-lab-shell'}
       data-testid="voice-lab.root"
-      aria-label="Phòng thử giọng trực tiếp và 8 nhóm cặp tối thiểu tiếng Việt"
+      aria-label="Phòng thử giọng trực tiếp và 10 nhóm đối chiếu âm tiếng Việt"
     >
       <div className="voice-lab-header">
         <div className="voice-lab-title-group">
@@ -2466,15 +2629,15 @@ export function NonLaVoiceLab({
             <span className="badge badge-info">Chỉ xử lý tạm thời · Không lưu tệp thu thử</span>
           </div>
           <HeadingTag>
-            Phòng Thử Giọng Nón Lá — Đối Chiếu 8 Nhóm Âm &amp; Khẩu Hình Tiếng Việt
+            Phòng Thử Giọng Nón Lá — Đối Chiếu 10 Nhóm Âm &amp; Khẩu Hình Tiếng Việt
           </HeadingTag>
           <p className="muted">
-            Nghe giọng mẫu ở nhịp chậm rõ 0.8x hoặc tự nhiên 1.0x qua 8 nhóm đối âm tiếng Việt, xem
-            mặt cắt vị trí môi lưỡi và thử thu micro trực tiếp.
+            Nghe giọng mẫu ở nhịp chậm rõ 0,8× hoặc tự nhiên 1,0× qua 10 nhóm âm và chính tả tiếng
+            Việt, xem mặt cắt vị trí môi lưỡi và thử thu micro trực tiếp.
           </p>
         </div>
 
-        <div className="voice-lab-rate-box" role="group" aria-label="Tốc độ nghe giọng mẫu phòng lab">
+        <div className="voice-lab-rate-box" role="group" aria-label="Tốc độ nghe giọng mẫu phòng thử giọng">
           <button
             type="button"
             className={playbackRate === 0.8 ? 'chip-btn active' : 'chip-btn'}
@@ -2483,7 +2646,7 @@ export function NonLaVoiceLab({
             data-testid="voice-lab.rate-slow"
           >
             <PopIcon name="turtle" size={16} />
-            <span>0.8x Chậm rõ</span>
+            <span>0,8× Chậm rõ</span>
           </button>
           <button
             type="button"
@@ -2493,7 +2656,7 @@ export function NonLaVoiceLab({
             data-testid="voice-lab.rate-normal"
           >
             <PopIcon name="play" size={16} />
-            <span>1.0x Tự nhiên</span>
+            <span>1,0× Tự nhiên</span>
           </button>
           {compact ? (
             <Link href="/voice-lab" className="button-link" data-testid="voice-lab.open-full">
@@ -2622,7 +2785,7 @@ export function NonLaVoiceLab({
           data-testid="voicelab.utility.warmup"
         >
           <PopIcon name="sparkles" size={15} />
-          <span>Khởi động môi lưỡi 30s</span>
+          <span>Khởi động môi lưỡi 30 giây</span>
         </button>
         <button
           type="button"
@@ -2962,17 +3125,23 @@ export function NonLaVoiceLab({
       </div>
 
       {activeGroup.key === 'l/n' && (
-        <div className="voice-lab-mispronounced-bar" data-testid="voice-lab.mispronounced-bar">
-          <div className="voice-lab-mispronounced-head">
-            <strong>Nghe mẫu phát âm nhầm L / N (không cần micro)</strong>
+        <details className="voice-lab-mispronounced-bar" data-testid="voice-lab.mispronounced-bar">
+          <summary className="lesson-drawer-summary">
+            <span className="lesson-drawer-summary-label">
+              <PopIcon name="volume-wave" size={16} />
+              <strong>Mẫu ghi âm đối chiếu lỗi phát âm L / N (nghe thử không cần micro)</strong>
+            </span>
+            <span className="badge badge-info">Mở mẫu đối chiếu</span>
+          </summary>
+          <div className="voice-lab-mispronounced-head mt-10">
             <small className="muted">
-              Bấm 1 chạm để nghe thử bản thu phát âm nhầm L / N có sẵn và xem cách gợi ý khẩu hình:
+              Chọn một bản thu sẵn bên dưới để nghe cách hệ thống nhận diện và gợi ý sửa khẩu hình L / N:
             </small>
           </div>
           <div
             className="voice-lab-mispronounced-grid"
             role="group"
-            aria-label="4 ca đọc nhầm L/N nghe thử nhanh"
+            aria-label="4 mẫu đối chiếu phát âm L/N nghe thử nhanh"
           >
             {VOICE_LAB_MISPRONOUNCED_PROOFS.map(proof => {
               const isSelectedProof = activeProofId === proof.id;
@@ -2995,7 +3164,7 @@ export function NonLaVoiceLab({
               );
             })}
           </div>
-        </div>
+        </details>
       )}
 
       {bundledSampleNote && (
@@ -3086,7 +3255,7 @@ export function NonLaVoiceLab({
               </strong>
               <p className="muted">
                 {describeAcousticLevel(result.rms, result.speechDetected)} · Thời lượng:{' '}
-                <code>{result.durationSeconds.toFixed(1)}s</code>
+                <code>{result.durationSeconds.toFixed(1).replace('.', ',')} giây</code>
               </p>
             </div>
 

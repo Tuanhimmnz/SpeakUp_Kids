@@ -602,7 +602,7 @@ export function ChimChichVoiceHelper({
           aria-pressed={rate === 0.8}
           data-testid="voice.chim-chich.rate-slow"
         >
-          0.8x Chậm rõ
+          0,8× Chậm rõ
         </button>
         <button
           type="button"
@@ -613,7 +613,7 @@ export function ChimChichVoiceHelper({
           aria-pressed={rate === 1}
           data-testid="voice.chim-chich.rate-normal"
         >
-          1.0x Tự nhiên
+          1,0× Tự nhiên
         </button>
       </div>
       {helperNotice && (

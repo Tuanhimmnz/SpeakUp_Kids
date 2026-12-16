@@ -35,6 +35,7 @@ import { decisionLabels } from './error-messages';
 import { PopIcon } from './icons';
 import { GuardianPhonemeAnalytics } from './guardian-phoneme-analytics';
 import { getExerciseTopicMeta } from './vietnamese-voice-catalog';
+import { buildSevenDayPracticeBars } from '../phu-huynh/guardian-overview-helpers';
 import { LiveAudioSpectrum } from './voice-visualizer';
 
 type User = (typeof UserResponse)['_output'];
@@ -744,13 +745,13 @@ export function GuardianDashboard({
       setAiWeeklySummary({
         summary: res.summary,
         metaLabel: res.validatorResult.startsWith('PASS')
-          ? 'Trợ lý AI · đã qua bước kiểm tra nội dung'
-          : 'Trợ lý AI · chưa qua bước kiểm tra nội dung',
+          ? 'Bản gợi ý · đã qua bước kiểm tra nội dung'
+          : 'Bản gợi ý · chưa qua bước kiểm tra nội dung',
         usedFallback: res.usedFallback,
       });
     } catch {
       if (aiWeeklyGenRef.current !== reqGen) return;
-      setAiWeeklyError('Trợ lý AI đang bận. Bản tóm tắt tự động bên trên vẫn dùng được.');
+      setAiWeeklyError('Hệ thống tóm tắt đang bận. Bản tổng hợp bên trên vẫn dùng được.');
     } finally {
       if (aiWeeklyGenRef.current === reqGen) {
         setAiWeeklyBusy(false);
@@ -951,12 +952,22 @@ export function GuardianDashboard({
   const lnUnsureCount = lnSummary?.unsureCount ?? 0;
   const lnWeekTrend = buildWeeklyLnTrend(lnSummary);
   const weeklyLnCoachingTip = selectWeeklyLnCoachingTip(lnSummary);
+  const isSpecialistViewer =
+    person.role === 'SPECIALIST' || person.role === 'SUPERVISOR';
   const reportPracticeSeconds = report
     ? Math.max(Math.round(report.totals.validRecordingSeconds), effectiveCompletedSessions * 60)
     : 0;
   const totalWeeklySeconds = reportPracticeSeconds + (effectiveGameSummary?.totalDurationSec ?? 0);
-  const weeklyPracticeMinutes =
-    totalWeeklySeconds > 0 ? Math.max(1, Math.round(totalWeeklySeconds / 60)) : 0;
+  const recentSevenDayMinutes = report
+    ? buildSevenDayPracticeBars({
+        report,
+        todayMinutes: report.dailyStreakSummary?.todayMinutes,
+      }).reduce((sum, bar) => sum + bar.minutes, 0)
+    : 0;
+  const weeklyPracticeMinutes = Math.max(
+    recentSevenDayMinutes,
+    totalWeeklySeconds > 0 ? Math.max(1, Math.round(totalWeeklySeconds / 60)) : 0,
+  );
 
   const canPinFocusPairs =
     Boolean(activeChild) &&
@@ -1141,7 +1152,7 @@ export function GuardianDashboard({
                     onClick={() => setReviewPlaybackRate(rate)}
                     data-testid={`guardian.review.speed.${rate}`}
                   >
-                    {rate === 0.75 ? '0.75x Chậm rõ' : rate === 1 ? '1.0x Tự nhiên' : '1.25x Nhanh'}
+                    {rate === 0.75 ? '0,75× Chậm rõ' : rate === 1 ? '1,0× Tự nhiên' : '1,25× Nhanh'}
                   </button>
                 ))}
               </div>
@@ -1552,7 +1563,9 @@ export function GuardianDashboard({
               data-testid="guardian.weekly-ln-card.unsure"
             >
               <strong className="guardian-ln-metric-label">
-                {`Cần bố mẹ nghe thêm: ${lnUnsureCount} lượt`}
+                {isSpecialistViewer
+                  ? `Cần chuyên viên nghe thêm: ${lnUnsureCount} lượt`
+                  : `Cần bố mẹ nghe thêm: ${lnUnsureCount} lượt`}
               </strong>
               <small className="muted">Từ trò chơi L/N · Lượt chưa chắc không tính vào kết quả của bé</small>
             </div>
@@ -1564,7 +1577,9 @@ export function GuardianDashboard({
               <span>{weeklyLnCoachingTip}</span>
             </p>
             <p className="guardian-ln-ethics" data-testid="guardian.weekly-ln-card.ethics">
-              {GUARDIAN_WEEKLY_LN_ETHICS_FOOTER}
+              {isSpecialistViewer
+                ? 'Số liệu quan sát buổi tập tại nhà hỗ trợ chuyên viên theo dõi nhịp tiến bộ và điều chỉnh kế hoạch luyện nói.'
+                : GUARDIAN_WEEKLY_LN_ETHICS_FOOTER}
             </p>
           </div>
         </section>
@@ -1616,7 +1631,9 @@ export function GuardianDashboard({
             </div>
             <div className="metric-count-card adult-metric-card tone-purple">
               <strong>{report ? report.totals.unresolvedReviews : 0}</strong>
-              <span>Bản thu cần bố mẹ nghe lại</span>
+              <span>
+                {isSpecialistViewer ? 'Bản thu cần chuyên viên nghe lại' : 'Bản thu cần bố mẹ nghe lại'}
+              </span>
               <small>từ phòng luyện · chưa tính vào số bên cạnh</small>
             </div>
             <div className="metric-count-card adult-metric-card tone-neutral">
@@ -1991,7 +2008,11 @@ export function GuardianDashboard({
                   </div>
                   <div className="metric-count-card adult-metric-card tone-purple">
                     <strong>{report.totals.unresolvedReviews}</strong>
-                    <span>Bản thu cần bố mẹ nghe lại</span>
+                    <span>
+                      {isSpecialistViewer
+                        ? 'Bản thu cần chuyên viên nghe lại'
+                        : 'Bản thu cần bố mẹ nghe lại'}
+                    </span>
                     <small>chưa tính vào các số bên cạnh</small>
                   </div>
                   <div className="metric-count-card adult-metric-card tone-neutral">
@@ -2114,7 +2135,8 @@ export function GuardianDashboard({
                   </div>
                   <p className="muted">
                     Ứng dụng chỉ đếm các bản thu nghe rõ trong khoảng ngày đã chọn ({report.totals.observedAttempts} lượt thu âm
-                    trong {report.totals.sessions} buổi). Bản thu cần bố mẹ nghe lại và bản thu chưa rõ (ồn, quá ngắn hoặc tải
+                    trong {report.totals.sessions} buổi).{' '}
+                    {isSpecialistViewer ? 'Bản thu cần chuyên viên nghe lại' : 'Bản thu cần bố mẹ nghe lại'} và bản thu chưa rõ (ồn, quá ngắn hoặc tải
                     lên chưa xong) được để riêng, không tính vào các con số trên
                     {(report.totals.outageExcludedSessions ?? 0) > 0
                       ? `; ${report.totals.outageExcludedSessions} buổi chỉ gặp sự cố kỹ thuật cũng không được tính`
@@ -2122,11 +2144,14 @@ export function GuardianDashboard({
                     . Mỗi buổi bé có thể nói lại nhiều lần, nên số lần nói lại có thể lớn hơn số buổi.{' '}
                     {hasPlanSchedule
                       ? `Bé đã hoàn thành ${effectiveCompletedSessions} buổi luyện (mục tiêu tuần: ${report.adherence.denominator ?? 0} buổi).`
-                      : 'Bố mẹ có thể đặt số buổi mỗi tuần trong Kế hoạch luyện tập để theo dõi lịch.'}
+                      : isSpecialistViewer
+                        ? 'Chuyên viên có thể đặt số buổi mỗi tuần trong Kế hoạch luyện tập để theo dõi lịch.'
+                        : 'Bố mẹ có thể đặt số buổi mỗi tuần trong Kế hoạch luyện tập để theo dõi lịch.'}
                   </p>
                   <p className="muted">
-                    Máy nhận dạng giọng nói được huấn luyện chủ yếu trên giọng người lớn và chưa được hiệu chỉnh cho giọng
-                    trẻ em, nên kết quả chỉ để tham khảo tại nhà, không thay thế đánh giá của chuyên gia.
+                    {isSpecialistViewer
+                      ? 'Kết quả nhận dạng giọng nói tự động là dữ liệu quan sát hỗ trợ chuyên viên nghe đối chiếu bản thu thực tế.'
+                      : 'Máy nhận dạng giọng nói được huấn luyện chủ yếu trên giọng người lớn và chưa được hiệu chỉnh cho giọng trẻ em, nên kết quả chỉ để tham khảo tại nhà, không thay thế đánh giá của chuyên gia.'}
                   </p>
                 </details>
                 </div>

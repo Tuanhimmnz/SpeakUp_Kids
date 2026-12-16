@@ -21,5 +21,5 @@ export const PUBLIC_CONTENT_STATS = {
 export const PUBLIC_PRIVACY_SUMMARY: readonly string[] = [
   'Giọng bé chỉ được xử lý trong bộ nhớ máy chủ của dự án để nhận dạng, không lưu tệp âm thanh trong trò chơi.',
   'Bản thu luyện tập (nếu bố mẹ bật) chỉ bố mẹ và chuyên viên được giao nghe lại, và có thể xoá bất cứ lúc nào.',
-  'Trợ lý gợi ý dùng Gemini chỉ nhận từ vựng mục tiêu dạng chữ, không bao giờ nhận giọng nói của bé.',
+  'Phần gợi ý mẹo tập tại nhà chỉ nhận từ vựng mục tiêu dạng chữ, không bao giờ nhận giọng nói của bé.',
 ] as const;

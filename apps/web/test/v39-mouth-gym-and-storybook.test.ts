@@ -481,7 +481,10 @@ test('V39-03: StoryQuestStage (G3) renders interactive 2-branch story choices, m
       onReplayPrompt: () => {},
     }),
   );
-  assert.equal(liveStreamNoBranchHtml.includes('Đang nghe bé đọc: “qua cầu”'), true);
+  assert.equal(
+    liveStreamNoBranchHtml.includes('Chim Chích đang lắng nghe bé kể từng chữ để mở cổng làng...'),
+    true,
+  );
 
   // G2 hidden-text 4-6yo target card fills blank gap + NonLaRunnerArcade starts with "Nón lá" vs "Lá non"
   const g2Machine = reduceGameTurn(
@@ -530,7 +533,7 @@ test('V39-03: StoryQuestStage (G3) renders interactive 2-branch story choices, m
   );
   assert.equal(runnerDefaultHtml.includes('Nươn lướng'), false);
   assert.equal(
-    runnerDefaultHtml.includes('Gần tới cọc gió tự chậm lại chờ bé nói (L xanh · N cam)'),
+    runnerDefaultHtml.includes('Gần tới chướng ngại gió tự chậm lại chờ bé nói (L xanh · N cam)'),
     true,
   );
   assert.match(runnerDefaultHtml, /data-testid="nonla-runner\.jump-phrase"[\s\S]*?N<\/strong>ón[\s\S]*?l<\/strong>á/);

@@ -319,7 +319,7 @@ test('V41-02: Admin Overview renders sleek 1-row executive status header + 2,622
   assert.equal(adminHtml.includes('data-testid="admin.services.telemetry"'), true);
   assert.equal(plain.includes('Quản trị Hệ thống & Học liệu'), true);
   assert.equal(plain.includes('Nhận dạng giọng nói: Sẵn sàng'), true);
-  assert.equal(plain.includes('Trợ lý AI: Sẵn sàng'), true);
+  assert.equal(plain.includes('Trợ lý biên tập: Sẵn sàng'), true);
 
   // 2. All 7 compact module tabs preserved with concise 1-row labels + 2,622 approved metric
   for (const tabId of ['overview', 'children', 'accounts', 'catalog', 'queue', 'voice-lab', 'ops']) {

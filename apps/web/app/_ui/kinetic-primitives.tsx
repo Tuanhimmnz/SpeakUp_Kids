@@ -490,7 +490,7 @@ export function VietnameseToneExplorer({
             data-testid="about.tone-rate.slow"
           >
             <PopIcon name="clock" size={16} />
-            <span>0.8x Chậm rõ</span>
+            <span>0,8× Chậm rõ</span>
           </button>
           <button
             type="button"
@@ -500,7 +500,7 @@ export function VietnameseToneExplorer({
             data-testid="about.tone-rate.normal"
           >
             <PopIcon name="play" size={16} />
-            <span>1.0x Tự nhiên</span>
+            <span>1,0× Tự nhiên</span>
           </button>
         </div>
       </div>
@@ -634,7 +634,7 @@ export function VietnameseToneExplorer({
                 <PopIcon name={isPlaying ? 'stop' : 'volume-wave'} size={18} />
                 <span>
                   {isPlaying
-                    ? `Đang phát “${toneItem.word}” (${playbackRate}x)`
+                    ? `Đang phát “${toneItem.word}” (${playbackRate === 0.8 ? '0,8×' : '1,0×'})`
                     : `Nghe mẫu “${toneItem.word}”`}
                 </span>
               </button>
@@ -688,7 +688,7 @@ export const PERSONA_SHOWCASE_ITEMS: readonly PersonaShowcaseSpec[] = [
     primaryCta: 'Vào Góc của Bé',
     primaryIcon: 'mic',
     secondaryHref: '/library',
-    secondaryCta: 'Xem Kho 2.606 bài 5 Bậc',
+    secondaryCta: 'Xem kho 2.606 bài 5 chặng',
     secondaryIcon: 'book',
   },
   {
@@ -718,20 +718,20 @@ export const PERSONA_SHOWCASE_ITEMS: readonly PersonaShowcaseSpec[] = [
     id: 'editor',
     tabLabel: 'Biên tập Học liệu',
     tabIcon: 'layers',
-    roleBadge: 'Biên tập Học liệu · Giáo trình 5 Bậc',
+    roleBadge: 'Biên tập Học liệu · Lộ trình 5 chặng',
     headline: 'Biên soạn từ vựng gần gũi, tranh minh họa rõ nét và giọng đọc mẫu hai miền',
     summary:
       'Đội ngũ học liệu chăm chút kho 2.606 bài luyện nói và 56 truyện kể tương tác mà không tiếp cận dữ liệu riêng tư của bất kỳ bé nào.',
     highlights: [
       'Chuẩn hóa dấu thanh, cặp đối âm tiếng Việt, gợi ý môi lưỡi và tranh đố không lộ chữ.',
-      'Đối chiếu giọng đọc mẫu Bắc – Nam tự nhiên theo 5 bậc từ âm đơn đến kể chuyện.',
+      'Đối chiếu giọng đọc mẫu Bắc – Nam tự nhiên theo 5 chặng từ âm đơn đến kể chuyện.',
       'Mọi bài học mới đều qua bước duyệt nội dung kỹ lưỡng trước khi mở cho gia đình.',
     ],
     mascotPose: 'listening',
     illustrationPath: '/assets/4d/island-stage2-tones-4d.png',
-    illustrationAlt: 'Minh họa biên tập học liệu 5 Bậc và thanh điệu tiếng Việt',
+    illustrationAlt: 'Minh họa biên tập học liệu 5 chặng và thanh điệu tiếng Việt',
     primaryHref: '/workspace/admin?tab=content',
-    primaryCta: 'Mở Kho Biên tập 5 Bậc',
+    primaryCta: 'Mở kho biên tập 5 chặng',
     primaryIcon: 'sliders',
     secondaryHref: '/library',
     secondaryCta: 'Tra cứu Kho giọng mẫu',
@@ -882,7 +882,7 @@ export function InteractivePersonaShowcase({
               ))}
             </ul>
             <div className="actions">
-              <Link href={currentPersona.primaryHref} className="button-link">
+              <Link href={currentPersona.primaryHref} className="secondary button-link">
                 <PopIcon name={currentPersona.primaryIcon} size={18} />
                 <span>{currentPersona.primaryCta}</span>
               </Link>

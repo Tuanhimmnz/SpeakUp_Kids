@@ -40,7 +40,7 @@ export const JOURNEY_STEPS: ReadonlyArray<{
   {
     num: '01',
     step: 'Bước 1',
-    title: 'Nghe mẫu rõ ràng 1.0x hoặc 0.8x',
+    title: 'Nghe mẫu rõ ràng 1,0× hoặc 0,8×',
     mode: 'Nghe mẫu · Đố tranh',
     description: 'Bé nghe giọng đọc người thật ấm áp kết hợp tranh minh họa ẩn chữ gợi ý.',
   },

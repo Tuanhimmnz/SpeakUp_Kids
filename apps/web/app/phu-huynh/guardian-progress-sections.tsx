@@ -161,7 +161,7 @@ export function GuardianProgressSections({
       >
         <div className="ph-section-head">
           <div>
-            <p className="ph-eyebrow">NHỊP THÓI QUEN BUỔI TỐI · KHÔNG CHẤM ĐIỂM PHẦN TRĂM</p>
+            <p className="ph-eyebrow">NHỊP THÓI QUEN BUỔI TỐI</p>
             <h2 id="ph-habit-heading" className="ph-title">
               Nhịp đồng hành 7 ngày &amp; Giỏ thẻ nhớ lâu
             </h2>
@@ -259,7 +259,7 @@ export function GuardianProgressSections({
       >
         <div className="ph-section-head">
           <div>
-            <p className="ph-eyebrow">QUAN SÁT ĐỊNH TÍNH · KHÔNG CHẤM ĐIỂM PHẦN TRĂM</p>
+            <p className="ph-eyebrow">QUAN SÁT ĐỊNH TÍNH THEO 4 MỨC</p>
             <h2 id="ph-phoneme-heading" className="ph-title">
               Tiến độ theo nhóm âm tiếng Việt (4 mức)
             </h2>

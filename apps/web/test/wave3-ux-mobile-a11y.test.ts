@@ -670,9 +670,9 @@ test('W3-06 (Wave B): PUBLIC_CONTENT_STATS parity, focusOrPrependExerciseInPath 
   const phCss = fs.readFileSync(path.join(APP_DIR, 'phu-huynh', 'phu-huynh.css'), 'utf8');
   const tmCss = fs.readFileSync(path.join(APP_DIR, 'quan-tri', 'thu-mau', 'thu-mau.css'), 'utf8');
   assert.match(phCss, /\[data-theme="adult-dark"\]\s*\.ph-route-root/);
-  assert.match(phCss, /\.ph-btn-primary\s*\{\s*background:\s*#0f766e;\s*color:\s*#ffffff;/);
+  assert.match(phCss, /\.ph-btn-primary\s*\{\s*background:\s*var\(--brand-primary\);\s*color:\s*var\(--btn-primary-fg\);/);
   assert.match(tmCss, /\[data-theme="adult-dark"\]\s*\.tm-route-root/);
-  assert.match(tmCss, /\.tm-btn-primary\s*\{\s*background:\s*#0f766e;\s*color:\s*#ffffff;/);
+  assert.match(tmCss, /\.tm-btn-primary\s*\{\s*background:\s*var\(--brand-primary\);\s*color:\s*var\(--btn-primary-fg\);/);
 });
 
 test('W3-07 (Wave D): /voice-lab clean status pill & 0,8x replay toggle, /library compact smart examples, Guest quick-try declutter, /workspace parity & /phu-huynh helper, and /about warm Chapter 05 prose', () => {
@@ -788,7 +788,7 @@ test('W3-07 (Wave D): /voice-lab clean status pill & 0,8x replay toggle, /librar
     assert.equal(parentWsPlain.includes('Phòng thử giọng đối âm'), true);
     assert.equal(
       parentWsPlain.includes(
-        'Mở Góc Phụ Huynh (/phu-huynh) để xem bảng tiến độ 4 mức hằng ngày và in phiếu tuần A4',
+        'Mở Góc Phụ Huynh để xem bảng tiến độ 4 mức hằng ngày và in phiếu theo dõi tuần A4.',
       ),
       true,
     );

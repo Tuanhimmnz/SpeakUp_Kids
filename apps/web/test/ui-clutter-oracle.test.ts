@@ -347,7 +347,7 @@ test('CL-07 & CL-08: Zero desktop CSS display:none content-hiding hacks and cons
   assert.deepEqual(badDisplayNone, []);
 
   const pagesCss = fs.readFileSync(path.join(APP_ROOT, 'styles', 'pages.css'), 'utf8');
-  assert.match(pagesCss, /\.library-topic-chip[\s\S]*?min-height:\s*44px;\s*max-height:\s*46px;/);
+  assert.match(pagesCss, /\.library-topic-chip[\s\S]*?min-height:\s*48px;/);
   assert.equal(pagesCss.includes('.defense-step-tab'), false);
 
   const nonInteractiveSub44Allowlist = [
@@ -365,7 +365,7 @@ test('CL-07 & CL-08: Zero desktop CSS display:none content-hiding hacks and cons
     for (const match of cssText.matchAll(regex)) {
       const selector = match[1].trim().replace(/\s+/g, ' ');
       const px = Number(match[3]);
-      if (px < 44 && !nonInteractiveSub44Allowlist.some(rx => rx.test(selector))) {
+      if (px < 48 && !nonInteractiveSub44Allowlist.some(rx => rx.test(selector))) {
         sub44InteractiveViolations.push(`${cssFile}: ${selector} (${px}px)`);
       }
     }
@@ -373,7 +373,7 @@ test('CL-07 & CL-08: Zero desktop CSS display:none content-hiding hacks and cons
   assert.deepEqual(
     sub44InteractiveViolations,
     [],
-    `Core stylesheets must have zero sub-44px interactive controls, found: ${sub44InteractiveViolations.join('; ')}`,
+    `Core stylesheets must have zero sub-48px interactive controls, found: ${sub44InteractiveViolations.join('; ')}`,
   );
 });
 

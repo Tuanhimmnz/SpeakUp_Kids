@@ -445,12 +445,12 @@ export function PracticePlanPanel({
   return <section className={compact ? 'panel practice-plan practice-plan-compact' : 'panel practice-plan'} data-child-mode={childMode ? 'true' : undefined} aria-label="Kế hoạch và gợi ý bài">
     <div className="adult-toolbar"><div><p className="eyebrow">BƯỚC NHỎ TIẾP THEO</p><h2>Gợi ý bài luyện</h2></div><button type="button" className="secondary" disabled={busy} onClick={() => { setSaveStatus(''); void load(false); }}>Tải lại gợi ý</button></div>
     {!compact && <p className="muted">Dựa trên 14 ngày gần nhất và phiên bản bài hiện tại. Trục trặc thu âm và lượt chờ người lớn nghe lại được tách riêng, không chê bai hay gây áp lực cho bé. Chỉ ghi nhận quan sát luyện tập, không đánh giá chuyên môn hay độ chuẩn phát âm.</p>}
-    {busy && <p role="status">Đang xác nhận kế hoạch với máy chủ…</p>}
+    {busy && <div className="empty-state-box" role="status"><p className="muted no-margin">Đang xác nhận kế hoạch với máy chủ…</p></div>}
     {saveStatus && !busy && <p role="status" className="muted" data-testid="plan.save-status">{saveStatus}</p>}
     {error && <p role="alert" className="error">{error}</p>}
     {suggestions && <>
-      {!childMode && <p className="muted">Gợi ý bài tập tự động (lần cập nhật #{suggestions.planRevision}) · tham khảo tại nhà.</p>}
-      {suggestions.items.length === 0 && <p>Chưa có bài đã duyệt, đủ nội dung và phù hợp nhóm tuổi.</p>}
+      {!childMode && <p className="muted">Gợi ý bài tập theo lịch sử luyện nói (lần cập nhật #{suggestions.planRevision}) · tham khảo tại nhà.</p>}
+      {suggestions.items.length === 0 && <div className="empty-state-box"><p className="muted no-margin">Chưa có bài đã duyệt, đủ nội dung và phù hợp nhóm tuổi.</p></div>}
       <div id={suggestionsGridId} className="practice-plan-suggestions-grid">
         {visibleItems.map((item, idx) => {
           const displayTitle = childMode

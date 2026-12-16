@@ -1137,7 +1137,7 @@ export function ActivityHeatmap({
 
 export function WeeklySummaryBox({
   summaryText,
-  ruleVersion,
+  ruleVersion: _ruleVersion,
   aiGenerated = false,
   onRequestAiSummary,
   aiBusy = false,
@@ -1157,7 +1157,7 @@ export function WeeklySummaryBox({
       <div className="weekly-summary-header">
         <strong>Tóm tắt tuần cho người giám hộ</strong>
         <span className="status">
-          {aiGenerated ? 'Do AI tạo · Có thể chưa chính xác' : `Tóm tắt tự động · ${ruleVersion}`}
+          {aiGenerated ? 'Bản gợi ý tham khảo · Có thể chưa chính xác' : 'Tóm tắt tự động · Tổng hợp nhật ký luyện tập'}
         </span>
       </div>
       <p className="weekly-summary-body" aria-live="polite">
@@ -1173,7 +1173,7 @@ export function WeeklySummaryBox({
             onClick={onRequestAiSummary}
             data-testid="guardian.report.ai-summary-btn"
           >
-            {aiBusy ? 'Đang tạo tóm tắt…' : 'Viết lời nhận xét gợi ý (Trợ lý AI)'}
+            {aiBusy ? 'Đang tạo tóm tắt…' : 'Viết lời nhận xét gợi ý cho tuần này'}
           </button>
           {aiMetaLabel && (
             <span className="status" data-testid="guardian.report.ai-summary-meta">
@@ -1189,7 +1189,7 @@ export function WeeklySummaryBox({
       )}
       <small>
         {aiGenerated ? 'Do AI tạo · Có thể chưa chính xác · ' : ''}
-        Nguồn quy tắc: {ruleVersion}. Số liệu chỉ phản ánh quan sát luyện tập, không thay thế đánh giá chuyên môn.
+        Số liệu chỉ phản ánh quan sát luyện tập tại nhà, không thay thế đánh giá chuyên môn.
       </small>
     </section>
   );

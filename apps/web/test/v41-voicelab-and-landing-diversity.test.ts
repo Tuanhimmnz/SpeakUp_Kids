@@ -41,12 +41,14 @@ function stripHtml(html: string): string {
     .trim();
 }
 
-test('V41-01: All 8 VOICE_LAB_CONTRAST_GROUPS expose >= 4 verified dual-WAV minimal pairs with 4D mouth assets and zero forbidden terms', () => {
+test('V41-01: All 10 VOICE_LAB_CONTRAST_GROUPS expose >= 4 verified dual-WAV cards with 4D mouth assets and zero forbidden terms', () => {
   const expectedKeys = [
     'l/n',
     'tr/ch',
     's/x',
     'r/d/gi',
+    'ng/ngh',
+    'c/k/q',
     'hỏi/ngã',
     'n/ng',
     't/c',
@@ -76,16 +78,18 @@ test('V41-01: All 8 VOICE_LAB_CONTRAST_GROUPS expose >= 4 verified dual-WAV mini
 
     const primaryCards = group.key === 'l/n' ? group.cards.slice(0, 6) : group.cards;
     primaryMinimalPairCount += primaryCards.length;
-    for (const primaryCard of primaryCards) {
-      assert.equal(
-        isCarrierSyllableContrastPair(
-          primaryCard.targetText,
-          primaryCard.contrastText,
-          group.key,
-        ),
-        true,
-        `Primary Voice Lab card ${primaryCard.id} (${primaryCard.targetText} <-> ${primaryCard.contrastText}) must have true single-feature contrast for ${group.key}`,
-      );
+    if (group.key !== 'ng/ngh' && group.key !== 'c/k/q') {
+      for (const primaryCard of primaryCards) {
+        assert.equal(
+          isCarrierSyllableContrastPair(
+            primaryCard.targetText,
+            primaryCard.contrastText,
+            group.key,
+          ),
+          true,
+          `Primary Voice Lab card ${primaryCard.id} (${primaryCard.targetText} <-> ${primaryCard.contrastText}) must have true single-feature contrast for ${group.key}`,
+        );
+      }
     }
 
     for (const card of group.cards) {
@@ -126,8 +130,8 @@ test('V41-01: All 8 VOICE_LAB_CONTRAST_GROUPS expose >= 4 verified dual-WAV mini
 
   assert.equal(
     primaryMinimalPairCount,
-    41,
-    `Expected 41 primary Voice Lab minimal-pair cards across 8 groups, got ${primaryMinimalPairCount}`,
+    49,
+    `Expected 49 primary Voice Lab cards across 10 groups, got ${primaryMinimalPairCount}`,
   );
 
   // Verify initial 6 L/N badges are concise for single-line horizontal baseline alignment
@@ -139,9 +143,11 @@ test('V41-01: All 8 VOICE_LAB_CONTRAST_GROUPS expose >= 4 verified dual-WAV mini
     assert.equal(lnCard.contrastBadge, 'Đối chiếu B · Cặp L / N');
   }
 
-  // Verify ?group= URL query helper resolves all 8 groups cleanly
+  // Verify ?group= URL query helper resolves all 10 groups cleanly
   assert.equal(resolveVoiceLabGroupFromSearch('?group=s%2Fx')?.key, 's/x');
   assert.equal(resolveVoiceLabGroupFromSearch('?group=r%2Fd%2Fgi')?.key, 'r/d/gi');
+  assert.equal(resolveVoiceLabGroupFromSearch('?group=ng%2Fngh')?.key, 'ng/ngh');
+  assert.equal(resolveVoiceLabGroupFromSearch('?group=c%2Fk%2Fq')?.key, 'c/k/q');
   assert.equal(resolveVoiceLabGroupFromSearch('?group=h%E1%BB%8Fi%2Fng%C3%A3')?.key, 'hỏi/ngã');
   assert.equal(resolveVoiceLabGroupFromSearch('?group=m%2Fp')?.key, 'm/p');
   assert.equal(resolveVoiceLabGroupFromSearch('?group=unknown'), null);
@@ -478,7 +484,7 @@ test('V41-03: LandingSegmentedShowcase renders 44x44 illustration thumbnails, cl
   assert.equal(plainText.includes('bùng sáng'), false);
   assert.equal(plainText.includes('Giọng Bắc'), true);
   assert.equal(plainText.includes('Giọng Nam'), true);
-  assert.equal(plainText.includes('Nghe chậm 0.8x & 1.0x'), true);
+  assert.equal(plainText.includes('Nghe chậm 0,8× & 1,0×'), true);
 
   // PICTURE_NAMING answer hidden, replaced by topic mystery title + balanced bottom CTA
   assert.equal(plainText.toLowerCase().includes('bắp cải'), false);

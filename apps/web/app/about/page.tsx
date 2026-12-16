@@ -172,7 +172,7 @@ export function AboutProductShowcase({
                 <h2>4 Bước Luyện Nói Qua 5 Quần Đảo Ngôn Ngữ</h2>
               </div>
               <div className="actions">
-                <Link href="/library" className="button-link">
+                <Link href="/library" className="secondary button-link">
                   <PopIcon name="book" size={18} />
                   <span>Xem kho 2.606 bài học</span>
                 </Link>

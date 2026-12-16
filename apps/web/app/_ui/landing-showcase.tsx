@@ -85,7 +85,7 @@ export const GUEST_ARCHITECTURE_STAGES: readonly GuestArchitectureStage[] = [
     stepBadge: 'Chặng 5 · Đối chiếu nhẹ nhàng',
     title: 'So khớp âm đầu, vần và thanh điệu',
     summary:
-      'Đối chiếu lời bé nói với bài mẫu theo từng tiếng và các cặp âm dễ nhầm như L/N, S/X, TR/CH trên 5 Bậc bài học.',
+      'Đối chiếu lời bé nói với bài mẫu theo từng tiếng và các cặp âm dễ nhầm như L/N, S/X, TR/CH trên lộ trình 5 chặng.',
     guardrailNote:
       'Màn hình của bé chỉ hiển thị lời khen khích lệ, không phơi bày nhãn so sánh chi tiết của người lớn.',
   },
@@ -635,14 +635,14 @@ const SEGMENT_BENTO_CARDS: Record<NormalizedSegmentId, readonly SegmentBentoCard
     },
     {
       id: 'child-2',
-      badge: 'Bậc 2–3 · Nghe mẫu',
+      badge: 'Chặng 2–3 · Nghe mẫu',
       icon: 'volume',
       title: 'Giọng đọc rõ từng vần & dấu',
-      description: 'Nghe mẫu ở tốc độ chậm 0.8x hoặc tự nhiên 1.0x qua các cặp âm tối thiểu l/n, s/x, tr/ch.',
+      description: 'Nghe mẫu ở tốc độ chậm 0,8× hoặc tự nhiên 1,0× qua các cặp âm tối thiểu l/n, s/x, tr/ch.',
     },
     {
       id: 'child-3',
-      badge: 'Bậc 4–5 · Giao tiếp',
+      badge: 'Chặng 4–5 · Giao tiếp',
       icon: 'chat',
       title: 'Cụm từ, Câu khung & Kể chuyện',
       description: 'Tiến từ từ đơn lên câu giao tiếp 3–8 tiếng và đối thoại tình huống sinh động.',
@@ -674,8 +674,8 @@ const SEGMENT_BENTO_CARDS: Record<NormalizedSegmentId, readonly SegmentBentoCard
       id: 'guardian-3',
       badge: 'Báo cáo gia đình',
       icon: 'chart',
-      title: 'Theo dõi 5 Bậc & Lịch sử buổi tập',
-      description: 'Nhìn rõ tiến độ qua từng bậc ngôn ngữ, số phiên hoàn thành và nhật ký âm thanh 30 ngày.',
+      title: 'Theo dõi 5 chặng & lịch sử buổi tập',
+      description: 'Nhìn rõ tiến độ qua từng chặng ngôn ngữ, số phiên hoàn thành và nhật ký âm thanh 30 ngày.',
     },
     {
       id: 'guardian-4',
@@ -1211,7 +1211,7 @@ export function LandingSegmentedShowcase({
                         ? 'Ẩn đáp án để bé nhìn tranh tự gọi tên.'
                         : showMinimalPairCaption
                           ? `Đối âm: “${cleanTargetForPair}” ↔ “${cleanFoilForPair}”`
-                          : `Chủ đề ${topicMeta.label} · Nghe chậm 0.8x & 1.0x`}
+                          : `Chủ đề ${topicMeta.label} · Nghe chậm 0,8× & 1,0×`}
                     </span>
                     {hideAnswer ? (
                       <a

@@ -450,7 +450,7 @@ test('G1 Hub & Child Stage enforce zero technical jargon outside closed <details
   );
   assert.ok(stepDownHtml.includes('data-testid="g1-stepdown-prompt"'));
   assert.ok(stepDownHtml.includes('Chơi Đôi tai Nón Lá'));
-  assert.ok(stepDownHtml.includes('Nghe chậm 0.8x'));
+  assert.ok(stepDownHtml.includes('Nghe chậm 0,8×'));
 
   // End-of-session parent L/N summary (zero % and zero "Lượt giọng AI tỏa sáng") + G3 clean syllables
   const completedG1 = reduceGameTurn(liveWaiting, { type: 'EARLY_EXIT', nowMs: 3000 });

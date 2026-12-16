@@ -173,7 +173,7 @@ test('V21-01: Compact /hoc declutter, max-2 unique missedTurns tracking, First-T
   assert.equal(repairInviteHtml.includes('data-testid="hoc.lesson.celebration"'), true);
   assert.equal(repairInviteHtml.includes('data-testid="hoc.celebration.mistake-repair-card"'), true);
   assert.equal(repairInviteHtml.includes('data-testid="hoc.celebration.start-repair-btn"'), true);
-  assert.equal(repairInviteHtml.includes('Ôn nhanh từ chưa tròn (+5 XP)'), true);
+  assert.equal(repairInviteHtml.includes('Ôn nhanh từ chưa tròn (+5 sao thưởng)'), true);
   assertCleanChildHtml(repairInviteHtml, 'LessonCelebrationCard Repair Invite');
 
   // 4b. R5 P1-4 & P2-11: Skipped/unclear words never grant First-Try Mastery badge & Celebration shows actual +0 XP when nothing earned
@@ -188,8 +188,16 @@ test('V21-01: Compact /hoc declutter, max-2 unique missedTurns tracking, First-T
       onExitToMap: () => {},
     }),
   );
-  assert.equal(zeroXpSkippedHtml.includes('+0 XP'), true, 'Celebration must display actual +0 XP');
-  assert.equal(zeroXpSkippedHtml.includes('+15 XP'), false, 'Celebration must not inflate +0 XP to +15 XP');
+  assert.equal(
+    zeroXpSkippedHtml.includes('+0 sao thưởng'),
+    true,
+    'Celebration must display actual +0 sao thưởng',
+  );
+  assert.equal(
+    zeroXpSkippedHtml.includes('+15 sao thưởng'),
+    false,
+    'Celebration must not inflate +0 sao thưởng to +15 sao thưởng',
+  );
   assert.equal(
     zeroXpSkippedHtml.includes('data-testid="hoc.celebration.first-try-mastery"'),
     false,
@@ -284,7 +292,7 @@ test('V21-02: Local On-Device Camera Mouth Mirror (RAM-only, 0 canvas/upload/sto
   assert.equal(ETHNIC_TWO_PART_TONE_SPLITS.hỏi.exampleVi.includes('Cả → Cà… a↑'), true);
   assert.equal(
     ETHNIC_TWO_PART_TONE_SPLITS.ngã.formulaVi.includes(
-      'Nặng + Sắc, có điểm nghẽn cổ họng (Sữa → Sựa-á)',
+      'Nặng + Sắc, nghỉ nhẹ ở giữa rồi vút cao (Sữa → Sựa-á)',
     ),
     true,
   );
@@ -303,7 +311,7 @@ test('V21-02: Local On-Device Camera Mouth Mirror (RAM-only, 0 canvas/upload/sto
   const trchGuide = resolveArticulationContrastGuide({ phonologicalPair: 'tr/ch', targetText: 'tre xanh' });
   assert.equal(trchGuide.targetPosture.id, 'TR_CURL');
   assert.equal(trchGuide.contrastPosture.id, 'CH_FLAT');
-  assert.equal(trchGuide.contrastPosture.title.includes('ngạc cứng'), true);
+  assert.equal(trchGuide.contrastPosture.title.includes('vòm miệng trên'), true);
   assert.equal(trchGuide.contrastPosture.title.includes('lợi trước'), false);
 
   const mGuide = resolveArticulationContrastGuide({ phonologicalPair: 'm/p', targetText: 'cơm' });

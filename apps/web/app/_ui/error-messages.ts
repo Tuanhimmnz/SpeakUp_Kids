@@ -146,7 +146,7 @@ export const ROLE_VIETNAMESE_LABELS: Record<string, string> = {
   CO_GUARDIAN: 'Đồng giám hộ',
   SPECIALIST: 'Đồng hành chuyên môn',
   SUPERVISOR: 'Giám sát chuyên môn',
-  CONTENT_EDITOR: 'Biên tập viên Nội dung 5 Bậc',
+  CONTENT_EDITOR: 'Biên tập viên Nội dung 5 chặng',
   ADMIN: 'Quản trị hệ thống & Học liệu',
   AUDITOR: 'Kiểm tra vận hành',
 };

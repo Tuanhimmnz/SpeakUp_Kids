@@ -521,7 +521,7 @@ test('V23-B04: MuaChuScreen (useActiveChildProfile), _home/use-home-routine-and-
   assert.equal(twoChildrenHtml.includes('data-testid="mua-chu.child-select"'), true);
   assert.equal(twoChildrenHtml.includes('data-testid="mua-chu.consent-banner"'), true);
   assert.equal(twoChildrenHtml.includes('data-testid="mua-chu.consent-link"'), true);
-  assert.equal(twoChildrenHtml.includes('Bé Hoa (4-6 tuổi · Tăng cường TV)'), true);
+  assert.equal(twoChildrenHtml.includes('Bé Hoa (4-6 tuổi · Tăng cường Tiếng Việt)'), true);
   assert.equal(stripHtmlTags(twoChildrenHtml).includes('%'), false);
 
   // Verify extracted _home routine/gate hero deck helpers

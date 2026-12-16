@@ -135,7 +135,7 @@ export function ChildCatalogDeckSection({
         </div>
       </div>
 
-      {pageItems.length > 0 && (
+      {pageItems.length > 0 ? (
         <div
           className="library-card-grid mt-14"
           role="list"
@@ -213,6 +213,20 @@ export function ChildCatalogDeckSection({
               </article>
             );
           })}
+        </div>
+      ) : (
+        <div className="empty-state-box mt-14" data-testid="child.catalog.empty">
+          <strong>Chưa có bài luyện trong thế giới đang chọn</strong>
+          <p className="muted">Mình cùng mở tất cả thế giới để chọn bài nói tiếp theo nhé.</p>
+          {catalogWorldFilter !== 'all' && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => onChangeWorldFilter('all')}
+            >
+              Xem tất cả thế giới
+            </button>
+          )}
         </div>
       )}
     </section>

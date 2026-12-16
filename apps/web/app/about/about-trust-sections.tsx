@@ -100,9 +100,9 @@ export function AboutTrustSections() {
           </p>
         </div>
         <div className="actions">
-          <Link href="/" className="button-link">
-            <PopIcon name="mic" size={18} />
-            <span>Bắt đầu cùng bé</span>
+          <Link href="/library" className="secondary button-link">
+            <PopIcon name="book" size={18} />
+            <span>Khám phá kho giọng mẫu</span>
           </Link>
         </div>
       </section>

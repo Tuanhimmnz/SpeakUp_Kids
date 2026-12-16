@@ -239,12 +239,12 @@ export function buildLibraryShareableUrlHref(
 }
 
 const CURRICULUM_STAGE_FILTERS: ReadonlyArray<readonly [StageFilterMode, string, string]> = [
-  ['ALL', 'Tất cả 5 Bậc', 'all'],
-  ['STAGE_1_ARTICULATION', 'Bậc 1', 'stage_1'],
-  ['STAGE_2_SYLLABLE_TONE', 'Bậc 2', 'stage_2'],
-  ['STAGE_3_WORD_POSITION', 'Bậc 3', 'stage_3'],
-  ['STAGE_4_PHRASE_CARRIER', 'Bậc 4', 'stage_4'],
-  ['STAGE_5_DIALOGUE_STORY', 'Bậc 5', 'stage_5'],
+  ['ALL', 'Tất cả 5 chặng', 'all'],
+  ['STAGE_1_ARTICULATION', 'Chặng 1', 'stage_1'],
+  ['STAGE_2_SYLLABLE_TONE', 'Chặng 2', 'stage_2'],
+  ['STAGE_3_WORD_POSITION', 'Chặng 3', 'stage_3'],
+  ['STAGE_4_PHRASE_CARRIER', 'Chặng 4', 'stage_4'],
+  ['STAGE_5_DIALOGUE_STORY', 'Chặng 5', 'stage_5'],
 ];
 
 const SHOWCASE_FRONT_TARGETS: readonly string[] = [
@@ -1456,7 +1456,7 @@ export function VoiceLibraryShowcase({
               Kho Giọng Mẫu Tiếng Việt <HandHighlight tone="mint">30 Chủ Đề</HandHighlight>
             </h1>
             <p className="muted">
-              Nghe giọng mẫu phát âm rõ từng âm, giọng Bắc – Nam theo 5 Bậc và 30 chủ đề gần gũi với bé.
+              Nghe giọng mẫu phát âm rõ từng âm, giọng Bắc – Nam theo 5 chặng và 30 chủ đề gần gũi với bé.
             </p>
             <div className="voice-lab-cta-inline">
               <Link
@@ -1514,8 +1514,8 @@ export function VoiceLibraryShowcase({
               </button>
             </div>
             <div className="library-hero-controls-row">
-              <div className="library-speed-box" role="group" aria-label="Bộ lọc 5 bậc khoa học">
-                <span className="library-filter-caption">Lộ trình 5 Bậc</span>
+              <div className="library-speed-box" role="group" aria-label="Bộ lọc 5 chặng luyện nói">
+                <span className="library-filter-caption">Lộ trình 5 chặng</span>
                 <div className="library-pill-row" data-testid="library.stage-filters">
                   {CURRICULUM_STAGE_FILTERS.map(([stKey, stLabel, stSlug]) => (
                     <button
@@ -1911,7 +1911,7 @@ export function VoiceLibraryShowcase({
                 }}
                 data-testid="library.sort-select"
               >
-                <option value="featured">Đa dạng 5 Bậc &amp; 10 Nhóm âm</option>
+                <option value="featured">Đa dạng 5 chặng &amp; 10 nhóm âm</option>
                 <option value="pedagogical">Chuẩn sư phạm (dễ → nâng cao)</option>
                 <option value="syllables">Số âm tiết (ít → nhiều)</option>
                 <option value="phonological">Cặp âm (l/n, tr/ch, s/x, r/d/gi, ng/ngh, c/k/q)</option>
@@ -1928,7 +1928,7 @@ export function VoiceLibraryShowcase({
                   onClick={() => handleRateChange(0.8)}
                   data-testid="library.speed.slow"
                 >
-                  <span>0.8x</span>
+                  <span>0,8×</span>
                 </button>
                 <button
                   type="button"
@@ -1939,7 +1939,7 @@ export function VoiceLibraryShowcase({
                   onClick={() => handleRateChange(1)}
                   data-testid="library.speed.normal"
                 >
-                  <span>1.0x</span>
+                  <span>1,0×</span>
                 </button>
               </div>
               <button
@@ -2055,9 +2055,28 @@ export function VoiceLibraryShowcase({
           )}
 
           {loading ? (
-            <p className="muted">Đang tải danh mục giọng mẫu tiếng Việt…</p>
+            <div className="empty-state-box" role="status" data-testid="library.loading-skeleton">
+              <strong>Đang tải danh mục giọng mẫu tiếng Việt…</strong>
+              <p className="muted">
+                Hệ thống đang đồng bộ kho bài luyện nói và tệp âm thanh hai miền.
+              </p>
+            </div>
+          ) : loadError && exercises.length === 0 ? (
+            <div className="empty-state-box" data-testid="library.error-state">
+              <strong>Chưa tải được danh mục giọng mẫu</strong>
+              <p className="muted">
+                Vui lòng kiểm tra kết nối rồi bấm tải lại để mở kho bài luyện nói tiếng Việt.
+              </p>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setRetrySeq(prev => prev + 1)}
+              >
+                Thử tải lại kho bài
+              </button>
+            </div>
           ) : filteredExercises.length === 0 ? (
-            <div className="empty-state-box">
+            <div className="empty-state-box" data-testid="library.empty-filter">
               <strong>Không tìm thấy mục từ phù hợp với bộ lọc đang chọn</strong>
               <p className="muted">
                 Hãy thử xóa từ khóa tìm kiếm hoặc chuyển về &ldquo;Tất cả chủ đề&rdquo; để xem toàn
@@ -2541,7 +2560,7 @@ export function VoiceLibraryShowcase({
                   {((activeItem as LibraryExerciseCardItem).practiceExerciseId !== null) && (
                     <Link
                       href={`/?exercise=${encodeURIComponent((activeItem as LibraryExerciseCardItem).practiceExerciseId ?? activeItem.id)}`}
-                      className="button-link"
+                      className="secondary button-link"
                       data-testid="library.practice-link"
                     >
                       <PopIcon name="mic" size={15} />
@@ -2630,7 +2649,7 @@ export function VoiceLibraryShowcase({
                   </span>
                 </div>
                 <p className="muted">
-                  Nghe giọng mẫu người thật ở nhịp độ 0.8x hoặc 1.0x và cùng bé nhắc lại từng âm
+                  Nghe giọng mẫu người thật ở nhịp độ 0,8× hoặc 1,0× và cùng bé nhắc lại từng âm
                   tiết tự nhiên.
                 </p>
                 {activeMouthCoach && (

@@ -60,6 +60,9 @@ export function canRoleAccessChildren(role?: string | null): boolean {
 
 export function getDefaultWorkspaceHref(role?: string | null): string {
   if (isAdminConsoleRole(role)) return '/workspace/admin';
+  if (role === 'SPECIALIST' || role === 'SUPERVISOR' || role === 'TEACHER') {
+    return '/workspace/specialist';
+  }
   return '/workspace/guardian';
 }
 
@@ -156,24 +159,24 @@ export function getRoleNavTabs(role?: string | null): RoleNavTab[] {
       },
     ];
   }
-  if (role === 'SPECIALIST' || role === 'SUPERVISOR') {
+  if (role === 'SPECIALIST' || role === 'SUPERVISOR' || role === 'TEACHER') {
     return [
       {
         id: 'assigned',
         label: 'Trẻ được giao',
-        href: '/workspace/guardian?tab=assigned',
+        href: '/workspace/specialist?tab=assigned',
         sectionId: 'guardian-assigned-section',
       },
       {
         id: 'review',
         label: 'Đánh giá lượt nói',
-        href: '/workspace/guardian?tab=review',
+        href: '/workspace/specialist?tab=review',
         sectionId: 'guardian-review-section',
       },
       {
         id: 'plan',
         label: 'Kế hoạch',
-        href: '/workspace/guardian?tab=plan',
+        href: '/workspace/specialist?tab=plan',
         sectionId: 'guardian-plan-section',
       },
     ];

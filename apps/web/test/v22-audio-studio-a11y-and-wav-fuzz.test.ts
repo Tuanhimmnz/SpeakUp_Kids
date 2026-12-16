@@ -434,10 +434,10 @@ test('V22-04: Vietnamese rhyme & orthography canonicalization, 4-6 pre-reader ag
     React.createElement(NonLaRunnerArcade, { ageBand: '7-8', reducedMotion: true }),
   );
   assert.equal(runner46Html.includes('data-pace="warm"'), true);
-  assert.equal(runner46Html.includes('Nhịp Ấm Áp · 0.82×'), true);
+  assert.equal(runner46Html.includes('Nhịp Ấm Áp · 0,8×'), true);
   assert.match(runner46Html, /<small role="status" aria-live="polite">/);
   assert.equal(runner78Html.includes('data-pace="adventure"'), true);
-  assert.equal(runner78Html.includes('Nhịp Phiêu Lưu · 1.00×'), true);
+  assert.equal(runner78Html.includes('Nhịp Phiêu Lưu · 1,0×'), true);
 
   const labResult: VoiceLabTranscribeResult = {
     rawTranscript: 'no',

@@ -146,7 +146,7 @@ export function GuardianProfileCard({
           <span>Đồng bộ lộ trình hằng ngày</span>
           <button
             type="submit"
-            className="ph-btn ph-btn-primary"
+            className="ph-btn ph-btn-secondary"
             disabled={busy || !activeChild}
             data-testid="phu-huynh.save-profile-btn"
           >
@@ -185,10 +185,17 @@ export function GuardianProfileCard({
         </div>
       )}
 
-      <details className="ph-create-drawer">
+      {childrenList.length === 0 && (
+        <p className="ph-notice" role="status" data-testid="phu-huynh.empty-children">
+          Gia đình chưa có hồ sơ bé nào. Bố mẹ tạo hồ sơ đầu tiên bên dưới để mở lộ trình 5 phút mỗi
+          tối cùng con.
+        </p>
+      )}
+
+      <details className="ph-create-drawer" open={childrenList.length === 0 || undefined}>
         <summary className="ph-create-summary">
           <PopIcon name="users" size={16} />
-          <span>Thêm hồ sơ bé mới</span>
+          <span>{childrenList.length === 0 ? 'Tạo hồ sơ bé đầu tiên' : 'Thêm hồ sơ bé mới'}</span>
         </summary>
         <form className="ph-create-form" onSubmit={onCreateChild}>
           <input
@@ -213,7 +220,7 @@ export function GuardianProfileCard({
           </select>
           <button
             type="submit"
-            className="ph-btn ph-btn-secondary"
+            className={childrenList.length === 0 ? 'ph-btn ph-btn-primary' : 'ph-btn ph-btn-secondary'}
             disabled={busy || !newNickname.trim() || !createConsentChecked}
             data-testid="phu-huynh.create-child-submit"
           >
