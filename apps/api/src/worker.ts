@@ -10,6 +10,7 @@ import { redactSensitiveLogText } from './log-scanner.js';
 import { Platform, redisConnection } from './platform.js';
 import { formatJobFailureEvent } from './telemetry.js';
 import { speechTimeoutMs } from './lifecycle.js';
+import { sniffAudioContainerAndExtension } from './voice-samples.js';
 
 export const MAX_SPEECH_RESPONSE_BYTES = 512 * 1024;
 const SAFE_CORRELATION_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -226,11 +227,15 @@ export function createSpeechWorkerProcessor(options: {
         throw leaseTimeoutErr;
       }
       effectiveSpeechTimeoutMs = Math.min(configuredTimeoutMs, remainingLeaseMs);
+      const detectedWorkerAudio = sniffAudioContainerAndExtension(
+        Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+        attempt.mimeType ?? '',
+      );
       const form = new FormData();
       form.append(
         'file',
-        new Blob([new Uint8Array(bytes)], { type: attempt.mimeType ?? 'audio/webm' }),
-        'recording',
+        new Blob([new Uint8Array(bytes)], { type: detectedWorkerAudio.mimeType }),
+        `recording${detectedWorkerAudio.extension}`,
       );
       const speechBaseUrl = (
         options.speechUrl ??

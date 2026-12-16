@@ -172,6 +172,7 @@ import {
   parseQuickCandidatesParam,
   proxyPronunciationQuick,
   proxyPronunciationScore,
+  resolveUploadedSpeechAudioMeta,
   storeVoiceSampleAudio,
   tryCallCalibratedPronunciationQuick,
   tryCallCalibratedPronunciationScore,
@@ -1993,8 +1994,7 @@ export class Platform {
   ) {
     if (!bytes.length) throw new ApiError('INVALID_AUDIO', 400);
     if (bytes.length > MAX_AUDIO_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', 413);
-    const normalizedMime = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
-    if (!['audio/webm', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/wav', 'audio/x-wav', 'audio/ogg'].includes(normalizedMime)) throw new ApiError('UNSUPPORTED_MEDIA', 415);
+    const normalizedMime = resolveUploadedSpeechAudioMeta(bytes, mimeType).mimeType;
     const initial = await this.db.practiceAttempt.findUnique({ where: { id: attemptId } });
     if (!initial) throw new ApiError('NOT_FOUND', 404);
     const checksum = createHash('sha256').update(bytes).digest('hex');
@@ -5800,18 +5800,7 @@ export class Platform {
     const resolvedCorrelationId = correlationId ?? randomUUID();
     if (!audioBytes.length) throw new ApiError('INVALID_AUDIO', 400);
     if (audioBytes.length > MAX_AUDIO_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', 413);
-    const baseMime = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
-    const allowedMimes = new Set([
-      'audio/webm',
-      'audio/mp4',
-      'audio/x-m4a',
-      'audio/m4a',
-      'audio/wav',
-      'audio/x-wav',
-      'audio/ogg',
-      'application/octet-stream',
-    ]);
-    if (!allowedMimes.has(baseMime)) throw new ApiError('UNSUPPORTED_MEDIA', 415);
+    const detectedAudio = resolveUploadedSpeechAudioMeta(audioBytes, mimeType);
 
     const parsedQuery = z
       .object({
@@ -5920,7 +5909,8 @@ export class Platform {
     let speechCall: Awaited<ReturnType<typeof callSpeechWithOptionalContrast>>;
     try {
       const speechBase = (process.env.SPEECH_URL ?? 'http://127.0.0.1:8001').replace(/\/+$/, '');
-      const cleanMime = baseMime === 'application/octet-stream' ? 'audio/webm' : baseMime;
+      const cleanMime = detectedAudio.mimeType;
+      const cleanTurnFileName = `game-voice-turn${detectedAudio.extension}`;
       const cleanTarget = normalizeVietnameseText(context.targetText);
       const timeoutMs = speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS);
 
@@ -5991,7 +5981,7 @@ export class Platform {
           speechBase,
           audioBytes,
           mimeType: cleanMime,
-          fileName: 'game-voice-turn',
+          fileName: cleanTurnFileName,
           correlationId: resolvedCorrelationId,
           timeoutMs,
           targetCandidate: useContrastEndpoint ? context.targetText : null,
@@ -8266,21 +8256,7 @@ export class Platform {
   private assertRawAudioRequest(audioBytes: Buffer, mimeType: string): string {
     if (!audioBytes.length) throw new ApiError('INVALID_AUDIO', 400);
     if (audioBytes.length > MAX_AUDIO_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', 413);
-    const baseMime = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
-    const allowedMimes = new Set([
-      'audio/wav',
-      'audio/x-wav',
-      'audio/webm',
-      'audio/mp4',
-      'audio/x-m4a',
-      'audio/m4a',
-      'audio/ogg',
-      'application/octet-stream',
-    ]);
-    if (!allowedMimes.has(baseMime)) {
-      throw new ApiError('UNSUPPORTED_MEDIA', 415);
-    }
-    return baseMime === 'application/octet-stream' ? 'audio/wav' : baseMime;
+    return resolveUploadedSpeechAudioMeta(audioBytes, mimeType).mimeType;
   }
 
   async pronunciationScore(

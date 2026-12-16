@@ -230,8 +230,21 @@ export function sniffMediaMime(bytes: Buffer): string | null {
   if (bytes.subarray(0, 4).toString('ascii') === 'OggS') {
     return 'audio/ogg';
   }
-  if (bytes.subarray(4, 8).toString('ascii') === 'ftyp') {
+  if (
+    bytes.subarray(4, 8).toString('ascii') === 'ftyp' ||
+    bytes.subarray(4, 8).toString('ascii') === 'styp' ||
+    bytes.subarray(4, 8).toString('ascii') === 'moof'
+  ) {
     return 'audio/mp4';
+  }
+  if (bytes.subarray(0, 4).toString('ascii') === 'caff') {
+    return 'audio/x-caf';
+  }
+  if (
+    bytes.subarray(0, 4).toString('ascii') === 'ADIF' ||
+    (bytes[0] === 0xff && (bytes[1]! & 0xf6) === 0xf0 && ((bytes[2]! >> 2) & 0x0f) !== 0x0f)
+  ) {
+    return 'audio/aac';
   }
   if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
     return 'image/png';

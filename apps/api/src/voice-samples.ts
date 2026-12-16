@@ -82,6 +82,153 @@ function lerpPercentile(sortedAsc: readonly number[], q: number): number {
   return sortedAsc[lo]! * (1 - frac) + sortedAsc[hi]! * frac;
 }
 
+export const ALLOWED_SPEECH_UPLOAD_MIMES: ReadonlySet<string> = new Set([
+  '',
+  'application/octet-stream',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
+  'audio/vnd.wave',
+  'audio/webm',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/m4a',
+  'video/mp4',
+  'audio/aac',
+  'audio/x-aac',
+  'audio/aacp',
+  'audio/caf',
+  'audio/x-caf',
+  'audio/3gpp',
+  'audio/3gpp2',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/ogg',
+]);
+
+export const ALLOWED_VOICE_SAMPLE_WAV_MIMES: ReadonlySet<string> = new Set([
+  'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
+  'audio/vnd.wave',
+]);
+
+export interface SniffedSpeechAudioMeta {
+  readonly mimeType: string;
+  readonly extension: '.wav' | '.m4a' | '.aac' | '.caf' | '.3gp' | '.ogg' | '.mp3' | '.webm';
+  readonly magicMatched: boolean;
+}
+
+export function extractBaseMimeType(rawMimeType: string | undefined | null): string {
+  return (
+    String(rawMimeType ?? '')
+      .split(';')[0]
+      ?.trim()
+      .toLowerCase() ?? ''
+  );
+}
+
+export function sniffAudioContainerAndExtension(
+  bytes: Buffer,
+  rawMimeType?: string | null,
+): SniffedSpeechAudioMeta {
+  const baseMime = extractBaseMimeType(rawMimeType);
+
+  if (Buffer.isBuffer(bytes)) {
+    if (
+      bytes.length >= 12 &&
+      bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      bytes.subarray(8, 12).toString('ascii') === 'WAVE'
+    ) {
+      return { mimeType: 'audio/wav', extension: '.wav', magicMatched: true };
+    }
+    if (bytes.length >= 8) {
+      const boxType = bytes.subarray(4, 8).toString('ascii');
+      if (boxType === 'ftyp' || boxType === 'styp' || boxType === 'moof' || boxType === 'moov') {
+        if (baseMime === 'audio/3gpp' || baseMime === 'audio/3gpp2') {
+          return { mimeType: 'audio/3gpp', extension: '.3gp', magicMatched: true };
+        }
+        return { mimeType: 'audio/mp4', extension: '.m4a', magicMatched: true };
+      }
+    }
+    if (bytes.length >= 4 && bytes.subarray(0, 4).toString('ascii') === 'caff') {
+      return { mimeType: 'audio/x-caf', extension: '.caf', magicMatched: true };
+    }
+    if (
+      (bytes.length >= 4 && bytes.subarray(0, 4).toString('ascii') === 'ADIF') ||
+      (bytes.length >= 7 &&
+        bytes[0] === 0xff &&
+        (bytes[1]! & 0xf6) === 0xf0 &&
+        ((bytes[2]! >> 2) & 0x0f) !== 0x0f)
+    ) {
+      return { mimeType: 'audio/aac', extension: '.aac', magicMatched: true };
+    }
+    if (bytes.length >= 4 && bytes.subarray(0, 4).toString('ascii') === 'OggS') {
+      return { mimeType: 'audio/ogg', extension: '.ogg', magicMatched: true };
+    }
+    if (
+      bytes.length >= 4 &&
+      bytes[0] === 0x1a &&
+      bytes[1] === 0x45 &&
+      bytes[2] === 0xdf &&
+      bytes[3] === 0xa3
+    ) {
+      return { mimeType: 'audio/webm', extension: '.webm', magicMatched: true };
+    }
+    if (
+      (bytes.length >= 3 && bytes.subarray(0, 3).toString('ascii') === 'ID3') ||
+      (bytes.length >= 4 &&
+        bytes[0] === 0xff &&
+        (bytes[1]! & 0xe0) === 0xe0 &&
+        (bytes[1]! & 0x06) !== 0x00)
+    ) {
+      return { mimeType: 'audio/mpeg', extension: '.mp3', magicMatched: true };
+    }
+  }
+
+  switch (baseMime) {
+    case 'audio/wav':
+    case 'audio/x-wav':
+    case 'audio/wave':
+    case 'audio/vnd.wave':
+      return { mimeType: 'audio/wav', extension: '.wav', magicMatched: false };
+    case 'audio/mp4':
+    case 'audio/x-m4a':
+    case 'audio/m4a':
+    case 'video/mp4':
+      return { mimeType: 'audio/mp4', extension: '.m4a', magicMatched: false };
+    case 'audio/aac':
+    case 'audio/x-aac':
+    case 'audio/aacp':
+      return { mimeType: 'audio/aac', extension: '.aac', magicMatched: false };
+    case 'audio/caf':
+    case 'audio/x-caf':
+      return { mimeType: 'audio/x-caf', extension: '.caf', magicMatched: false };
+    case 'audio/3gpp':
+    case 'audio/3gpp2':
+      return { mimeType: 'audio/3gpp', extension: '.3gp', magicMatched: false };
+    case 'audio/ogg':
+      return { mimeType: 'audio/ogg', extension: '.ogg', magicMatched: false };
+    case 'audio/mpeg':
+    case 'audio/mp3':
+      return { mimeType: 'audio/mpeg', extension: '.mp3', magicMatched: false };
+    case 'audio/webm':
+    default:
+      return { mimeType: 'audio/webm', extension: '.webm', magicMatched: false };
+  }
+}
+
+export function resolveUploadedSpeechAudioMeta(
+  bytes: Buffer,
+  rawMimeType?: string | null,
+): SniffedSpeechAudioMeta {
+  const baseMime = extractBaseMimeType(rawMimeType);
+  if (!ALLOWED_SPEECH_UPLOAD_MIMES.has(baseMime)) {
+    throw new ApiError('UNSUPPORTED_MEDIA', 415);
+  }
+  return sniffAudioContainerAndExtension(bytes, baseMime);
+}
+
 export function isRiffAudioPayload(bytes: Buffer): boolean {
   return (
     Buffer.isBuffer(bytes) &&
@@ -595,8 +742,9 @@ export async function storeVoiceSampleAudio(params: {
   putS3Object?: (key: string, bytes: Buffer, sha256: string) => Promise<void>;
   deleteS3Object?: (key: string) => Promise<void>;
 }): Promise<VoiceSampleResponseType> {
-  const baseMime = params.mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
-  if (baseMime !== 'audio/wav' && baseMime !== 'audio/x-wav') {
+  const baseMime = extractBaseMimeType(params.mimeType);
+  const allowEmptyRiffHeader = baseMime === '' && isRiffAudioPayload(params.bytes);
+  if (!ALLOWED_VOICE_SAMPLE_WAV_MIMES.has(baseMime) && !allowEmptyRiffHeader) {
     throw new ApiError('UNSUPPORTED_MEDIA', 415);
   }
   const wavMeta = validateVoiceSampleWav16kMono(params.bytes);
@@ -1164,12 +1312,13 @@ export async function proxyPronunciationScore(params: {
     throw new ApiError('INVALID_INPUT', 400);
   }
   const effectiveTimeoutMs = Math.min(Math.max(250, params.timeoutMs), 8_500);
+  const detectedAudio = sniffAudioContainerAndExtension(params.audioBytes, params.mimeType);
 
   const form = new FormData();
   form.append(
     'file',
-    new Blob([new Uint8Array(params.audioBytes)], { type: params.mimeType }),
-    'pronunciation-score.wav',
+    new Blob([new Uint8Array(params.audioBytes)], { type: detectedAudio.mimeType }),
+    `pronunciation-score${detectedAudio.extension}`,
   );
   form.append('target_text', normTarget);
   form.append('learner_profile', params.learnerProfile);
@@ -1219,8 +1368,8 @@ export async function proxyPronunciationScore(params: {
   const fallbackCall = await callSpeechWithOptionalContrast({
     speechBase: params.speechBase,
     audioBytes: params.audioBytes,
-    mimeType: params.mimeType,
-    fileName: 'pronunciation-score-fallback.wav',
+    mimeType: detectedAudio.mimeType,
+    fileName: `pronunciation-score-fallback${detectedAudio.extension}`,
     correlationId: params.correlationId,
     timeoutMs: effectiveTimeoutMs,
     targetCandidate: normTarget,
@@ -1322,7 +1471,7 @@ export async function proxyPronunciationQuick(params: {
     params.maxDurationSeconds > 0
       ? params.maxDurationSeconds
       : 3.0;
-  const maxAllowedDur = effectiveMaxDurationSeconds + 0.05;
+  const maxAllowedDur = effectiveMaxDurationSeconds + 0.15;
   const wavDur = tryInspectWavDurationSeconds(params.audioBytes);
   if (isRiffAudioPayload(params.audioBytes) && wavDur === null) {
     throw new ApiError('INVALID_AUDIO', 422, 'INVALID_AUDIO', 'INVALID_AUDIO');
@@ -1346,12 +1495,13 @@ export async function proxyPronunciationQuick(params: {
 
   const primaryTarget = explicitTargetNorm ?? params.candidates[0]!;
   const effectiveTimeoutMs = Math.min(Math.max(250, params.timeoutMs), 4_500);
+  const detectedAudio = sniffAudioContainerAndExtension(params.audioBytes, params.mimeType);
 
   const form = new FormData();
   form.append(
     'file',
-    new Blob([new Uint8Array(params.audioBytes)], { type: params.mimeType }),
-    'pronunciation-quick.wav',
+    new Blob([new Uint8Array(params.audioBytes)], { type: detectedAudio.mimeType }),
+    `pronunciation-quick${detectedAudio.extension}`,
   );
   form.append('candidates', JSON.stringify(params.candidates));
   if (explicitTargetNorm) {
@@ -1458,8 +1608,8 @@ export async function proxyPronunciationQuick(params: {
       const contrastForm = new FormData();
       contrastForm.append(
         'file',
-        new Blob([new Uint8Array(params.audioBytes)], { type: params.mimeType }),
-        'pronunciation-quick-fallback.wav',
+        new Blob([new Uint8Array(params.audioBytes)], { type: detectedAudio.mimeType }),
+        `pronunciation-quick-fallback${detectedAudio.extension}`,
       );
       contrastForm.append('candidates', JSON.stringify(shuffleCandidatesBlind(scoredCandidates)));
       contrastForm.append('fast_partial', '1');
@@ -1624,8 +1774,8 @@ export async function proxyPronunciationQuick(params: {
   const fallbackCall = await callSpeechWithOptionalContrast({
     speechBase: params.speechBase,
     audioBytes: params.audioBytes,
-    mimeType: params.mimeType,
-    fileName: 'pronunciation-quick-fallback.wav',
+    mimeType: detectedAudio.mimeType,
+    fileName: `pronunciation-quick-fallback${detectedAudio.extension}`,
     correlationId: params.correlationId,
     timeoutMs: effectiveTimeoutMs,
     targetCandidate: primaryTarget,
@@ -1782,11 +1932,12 @@ export async function tryCallCalibratedPronunciationScore(params: {
     return { kind: 'FALLBACK' };
   }
   const effectiveTimeoutMs = Math.min(Math.max(250, params.timeoutMs), 8_500);
+  const detectedAudio = sniffAudioContainerAndExtension(params.audioBytes, params.mimeType);
   const form = new FormData();
   form.append(
     'file',
-    new Blob([new Uint8Array(params.audioBytes)], { type: params.mimeType }),
-    'pronunciation-score.wav',
+    new Blob([new Uint8Array(params.audioBytes)], { type: detectedAudio.mimeType }),
+    `pronunciation-score${detectedAudio.extension}`,
   );
   form.append('target_text', cleanTarget);
   form.append('learner_profile', params.learnerProfile);
@@ -1853,7 +2004,7 @@ export async function tryCallCalibratedPronunciationQuick(params: {
     Number.isFinite(params.maxDurationSeconds) &&
     params.maxDurationSeconds > 0 &&
     wavDur !== null &&
-    wavDur > params.maxDurationSeconds + 0.05
+    wavDur > params.maxDurationSeconds + 0.15
   ) {
     return { kind: 'FALLBACK' };
   }
@@ -1863,12 +2014,13 @@ export async function tryCallCalibratedPronunciationQuick(params: {
   const maxCapMs =
     typeof params.maxDurationSeconds === 'number' && params.maxDurationSeconds > 5 ? 8_500 : 4_500;
   const effectiveTimeoutMs = Math.min(Math.max(250, params.timeoutMs), maxCapMs);
+  const detectedAudio = sniffAudioContainerAndExtension(params.audioBytes, params.mimeType);
 
   const form = new FormData();
   form.append(
     'file',
-    new Blob([new Uint8Array(params.audioBytes)], { type: params.mimeType }),
-    'pronunciation-quick.wav',
+    new Blob([new Uint8Array(params.audioBytes)], { type: detectedAudio.mimeType }),
+    `pronunciation-quick${detectedAudio.extension}`,
   );
   form.append('candidates', JSON.stringify(cleanCandidates));
   if (params.sendTargetText && cleanTarget && analyzeVietnameseText(cleanTarget).valid) {

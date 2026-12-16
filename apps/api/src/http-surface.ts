@@ -30,9 +30,12 @@ import {
 import { Platform } from './platform.js';
 import { authenticateClaims } from './security.js';
 import {
+  ALLOWED_SPEECH_UPLOAD_MIMES,
+  extractBaseMimeType,
   isRiffAudioPayload,
   mapCalibratedPronunciationToGameVoiceTurn,
   normalizeUpstreamPronunciationPayload,
+  sniffAudioContainerAndExtension,
   tryCallCalibratedPronunciationQuick,
   tryInspectWavDurationSeconds,
 } from './voice-samples.js';
@@ -525,16 +528,6 @@ export function configureHttpSurface(
     }
   });
 
-  const ALLOWED_VOICE_LAB_MIMES = new Set([
-    'audio/webm',
-    'audio/mp4',
-    'audio/x-m4a',
-    'audio/m4a',
-    'audio/wav',
-    'audio/x-wav',
-    'audio/ogg',
-    'application/octet-stream',
-  ]);
   const MAX_CONCURRENT_VOICE_LAB = 4;
   let activeVoiceLabRequests = 0;
 
@@ -584,7 +577,7 @@ export function configureHttpSurface(
           envMode !== 'demo' &&
           process.env.ALLOW_PUBLIC_VOICE_LAB !== 'true') ||
         (envMode === 'demo' && process.env.ALLOW_PUBLIC_VOICE_LAB === 'false');
-      if (requiresVoiceLabAuth || typeof rawAuthHeader === 'string') {
+      if (requiresVoiceLabAuth) {
         const platformInstance = resolvedPlatform;
         if (!platformInstance) {
           await rejectPreBody(401, {
@@ -605,11 +598,21 @@ export function configureHttpSurface(
           });
           return;
         }
+      } else if (
+        typeof rawAuthHeader === 'string' &&
+        rawAuthHeader.trim().length > 0 &&
+        resolvedPlatform
+      ) {
+        try {
+          const claims = authenticateClaims(rawAuthHeader, resolvedPlatform.jwtSecret);
+          await resolvedPlatform.verifyAuthenticatedActor(claims.userId, claims.tokenVersion);
+        } catch {
+          // Hạ cấp êm về khách ẩn danh khi phòng thử giọng mở công khai nhưng trình duyệt còn đính kèm Bearer token cũ/hết hạn.
+        }
       }
 
-      const rawMime = String(req.headers['content-type'] ?? '');
-      const baseMime = rawMime.split(';')[0]?.trim().toLowerCase() ?? '';
-      if (!ALLOWED_VOICE_LAB_MIMES.has(baseMime)) {
+      const baseMime = extractBaseMimeType(String(req.headers['content-type'] ?? ''));
+      if (!ALLOWED_SPEECH_UPLOAD_MIMES.has(baseMime)) {
         await rejectPreBody(415, {
           code: 'UNSUPPORTED_MEDIA',
           message: 'UNSUPPORTED_MEDIA',
@@ -801,7 +804,9 @@ export function configureHttpSurface(
         contrastText || derivedFoil?.foilText || derived10GroupFoil || fallbackFastFoil || '';
       activeVoiceLabRequests += 1;
       try {
-        const cleanMime = baseMime === 'application/octet-stream' ? 'audio/webm' : baseMime;
+        const detectedAudio = sniffAudioContainerAndExtension(buf, baseMime);
+        const cleanMime = detectedAudio.mimeType;
+        const cleanFileName = `voice-lab-recording${detectedAudio.extension}`;
         const timeoutMs = speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS);
 
         if (fastPartial || xCandidates.length > 0) {
@@ -1036,8 +1041,8 @@ export function configureHttpSurface(
         const speechCall = await callSpeechWithOptionalContrast({
           speechBase,
           audioBytes: buf,
-          mimeType: baseMime === 'application/octet-stream' ? 'audio/webm' : baseMime,
-          fileName: 'voice-lab-recording',
+          mimeType: cleanMime,
+          fileName: cleanFileName,
           correlationId,
           timeoutMs: speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS),
           targetCandidate: targetText || null,
@@ -1075,9 +1080,9 @@ export function configureHttpSurface(
             pronForm.append(
               'file',
               new Blob([new Uint8Array(buf)], {
-                type: baseMime === 'application/octet-stream' ? 'audio/webm' : baseMime,
+                type: cleanMime,
               }),
-              'voice-lab-recording',
+              cleanFileName,
             );
             pronForm.append('target_text', normalizedTargetForPron);
             pronForm.append('learner_profile', 'NORTH_STANDARD');
@@ -1507,7 +1512,7 @@ export function configureHttpSurface(
     keyGenerator: authenticatedRateLimitKey,
     handler,
   });
-  const attemptAudioParser = raw({ type: 'audio/*', limit: '4mb' });
+  const attemptAudioParser = raw({ type: () => true, limit: '4mb' });
   app.use('/v1/attempts', (req: Request, res: Response, next: (e?: unknown) => void) => {
     if (req.method === 'PUT' && /\/audio(?:\?|$)/.test(req.url)) {
       if (

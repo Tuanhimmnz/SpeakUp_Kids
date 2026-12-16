@@ -73,7 +73,7 @@ test('V26: configureHttpSurface enforces Voice Lab consent/auth/MIME/size guards
     assert.equal(noConsent.status, 403);
     assert.equal((await noConsent.json()).code, 'CONSENT_REQUIRED');
 
-    const badAuth = await fetch(base + '/voice-lab/transcribe', {
+    const staleGuestAuth = await fetch(base + '/voice-lab/transcribe', {
       method: 'POST',
       headers: {
         'Content-Type': 'audio/wav',
@@ -82,8 +82,31 @@ test('V26: configureHttpSurface enforces Voice Lab consent/auth/MIME/size guards
       },
       body: Buffer.from('RIFF0000WAVE'),
     });
-    assert.equal(badAuth.status, 401);
-    assert.equal((await badAuth.json()).code, 'UNAUTHENTICATED');
+    assert.equal(staleGuestAuth.status, 422);
+    assert.equal((await staleGuestAuth.json()).code, 'INVALID_AUDIO');
+
+    const prevAppEnv = process.env.APP_ENV;
+    const prevAllowPublic = process.env.ALLOW_PUBLIC_VOICE_LAB;
+    process.env.APP_ENV = 'production';
+    delete process.env.ALLOW_PUBLIC_VOICE_LAB;
+    try {
+      const badAuth = await fetch(base + '/voice-lab/transcribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'audio/wav',
+          'X-Adult-Voice-Consent': 'confirmed',
+          Authorization: 'Bearer invalid.jwt.token',
+        },
+        body: Buffer.from('RIFF0000WAVE'),
+      });
+      assert.equal(badAuth.status, 401);
+      assert.equal((await badAuth.json()).code, 'UNAUTHENTICATED');
+    } finally {
+      if (prevAppEnv === undefined) delete process.env.APP_ENV;
+      else process.env.APP_ENV = prevAppEnv;
+      if (prevAllowPublic === undefined) delete process.env.ALLOW_PUBLIC_VOICE_LAB;
+      else process.env.ALLOW_PUBLIC_VOICE_LAB = prevAllowPublic;
+    }
 
     const badMime = await fetch(base + '/voice-lab/transcribe', {
       method: 'POST',
