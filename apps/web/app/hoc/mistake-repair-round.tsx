@@ -269,7 +269,7 @@ export function MistakeRepairMiniRound({
               ? 'Đang lắng nghe...'
               : audio.recording
                 ? 'Dừng ghi âm'
-                : 'Đọc lại chậm rãi (+5 XP)'}
+                : 'Đọc lại chậm rãi (+5 sao thưởng)'}
           </span>
         </button>
       </div>

@@ -87,7 +87,7 @@ export function LessonCelebrationCard({
       <div className="hoc-celebration-stats">
         <div className="hoc-stat-pill" data-testid="hoc.celebration.xp">
           <PopIcon name="sparkles" size={18} />
-          <strong>+{displayXp} XP</strong>
+          <strong>+{displayXp} sao thưởng</strong>
         </div>
         <div className="hoc-stat-pill" data-testid="hoc.celebration.streak">
           <PopIcon name="sun" size={18} />
@@ -137,12 +137,12 @@ export function LessonCelebrationCard({
             </div>
             <button
               type="button"
-              className="hoc-btn hoc-btn-accent"
+              className="hoc-btn hoc-btn-accent hoc-word-rain-cta"
               onClick={() => setRepairActive(true)}
               data-testid="hoc.celebration.start-repair-btn"
             >
               <PopIcon name="refresh" size={18} />
-              <span>Ôn nhanh từ chưa tròn (+5 XP)</span>
+              <span>Ôn nhanh từ chưa tròn (+5 sao thưởng)</span>
             </button>
           </div>
         )
@@ -171,7 +171,7 @@ export function LessonCelebrationCard({
         </button>
         <Link
           href="/mua-chu"
-          className="hoc-btn hoc-btn-accent"
+          className="hoc-btn hoc-btn-secondary"
           data-testid="hoc.celebration.play-word-rain"
         >
           <PopIcon name="gamepad" size={18} />

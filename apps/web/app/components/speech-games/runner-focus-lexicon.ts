@@ -43,7 +43,7 @@ export const RUNNER_FOCUS_GROUP_OPTIONS: ReadonlyArray<{
     id: 'TR_CH',
     label: 'Cặp TR / CH',
     pairLabelVi: 'Rặng tre TR / CH',
-    mouthTipVi: 'Chữ TR uốn nhẹ đầu lưỡi lên vòm cứng, chữ CH nâng mặt lưỡi chạm ngạc cứng.',
+    mouthTipVi: 'Chữ TR uốn nhẹ đầu lưỡi lên vòm miệng trên, chữ CH nâng mặt lưỡi chạm êm vòm miệng trên.',
   },
   {
     id: 'FINAL_CODA',
@@ -55,7 +55,7 @@ export const RUNNER_FOCUS_GROUP_OPTIONS: ReadonlyArray<{
     id: 'TONE',
     label: 'Thanh Hỏi / Ngã',
     pairLabelVi: 'Đường thanh Hỏi / Ngã',
-    mouthTipVi: 'Thanh hỏi hạ giọng trầm xuống rồi vuốt nhẹ lên, thanh ngã có điểm nghẽn nhẹ rồi vút cao.',
+    mouthTipVi: 'Thanh hỏi hạ giọng trầm xuống rồi vuốt nhẹ lên, thanh ngã nghỉ nhẹ ở giữa rồi vút cao.',
   },
 ];
 

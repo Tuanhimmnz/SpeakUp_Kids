@@ -512,19 +512,19 @@ export function drawWordRainFallingCard(
       ? `${card.initialHighlight} · ${card.codaHighlight}`
       : `Âm ${card.initialHighlight}`;
 
-    drawRoundedRect(ctx, card.x + 12, pillY, 68, 20, 10);
+    drawRoundedRect(ctx, card.x + 12, pillY, 68, 22, 10);
     ctx.fillStyle = '#ccfbf1';
     ctx.fill();
     ctx.fillStyle = '#0f766e';
-    ctx.font = '800 11.5px Nunito, sans-serif';
-    ctx.fillText(initBadgeText, card.x + 46, pillY + 10.5);
+    ctx.font = '800 18px Nunito, sans-serif';
+    ctx.fillText(initBadgeText, card.x + 46, pillY + 11.5);
 
-    drawRoundedRect(ctx, card.x + 86, pillY, card.width - 98, 20, 10);
+    drawRoundedRect(ctx, card.x + 86, pillY, card.width - 98, 22, 10);
     ctx.fillStyle = '#fef3c7';
     ctx.fill();
     ctx.fillStyle = '#92400e';
-    ctx.font = '700 11.5px Nunito, sans-serif';
-    ctx.fillText(card.toneLabel, card.x + 86 + (card.width - 98) * 0.5, pillY + 10.5);
+    ctx.font = '700 18px Nunito, sans-serif';
+    ctx.fillText(card.toneLabel, card.x + 86 + (card.width - 98) * 0.5, pillY + 11.5);
     ctx.restore();
   }
 }
@@ -586,7 +586,7 @@ function drawWovenBambooBasket(
 
   // Gentle Vietnamese label on basket
   ctx.fillStyle = '#fffbeb';
-  ctx.font = '800 15px Nunito, sans-serif';
+  ctx.font = '800 18px Nunito, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const label =
@@ -1203,7 +1203,7 @@ export function WordRainCanvas({
           timerTextRef.current.textContent = formatWordRainCountdown(next.remainingMs);
         }
         if (xpTextRef.current) {
-          xpTextRef.current.textContent = `+${next.xp} XP`;
+          xpTextRef.current.textContent = `+${next.xp} sao`;
         }
 
         if (emitted.length > 0) {
@@ -1244,7 +1244,7 @@ export function WordRainCanvas({
       );
     }
     if (xpTextRef.current) {
-      xpTextRef.current.textContent = `+${engineRef.current.xp} XP`;
+      xpTextRef.current.textContent = `+${engineRef.current.xp} sao`;
     }
     const hasTestMock =
       typeof window !== 'undefined' &&
@@ -1616,10 +1616,10 @@ export function WordRainCanvas({
 
           <div
             className="wr-stat-pill wr-stat-pill-xp"
-            aria-label="Điểm khích lệ tích lũy"
+            aria-label="Sao thưởng tích lũy"
             data-testid="word-rain.xp"
           >
-            <span ref={xpTextRef}>+{ui.xp} XP</span>
+            <span ref={xpTextRef}>+{ui.xp} sao</span>
           </div>
 
           <button
@@ -1667,8 +1667,8 @@ export function WordRainCanvas({
             Chế độ xem thử: Chạm thẻ để nghe mẫu Bắc Bộ hoặc đăng nhập để chấm giọng qua micro.
           </span>
           <Link
-            href="/workspace"
-            className="wr-btn wr-btn-amber-active"
+            href="/phu-huynh"
+            className="wr-btn"
             data-testid="word-rain.guest-login-link"
           >
             <span>Đăng nhập chấm giọng trực tiếp</span>
@@ -1859,7 +1859,7 @@ export function WordRainCanvas({
             <div className="wr-metric-box">
               <span className="wr-metric-label">Cộng vào mục tiêu hôm nay</span>
               <span className="wr-metric-value" data-testid="word-rain.summary.xp">
-                +{ui.xp} XP
+                +{ui.xp} sao
               </span>
             </div>
             <div className="wr-metric-box">
@@ -1919,7 +1919,7 @@ export function WordRainCanvas({
             {ui.missedForReview.length > 0 && (
               <button
                 type="button"
-                className="wr-btn wr-btn-amber-active"
+                className="wr-btn wr-btn-amber"
                 onClick={handleReplayBasketOnly}
                 data-testid="word-rain.replay-basket-only"
               >

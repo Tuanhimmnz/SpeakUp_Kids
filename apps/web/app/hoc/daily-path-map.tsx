@@ -127,9 +127,7 @@ export function DailyPathMap({
                   </span>
                   <button
                     type="button"
-                    className={
-                      unit.unlocked ? 'hoc-btn hoc-btn-primary' : 'hoc-btn hoc-btn-secondary'
-                    }
+                    className="hoc-btn hoc-btn-secondary"
                     disabled={!unit.unlocked}
                     onClick={() => onStartLesson(unit.unitId)}
                     data-testid={`hoc.unit.start.${unit.unitId}`}
@@ -167,7 +165,7 @@ export function DailyPathMap({
                         <button
                           type="button"
                           className={nodeStateClass}
-                          disabled={!unit.unlocked}
+                          disabled={!unit.unlocked || (!isDone && !isCurrent)}
                           aria-label={`${unit.title} — Bài ${nodeIdx + 1}: ${
                             isDone
                               ? 'Đã hoàn thành'

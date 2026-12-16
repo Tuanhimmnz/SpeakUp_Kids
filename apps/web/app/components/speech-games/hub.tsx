@@ -2108,23 +2108,23 @@ export function SpeechGamesHub({
             <div className="sg-g1-btn-row">
               <button
                 type="button"
-                data-testid="start-game-G1-runner"
-                className="sg-start-btn-g1"
-                disabled={loadingContent}
-                onClick={() => void startNonLaRunnerArcade()}
-              >
-                <PopIcon name="rocket" size={18} />
-                <span>Nói &amp; Nhảy Vượt Cọc</span>
-              </button>
-              <button
-                type="button"
                 data-testid="start-game-G1"
-                className="sg-start-btn-g1 sg-start-btn-g1-alt"
+                className="sg-start-btn-g1"
                 disabled={loadingContent}
                 onClick={() => void startGame('G1')}
               >
                 <PopIcon name="play" size={18} />
                 <span>{loadingContent ? 'Đang mở…' : 'Bắn Sao Băng'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="start-game-G1-runner"
+                className="sg-start-btn-g1 sg-start-btn-g1-alt"
+                disabled={loadingContent}
+                onClick={() => void startNonLaRunnerArcade()}
+              >
+                <PopIcon name="rocket" size={18} />
+                <span>Nói &amp; Nhảy Vượt Cọc</span>
               </button>
             </div>
           </div>
@@ -2167,7 +2167,7 @@ export function SpeechGamesHub({
             <div className="sg-game-card-body">
               <span className="sg-game-tag-g2 sg-arcade-sticker">
                 <PopIcon name="music" size={14} />
-                <span>TRÒ CHƠI 2 · MƯA CHỮ 6 THANH · BẬC 2–3</span>
+                <span>TRÒ CHƠI 2 · VƯỜN PHA LÊ 6 THANH · BẬC 2–3</span>
               </span>
               <h3 className="sg-game-card-title">
                 <PopIcon name="sparkles" size={22} />
@@ -2183,7 +2183,7 @@ export function SpeechGamesHub({
               onClick={() => void startGame('G2')}
             >
               <PopIcon name="play" size={20} />
-              <span>{loadingContent ? 'Đang chuẩn bị…' : 'Chơi Vườn Pha Lê · Mưa Chữ'}</span>
+              <span>{loadingContent ? 'Đang chuẩn bị…' : 'Chơi Vườn Pha Lê Sáu Thanh'}</span>
             </button>
           </div>
 

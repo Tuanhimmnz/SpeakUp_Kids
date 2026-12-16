@@ -250,19 +250,6 @@ export function NonLaJumpScreen({
         onKeyDownCapture={handleMainKeyDownCapture}
       >
         <div className="nlr-standalone-breadcrumb">
-          <Link href="/" className="secondary nlr-mini-btn">
-            <PopIcon name="arrow-left" size={16} />
-            <span>Trang chủ</span>
-          </Link>
-          <Link href="/hoc" className="secondary nlr-mini-btn">
-            <PopIcon name="map" size={16} />
-            <span>Lộ trình ngày</span>
-          </Link>
-          <Link href="/voice-lab" className="secondary nlr-mini-btn">
-            <PopIcon name="mic" size={16} />
-            <span>Phòng thử giọng</span>
-          </Link>
-
           <button
             type="button"
             className={warmupPlaying ? 'secondary nlr-mini-btn active' : 'secondary nlr-mini-btn'}
@@ -290,7 +277,7 @@ export function NonLaJumpScreen({
                 {childrenList.map(child => (
                   <option key={child.id} value={child.id}>
                     {child.nickname} ({child.ageBand} tuổi
-                    {child.learnerProfile === 'ETHNIC_MINORITY' ? ' · Tăng cường TV' : ''})
+                    {child.learnerProfile === 'ETHNIC_MINORITY' ? ' · Tăng cường Tiếng Việt' : ''})
                   </option>
                 ))}
               </select>

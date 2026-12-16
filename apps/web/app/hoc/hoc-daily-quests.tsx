@@ -54,7 +54,7 @@ export function HocDailyQuests({ dailyPath, onStartLesson }: HocDailyQuestsProps
           </div>
           <button
             type="button"
-            className="hoc-btn hoc-btn-primary"
+            className="hoc-btn hoc-btn-secondary"
             onClick={() => onStartLesson(dailyPath.todayLesson.unitId)}
             data-testid="hoc.quest.daily-lesson"
           >
@@ -103,7 +103,7 @@ export function HocDailyQuests({ dailyPath, onStartLesson }: HocDailyQuestsProps
           <div className="hoc-quest-actions">
             <Link
               href="/mua-chu"
-              className="hoc-btn hoc-btn-accent"
+              className="hoc-btn hoc-btn-secondary"
               data-testid="hoc.quest.word-rain"
             >
               <PopIcon name="gamepad" size={16} />

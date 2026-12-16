@@ -85,7 +85,7 @@ export function HocHabitHero({
               {dailyPath.todayMinutes} / {dailyPath.dailyGoalMinutes} phút
             </strong>
             <small>
-              {dailyPath.goalMet ? 'Đã tròn mục tiêu hôm nay!' : `${dailyPath.todayXp} XP hôm nay`}
+              {dailyPath.goalMet ? 'Đã tròn mục tiêu hôm nay!' : `${dailyPath.todayXp} sao thưởng hôm nay`}
             </small>
           </div>
         </div>
@@ -117,7 +117,7 @@ export function HocHabitHero({
 
         <Link
           href="/mua-chu"
-          className="hoc-btn hoc-btn-accent hoc-word-rain-cta"
+          className="hoc-btn hoc-btn-secondary"
           data-testid="hoc.habit.word-rain-link"
         >
           <PopIcon name="gamepad" size={20} />

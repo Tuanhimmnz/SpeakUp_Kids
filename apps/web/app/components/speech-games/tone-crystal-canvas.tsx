@@ -454,7 +454,7 @@ export function renderSyllableBoundaryGuides(
   ctx.setLineDash([]);
 
   // High-contrast syllable pill badges at the top of each segment
-  ctx.font = '700 12.5px Nunito, sans-serif';
+  ctx.font = '700 18px Nunito, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const ordinalSyllableWords = ['đầu', 'hai', 'ba', 'tư', 'năm', 'sáu'] as const;
@@ -463,9 +463,9 @@ export function renderSyllableBoundaryGuides(
     const beatWord = ordinalSyllableWords[idx] ?? 'tiếp';
     const label = hideTargetText ? `Tiếng ${beatWord}` : syl;
     const centerX = guideStartX + guideWidth * ((idx + 0.5) / count);
-    const pillW = Math.max(76, Math.min(148, label.length * 7.8 + 24));
-    const pillH = 22;
-    drawRoundedBadge(ctx, centerX - pillW / 2, pillTopY, pillW, pillH, 11);
+    const pillW = Math.max(88, Math.min(168, label.length * 10.5 + 28));
+    const pillH = 28;
+    drawRoundedBadge(ctx, centerX - pillW / 2, pillTopY, pillW, pillH, 14);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.fill();
     ctx.lineWidth = 1.25;

@@ -278,7 +278,7 @@ export function DailyLessonPlayer({
         />
       ) : (
         <SpeakingTurnStage
-          turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic} ageBand={ageBand}
+          turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic} ageBand={ageBand} turnDone={turnDone}
           hideTargetText={currentTurn.turnKind === 'PICTURE_NAMING' && !turnDone}
           playingModel={audio.playingModel} recording={audio.recording} scoringBusy={scoringBusy}
           onPlayModel={audio.playNorthernModel} onToggleRecord={() => void audio.toggleRecording()}

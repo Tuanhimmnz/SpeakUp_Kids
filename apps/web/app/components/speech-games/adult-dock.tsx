@@ -140,14 +140,14 @@ export function AdultConfirmDock({
       <div className="sg-adult-dock-label">
         <PopIcon name="shield" size={15} />
         <span>
-          Người lớn đồng hành: Giữ nút 0.6 giây để xác nhận lượt đọc của bé
+          Người lớn đồng hành: Giữ nút 0,6 giây để xác nhận lượt đọc của bé
           {targetHint ? ` · Từ mục tiêu: “${targetHint}”` : ''}
         </span>
       </div>
       <div className="sg-adult-dock-buttons">
         <AdultHoldButton
           label="Đạt"
-          sublabel="Giữ 0.6s · Bắn tia sáng"
+          sublabel="Giữ 0,6 giây · Bắn tia sáng"
           testId="adult-btn-EXACT"
           variantClass="sg-hold-btn-exact"
           icon="star"
@@ -157,7 +157,7 @@ export function AdultConfirmDock({
         {allowCloseOption && (
           <AdultHoldButton
             label="Gần đạt"
-            sublabel="Giữ 0.6s · Khích lệ"
+            sublabel="Giữ 0,6 giây · Khích lệ"
             testId="adult-btn-CLOSE"
             variantClass="sg-hold-btn-close"
             icon="sparkles"
@@ -167,7 +167,7 @@ export function AdultConfirmDock({
         )}
         <AdultHoldButton
           label="Nói lại nhé"
-          sublabel="Giữ 0.6s · Nghe lại mẫu"
+          sublabel="Giữ 0,6 giây · Nghe lại mẫu"
           testId="adult-btn-RETRY"
           variantClass="sg-hold-btn-retry"
           icon="refresh"

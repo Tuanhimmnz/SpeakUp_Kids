@@ -149,19 +149,14 @@ export function LessonPlayerHeader({
 }
 
 export function SpeakingTurnStage({
-  turn, apiUrl, isEthnic, ageBand = '4-6', hideTargetText,
+  turn, apiUrl, isEthnic, ageBand = '4-6', hideTargetText, turnDone = false,
   playingModel, recording, scoringBusy, onPlayModel, onToggleRecord,
 }: {
-  readonly turn: DailyPathTurnType;
-  readonly apiUrl: string;
-  readonly isEthnic: boolean;
-  readonly ageBand?: '4-6' | '7-8';
-  readonly hideTargetText: boolean;
-  readonly playingModel: boolean;
-  readonly recording: boolean;
-  readonly scoringBusy: boolean;
-  readonly onPlayModel: () => void;
-  readonly onToggleRecord: () => void;
+  readonly turn: DailyPathTurnType; readonly apiUrl: string;
+  readonly isEthnic: boolean; readonly ageBand?: '4-6' | '7-8';
+  readonly hideTargetText: boolean; readonly turnDone?: boolean;
+  readonly playingModel: boolean; readonly recording: boolean; readonly scoringBusy: boolean;
+  readonly onPlayModel: () => void; readonly onToggleRecord: () => void;
 }) {
   const resolvedPromptImg = resolveMediaHref(apiUrl, turn.exercise.promptImage);
   const modeKicker =
@@ -210,15 +205,17 @@ export function SpeakingTurnStage({
         </button>
       </div>
 
-      <details className="hoc-secondary-guide-disclosure" data-testid="hoc.speak.mirror-disclosure">
-        <summary className="hoc-secondary-guide-summary">Mở gương soi khẩu hình &amp; sơ đồ môi lưỡi</summary>
-        <ArticulationMirrorPanel
-          phonologicalPair={turn.exercise.phonologicalPair}
-          targetText={hideTargetText ? '' : turn.exercise.targetText}
-          learnerProfile={isEthnic ? 'ETHNIC_MINORITY' : 'NORTH_STANDARD'}
-          resetKey={`speak:${turn.turnIndex}:${turn.exercise.id}`}
-        />
-      </details>
+      {!turnDone && (
+        <details className="hoc-secondary-guide-disclosure" data-testid="hoc.speak.mirror-disclosure">
+          <summary className="hoc-secondary-guide-summary">Mở gương soi khẩu hình &amp; sơ đồ môi lưỡi</summary>
+          <ArticulationMirrorPanel
+            phonologicalPair={turn.exercise.phonologicalPair}
+            targetText={hideTargetText ? '' : turn.exercise.targetText}
+            learnerProfile={isEthnic ? 'ETHNIC_MINORITY' : 'NORTH_STANDARD'}
+            resetKey={`speak:${turn.turnIndex}:${turn.exercise.id}`}
+          />
+        </details>
+      )}
     </div>
   );
 }
@@ -239,15 +236,10 @@ export function ListenSelectTurnStage({
   turn, apiUrl, isEthnic, playingModel, selectedChoice, turnDone,
   playbackRate, onStopParentAudio, onPlayModel, onPickChoice,
 }: {
-  readonly turn: DailyPathTurnType;
-  readonly apiUrl: string;
-  readonly isEthnic: boolean;
-  readonly playingModel: boolean;
-  readonly selectedChoice: 'target' | 'foil' | null;
-  readonly turnDone: boolean;
-  readonly playbackRate?: 0.8 | 1;
-  readonly onStopParentAudio?: () => void;
-  readonly onPlayModel: () => void;
+  readonly turn: DailyPathTurnType; readonly apiUrl: string; readonly isEthnic: boolean;
+  readonly playingModel: boolean; readonly selectedChoice: 'target' | 'foil' | null;
+  readonly turnDone: boolean; readonly playbackRate?: 0.8 | 1;
+  readonly onStopParentAudio?: () => void; readonly onPlayModel: () => void;
   readonly onPickChoice: (kind: 'target' | 'foil') => void;
 }) {
   const choices = buildListenSelectChoices(turn);
@@ -256,15 +248,10 @@ export function ListenSelectTurnStage({
   const effectiveRate: 0.8 | 1 = playbackRate ?? (isEthnic ? 0.8 : 1);
 
   const stopPairCompare = useCallback(() => {
-    compareHandleRef.current?.stop();
-    compareHandleRef.current = null;
-    setComparingPair(false);
+    compareHandleRef.current?.stop(); compareHandleRef.current = null; setComparingPair(false);
   }, []);
 
-  useEffect(() => {
-    stopPairCompare();
-    return () => stopPairCompare();
-  }, [stopPairCompare, turn.exercise.id, turn.turnIndex]);
+  useEffect(() => { stopPairCompare(); return () => stopPairCompare(); }, [stopPairCompare, turn.exercise.id, turn.turnIndex]);
 
   const handleToggleComparePair = useCallback(() => {
     if (comparingPair) { stopPairCompare(); return; }
@@ -280,6 +267,9 @@ export function ListenSelectTurnStage({
   }, [apiUrl, comparingPair, effectiveRate, onStopParentAudio, stopPairCompare, turn.exercise.minimalPairAudio, turn.exercise.modelAudio]);
 
   const showComparePair = Boolean(turn.exercise.minimalPairAudio) && (selectedChoice === 'foil' || turnDone);
+  const bothHaveDistinctImages = Boolean(
+    choices[0]?.image && choices[1]?.image && choices[0]?.image !== choices[1]?.image,
+  );
 
   return (
     <div className="hoc-turn-stage" data-testid="hoc.turn.listen-select">
@@ -316,15 +306,22 @@ export function ListenSelectTurnStage({
       </div>
 
       <div className="hoc-choice-grid">
-        {choices.map(opt => {
+        {choices.map((opt, idx) => {
           const isPicked = selectedChoice === opt.kind;
-          const optImg = resolveMediaHref(apiUrl, opt.image);
+          const optImg = bothHaveDistinctImages ? resolveMediaHref(apiUrl, opt.image) : '';
           const cardClass = isPicked && opt.kind === 'target'
             ? 'hoc-choice-card hoc-choice-ok'
             : isPicked && opt.kind === 'foil' ? 'hoc-choice-card hoc-choice-warm' : 'hoc-choice-card';
           return (
             <button key={opt.kind} type="button" className={cardClass} onClick={() => onPickChoice(opt.kind)} data-testid={`hoc.listen-select.option-${opt.kind}`}>
-              {optImg && <img src={optImg} alt="" aria-hidden="true" width={72} height={72} />}
+              {optImg ? (
+                <img src={optImg} alt="" aria-hidden="true" width={72} height={72} />
+              ) : (
+                <span className={idx === 0 ? 'hoc-habit-icon hoc-habit-icon-teal' : 'hoc-habit-icon hoc-habit-icon-sun'} aria-hidden="true">
+                  <PopIcon name="volume-wave" size={24} />
+                </span>
+              )}
+              <span className="hoc-kicker-tag">{idx === 0 ? 'Thẻ âm 1' : 'Thẻ âm 2'}</span>
               <strong className="hoc-choice-word">{opt.label}</strong>
             </button>
           );

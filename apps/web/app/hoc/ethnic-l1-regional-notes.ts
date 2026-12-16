@@ -38,13 +38,13 @@ export const ETHNIC_L1_REGIONAL_PRESETS: readonly EthnicRegionalNotePreset[] = [
     id: 'thai_muong',
     labelVi: 'Nhóm Thái – Mường',
     defaultTipVi:
-      'Gợi ý Thái – Mường: chú ý độ cong lưỡi TR/CH, độ xát S/X và ký hiệu tay cho nhóm thanh hỏi, thanh ngã, thanh nặng.',
+      'Gợi ý Thái – Mường: chú ý độ cong lưỡi TR/CH, luồng hơi nhẹ S/X và ký hiệu tay cho nhóm thanh hỏi, thanh ngã, thanh nặng.',
     toneTipVi:
       'Gợi ý Thái – Mường: dùng chuyển động tay phân biệt thanh hỏi uốn mềm, thanh ngã vươn cao nửa sau và thanh nặng dứt gọn.',
     codaTipVi:
       'Gợi ý Thái – Mường: giữ khẩu hình khép dứt khoát âm cuối (-p, -t, -c, -n, -ng) thêm một nhịp ngắn trước khi nghỉ.',
     initialTipVi:
-      'Gợi ý Thái – Mường: uốn nhẹ đầu lưỡi lên vòm cứng cho TR và S; nâng mặt lưỡi chạm ngạc cứng cho CH và đặt đầu lưỡi sau răng cửa dưới cho X.',
+      'Gợi ý Thái – Mường: uốn nhẹ đầu lưỡi lên vòm miệng trên cho TR và S; nâng mặt lưỡi chạm nhẹ vòm miệng trên cho CH và đặt đầu lưỡi sau răng cửa dưới cho X.',
   },
   {
     id: 'hmong_dao',

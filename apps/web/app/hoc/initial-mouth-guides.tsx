@@ -46,10 +46,10 @@ export const ETHNIC_TWO_PART_TONE_SPLITS: ReadonlyRecord<'hỏi' | 'ngã', TwoPa
   },
   ngã: {
     toneKey: 'ngã',
-    formulaVi: 'Thanh ngã = Nặng + Sắc, có điểm nghẽn cổ họng (Sữa → Sựa-á)',
+    formulaVi: 'Thanh ngã = Nặng + Sắc, nghỉ nhẹ ở giữa rồi vút cao (Sữa → Sựa-á)',
     exampleVi: 'Ví dụ tách 2 nhịp: Sữa → Sựa-á',
     handGestureVi:
-      'Động tác vẽ tay: Hạ nhanh bàn tay kèm điểm nghẽn cổ họng ở giữa, rồi bật bàn tay vút cao như dấu sắc.',
+      'Động tác vẽ tay: Hạ nhẹ bàn tay rồi nghỉ một nhịp ở giữa, sau đó nhấc bàn tay vút cao như dấu sắc.',
     partOnePath: 'M 14 34 Q 36 50 56 46',
     partTwoPath: 'M 68 42 Q 90 18 116 12',
     glottalStop: { cx: 62, cy: 44 },
@@ -66,7 +66,7 @@ const POSTURES: ReadonlyRecord<ArticulationPostureId, ArticulationPostureSpec> =
   },
   N_NASAL: {
     id: 'N_NASAL', badge: 'Âm N · Ngân qua mũi',
-    title: 'Đầu lưỡi áp kín lợi trên, ngạc mềm mở để luồng hơi ấm ngân qua mũi',
+    title: 'Đầu lưỡi áp kín lợi trên để luồng hơi ấm ngân êm qua mũi',
     tactileTip: 'Đặt nhẹ ngón tay cạnh cánh mũi thấy rung êm nnn trước khi mở miệng.',
     tonguePath: 'M 32 92 Q 66 78 98 52 Q 120 38 136 34 Q 138 54 116 74 Q 84 94 42 98 Z',
     velumOpen: true, lipsClosed: false, contact: { cx: 136, cy: 34 },
@@ -87,28 +87,28 @@ const POSTURES: ReadonlyRecord<ArticulationPostureId, ArticulationPostureSpec> =
   },
   TR_CURL: {
     id: 'TR_CURL', badge: 'Âm TR · Uốn đầu lưỡi',
-    title: 'Đầu lưỡi uốn cong về vòm cứng, môi hơi tròn nhẹ',
+    title: 'Đầu lưỡi uốn cong lên vòm miệng trên, môi hơi tròn nhẹ',
     tactileTip: 'Cuộn nhẹ đầu lưỡi lên vòm miệng trên rồi bật gọn ra.',
     tonguePath: 'M 32 92 Q 68 76 98 48 Q 112 32 118 28 Q 124 50 106 74 Q 76 94 42 98 Z',
     velumOpen: false, lipsClosed: false, contact: { cx: 118, cy: 28 },
   },
   CH_FLAT: {
-    id: 'CH_FLAT', badge: 'Âm CH · Mặt lưỡi ngạc cứng',
-    title: 'Mặt lưỡi nâng chạm ngạc cứng, môi mở dẹt tự nhiên',
-    tactileTip: 'Không cuộn đầu lưỡi như TR; nâng mặt lưỡi chạm êm ngạc cứng rồi buông gọn.',
+    id: 'CH_FLAT', badge: 'Âm CH · Mặt lưỡi chạm vòm miệng',
+    title: 'Mặt lưỡi nâng chạm nhẹ vòm miệng trên, môi mở tự nhiên',
+    tactileTip: 'Không cuộn đầu lưỡi như TR; nâng mặt lưỡi chạm êm vòm miệng trên rồi buông gọn.',
     tonguePath: 'M 32 92 Q 70 62 104 34 Q 122 30 138 46 Q 128 68 104 84 Q 74 96 42 98 Z',
     velumOpen: false, lipsClosed: false, contact: { cx: 110, cy: 31 },
   },
   CODA_M_NASAL: {
     id: 'CODA_M_NASAL', badge: 'Âm cuối -M · Khép môi ngân mũi',
-    title: 'Hai môi khép chạm nhau, ngạc mềm mở để hơi ngân êm qua mũi',
+    title: 'Hai môi khép chạm nhau để hơi ấm ngân êm qua mũi',
     tactileTip: 'Khép đôi môi cuối tiếng và cảm nhận cánh mũi rung êm với âm -m.',
     tonguePath: 'M 34 92 Q 76 82 118 76 Q 136 74 144 76 Q 132 90 102 96 Q 68 98 42 98 Z',
     velumOpen: true, lipsClosed: true, contact: { cx: 154, cy: 62 },
   },
   CODA_P_ORAL: {
-    id: 'CODA_P_ORAL', badge: 'Âm cuối -P · Khép môi đóng vòm mềm',
-    title: 'Hai môi khép gọn, ngạc mềm đóng kín giữ trọn âm miệng không qua mũi',
+    id: 'CODA_P_ORAL', badge: 'Âm cuối -P · Khép gọn hai môi',
+    title: 'Hai môi khép gọn giữ trọn âm ở miệng, mũi không rung',
     tactileTip: 'Khép dứt gọn hai môi ở cuối tiếng, mũi không rung với âm -p.',
     tonguePath: 'M 34 92 Q 76 82 118 76 Q 136 74 144 76 Q 132 90 102 96 Q 68 98 42 98 Z',
     velumOpen: false, lipsClosed: true, contact: { cx: 154, cy: 62 },
@@ -122,28 +122,28 @@ const POSTURES: ReadonlyRecord<ArticulationPostureId, ArticulationPostureSpec> =
   },
   CODA_N_NASAL: {
     id: 'CODA_N_NASAL', badge: 'Âm cuối -N · Lợi trên ngân mũi',
-    title: 'Đầu lưỡi chạm lợi trên, ngạc mềm mở cho hơi ngân nhẹ qua mũi',
+    title: 'Đầu lưỡi chạm lợi trên cho hơi ấm ngân nhẹ qua mũi',
     tactileTip: 'Giữ đầu lưỡi chạm lợi sau răng cửa trên, mũi ngân êm ở cuối tiếng -n.',
     tonguePath: 'M 32 92 Q 68 80 102 54 Q 124 38 136 35 Q 134 56 112 76 Q 80 94 42 98 Z',
     velumOpen: true, lipsClosed: false, contact: { cx: 136, cy: 35 },
   },
   CODA_T_ORAL: {
-    id: 'CODA_T_ORAL', badge: 'Âm cuối -T · Lợi trên đóng vòm mềm',
-    title: 'Đầu lưỡi chạm gọn lợi trên, ngạc mềm đóng kín dứt âm miệng',
+    id: 'CODA_T_ORAL', badge: 'Âm cuối -T · Chạm gọn lợi trên',
+    title: 'Đầu lưỡi chạm gọn lợi trên, dứt âm ở miệng không qua mũi',
     tactileTip: 'Chạm gọn đầu lưỡi vào lợi trên, không ngân mũi để âm -t rõ nét.',
     tonguePath: 'M 32 92 Q 68 80 102 54 Q 124 38 136 35 Q 134 56 112 76 Q 80 94 42 98 Z',
     velumOpen: false, lipsClosed: false, contact: { cx: 136, cy: 35 },
   },
   CODA_NG_NASAL: {
     id: 'CODA_NG_NASAL', badge: 'Âm cuối -NG · Gốc lưỡi ngân mũi',
-    title: 'Gốc lưỡi nâng chạm vòm mềm mở, luồng hơi ngân êm qua mũi',
+    title: 'Gốc lưỡi nâng nhẹ để luồng hơi ấm ngân êm qua mũi',
     tactileTip: 'Đầu lưỡi nằm yên dưới, gốc lưỡi nâng lên và mũi ngân êm với âm -ng.',
     tonguePath: 'M 32 82 Q 58 40 86 44 Q 112 64 140 78 Q 130 92 102 96 Q 68 98 40 98 Z',
     velumOpen: true, lipsClosed: false, contact: { cx: 74, cy: 42 },
   },
   CODA_C_ORAL: {
-    id: 'CODA_C_ORAL', badge: 'Âm cuối -C · Gốc lưỡi đóng vòm mềm',
-    title: 'Gốc lưỡi nâng khép kín vòm mềm đóng, giữ âm miệng không qua mũi',
+    id: 'CODA_C_ORAL', badge: 'Âm cuối -C · Khép gọn gốc lưỡi',
+    title: 'Gốc lưỡi nâng khép gọn giữ âm ở miệng, không ngân qua mũi',
     tactileTip: 'Đầu lưỡi thả lỏng dưới, gốc lưỡi khép gọn âm miệng -c không ngân mũi.',
     tonguePath: 'M 32 82 Q 58 40 86 44 Q 112 64 140 78 Q 130 92 102 96 Q 68 98 40 98 Z',
     velumOpen: false, lipsClosed: false, contact: { cx: 74, cy: 42 },
@@ -151,15 +151,15 @@ const POSTURES: ReadonlyRecord<ArticulationPostureId, ArticulationPostureSpec> =
   TONE_HOI: {
     id: 'TONE_HOI', badge: 'Thanh hỏi · Hạ trầm rồi vuốt lên',
     title: 'Thanh hỏi: hạ giọng trầm xuống rồi vuốt nhẹ lên (Cả → Cà… a↑)',
-    tactileTip: 'Tách chậm 2 nhịp Cả → Cà… a↑, cổ họng thả lỏng rồi vuốt nhẹ lên.',
+    tactileTip: 'Tách chậm 2 nhịp Cả → Cà… a↑, cổ thả lỏng rồi vuốt nhẹ lên.',
     tonguePath: 'M 34 92 Q 76 76 116 68 Q 136 66 144 70 Q 130 88 100 96 Q 68 98 42 98 Z',
     velumOpen: false, lipsClosed: false, contact: { cx: 96, cy: 72 },
     pitchCurve: 'M 24 24 C 54 54, 86 54, 122 24',
   },
   TONE_NGA: {
-    id: 'TONE_NGA', badge: 'Thanh ngã · Nghẽn nhẹ rồi vút cao',
-    title: 'Nặng + Sắc, có điểm nghẽn cổ họng (Sữa → Sựa-á)',
-    tactileTip: 'Tách chậm 2 nhịp Sữa → Sựa-á, cảm nhận điểm nghẽn nhẹ rồi nhấc giọng lên.',
+    id: 'TONE_NGA', badge: 'Thanh ngã · Nghỉ nhẹ rồi vút cao',
+    title: 'Nặng + Sắc, nghỉ nhẹ ở giữa rồi vút cao (Sữa → Sựa-á)',
+    tactileTip: 'Tách chậm 2 nhịp Sữa → Sựa-á, nghỉ nhẹ một nhịp rồi nhấc giọng lên.',
     tonguePath: 'M 34 90 Q 74 68 114 58 Q 134 56 144 62 Q 130 84 100 94 Q 68 98 42 98 Z',
     velumOpen: false, lipsClosed: false, contact: { cx: 76, cy: 62 },
     pitchCurve: 'M 24 38 Q 46 48 62 34 L 72 44 Q 96 18 122 12',
@@ -279,11 +279,18 @@ export function resolveArticulationContrastGuide(params: {
     ...parsedSyls.filter(p => p.valid).map(p => p.tone),
     ...(params.syllables ?? []).map(s => s.tone.expected.toLocaleLowerCase('vi-VN')),
   ]);
+  const showBothHoiNgaSplits =
+    hasToneFocus &&
+    (Boolean(params.includeEthnicToneSplits) ||
+      pair.includes('hỏi') ||
+      pair.includes('ngã') ||
+      detectedTones.has('hỏi') ||
+      detectedTones.has('ngã'));
   const toneSplits: TwoPartToneSplitGuide[] = [];
-  if (Boolean(params.includeEthnicToneSplits) || hasToneFocus || detectedTones.has('hỏi')) {
+  if (showBothHoiNgaSplits || detectedTones.has('hỏi')) {
     toneSplits.push(ETHNIC_TWO_PART_TONE_SPLITS.hỏi);
   }
-  if (Boolean(params.includeEthnicToneSplits) || hasToneFocus || detectedTones.has('ngã')) {
+  if (showBothHoiNgaSplits || detectedTones.has('ngã')) {
     toneSplits.push(ETHNIC_TWO_PART_TONE_SPLITS.ngã);
   }
 

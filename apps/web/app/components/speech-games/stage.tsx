@@ -488,45 +488,48 @@ export function SpeechGameStage({
     })();
   };
 
+  const keyDownHandlerRef = useRef<(ev: KeyboardEvent) => void>(() => {});
+  keyDownHandlerRef.current = (ev: KeyboardEvent) => {
+    const action = resolveSpeechGameStageShortcut({
+      key: ev.key,
+      code: ev.code,
+      ctrlKey: ev.ctrlKey,
+      altKey: ev.altKey,
+      metaKey: ev.metaKey,
+      repeat: ev.repeat,
+      defaultPrevented: ev.defaultPrevented,
+      target: ev.target,
+      activeGame,
+      mode: machineState.mode,
+      phase: machineState.phase,
+      voiceAnalyzing: Boolean(voiceAnalyzing),
+      slowModelPlaying,
+    });
+    if (!action) return;
+    if (action === 'TOGGLE_PAUSE') {
+      ev.preventDefault();
+      onTogglePause();
+    } else if (action === 'REPLAY_MODEL') {
+      ev.preventDefault();
+      cancelSlowModelPlayback();
+      onReplayPrompt();
+    } else if (action === 'REPLAY_SLOW') {
+      ev.preventDefault();
+      handleSlowModelScaffold();
+    } else if (action === 'FINISH_VOICE_TURN' && !mirrorPlaying) {
+      ev.preventDefault();
+      cancelMirrorCompare();
+      cancelSlowModelPlayback();
+      onSendVoiceNow?.();
+    }
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onKeyDown = (ev: KeyboardEvent) => {
-      const action = resolveSpeechGameStageShortcut({
-        key: ev.key,
-        code: ev.code,
-        ctrlKey: ev.ctrlKey,
-        altKey: ev.altKey,
-        metaKey: ev.metaKey,
-        repeat: ev.repeat,
-        defaultPrevented: ev.defaultPrevented,
-        target: ev.target,
-        activeGame,
-        mode: machineState.mode,
-        phase: machineState.phase,
-        voiceAnalyzing: Boolean(voiceAnalyzing),
-        slowModelPlaying,
-      });
-      if (!action) return;
-      if (action === 'TOGGLE_PAUSE') {
-        ev.preventDefault();
-        onTogglePause();
-      } else if (action === 'REPLAY_MODEL') {
-        ev.preventDefault();
-        cancelSlowModelPlayback();
-        onReplayPrompt();
-      } else if (action === 'REPLAY_SLOW') {
-        ev.preventDefault();
-        handleSlowModelScaffold();
-      } else if (action === 'FINISH_VOICE_TURN' && !mirrorPlaying) {
-        ev.preventDefault();
-        cancelMirrorCompare();
-        cancelSlowModelPlayback();
-        onSendVoiceNow?.();
-      }
-    };
+    const onKeyDown = (ev: KeyboardEvent) => keyDownHandlerRef.current(ev);
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  }, []);
 
   // Single primary child button rule:
   // When speaking in VOICE_AI_LIVE -> "Xong rồi!" is primary; otherwise "Nghe lại mẫu" is primary!
@@ -581,7 +584,7 @@ export function SpeechGameStage({
       ) : slowModelPlaying ? (
         <span>{`Đang phát chậm (${(slowKaraokeIdx ?? 0) + 1}/${Math.max(1, targetSyllables.length)})`}</span>
       ) : (
-        <span>Nghe Chậm 0.8×</span>
+        <span>Nghe chậm 0,8×</span>
       )}
     </button>
   ) : null;
@@ -855,35 +858,37 @@ export function SpeechGameStage({
                 </div>
               </div>
 
-              <details
-                className="sg-adult-diagnostics"
-                data-testid="game-complete-parent-summary"
-              >
-                <summary className="sg-adult-diagnostics-summary">
-                  <PopIcon name="clipboard" size={16} />
-                  <span>Phần tóm tắt cho bố mẹ</span>
-                </summary>
-                <div className="sg-adult-diagnostics-body">
-                  <div className="sg-ln-summary-card">
-                    <p className="sg-ln-summary-statline" data-testid="complete-ln-statline">
-                      Âm N rõ: {completeStats.lnTargetNCorrect}/{completeStats.lnTargetNTotal} · Âm
-                      L rõ: {completeStats.lnTargetLCorrect}/{completeStats.lnTargetLTotal} · Nhầm
-                      hướng:{' '}
-                      {formatLnDirectionLabel(
-                        completeStats.lnDirectionLtoN,
-                        completeStats.lnDirectionNtoL
-                      )}{' '}
-                      · Chưa chắc: {completeStats.lnUnsureCount}
-                    </p>
-                    <p className="sg-ln-summary-tip">
-                      {selectLnParentTactileCoachingTip(
-                        completeStats.lnDirectionLtoN,
-                        completeStats.lnDirectionNtoL
-                      )}
-                    </p>
+              {activeGame === 'G1' && (
+                <details
+                  className="sg-adult-diagnostics"
+                  data-testid="game-complete-parent-summary"
+                >
+                  <summary className="sg-adult-diagnostics-summary">
+                    <PopIcon name="clipboard" size={16} />
+                    <span>Phần tóm tắt cho bố mẹ</span>
+                  </summary>
+                  <div className="sg-adult-diagnostics-body">
+                    <div className="sg-ln-summary-card">
+                      <p className="sg-ln-summary-statline" data-testid="complete-ln-statline">
+                        Âm N rõ: {completeStats.lnTargetNCorrect}/{completeStats.lnTargetNTotal} · Âm
+                        L rõ: {completeStats.lnTargetLCorrect}/{completeStats.lnTargetLTotal} · Nhầm
+                        hướng:{' '}
+                        {formatLnDirectionLabel(
+                          completeStats.lnDirectionLtoN,
+                          completeStats.lnDirectionNtoL
+                        )}{' '}
+                        · Chưa chắc: {completeStats.lnUnsureCount}
+                      </p>
+                      <p className="sg-ln-summary-tip">
+                        {selectLnParentTactileCoachingTip(
+                          completeStats.lnDirectionLtoN,
+                          completeStats.lnDirectionNtoL
+                        )}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              </details>
+                </details>
+              )}
 
               {sessionSaved && (
                 <p data-testid="game-session-saved" className="sg-saved-note">
@@ -1019,7 +1024,7 @@ export function SpeechGameStage({
                   <div className="sg-stepdown-copy">
                     <PopIcon name="bird" size={20} />
                     <span>
-                      Âm này hơi thử thách một chút nhỉ! Mình nghe mẫu chậm 0.8x hoặc ghé Đôi tai Nón
+                      Âm này hơi thử thách một chút nhỉ! Mình nghe mẫu chậm 0,8× hoặc ghé Đôi tai Nón
                       Lá chơi đoán tranh nhẹ nhàng nhé!
                     </span>
                   </div>
@@ -1032,7 +1037,7 @@ export function SpeechGameStage({
                         onClick={onReplaySlowPrompt}
                       >
                         <PopIcon name="turtle" size={18} />
-                        <span>Nghe chậm 0.8x</span>
+                        <span>Nghe chậm 0,8×</span>
                       </button>
                     )}
                     {(onSwitchToListeningTier || onSelectLnTier) && (
@@ -1287,11 +1292,15 @@ export function SpeechGameStage({
                           >
                             <div className="sg-voice-feedback-copy">
                               <div className="sg-voice-feedback-badges">
-                                {recentVoiceResponse.sanitizedTranscript && (
+                                {recentVoiceResponse.focusVerdict && (
                                   <span className="sg-voice-transcript-pill">
                                     <PopIcon name="chat" size={14} />
                                     <span>
-                                      Hệ thống ghi nhận: “{recentVoiceResponse.sanitizedTranscript}”
+                                      {recentVoiceResponse.focusVerdict === 'TARGET_HEARD'
+                                        ? 'Nhận diện: Khớp rõ từ mục tiêu'
+                                        : recentVoiceResponse.focusVerdict === 'FOIL_HEARD'
+                                          ? 'Nhận diện: Chạm sang âm đối chiếu gần giống'
+                                          : 'Nhận diện: Cần nghe lại chậm rãi'}
                                     </span>
                                   </span>
                                 )}

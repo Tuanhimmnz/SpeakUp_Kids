@@ -159,7 +159,7 @@ export function AdultGameSummaryPanel({
         <div>
           <p className="eyebrow sg-summary-eyebrow">
             <PopIcon name="award" size={14} />
-            <span>BÁO CÁO HOẠT ĐỘNG TRÒ CHƠI (KHÔNG PHẦN TRĂM)</span>
+            <span>BÁO CÁO HOẠT ĐỘNG TRÒ CHƠI</span>
           </p>
           <h3 className="sg-summary-title">
             <PopIcon name="gamepad" size={20} />
@@ -169,7 +169,7 @@ export function AdultGameSummaryPanel({
         <div>
           <label className="sg-summary-days-label">
             <PopIcon name="calendar" size={16} />
-            <span>Cửa sổ ngày:</span>{' '}
+            <span>Khoảng thời gian:</span>{' '}
             <select
               data-testid="game-summary-days-select"
               className="sg-summary-days-select"

@@ -71,11 +71,11 @@ export function SyllableColorFeedback({
   const isTonePair = pairLower === 'tone' || pairLower === 'tones-6' || pairLower === 'hỏi/ngã' || pairLower === 'sắc/huyền';
   const isCodaPair = pairLower.includes('final_coda') || pairLower === 'coda' || pairLower === 'n/ng' || pairLower === 't/c' || pairLower === 'm/p';
 
-  const isTonePractice = learnerProfile === 'ETHNIC_MINORITY' || isTonePair || hasToneMismatch;
+  const isTonePractice = resolvedVerdict !== 'CORRECT' && (isTonePair || hasToneMismatch);
   const detectedClosures = syllables
     .map(syl => detectFinalConsonantClosure(syl.rime.expected, syl.text))
     .filter((k): k is FinalConsonantClosureKind => k !== null);
-  const isFinalConsonantPractice = learnerProfile === 'ETHNIC_MINORITY' || isCodaPair || hasCodaMismatch;
+  const isFinalConsonantPractice = resolvedVerdict !== 'CORRECT' && (isCodaPair || hasCodaMismatch);
   const primaryGuide: 'tone' | 'coda' =
     isCodaPair || (hasCodaMismatch && !isTonePair && !hasToneMismatch) ? 'coda' : 'tone';
 
@@ -87,6 +87,7 @@ export function SyllableColorFeedback({
 
   const safeCoaching = coachingHint ? sanitizeChildFeedbackText(coachingHint) : '';
   const joinedTarget = targetText ?? syllables.map(s => s.text).join(' ');
+  const shownSyllableHints = new Set<string>(safeCoaching ? [safeCoaching] : []);
 
   return (
     <section className="hoc-feedback-card" aria-label="Phản hồi màu sắc từng phần âm tiết" data-testid="hoc.syllable-feedback">
@@ -157,13 +158,15 @@ export function SyllableColorFeedback({
           const heardToneVi = syl.tone.heard ? formatToneDisplayVi(syl.tone.heard, syl.text) : 'chưa rõ';
           const toneDetail = syl.tone.ok ? expToneVi : `${heardToneVi} → ${expToneVi}`;
           const safeSylHint = sanitizeChildFeedbackText(syl.hint);
+          const showUniqueSylHint = Boolean(safeSylHint && !shownSyllableHints.has(safeSylHint));
+          if (showUniqueSylHint) shownSyllableHints.add(safeSylHint);
 
           return (
             <article key={`${syl.text}-${idx}`} className="hoc-syllable-item" data-testid={`hoc.syllable.card.${idx}`}>
               <div className="hoc-syllable-word-row">
                 <strong className="hoc-syllable-word">{syl.text}</strong>
                 <span className={syl.verdict === 'CORRECT' ? 'hoc-verdict-pill hoc-verdict-ok' : 'hoc-verdict-pill hoc-verdict-warm'}>
-                  {syl.verdict === 'CORRECT' ? 'Rõ nét cả tiếng' : 'Mình chỉnh nhẹ phần màu cam'}
+                  {syl.verdict === 'CORRECT' ? 'Rõ tiếng' : 'Chỉnh nhẹ màu cam'}
                 </span>
               </div>
 
@@ -171,58 +174,62 @@ export function SyllableColorFeedback({
                 <div className={syl.initial.ok ? 'hoc-part-chip hoc-part-ok' : 'hoc-part-chip hoc-part-warm'} data-part-status={syl.initial.ok ? 'ok' : 'warm'} data-testid={`hoc.syllable.${idx}.initial`}>
                   <span className="hoc-part-label">Âm đầu</span>
                   <strong className="hoc-part-value hoc-phoneme-display">{initialDetail}</strong>
-                  <small className="hoc-part-note">{syl.initial.ok ? 'Khớp rõ nét' : 'Đặt lại vị trí lưỡi nhẹ'}</small>
+                  {!syl.initial.ok && <small className="hoc-part-note">Đặt nhẹ lưỡi</small>}
                 </div>
                 <div className={syl.rime.ok ? 'hoc-part-chip hoc-part-ok' : 'hoc-part-chip hoc-part-warm'} data-part-status={syl.rime.ok ? 'ok' : 'warm'} data-testid={`hoc.syllable.${idx}.rime`}>
                   <span className="hoc-part-label">Vần &amp; Âm cuối</span>
                   <strong className="hoc-part-value hoc-phoneme-display">{rimeDetail}</strong>
-                  <small className="hoc-part-note">{syl.rime.ok ? 'Khép vần trọn vẹn' : 'Giữ nhịp khép cuối từ'}</small>
+                  {!syl.rime.ok && <small className="hoc-part-note">Khép nhẹ cuối</small>}
                 </div>
                 <div className={syl.tone.ok ? 'hoc-part-chip hoc-part-ok' : 'hoc-part-chip hoc-part-warm'} data-part-status={syl.tone.ok ? 'ok' : 'warm'} data-testid={`hoc.syllable.${idx}.tone`}>
                   <span className="hoc-part-label">Thanh điệu</span>
                   <strong className="hoc-part-value">{toneDetail}</strong>
-                  <small className="hoc-part-note">{syl.tone.ok ? 'Đúng đường cao độ' : 'Lượn tay theo đường thanh'}</small>
+                  {!syl.tone.ok && <small className="hoc-part-note">Lượn theo mẫu</small>}
                 </div>
               </div>
 
-              {safeSylHint && <p className="hoc-syllable-hint">{safeSylHint}</p>}
+              {showUniqueSylHint && <p className="hoc-syllable-hint">{safeSylHint}</p>}
             </article>
           );
         })}
       </div>
 
       {resolvedVerdict !== 'CORRECT' && (
-        <ArticulationMirrorPanel
-          phonologicalPair={phonologicalPair} targetText={joinedTarget}
-          syllables={syllables} learnerProfile={learnerProfile}
-          resetKey={turnResetKey || joinedTarget}
-        />
+        <details className="hoc-secondary-guide-disclosure" data-testid="hoc.feedback.mirror-disclosure">
+          <summary className="hoc-secondary-guide-summary">Xem gợi ý môi lưỡi &amp; gương soi khẩu hình</summary>
+          <ArticulationMirrorPanel
+            phonologicalPair={phonologicalPair} targetText={joinedTarget}
+            syllables={syllables} learnerProfile={learnerProfile}
+            resetKey={turnResetKey || joinedTarget}
+          />
+        </details>
       )}
 
       {isTonePractice && isFinalConsonantPractice ? (
         primaryGuide === 'tone' ? (
-          <>
+          <details className="hoc-secondary-guide-disclosure" data-testid="hoc.guide.secondary-disclosure">
+            <summary className="hoc-secondary-guide-summary">Xem đường nét thanh điệu &amp; khẩu hình âm cuối</summary>
             <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />
-            <details className="hoc-secondary-guide-disclosure" data-testid="hoc.guide.secondary-disclosure">
-              <summary className="hoc-secondary-guide-summary">Xem thêm khẩu hình âm cuối (-m/-p, -n/-t, -ng/-c)</summary>
-              <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />
-            </details>
-          </>
-        ) : (
-          <>
             <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />
-            <details className="hoc-secondary-guide-disclosure" data-testid="hoc.guide.secondary-disclosure">
-              <summary className="hoc-secondary-guide-summary">Xem thêm bảng 6 đường nét thanh điệu</summary>
-              <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />
-            </details>
-          </>
+          </details>
+        ) : (
+          <details className="hoc-secondary-guide-disclosure" data-testid="hoc.guide.secondary-disclosure">
+            <summary className="hoc-secondary-guide-summary">Xem khẩu hình âm cuối &amp; đường nét thanh điệu</summary>
+            <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />
+            <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />
+          </details>
         )
-      ) : (
-        <>
-          {isTonePractice && <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />}
-          {isFinalConsonantPractice && <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />}
-        </>
-      )}
+      ) : isTonePractice ? (
+        <details className="hoc-secondary-guide-disclosure" data-testid="hoc.guide.secondary-disclosure">
+          <summary className="hoc-secondary-guide-summary">Xem bảng 6 đường nét thanh điệu</summary>
+          <EthnicToneTrajectoryPanel activeToneKeys={activeToneKeys} />
+        </details>
+      ) : isFinalConsonantPractice ? (
+        <details className="hoc-secondary-guide-disclosure" data-testid="hoc.guide.secondary-disclosure">
+          <summary className="hoc-secondary-guide-summary">Xem khẩu hình âm cuối (-m/-p, -n/-t, -ng/-c)</summary>
+          <EthnicFinalConsonantPanel activeClosureKind={activeClosureKind} />
+        </details>
+      ) : null}
     </section>
   );
 }

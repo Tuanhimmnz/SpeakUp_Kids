@@ -315,7 +315,7 @@ function drawGlowingLotusStone(
 
   if (label) {
     ctx.fillStyle = isLit ? '#fef08a' : '#e2e8f0';
-    ctx.font = '800 12px Nunito, sans-serif';
+    ctx.font = '800 18px Nunito, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.fillText(label, cx, y + 12);
@@ -1247,7 +1247,9 @@ export function StoryQuestStage({
                   <span>{activeBranch.outcomeText}</span>
                 </p>
               ) : !shouldHideText && liveHeardText ? (
-                <p className="sg-g3-inline-tip">{`Đang nghe bé đọc: “${liveHeardText}”`}</p>
+                <p className="sg-g3-inline-tip">
+                  Chim Chích đang lắng nghe bé kể từng chữ để mở cổng làng...
+                </p>
               ) : !shouldHideText && effectiveBranches.length >= 2 ? (
                 <p className="sg-g3-inline-tip">
                   Bé chạm chọn 1 nhánh truyện bên dưới hoặc đọc câu trên để mở cổng làng nhé!

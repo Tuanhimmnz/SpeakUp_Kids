@@ -23,7 +23,7 @@ export function buildFallbackDailyPath(
         { unitId: 'unit-ethnic-5-trch', pairGroup: 'tr/ch', title: 'Uốn lưỡi TR & CH', subtitle: 'Nghe chọn trước rồi uốn lưỡi TR và hạ mặt lưỡi CH', lessonsTotal: 5, lessonsCompleted: 0, masteryLevel: 'UNEXPLORED' as const, unlocked: false },
       ]
     : [
-        { unitId: 'unit-north-1-ln', pairGroup: 'l/n', title: 'Đầu lưỡi L & N', subtitle: 'Phân biệt âm bên L và âm mũi N qua cặp từ gần gũi', lessonsTotal: 5, lessonsCompleted: 2, masteryLevel: 'GROWING' as const, unlocked: true },
+        { unitId: 'unit-north-1-ln', pairGroup: 'l/n', title: 'Đầu lưỡi L & N', subtitle: 'Phân biệt đầu lưỡi bật nhẹ L và hơi ngân êm qua mũi N qua cặp từ gần gũi', lessonsTotal: 5, lessonsCompleted: 2, masteryLevel: 'GROWING' as const, unlocked: true },
         { unitId: 'unit-north-2-sx', pairGroup: 's/x', title: 'Gió nhẹ S & X', subtitle: 'Cảm nhận luồng hơi cong lưỡi S và mỉm môi nhẹ X', lessonsTotal: 5, lessonsCompleted: 5, masteryLevel: 'STEADY' as const, unlocked: true },
         { unitId: 'unit-north-3-trch', pairGroup: 'tr/ch', title: 'Uốn lưỡi TR & CH', subtitle: 'Tập uốn đầu lưỡi TR đối chiếu mặt lưỡi êm CH', lessonsTotal: 5, lessonsCompleted: 1, masteryLevel: 'NEEDS_REVIEW' as const, unlocked: true },
         { unitId: 'unit-north-4-coda', pairGroup: 'n/ng,t/c,m/p', title: 'Âm cuối khép gọn', subtitle: 'Giữ trọn nhịp khép âm cuối -n/-ng, -t/-c, -m/-p', lessonsTotal: 5, lessonsCompleted: 0, masteryLevel: 'UNEXPLORED' as const, unlocked: true },

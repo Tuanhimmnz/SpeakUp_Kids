@@ -396,13 +396,13 @@ export function drawRunnerGoldenWindStreakCanvas(
 
   // 2. Combo Streak Badge on canvas top-left (inside 720x200 viewport, 0 extra DOM height)
   const badgeLabel = formatRunnerStreakBadge(streak);
-  const badgeW = streak >= 5 ? 188 : 138;
-  const badgeH = 24;
+  const badgeW = streak >= 5 ? 248 : 186;
+  const badgeH = 30;
   const badgeX = 14;
   const badgeY = 10;
 
   ctx.save();
-  drawRoundedCanvasPill(ctx, badgeX, badgeY, badgeW, badgeH, 12);
+  drawRoundedCanvasPill(ctx, badgeX, badgeY, badgeW, badgeH, 15);
   ctx.fillStyle = 'rgba(120, 53, 15, 0.88)';
   ctx.fill();
   ctx.lineWidth = 1.6;
@@ -410,14 +410,14 @@ export function drawRunnerGoldenWindStreakCanvas(
   ctx.stroke();
 
   ctx.fillStyle = '#fde047';
-  drawCanvasStar(ctx, badgeX + 14, badgeY + badgeH / 2, 5.5, 2.5);
+  drawCanvasStar(ctx, badgeX + 16, badgeY + badgeH / 2, 6, 2.8);
   ctx.fill();
 
   ctx.fillStyle = '#fef9c3';
-  ctx.font = '800 11.5px Nunito, sans-serif';
+  ctx.font = '800 18px Nunito, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(badgeLabel, badgeX + 24, badgeY + badgeH / 2 + 0.5);
+  ctx.fillText(badgeLabel, badgeX + 28, badgeY + badgeH / 2 + 0.5);
   ctx.restore();
 }
 
@@ -757,7 +757,7 @@ export function NonLaRunnerArcade({
   const [micReady, setMicReady] = useState(false);
   const [authRequiredNotice, setAuthRequiredNotice] = useState(false);
   const [statusNotice, setStatusNotice] = useState(
-    'Bấm Bắt đầu Nói & Nhảy, chạm Nhảy / Cúi hoặc Thử Giọng Mẫu AI để Nón Lá băng qua phố làng!',
+    'Bấm Bắt đầu Nói & Nhảy, chạm Nhảy / Cúi hoặc Xem Chích Chạy Mẫu để Nón Lá băng qua phố làng!',
   );
 
   const phrasePool = useMemo<LnRunnerPhraseEntry[]>(() => {
@@ -1135,9 +1135,9 @@ export function NonLaRunnerArcade({
         }
         setCueState('swapped');
         setStatusNotice(
-          `Nghe thành "${rawHeard || chal.foilPhrase}" nên Nón Lá ${
+          `Hai tiếng này gần giống nhau nên Nón Lá vừa ${
             action === 'duck' ? 'cúi xuống' : 'nhảy lên'
-          } — mình nghe gợi ý rồi nói lại rõ tiếng nhé!`,
+          } — bé bấm Nghe gợi ý rồi đọc lại rõ từng tiếng nhé!`,
         );
       }
     },
@@ -1276,7 +1276,7 @@ export function NonLaRunnerArcade({
         if (result.authRequired) {
           setAuthRequiredNotice(true);
           setStatusNotice(
-            'Vui lòng đăng nhập hồ sơ bé đã bật đồng thuận thu âm — bé vẫn có thể chạm Nhảy / Cúi hoặc Thử Giọng Mẫu AI!',
+            'Vui lòng đăng nhập hồ sơ bé đã bật đồng thuận thu âm — bé vẫn có thể chạm Nhảy / Cúi hoặc Xem Chích Chạy Mẫu!',
           );
           return;
         }
@@ -1439,8 +1439,18 @@ export function NonLaRunnerArcade({
 
     p.state = 'running';
     setRunnerState('running');
+    const shortFocusLabel =
+      focusGroupRef.current === 'S_X'
+        ? 'S / X'
+        : focusGroupRef.current === 'TR_CH'
+          ? 'TR / CH'
+          : focusGroupRef.current === 'FINAL_CODA'
+            ? 'âm cuối'
+            : focusGroupRef.current === 'TONE'
+              ? 'thanh điệu'
+              : 'L / N';
     setStatusNotice(
-      'Đang trình diễn Giọng Mẫu AI — tự hãm nhịp gió, sáng từng tiếng L / N và nhảy vượt chướng ngại!',
+      `Chim Chích đang chạy mẫu — tự hãm nhịp gió, sáng từng tiếng ${shortFocusLabel} và nhảy vượt chướng ngại!`,
     );
   }, [clearAiDemoTimers, spawnNextChallenge, stopMicAndStream]);
 
@@ -1589,7 +1599,7 @@ export function NonLaRunnerArcade({
         openingMicRef.current = false;
         if (!mountedRef.current) return;
         setStatusNotice(
-          'Chưa mở được Micro — bạn có thể bấm Thử Giọng Mẫu AI hoặc phím Cách để xem nhịp vượt cọc!',
+          'Chưa mở được Micro — bé có thể bấm Xem Chích Chạy Mẫu hoặc phím Cách để xem nhịp vượt chướng ngại!',
         );
       }
     }
@@ -1650,7 +1660,7 @@ export function NonLaRunnerArcade({
       setCountdownNum(null);
       sampleAudioRef.current?.pause();
       rollingQueueRef.current?.reset();
-      setStatusNotice('Đã tạm dừng — bấm Tiếp tục chạy hoặc Thử Giọng Mẫu AI khi sẵn sàng.');
+      setStatusNotice('Đã tạm dừng — bấm Tiếp tục chạy hoặc Xem Chích Chạy Mẫu khi sẵn sàng.');
     }
   }, [clearAiDemoTimers]);
 
@@ -1837,11 +1847,11 @@ export function NonLaRunnerArcade({
         ctx.stroke();
         ctx.setLineDash([]);
 
-        const pillW = 136;
-        const pillH = 22;
+        const pillW = 196;
+        const pillH = 28;
         const pillX = Math.max(8, hatCenterX - pillW / 2 + 12);
-        const pillY = Math.max(8, hatBaseY - 64);
-        drawRoundedCanvasPill(ctx, pillX, pillY, pillW, pillH, 11);
+        const pillY = Math.max(8, hatBaseY - 68);
+        drawRoundedCanvasPill(ctx, pillX, pillY, pillW, pillH, 14);
         ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
         ctx.fill();
         ctx.lineWidth = 1.6;
@@ -1849,7 +1859,7 @@ export function NonLaRunnerArcade({
         ctx.stroke();
 
         ctx.fillStyle = '#fef08a';
-        ctx.font = '800 11px Nunito, sans-serif';
+        ctx.font = '800 18px Nunito, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('ĐANG NGHE GIỌNG...', pillX + pillW / 2, pillY + pillH / 2 + 0.5);
@@ -2112,7 +2122,19 @@ export function NonLaRunnerArcade({
                 p.best = Math.max(p.best, p.clears);
                 setScoreClears(p.clears);
                 setBestClears(p.best);
-                setStatusNotice('Nỗ lực rất đáng khen! Mình lướt sang cụm L / N tiếp theo nhé!');
+                const nextPairLabel =
+                  focusGroupRef.current === 'S_X'
+                    ? 'S / X'
+                    : focusGroupRef.current === 'TR_CH'
+                      ? 'TR / CH'
+                      : focusGroupRef.current === 'FINAL_CODA'
+                        ? 'âm cuối'
+                        : focusGroupRef.current === 'TONE'
+                          ? 'thanh điệu'
+                          : 'L / N';
+                setStatusNotice(
+                  `Nỗ lực rất đáng khen! Mình lướt sang thử thách ${nextPairLabel} tiếp theo nhé!`,
+                );
                 spawnNextChallenge(false);
               } else {
                 p.obstacleWorldX = p.worldX + HAT_SCREEN_X + Math.max(400, p.speed * 2.05);
@@ -2238,8 +2260,8 @@ export function NonLaRunnerArcade({
     }
     setStatusNotice(
       nextPace === 'warm'
-        ? 'Đã bật Nhịp Ấm Áp (0.82×) — gió làng êm dịu cho bé 4–5 tuổi dễ đón tiếng!'
-        : 'Đã bật Nhịp Phiêu Lưu (1.00×) — gió làng sôi động cho bé 6–8 tuổi lướt nhanh!',
+        ? 'Đã bật Nhịp Ấm Áp (0,8×) — gió làng êm dịu cho bé 4–5 tuổi dễ đón tiếng!'
+        : 'Đã bật Nhịp Phiêu Lưu (1,0×) — gió làng sôi động cho bé 6–8 tuổi lướt nhanh!',
     );
   }, []);
 
@@ -2392,13 +2414,54 @@ export function NonLaRunnerArcade({
     return () => window.removeEventListener('keydown', onKey);
   }, [handlePlaySample, pauseRun, triggerPhysicalAction]);
 
+  const focusUiCopy =
+    focusGroup === 'S_X'
+      ? {
+          swappedBadge: 'ĐẢO NHỊP S / X',
+          idleGuide: 'Gần tới chướng ngại gió tự chậm lại chờ bé nói rõ cặp S / X',
+          countdownSub: 'Mở micro sẵn sàng đọc rõ cặp S / X',
+          difficultyAria: 'Độ khó cụm từ S và X',
+          canvasAria: 'Khung trò chơi Nón Lá Nói và Nhảy vượt chướng ngại vật cặp âm S và X',
+        }
+      : focusGroup === 'TR_CH'
+        ? {
+            swappedBadge: 'ĐẢO NHỊP TR / CH',
+            idleGuide: 'Gần tới chướng ngại gió tự chậm lại chờ bé nói rõ cặp TR / CH',
+            countdownSub: 'Mở micro sẵn sàng đọc rõ cặp TR / CH',
+            difficultyAria: 'Độ khó cụm từ TR và CH',
+            canvasAria: 'Khung trò chơi Nón Lá Nói và Nhảy vượt chướng ngại vật cặp âm TR và CH',
+          }
+        : focusGroup === 'FINAL_CODA'
+          ? {
+              swappedBadge: 'ĐẢO NHỊP ÂM CUỐI',
+              idleGuide: 'Gần tới chướng ngại gió tự chậm lại chờ bé khép rõ âm cuối',
+              countdownSub: 'Mở micro sẵn sàng khép gọn âm cuối',
+              difficultyAria: 'Độ khó cụm từ luyện âm cuối',
+              canvasAria: 'Khung trò chơi Nón Lá Nói và Nhảy vượt chướng ngại vật luyện âm cuối',
+            }
+          : focusGroup === 'TONE'
+            ? {
+                swappedBadge: 'ĐẢO NHỊP THANH ĐIỆU',
+                idleGuide: 'Gần tới chướng ngại gió tự chậm lại chờ bé giữ rõ dấu thanh',
+                countdownSub: 'Mở micro sẵn sàng đọc rõ dấu thanh',
+                difficultyAria: 'Độ khó cụm từ luyện thanh điệu',
+                canvasAria: 'Khung trò chơi Nón Lá Nói và Nhảy vượt chướng ngại vật luyện thanh điệu',
+              }
+            : {
+                swappedBadge: 'ĐẢO NHỊP L / N',
+                idleGuide: 'Gần tới chướng ngại gió tự chậm lại chờ bé nói (L xanh · N cam)',
+                countdownSub: 'Mở micro sẵn sàng đọc rõ cặp L / N',
+                difficultyAria: 'Độ khó cụm từ L và N',
+                canvasAria: 'Khung trò chơi Nón Lá Nói và Nhảy vượt chướng ngại vật cặp âm L và N',
+              };
+
   const cueBadgeLabel =
     cueState === 'speak'
       ? 'NÓI NGAY!'
       : cueState === 'matched'
         ? 'ĐÃ VƯỢT!'
         : cueState === 'swapped'
-          ? 'ĐẢO NHỊP L / N'
+          ? focusUiCopy.swappedBadge
           : cueState === 'bounced'
             ? 'NẢY NHẸ · THỬ LẠI'
             : 'Đón nhịp...';
@@ -2457,12 +2520,12 @@ export function NonLaRunnerArcade({
           >
             <PopIcon name={arcadePace === 'warm' ? 'turtle' : 'rocket'} size={15} />
             <span>
-              {arcadePace === 'warm' ? 'Nhịp Ấm Áp · 0.82×' : 'Nhịp Phiêu Lưu · 1.00×'}
+              {arcadePace === 'warm' ? 'Nhịp Ấm Áp · 0,8×' : 'Nhịp Phiêu Lưu · 1,0×'}
             </span>
           </button>
           <span className="nlr-score-pill" data-testid="nonla-runner.score">
             <PopIcon name="star" size={16} />
-            <span>{`Vượt cọc: ${String(scoreClears).padStart(4, '0')}`}</span>
+            <span>{`Đã vượt: ${scoreClears} lượt`}</span>
           </span>
           {streakCount >= 2 ? (
             <span className="nlr-streak-pill" data-testid="nonla-runner.streak">
@@ -2472,7 +2535,7 @@ export function NonLaRunnerArcade({
           ) : null}
           {bestClears > 0 ? (
             <span className="nlr-best-pill">
-              <span>{`Kỷ lục: ${String(bestClears).padStart(4, '0')}`}</span>
+              <span>{`Chuỗi cao nhất: ${bestClears} lượt`}</span>
             </span>
           ) : null}
           {onSwitchToListeningL0 ? (
@@ -2601,13 +2664,13 @@ export function NonLaRunnerArcade({
             </button>
           </div>
 
-          <div className="nlr-pill-group" role="group" aria-label="Độ khó cụm từ L và N">
+          <div className="nlr-pill-group" role="group" aria-label={focusUiCopy.difficultyAria}>
             {(
               [
                 ['auto', 'Tăng tốc tự động'],
-                ['easy', '2 tiếng (Lá non)'],
-                ['medium', '3 tiếng (Lúa nếp nương)'],
-                ['hard', '4 tiếng (Líu lưỡi)'],
+                ['easy', '2 tiếng ngắn'],
+                ['medium', '3 tiếng vừa'],
+                ['hard', '4 tiếng liền mạch'],
               ] as const
             ).map(([val, lbl]) => (
               <button
@@ -2621,39 +2684,6 @@ export function NonLaRunnerArcade({
               </button>
             ))}
           </div>
-
-          <div className="nlr-pill-group" role="group" aria-label="Thử thao tác bàn phím">
-            <button
-              type="button"
-              className="nlr-chip"
-              onClick={() => {
-                if (physicsRef.current.state !== 'running') {
-                  void openMicAndStartRun();
-                  return;
-                }
-                triggerPhysicalAction('jump', challenge.requiredAction === 'jump');
-              }}
-              data-testid="nonla-runner.sim-jump"
-              title="Phím tắt: Phím Cách hoặc Mũi tên lên"
-            >
-              Thử Nhảy (Phím Cách)
-            </button>
-            <button
-              type="button"
-              className="nlr-chip"
-              onClick={() => {
-                if (physicsRef.current.state !== 'running') {
-                  void openMicAndStartRun();
-                  return;
-                }
-                triggerPhysicalAction('duck', challenge.requiredAction === 'duck');
-              }}
-              data-testid="nonla-runner.sim-duck"
-              title="Phím tắt: Mũi tên xuống"
-            >
-              Thử Cúi (Phím Xuống)
-            </button>
-          </div>
         </div>
       </details>
 
@@ -2665,13 +2695,13 @@ export function NonLaRunnerArcade({
           height={CANVAS_H}
           className="nlr-runner-canvas"
           role="img"
-          aria-label="Khung trò chơi Nón Lá Nói và Nhảy vượt chướng ngại vật cặp âm L và N"
+          aria-label={focusUiCopy.canvasAria}
           data-testid="nonla-runner.canvas"
         />
         {countdownNum !== null ? (
           <div className="nlr-countdown-overlay" role="status">
             <strong>{countdownNum === 0 ? 'CHẠY!' : countdownNum}</strong>
-            <span>Mở mic sẵn sàng đọc rõ L / N</span>
+            <span>{focusUiCopy.countdownSub}</span>
           </div>
         ) : null}
       </div>
@@ -2775,7 +2805,7 @@ export function NonLaRunnerArcade({
         </div>
       </div>
 
-      {/* Live Speech Strip + Action Controls + 1-Click AI Demo */}
+      {/* Live Speech Strip + Action Controls + Sample Run */}
       <div className="nlr-controls-dock">
         <div className="nlr-heard-box" data-testid="nonla-runner.heard">
           <span
@@ -2786,13 +2816,13 @@ export function NonLaRunnerArcade({
           />
           <div className="nlr-heard-copy">
             <strong>
-              {heardTranscript
-                ? aiDemoActive
-                  ? `Giọng Mẫu AI đang đọc: “${heardTranscript}”`
-                  : `Máy nhận ngay lúc nói: “${heardTranscript}”`
-                : micReady
-                  ? 'Micro đang nghe trực tiếp từng tiếng...'
-                  : 'Gần tới cọc gió tự chậm lại chờ bé nói (L xanh · N cam)'}
+              {aiDemoActive
+                ? `Chim Chích đang đọc mẫu nhịp “${challenge.requiredPhrase}”...`
+                : heardTranscript
+                  ? 'Chim Chích đang đón từng tiếng của bé — cố lên nào!'
+                  : micReady
+                    ? 'Micro đang lắng nghe từng tiếng của bé...'
+                    : focusUiCopy.idleGuide}
             </strong>
             <small role="status" aria-live="polite">
               {statusNotice}
@@ -2854,7 +2884,7 @@ export function NonLaRunnerArcade({
             data-testid="nonla-runner.ai-demo-btn"
           >
             <PopIcon name={aiDemoActive ? 'pause' : 'sparkles'} size={16} />
-            <span>{aiDemoActive ? 'Dừng Mẫu AI' : 'Thử Giọng Mẫu AI'}</span>
+            <span>{aiDemoActive ? 'Dừng Chích Chạy Mẫu' : 'Xem Chích Chạy Mẫu'}</span>
           </button>
 
           <button

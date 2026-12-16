@@ -161,7 +161,7 @@ export function MuaChuScreen({
             >
               {childrenList.map(child => (
                 <option key={child.id} value={child.id}>
-                  {child.nickname} ({child.ageBand} tuổi{child.learnerProfile === 'ETHNIC_MINORITY' ? ' · Tăng cường TV' : ''})
+                  {child.nickname} ({child.ageBand} tuổi{child.learnerProfile === 'ETHNIC_MINORITY' ? ' · Tăng cường Tiếng Việt' : ''})
                 </option>
               ))}
             </select>
@@ -173,7 +173,7 @@ export function MuaChuScreen({
             <span>
               Tài khoản chưa có hồ sơ bé. Ba mẹ mở góc Phụ huynh tạo hồ sơ bé để lưu tiến độ và nhận từ ôn tập phù hợp nhé.
             </span>
-            <Link href="/phu-huynh" className="wr-btn wr-btn-amber-active" data-testid="mua-chu.create-child-link">
+            <Link href="/phu-huynh" className="wr-btn" data-testid="mua-chu.create-child-link">
               <span>Tạo hồ sơ bé tại Góc Phụ huynh</span>
             </Link>
           </div>
@@ -184,7 +184,7 @@ export function MuaChuScreen({
             <span>
               Hồ sơ {activeChild.nickname} chưa bật đồng thuận thu âm micro. Ba mẹ vui lòng bật đồng thuận tại góc Phụ huynh trước khi gửi giọng đọc của bé.
             </span>
-            <Link href="/phu-huynh" className="wr-btn wr-btn-amber-active" data-testid="mua-chu.consent-link">
+            <Link href="/phu-huynh" className="wr-btn" data-testid="mua-chu.consent-link">
               <span>Mở góc Phụ huynh bật đồng thuận</span>
             </Link>
           </div>
