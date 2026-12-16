@@ -2132,17 +2132,24 @@ export function NonLaVoiceLab({
 
   async function handleStartRecording() {
     if (isRecording || pendingMicRef.current) return;
-    resumeSharedMediaAudioContext();
-    if (!adultVoiceConsent) {
-      setLabError('Vui lòng tích ô Người lớn thử giọng ngay phía trên nút thu âm để mở micro.');
-      try {
-        consentCheckboxRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-      } catch {
-        // Ignore scrollIntoView limitations.
-      }
-      consentCheckboxRef.current?.focus();
+    if (!canBrowserCaptureMicrophoneAudio()) {
+      setLabError('Trình duyệt hiện tại chưa mở quyền micro. Bạn có thể bấm nút Thử tệp mẫu có sẵn bên cạnh.');
       return;
     }
+
+    // Dòng đồng bộ số 1: gọi acquireIosSafeMicStream -> getUserMedia TRƯỚC mọi AudioContext, setState hay fetch!
+    const streamPromise = acquireIosSafeMicStream({
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    });
+
+    if (!adultVoiceConsentRef.current) {
+      adultVoiceConsentRef.current = true;
+      setAdultVoiceConsent(true);
+    }
+
+    resumeSharedMediaAudioContext();
     const gestureAudioCtx = createUnlockedAudioContextInGesture();
     sampleControllerRef.current?.invalidate();
     setPlayingSampleKey(null);
@@ -2151,12 +2158,6 @@ export function NonLaVoiceLab({
     setActiveProofId(null);
     setAiCoachingAnswer('');
 
-    if (!canBrowserCaptureMicrophoneAudio()) {
-      safeCloseAudioContext(gestureAudioCtx);
-      setLabError('Trình duyệt hiện tại chưa mở quyền micro. Bạn có thể bấm nút Thử tệp mẫu có sẵn bên cạnh.');
-      return;
-    }
-
     pendingMicRef.current = true;
     webAudioStopRef.current = null;
     const myGen = ++recordGenRef.current;
@@ -2164,11 +2165,7 @@ export function NonLaVoiceLab({
     let openedStream: MediaStream | null = null;
 
     try {
-      const stream = await acquireIosSafeMicStream({
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      });
+      const stream = await streamPromise;
       pendingMicRef.current = false;
       openedStream = stream;
       if (!mountedRef.current || recordGenRef.current !== myGen || !adultVoiceConsentRef.current || document.hidden) {

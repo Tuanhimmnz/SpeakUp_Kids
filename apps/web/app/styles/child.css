@@ -509,9 +509,10 @@ label.lesson-select-inline,
 /* Week-1 child UI: the target word is the hero of the practice screen. */
 .child-practice-column .prompt-card .child-guard-target {
   margin: 2px 0 4px;
-  font-size: clamp(2.5rem, 7vw, 4rem);
-  font-weight: 900;
-  line-height: 1.1;
+  font-family: var(--font-display), var(--font-body), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: clamp(2.25rem, 6.8vw, 3.85rem);
+  font-weight: 800;
+  line-height: 1.12;
   letter-spacing: 0.01em;
   text-align: center;
   color: var(--ink);
@@ -697,6 +698,7 @@ label.lesson-select-inline,
   border: 1.5px solid var(--line);
   font-size: 1.125rem;
   font-weight: 800;
+  text-decoration: none;
 }
 
 .child-daily-routine-btn.active {
@@ -2090,7 +2092,7 @@ select.header-child-pill,
     font-size: 1.125rem;
   }
 
-  /* In-flow child tab bar on mobile/tablet: responsive wrap cells, 0px overflow, never overlaps record button. */
+  /* In-flow child tab bar on mobile/tablet: single-row horizontal pill strip, 0px document overflow, saves ~92px vertical height. */
   .child-experience-dock.child-bottom-tabbar {
     position: relative;
     left: auto;
@@ -2098,40 +2100,50 @@ select.header-child-pill,
     bottom: auto;
     transform: none;
     z-index: 2;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
-    align-items: stretch;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     width: 100%;
     max-width: 100%;
-    overflow: visible;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
     padding: 4px;
     gap: 4px;
-    border-radius: 16px;
+    border-radius: 14px;
     border: 1.5px solid var(--line);
+    background: var(--surface);
     box-shadow: none;
   }
 
+  .child-experience-dock.child-bottom-tabbar::-webkit-scrollbar {
+    display: none;
+  }
+
   .child-bottom-tabbar .child-dock-pill {
-    flex-direction: column;
+    flex-direction: row;
+    flex: 0 0 auto;
     justify-content: center;
-    min-width: 0;
-    min-height: 64px;
-    padding: 8px 6px;
-    gap: 4px;
-    border-radius: 12px;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 6px 12px;
+    gap: 6px;
+    border-radius: 10px;
     border-color: transparent;
     background: transparent;
     box-shadow: none;
     font-size: 1.125rem;
+    font-weight: 800;
     line-height: 1.25;
     text-align: center;
-    white-space: normal;
+    text-decoration: none;
+    white-space: nowrap;
   }
 
   .child-bottom-tabbar .child-dock-pill span {
-    display: block;
-    overflow-wrap: anywhere;
-    max-width: 100%;
+    display: inline-block;
+    white-space: nowrap;
   }
 
   .child-bottom-tabbar .child-dock-pill.active {
@@ -2550,9 +2562,47 @@ select.header-child-pill,
     margin-bottom: 0;
   }
 
+  .child-routine-bar:not(:has(details[open])) {
+    flex-wrap: nowrap;
+    flex: 0 0 100%;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    width: 100%;
+    max-width: 100%;
+    gap: 4px;
+  }
+
+  .child-routine-bar:not(:has(details[open]))::-webkit-scrollbar {
+    display: none;
+  }
+
+  .child-routine-bar:not(:has(details[open])) > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
   .child-focus-pair-badge {
     padding: 2px 7px;
     font-size: 1.125rem;
+  }
+
+  .child-practice-column .practice-head {
+    gap: 4px;
+    margin-bottom: 2px;
+  }
+
+  .child-practice-column .prompt-card .child-guard-target {
+    font-size: 1.85rem;
+    line-height: 1.12;
+    margin: 0;
+  }
+
+  .child-practice-column .mascot-badge-copy {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .child-practice-column .record-stage-group {
@@ -2634,9 +2684,25 @@ select.header-child-pill,
   .child-stage-right .turn-stepper,
   .child-practice-column .turn-stepper {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    padding: 6px;
+    gap: 4px 6px;
+    padding: 4px 6px;
     border-radius: 12px;
+  }
+
+  .child-practice-column .prompt-card {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+
+  .child-practice-column .practice-stage-card .animal {
+    width: 72px;
+    height: 72px;
+    padding: 4px;
+  }
+
+  .child-practice-column .practice-head {
+    gap: 6px;
+    margin-bottom: 2px;
   }
 
   .turn-step,
@@ -2644,7 +2710,7 @@ select.header-child-pill,
   .child-practice-column .turn-step {
     min-width: 0;
     justify-content: flex-start;
-    padding: 6px 8px;
+    padding: 4px 6px;
     gap: 6px;
     font-size: 1.125rem;
     line-height: 1.25;
@@ -2655,6 +2721,58 @@ select.header-child-pill,
     width: 20px;
     height: 20px;
   }
+}
+
+.child-assist-tools-drawer {
+  margin: 4px 0 0;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  overflow: hidden;
+  text-align: left;
+}
+
+.child-assist-tools-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 12px;
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.child-assist-tools-summary::-webkit-details-marker {
+  display: none;
+}
+
+.child-assist-tools-drawer[open] .child-assist-tools-summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.child-assist-tools-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.child-one-tap-consent-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-tech);
+  border: 2px solid var(--brand-amber);
+  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2952,10 +3070,10 @@ select.header-child-pill,
 
   .child-practice-column .record.record-orb,
   .child-practice-column .practice-stage-card .record.record-orb {
-    width: 82px;
-    height: 82px;
-    min-width: 82px;
-    min-height: 82px;
+    width: 96px;
+    height: 96px;
+    min-width: 96px;
+    min-height: 96px;
   }
 }
 

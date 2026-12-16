@@ -198,7 +198,7 @@ export function MuaChuScreen({
           apiUrl={API_BASE} authToken={session.token || undefined} childId={activeChild?.id}
           childNickname={activeChild?.nickname} ageBand={activeChild?.ageBand ?? '4-6'}
           learnerProfile={activeChild?.learnerProfile ?? 'NORTH_STANDARD'}
-          consentActive={session.token ? Boolean(activeChild?.consentActive) : true}
+          consentActive={activeChild ? Boolean(activeChild.consentActive) : true}
           assentGrantedAt={activeChild ? activeChild.assentGrantedAt ?? null : undefined}
           onEnsureChildAssent={activeChild ? grantActiveChildAssent : undefined}
           focusPhonemeGroups={focusGroups} dueReviewEntries={dueReviewEntries}

@@ -200,8 +200,37 @@
 .hoc-secondary-guide-summary {
   min-height: 48px; display: flex; align-items: center; cursor: pointer; font-size: 1.125rem; font-weight: 800; color: var(--brand-teal-strong); padding: 8px 4px;
 }
-@media (max-width: 640px) {
-  .hoc-mascot-guide, .hoc-unit-section, .hoc-player-card, .hoc-celebration-card, .hoc-feedback-card, .hoc-daily-quests { padding: 16px; border-radius: var(--radius-lg); }
+@media (max-width: 768px) {
+  .hoc-page-container, .hoc-daily-path { padding: 8px 0 24px; gap: 8px; max-width: calc(100vw - 20px); }
+  .hoc-top-strip { gap: 6px; }
+  .hoc-top-heading h1 { margin: 2px 0 0; font-size: 1.25rem; line-height: 1.22; }
+  .hoc-top-controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; max-width: calc(100vw - 20px); gap: 6px; }
+  .hoc-profile-switcher { flex-wrap: nowrap; flex-shrink: 0; max-width: none; width: max-content; gap: 4px; padding: 3px; }
+  .hoc-profile-tab { flex-shrink: 0; white-space: nowrap; padding: 6px 10px; font-size: 1.125rem; }
+  .hoc-top-controls .hoc-btn { flex-shrink: 0; white-space: nowrap; padding: 8px 12px; }
+  .hoc-map-shell, .hoc-habit-hero, .hoc-winding-map { gap: 8px; }
+  .hoc-habit-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px 10px; border-radius: var(--radius-lg); }
+  .hoc-habit-metric { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .hoc-goal-ring-svg, .hoc-habit-icon { width: 32px; height: 32px; }
+  .hoc-mascot-guide, .hoc-unit-section, .hoc-player-card, .hoc-celebration-card, .hoc-feedback-card, .hoc-daily-quests { padding: 10px 12px; border-radius: var(--radius-lg); gap: 8px; }
+  .hoc-mascot-intro { flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
+  .hoc-mascot-text h2 { font-size: 1.15rem; line-height: 1.25; margin: 2px 0; }
+  .hoc-mascot-text p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hoc-player-header { gap: 4px 8px; }
+  .hoc-player-header .hoc-btn { padding: 6px 10px; }
+  .hoc-speed-toggle { gap: 4px; padding: 3px; }
+  .hoc-speed-btn { padding: 6px 10px; }
+  .hoc-turn-progress { order: 3; flex: 1 1 280px; gap: 4px; }
+  .hoc-turn-seg { height: 8px; }
+  .hoc-daily-path:has(.hoc-player-card) > .hoc-top-strip { order: 3; }
+  .hoc-daily-path:has(.hoc-player-card) > .hoc-consent-prompt { order: 4; }
+  .hoc-player-card > .hoc-guest-preview-badge { order: 5; padding: 8px 10px; gap: 6px; }
+  .hoc-prompt-showcase { flex-wrap: nowrap; gap: 10px; }
+  .hoc-prompt-img { width: 72px; height: 72px; padding: 4px; }
+  .hoc-target-heading { font-size: 1.5rem; }
+  .hoc-articulatory-tip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+  .hoc-speak-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 8px; }
+  .hoc-speak-controls .hoc-btn { padding: 10px 10px; min-height: 56px; }
   .hoc-node-left, .hoc-node-right { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {

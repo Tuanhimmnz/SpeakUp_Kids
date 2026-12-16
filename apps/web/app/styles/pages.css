@@ -1478,7 +1478,7 @@ select.library-sort-select {
     align-items: flex-start;
   }
   .app-shell-top {
-    padding: 0 12px;
+    padding: max(4px, env(safe-area-inset-top, 0px)) 10px 4px;
   }
   .app-header {
     gap: 8px;
@@ -2177,6 +2177,95 @@ input[type="radio"] {
   gap: 8px;
   font-size: 1rem;
   font-weight: 800;
+}
+
+@media (max-width: 768px) {
+  .voice-lab-shell {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .voice-lab-header {
+    order: 1;
+    gap: 6px;
+  }
+
+  .voice-lab-title-group {
+    gap: 4px;
+  }
+
+  .voice-lab-title-group h1,
+  .voice-lab-title-group h2 {
+    font-size: 1.1875rem;
+    line-height: 1.22;
+  }
+
+  .voice-lab-title-group > p.muted {
+    display: none;
+  }
+
+  .voice-lab-badges-row,
+  .voice-lab-rate-box,
+  .voicelab-group-bar,
+  .voice-lab-deck-chips,
+  .voicelab-utility-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+    gap: 6px;
+  }
+
+  .voice-lab-badges-row::-webkit-scrollbar,
+  .voice-lab-rate-box::-webkit-scrollbar,
+  .voicelab-group-bar::-webkit-scrollbar,
+  .voice-lab-deck-chips::-webkit-scrollbar,
+  .voicelab-utility-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .voice-lab-badges-row > *,
+  .voice-lab-rate-box > *,
+  .voicelab-group-bar > *,
+  .voice-lab-deck-chips > *,
+  .voicelab-utility-bar > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .voicelab-group-bar {
+    order: 2;
+  }
+
+  .voice-lab-deck-chips {
+    order: 3;
+  }
+
+  .voice-lab-recorder-bar {
+    order: 4;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .voice-lab-stage-grid {
+    order: 5;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .voice-lab-mascot-bridge {
+    display: none;
+  }
+
+  .voice-lab-pair-card {
+    padding: 10px;
+    gap: 6px;
+  }
+
+  .voicelab-utility-bar {
+    order: 6;
+  }
 }
 
 .voice-lab-replay-controls {

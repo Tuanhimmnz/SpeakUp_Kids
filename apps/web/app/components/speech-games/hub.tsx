@@ -20,6 +20,7 @@ import {
   reduceGameTurn,
   type AdultGameDecisionValue,
   type CurriculumStageType,
+  type ExerciseSnapshot,
   type GameContentItemType,
   type GameContentResponseType,
   type GameLnTierValue,
@@ -239,6 +240,7 @@ export interface SpeechGamesHubProps {
   initialStage?: string;
   initialPairFocus?: GamePairFocusValue;
   initialExerciseIds?: string[];
+  fallbackExercises?: readonly ExerciseSnapshot[];
   autoStartGame?: GameTypeValue | null;
 }
 
@@ -254,6 +256,7 @@ export function SpeechGamesHub({
   initialStage,
   initialPairFocus,
   initialExerciseIds,
+  fallbackExercises = [],
   autoStartGame = null,
 }: SpeechGamesHubProps) {
   const reducedMotion = usePrefersReducedMotion();
@@ -1484,34 +1487,36 @@ export function SpeechGamesHub({
         effectiveLnTier === 'L0_DISCRIMINATION' &&
         (overrideLnTier === 'L0_DISCRIMINATION' ||
           (effectiveMode === 'VOICE_AI_LIVE' && pinnedExerciseIds.length === 0));
-      stopAudioAndMetering();
+      if (isL0Round || !consentActive || (effectiveMode !== 'VOICE_AI_LIVE' && effectiveMode !== 'SOLO_EFFORT')) {
+        // Strictly keep microphone OFF in L0_DISCRIMINATION or when consentActive is false!
+        stopAudioAndMetering();
+        disposeVoiceRecorder();
+      } else if (effectiveMode === 'VOICE_AI_LIVE') {
+        // Dòng đồng bộ số 1: gọi ensureOpen() -> getUserMedia TRƯỚC mọi AudioContext và fetch!
+        const rec = ensureVoiceAiRecorder();
+        void rec.ensureOpen();
+        rec.unlockInUserGesture();
+      } else if (effectiveMode === 'SOLO_EFFORT') {
+        disposeVoiceRecorder();
+        void meteringController.start().catch(() => undefined);
+        if (!soloGestureCtxRef.current || soloGestureCtxRef.current.state === 'closed') {
+          soloGestureCtxRef.current = createUnlockedAudioContextInGesture();
+        }
+      }
       resumeSharedMediaAudioContext();
       if (typeof Audio !== 'undefined' && !promptGestureAudioRef.current) {
         promptGestureAudioRef.current = new Audio();
       }
       if (consentActive && childAgeBandRef.current === '7-8' && token && childId) {
-        void ensureChild7To8Assent({
-          apiUrl,
-          authToken: token,
-          childId,
-          ageBand: '7-8',
-          consentActive: true,
-        });
-      }
-      if (isL0Round || !consentActive || (effectiveMode !== 'VOICE_AI_LIVE' && effectiveMode !== 'SOLO_EFFORT')) {
-        // Strictly keep microphone OFF in L0_DISCRIMINATION or when consentActive is false!
-        disposeVoiceRecorder();
-      } else if (effectiveMode === 'VOICE_AI_LIVE') {
-        // Open microphone & unlock AudioContext synchronously inside user gesture BEFORE await fetch!
-        const rec = ensureVoiceAiRecorder();
-        rec.unlockInUserGesture();
-        void rec.ensureOpen();
-      } else if (effectiveMode === 'SOLO_EFFORT') {
-        disposeVoiceRecorder();
-        if (!soloGestureCtxRef.current || soloGestureCtxRef.current.state === 'closed') {
-          soloGestureCtxRef.current = createUnlockedAudioContextInGesture();
-        }
-        void meteringController.start().catch(() => undefined);
+        setTimeout(() => {
+          void ensureChild7To8Assent({
+            apiUrl,
+            authToken: token,
+            childId,
+            ageBand: '7-8',
+            consentActive: true,
+          });
+        }, 0);
       }
 
       const startedForChildId = childId;
@@ -1553,37 +1558,81 @@ export function SpeechGamesHub({
         if (pinnedExerciseIds.length > 0) {
           params.set('exerciseIds', pinnedExerciseIds.join(','));
         }
-        const res = await fetch(
-          `${apiUrl}/children/${startedForChildId}/game-content?${params.toString()}`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            signal: fetchCtrl.signal,
+        let data: GameContentResponseType & { code?: string };
+        if (!startedForChildId) {
+          let pool: readonly ExerciseSnapshot[] = fallbackExercises;
+          if (pool.length < 5) {
+            const pubRes = await fetch(`${apiUrl}/exercises`, { signal: fetchCtrl.signal });
+            if (pubRes.ok) {
+              const pubJson = (await pubRes.json()) as unknown;
+              if (Array.isArray(pubJson)) {
+                pool = pubJson as ExerciseSnapshot[];
+              } else if (pubJson && typeof pubJson === 'object' && Array.isArray((pubJson as { items?: unknown }).items)) {
+                pool = (pubJson as { items: ExerciseSnapshot[] }).items;
+              }
+            }
           }
-        );
-        if (
-          userCancelledLoadRef.current ||
-          contentFetchAbortRef.current !== fetchCtrl ||
-          activeSessionChildIdRef.current !== startedForChildId
-        ) {
-          return;
-        }
-        const data = (await res.json()) as GameContentResponseType & { code?: string };
-        if (
-          userCancelledLoadRef.current ||
-          contentFetchAbortRef.current !== fetchCtrl ||
-          activeSessionChildIdRef.current !== startedForChildId
-        ) {
-          return;
-        }
-        if (!res.ok) {
-          stopAudioAndMetering();
-          disposeVoiceRecorder();
-          setErrorBanner(
-            data.code
-              ? mapErrorCodeToVietnameseMessage(data.code)
-              : 'Không tải được danh sách thử thách cho trò chơi.'
+          const filtered =
+            pairFocus === 'ALL'
+              ? pool
+              : pool.filter(ex => (ex.phonologicalPair ?? '').toLowerCase() === pairFocus.toLowerCase());
+          const chosen = (filtered.length >= 5 ? filtered : pool).slice(0, 8);
+          data = {
+            gameType,
+            childId: '00000000-0000-4000-8000-000000000000',
+            dataEpoch: 1,
+            available: chosen.length >= 5,
+            reason: null,
+            items: chosen.map(ex => ({
+              exerciseId: ex.id,
+              targetText: ex.targetText,
+              contentUnit: ex.contentUnit,
+              topic: ex.topic ?? 'general',
+              modelAudio: ex.modelAudio || '/audio/curated-vi/hoa.wav',
+              promptImage: ex.promptImage ?? null,
+              source: 'RANDOM' as const,
+              curriculumStage: ex.curriculumStage,
+              phonologicalPair: ex.phonologicalPair ?? undefined,
+              minimalPairText: ex.minimalPairText ?? null,
+              minimalPairAudio: ex.minimalPairAudio ?? null,
+              minimalPairImage: ex.minimalPairImage ?? null,
+              southernModelAudio: ex.southernModelAudio ?? null,
+              storyBranches: ex.storyBranches,
+            })),
+          };
+        } else {
+          const res = await fetch(
+            `${apiUrl}/children/${startedForChildId}/game-content?${params.toString()}`,
+            {
+              headers: { Authorization: `Bearer ${token}` },
+              signal: fetchCtrl.signal,
+            }
           );
-          return;
+          if (
+            userCancelledLoadRef.current ||
+            contentFetchAbortRef.current !== fetchCtrl ||
+            activeSessionChildIdRef.current !== startedForChildId
+          ) {
+            return;
+          }
+          data = (await res.json()) as GameContentResponseType & { code?: string };
+          if (
+            userCancelledLoadRef.current ||
+            contentFetchAbortRef.current !== fetchCtrl ||
+            activeSessionChildIdRef.current !== startedForChildId
+          ) {
+            return;
+          }
+          if (!res.ok) {
+            stopAudioAndMetering();
+            disposeVoiceRecorder();
+            setErrorBanner(
+              data.code
+                ? mapErrorCodeToVietnameseMessage(data.code)
+                : 'Không tải được danh sách thử thách cho trò chơi.'
+            );
+            return;
+          }
         }
         if (!data.available || data.items.length < 5) {
           stopAudioAndMetering();
@@ -1652,6 +1701,7 @@ export function SpeechGamesHub({
       consentActive,
       disposeVoiceRecorder,
       ensureVoiceAiRecorder,
+      fallbackExercises,
       lnTier,
       meteringController,
       pairFocus,
@@ -2487,6 +2537,7 @@ export function SpeechGamesHub({
           authToken={token}
           childId={childId}
           consentActive={consentActive}
+          allowAdultTrial={!childId}
           learnerProfile={learnerProfile}
           pairFocus={pairFocus}
           focusPhonemePairs={focusPhonemePairs}

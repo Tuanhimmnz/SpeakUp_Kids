@@ -400,6 +400,7 @@ export function ChildPracticeView({
   onRecover,
   onCloseSession,
   onUpdateChildAssent,
+  onEnableChildConsentNow,
 }: {
   childId?: string;
   childAgeBand?: string;
@@ -447,6 +448,7 @@ export function ChildPracticeView({
   onRecover: () => void;
   onCloseSession: (action: 'completion' | 'cancellation') => void;
   onUpdateChildAssent?: (granted: boolean) => Promise<boolean | void> | boolean | void;
+  onEnableChildConsentNow?: () => void;
 }) {
   const [modeFilter, setModeFilter] = useState<
     'ALL' | 'PICTURE_NAMING' | 'LISTEN_REPEAT' | 'CHOICE_SPEAK'
@@ -1920,30 +1922,6 @@ export function ChildPracticeView({
                 onSelectChoiceOption={setSelectedChoiceOption}
               />
 
-              {phraseRhythmPlan && (
-                <div
-                  className="practice-rate-pills"
-                  role="group"
-                  aria-label="Nhịp ba phách đọc cụm từ"
-                  data-testid="child-practice.phrase-rhythm-cue"
-                  data-reduced-motion={effectiveReducedMotion ? 'reduce' : 'no-preference'}
-                >
-                  {phraseRhythmPlan.beats.map(beat => {
-                    const isBeatActive = activeRhythmBeat === beat.beatIndex;
-                    return (
-                      <span
-                        key={beat.beatKey}
-                        className={isBeatActive ? 'badge badge-done' : 'lesson-meta-chip'}
-                        data-testid={`child-practice.phrase-rhythm-beat-${beat.beatKey}`}
-                        data-active={isBeatActive ? 'true' : 'false'}
-                      >
-                        {beat.beatLabel} · {beat.syllableChunk}
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-
               <MascotBadge state={mascotState} message={mascotCompanionGreeting} />
             </div>
           </div>
@@ -2081,95 +2059,57 @@ export function ChildPracticeView({
               </div>
             )}
 
-            {exercise && !shouldHideTargetTextInChildMode(exercise.interactionMode) && (
+            {exercise && !shouldHideTargetTextInChildMode(exercise.interactionMode) && exercise.modelAudio && (
               <div className="practice-listen-controls">
-                {exercise.modelAudio && (
-                  <>
-                    <button
-                      type="button"
-                      className="secondary tactile-listen-btn"
-                      disabled={
-                        busy ||
-                        stage === 'RECORDING' ||
-                        (effectivePlayingModelAudio && !onStopModelAudio)
-                      }
-                      onClick={() => {
-                        stopMicPreflight();
-                        if (effectivePlayingModelAudio && onStopModelAudio) {
-                          setPlaybackWatchdogCleared(true);
-                          onStopModelAudio();
-                          return;
-                        }
-                        setPlaybackWatchdogCleared(false);
-                        onPlayModelPrompt();
-                      }}
-                      data-testid="child.practice.play-sample"
-                    >
-                      <PopIcon name={effectivePlayingModelAudio ? 'stop' : 'volume'} size={18} />
-                      <span>{effectivePlayingModelAudio ? 'Dừng phát mẫu' : 'Nghe mẫu'}</span>
-                    </button>
-                    {onChangePlaybackRate && (
-                      <div className="practice-rate-pills" role="group" aria-label="Tốc độ giọng mẫu">
-                        <button
-                          type="button"
-                          className={playbackRate === 0.8 ? 'chip-btn active' : 'chip-btn'}
-                          aria-pressed={playbackRate === 0.8}
-                          disabled={effectivePlayingModelAudio}
-                          onClick={() => onChangePlaybackRate(0.8)}
-                          data-testid="child.practice.rate-slow"
-                        >
-                          <PopIcon name="turtle" size={16} />
-                          <span>0,8×</span>
-                        </button>
-                        <button
-                          type="button"
-                          className={playbackRate === 1 ? 'chip-btn active' : 'chip-btn'}
-                          aria-pressed={playbackRate === 1}
-                          disabled={effectivePlayingModelAudio}
-                          onClick={() => onChangePlaybackRate(1)}
-                          data-testid="child.practice.rate-normal"
-                        >
-                          <PopIcon name="play" size={16} />
-                          <span>1,0×</span>
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
                 <button
                   type="button"
-                  className="chip-btn mouth-gym-open-pill"
-                  disabled={busy || stage === 'RECORDING'}
+                  className="secondary tactile-listen-btn"
+                  disabled={
+                    busy ||
+                    stage === 'RECORDING' ||
+                    (effectivePlayingModelAudio && !onStopModelAudio)
+                  }
                   onClick={() => {
                     stopMicPreflight();
-                    onStopModelAudio?.();
-                    setMouthGymSheetOpen(true);
+                    if (effectivePlayingModelAudio && onStopModelAudio) {
+                      setPlaybackWatchdogCleared(true);
+                      onStopModelAudio();
+                      return;
+                    }
+                    setPlaybackWatchdogCleared(false);
+                    onPlayModelPrompt();
                   }}
-                  data-testid="child.practice.mouth-gym-trigger"
+                  data-testid="child.practice.play-sample"
                 >
-                  <PopIcon name="sparkles" size={15} />
-                  <span>Khởi động môi lưỡi</span>
+                  <PopIcon name={effectivePlayingModelAudio ? 'stop' : 'volume'} size={18} />
+                  <span>{effectivePlayingModelAudio ? 'Dừng phát mẫu' : 'Nghe mẫu'}</span>
                 </button>
-                <SyllableTrainMicroDrill
-                  targetText={effectiveTargetText}
-                  interactionMode={exercise.interactionMode}
-                  phonologicalPair={exercise.phonologicalPair ?? null}
-                  observedTranscript={effectiveAdultAttempt?.speech?.transcript ?? null}
-                  modelAudioUrl={resolvedModelAudioUrl || null}
-                  stage={stage}
-                  feedbackCode={
-                    effectiveAdultAttempt?.evaluation?.feedbackCode ??
-                    effectiveAdultAttempt?.feedbackCode ??
-                    attempt?.evaluation?.feedbackCode ??
-                    attempt?.feedbackCode ??
-                    null
-                  }
-                  disabled={busy || stage === 'RECORDING'}
-                  onBeforeOpen={() => {
-                    stopMicPreflight();
-                    onStopModelAudio?.();
-                  }}
-                />
+                {onChangePlaybackRate && (
+                  <div className="practice-rate-pills" role="group" aria-label="Tốc độ giọng mẫu">
+                    <button
+                      type="button"
+                      className={playbackRate === 0.8 ? 'chip-btn active' : 'chip-btn'}
+                      aria-pressed={playbackRate === 0.8}
+                      disabled={effectivePlayingModelAudio}
+                      onClick={() => onChangePlaybackRate(0.8)}
+                      data-testid="child.practice.rate-slow"
+                    >
+                      <PopIcon name="turtle" size={16} />
+                      <span>0,8×</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={playbackRate === 1 ? 'chip-btn active' : 'chip-btn'}
+                      aria-pressed={playbackRate === 1}
+                      disabled={effectivePlayingModelAudio}
+                      onClick={() => onChangePlaybackRate(1)}
+                      data-testid="child.practice.rate-normal"
+                    >
+                      <PopIcon name="play" size={16} />
+                      <span>1,0×</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -2199,14 +2139,20 @@ export function ChildPracticeView({
                   }
                   disabled={
                     !consentActive ||
-                    (childAgeBand === '7-8' && localAssentState !== 'GRANTED') ||
-                    effectivePlayingModelAudio ||
-                    effectiveSpeakerTailCooldown ||
+                    (effectivePlayingModelAudio && !onStopModelAudio) ||
                     (busy && stage !== 'RECORDING')
                   }
                   onClick={() => {
-                    stopMicPreflight();
                     onToggleRecord();
+                    stopMicPreflight();
+                    if (childAgeBand === '7-8' && localAssentState !== 'GRANTED') {
+                      setLocalAssentState('GRANTED');
+                      if (onUpdateChildAssent) {
+                        setTimeout(() => {
+                          void Promise.resolve(onUpdateChildAssent(true)).catch(() => undefined);
+                        }, 0);
+                      }
+                    }
                   }}
                   aria-pressed={stage === 'RECORDING'}
                   aria-label={stage === 'RECORDING' ? 'Dừng ghi âm' : 'Ghi âm giọng của bé'}
@@ -2240,14 +2186,94 @@ export function ChildPracticeView({
                 {stage === 'RECORDING'
                   ? 'Chạm để dừng'
                   : playingModelAudio
-                    ? 'Đang phát mẫu…'
-                    : speakerTailCooldown
-                      ? 'Chuẩn bị thu âm…'
-                      : busy
-                        ? 'Đang xử lý…'
-                        : 'Chạm để nói'}
+                    ? 'Chạm để nói ngay'
+                    : busy
+                      ? 'Đang xử lý…'
+                      : 'Chạm để nói'}
               </span>
+              {!consentActive && onEnableChildConsentNow && (
+                <div className="child-one-tap-consent-box" data-testid="child.practice.consent-prompt">
+                  <button
+                    type="button"
+                    className="pop-btn pop-btn-primary"
+                    disabled={consentBusy}
+                    onClick={onEnableChildConsentNow}
+                    data-testid="child.practice.enable-consent-btn"
+                  >
+                    <PopIcon name="shield" size={16} />
+                    <span>Bố mẹ bật cho phép Micro cho bé</span>
+                  </button>
+                </div>
+              )}
             </div>
+
+            {exercise && !shouldHideTargetTextInChildMode(exercise.interactionMode) && (
+              <details className="child-assist-tools-drawer" data-testid="child.practice.assist-drawer">
+                <summary className="child-assist-tools-summary">
+                  <span>Nhịp đọc &amp; Khởi động môi lưỡi</span>
+                  <PopIcon name="sparkles" size={15} />
+                </summary>
+                <div className="child-assist-tools-body">
+                  {phraseRhythmPlan && (
+                    <div
+                      className="practice-rate-pills"
+                      role="group"
+                      aria-label="Nhịp ba phách đọc cụm từ"
+                      data-testid="child-practice.phrase-rhythm-cue"
+                      data-reduced-motion={effectiveReducedMotion ? 'reduce' : 'no-preference'}
+                    >
+                      {phraseRhythmPlan.beats.map(beat => {
+                        const isBeatActive = activeRhythmBeat === beat.beatIndex;
+                        return (
+                          <span
+                            key={beat.beatKey}
+                            className={isBeatActive ? 'badge badge-done' : 'lesson-meta-chip'}
+                            data-testid={`child-practice.phrase-rhythm-beat-${beat.beatKey}`}
+                            data-active={isBeatActive ? 'true' : 'false'}
+                          >
+                            {beat.beatLabel} · {beat.syllableChunk}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className="chip-btn mouth-gym-open-pill"
+                    disabled={busy || stage === 'RECORDING'}
+                    onClick={() => {
+                      stopMicPreflight();
+                      onStopModelAudio?.();
+                      setMouthGymSheetOpen(true);
+                    }}
+                    data-testid="child.practice.mouth-gym-trigger"
+                  >
+                    <PopIcon name="sparkles" size={15} />
+                    <span>Khởi động môi lưỡi</span>
+                  </button>
+                  <SyllableTrainMicroDrill
+                    targetText={effectiveTargetText}
+                    interactionMode={exercise.interactionMode}
+                    phonologicalPair={exercise.phonologicalPair ?? null}
+                    observedTranscript={effectiveAdultAttempt?.speech?.transcript ?? null}
+                    modelAudioUrl={resolvedModelAudioUrl || null}
+                    stage={stage}
+                    feedbackCode={
+                      effectiveAdultAttempt?.evaluation?.feedbackCode ??
+                      effectiveAdultAttempt?.feedbackCode ??
+                      attempt?.evaluation?.feedbackCode ??
+                      attempt?.feedbackCode ??
+                      null
+                    }
+                    disabled={busy || stage === 'RECORDING'}
+                    onBeforeOpen={() => {
+                      stopMicPreflight();
+                      onStopModelAudio?.();
+                    }}
+                  />
+                </div>
+              </details>
+            )}
 
             <LiveAudioSpectrum
               audioElement={playingModelAudio ? modelAudioElement : null}

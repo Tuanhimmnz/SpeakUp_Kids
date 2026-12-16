@@ -45,7 +45,6 @@ export interface DailyLessonPlayerProps {
   readonly fetchImpl?: typeof fetch; readonly turnSyncQueue?: HocPendingDailyTurnQueue;
 }
 const CONSENT_REQUIRED_MSG = 'Hồ sơ bé chưa bật đồng thuận thu âm. Ba mẹ mở Góc Phụ huynh để bật đồng thuận trước khi thu nhé.';
-const NO_CHILD_PROFILE_MSG = 'Tài khoản chưa có hồ sơ bé. Ba mẹ mở Góc Phụ huynh tạo hồ sơ bé và bật đồng thuận trước khi thu nhé.';
 export function DailyLessonPlayer({
   dailyPath, apiUrl, authToken = '', childId = '', ageBand = '4-6', consentActive = true,
   assentGrantedAt, onGrantChildAssent,
@@ -155,9 +154,9 @@ export function DailyLessonPlayer({
         await submitDailyTurn(turn, preview.overallVerdict, isFinalTurn);
         return;
       }
-      if (isUnauthenticatedGuest) {
+      if (isGuestPreview) {
         const guestRes = await scoreGuestLessonAudioViaVoiceLab({
-          apiUrl, audioBlob, targetText, minimalPairText: turn.exercise.minimalPairText,
+          apiUrl, authToken, audioBlob, targetText, minimalPairText: turn.exercise.minimalPairText,
           learnerProfile: dailyPath.learnerProfile, buildFallbackScore: buildSyntheticPronunciationScore, fetchImpl,
         });
         if (!mountedRef.current) return;
@@ -166,7 +165,6 @@ export function DailyLessonPlayer({
         await submitDailyTurn(turn, guestRes.data.overallVerdict, isFinalTurn);
         return;
       }
-      if (needsChildProfile) { setScoringBusy(false); setRetryAlert(NO_CHILD_PROFILE_MSG); return; }
       if (!consentActive) { setScoringBusy(false); setRetryAlert(CONSENT_REQUIRED_MSG); return; }
       if (ageBand === '7-8' && !localAssentGranted) {
         const synced = await ensureChild7To8Assent({ apiUrl, authToken, childId, ageBand, consentActive, assentGrantedAt: null, fetchImpl });
@@ -178,7 +176,7 @@ export function DailyLessonPlayer({
       if (res.ok) { setScoreResult(res.data); setTurnDone(true); setScoringBusy(false); await submitDailyTurn(turn, res.data.overallVerdict, isFinalTurn); return; }
       setScoringBusy(false); setTurnDone(false); setScoreResult(null); setRetryAlert(res.retryMessage);
     },
-    [ageBand, apiUrl, authToken, childId, consentActive, dailyPath.learnerProfile, fetchImpl, isUnauthenticatedGuest, localAssentGranted, needsChildProfile, submitDailyTurn],
+    [ageBand, apiUrl, authToken, childId, consentActive, dailyPath.learnerProfile, fetchImpl, isGuestPreview, localAssentGranted, submitDailyTurn],
   );
   const handleRecordedBlob = useCallback(
     (payload: Blob) => { if (currentTurn) void scoreAudioBlob(payload, currentTurn, turnIdx >= turns.length - 1); },
@@ -193,12 +191,12 @@ export function DailyLessonPlayer({
 
   const audio = useLessonAudio({
     apiUrl, modelAudio: currentTurn?.exercise.modelAudio, playbackRate,
-    needsConsent: needsConsent || needsChildProfile,
-    consentRequiredMsg: needsChildProfile ? NO_CHILD_PROFILE_MSG : CONSENT_REQUIRED_MSG, scoringBusy,
+    needsConsent,
+    consentRequiredMsg: CONSENT_REQUIRED_MSG, scoringBusy,
     turnResetKey: `${turnIdx}:${currentTurn?.exercise.id ?? ''}`, initialSelfAudioUrl,
     onBeforeOpenMic: () => {
       if (isUnauthenticatedGuest && !guestMicConfirmed) setGuestMicConfirmed(true);
-      if (needsChildAssent) handleGrantAssentNow();
+      if (needsChildAssent) { setLocalAssentGranted(true); setTimeout(() => handleGrantAssentNow(), 0); }
     },
     onRecordedBlob: handleRecordedBlob, onRetryAlert: setRetryAlert, onStatusNotice: setStatusNotice,
   });

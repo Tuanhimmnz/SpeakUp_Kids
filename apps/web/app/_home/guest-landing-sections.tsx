@@ -15,6 +15,7 @@ import { createSamplePlaybackController, type SamplePlaybackController } from '.
 import { CONTENT_UNIT_SHORT_LABELS, getExerciseTopicMeta } from '../_ui/vietnamese-voice-catalog';
 import { resumeSharedMediaAudioContext } from '../_ui/voice-visualizer';
 import { GUEST_QUICK_TRY_GROUPS, collectGuestQuickTryPreloadAudioUrls } from './guest-quick-try-data';
+import { GuestInlineMicTrialButton } from './guest-inline-mic-trial';
 import {
   formatGuestSlowToggleLabelVi, toggleGuestSamplePlaybackRate,
   type GuestQuickTryGroupId, type GuestSamplePlaybackRate,
@@ -49,7 +50,6 @@ export function GuestLandingSections({
 }: GuestLandingSectionsProps) {
   const [guestRate, setGuestRate] = useState<GuestSamplePlaybackRate>(() => (playbackRate === 0.8 ? 0.8 : 1));
   const [localPlayingId, setLocalPlayingId] = useState<string | null>(null);
-  const [guestMicNavNotice, setGuestMicNavNotice] = useState<string>('');
   const localAudioRef = useRef<HTMLAudioElement | null>(null);
   const localPlaybackRef = useRef<SamplePlaybackController | null>(null);
   const mountedRef = useRef(true);
@@ -153,6 +153,74 @@ export function GuestLandingSections({
         </div>
       </section>
 
+      <section className="guest-voice-deck-box" id="home-voice-strip" data-testid="home.guest.voice-deck">
+        <div className="guest-voice-deck-head">
+          <strong><PopIcon name="volume" size={18} /> <span>Thử ngay 5 nhóm âm &amp; giọng mẫu</span></strong>
+          <div className="guest-voice-deck-controls">
+            <div className="guest-voice-unit-row" role="group" aria-label="Chọn 5 nhóm âm đối lập nghe thử">
+              {GUEST_QUICK_TRY_GROUPS.map(group => (
+                <button
+                  key={group.slug} type="button"
+                  className={homeQuickTryGroup === group.slug ? 'chip-btn active' : 'chip-btn'}
+                  aria-pressed={homeQuickTryGroup === group.slug}
+                  onClick={() => { stopLocalPlayback(); onChangeQuickTryGroup(group.slug); }}
+                  data-testid={`home.quicktry.group-${group.slug}`}
+                >
+                  {group.label}
+                </button>
+              ))}
+            </div>
+            <GuestInlineMicTrialButton
+              apiUrl={apiUrl}
+              targetWord={(exercise ?? playableHeroDeck[0])?.targetText ?? 'nón lá'}
+              minimalPairWord={(exercise ?? playableHeroDeck[0])?.minimalPairText ?? 'lón lá'}
+              activeQuickTryGroupMeta={activeQuickTryGroupMeta}
+              onAfterMicOpened={stopLocalPlayback}
+            />
+            <button
+              type="button"
+              className={effectiveRate === 0.8 ? 'chip-btn active' : 'chip-btn'}
+              aria-pressed={effectiveRate === 0.8}
+              onClick={() => handleChangeGuestRate(toggleGuestSamplePlaybackRate(effectiveRate))}
+              data-testid="guest.quick-try.slow-toggle"
+            >
+              <PopIcon name="turtle" size={15} />
+              <span>{formatGuestSlowToggleLabelVi(effectiveRate)}</span>
+            </button>
+            <button type="button" className="secondary guest-voice-shuffle-btn" onClick={() => { stopLocalPlayback(); onShuffleDeck(); }} data-testid="home.voice-deck.shuffle">
+              <PopIcon name="shuffle" size={15} /><span>Đổi mẫu</span>
+            </button>
+          </div>
+        </div>
+
+        {playableHeroDeck.length > 0 ? (
+          <div className="guest-voice-deck-grid">
+            {playableHeroDeck.map(item => {
+              const isPlaying = effectivePlayingId === item.id && effectiveIsPlaying;
+              const topicMeta = getExerciseTopicMeta(item);
+              return (
+                <button
+                  key={item.id} type="button"
+                  className={isPlaying ? 'guest-voice-pill-card playing' : 'guest-voice-pill-card'}
+                  onClick={() => handleGuestPlayItem(item)}
+                  data-testid={`home.hero.voice-card.${item.id}`}
+                >
+                  <span className="guest-voice-pill-icon" aria-hidden="true"><PopIcon name={isPlaying ? 'stop' : 'volume'} size={18} /></span>
+                  <span className="guest-voice-pill-copy">
+                    <strong>{item.targetText}</strong>
+                    <small>{item.minimalPairText ? `Đối âm: “${item.minimalPairText}”` : `${CONTENT_UNIT_SHORT_LABELS[item.contentUnit]} · ${topicMeta.label}`}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="empty-state-box" role="status" data-testid="home.guest.deck-loading">
+            <p className="muted no-margin">Đang kết nối kho bài học tiếng Việt…</p>
+          </div>
+        )}
+      </section>
+
       <section className="home-benefits-row" aria-label="Bé và bố mẹ nhận được gì" data-testid="home.benefits">
         <ul className="home-benefits-list">
           <li className="home-benefit-item">
@@ -187,85 +255,6 @@ export function GuestLandingSections({
         <div className="home-auth-panel-shell" data-testid="home.auth.panel">
           <AdultAuthPanel apiUrl={apiUrl} onAuthenticated={onAuthenticated} />
         </div>
-      </section>
-
-      <section className="guest-voice-deck-box" id="home-voice-strip" data-testid="home.guest.voice-deck">
-        <div className="guest-voice-deck-head">
-          <strong><PopIcon name="volume" size={18} /> <span>Thử ngay 5 nhóm âm &amp; giọng mẫu</span></strong>
-          <div className="guest-voice-deck-controls">
-            <div className="guest-voice-unit-row" role="group" aria-label="Chọn 5 nhóm âm đối lập nghe thử">
-              {GUEST_QUICK_TRY_GROUPS.map(group => (
-                <button
-                  key={group.slug} type="button"
-                  className={homeQuickTryGroup === group.slug ? 'chip-btn active' : 'chip-btn'}
-                  aria-pressed={homeQuickTryGroup === group.slug}
-                  onClick={() => { stopLocalPlayback(); onChangeQuickTryGroup(group.slug); }}
-                  data-testid={`home.quicktry.group-${group.slug}`}
-                >
-                  {group.label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className={effectiveRate === 0.8 ? 'chip-btn active' : 'chip-btn'}
-              aria-pressed={effectiveRate === 0.8}
-              onClick={() => handleChangeGuestRate(toggleGuestSamplePlaybackRate(effectiveRate))}
-              data-testid="guest.quick-try.slow-toggle"
-            >
-              <PopIcon name="turtle" size={15} />
-              <span>{formatGuestSlowToggleLabelVi(effectiveRate)}</span>
-            </button>
-            <Link
-              href={`/voice-lab?group=${encodeURIComponent(activeQuickTryGroupMeta.pairGroup)}`}
-              className="secondary guest-voice-shuffle-btn"
-              onClick={() => {
-                resumeSharedMediaAudioContext();
-                stopLocalPlayback();
-                setGuestMicNavNotice(`Đang mở Phòng thử giọng micro cho ${activeQuickTryGroupMeta.label}…`);
-              }}
-              data-testid="home.voice-deck.try-ln-mic"
-            >
-              <PopIcon name="mic" size={15} /><span>{`Nói thử ${activeQuickTryGroupMeta.shortBadge}`}</span>
-            </Link>
-            <button type="button" className="secondary guest-voice-shuffle-btn" onClick={() => { stopLocalPlayback(); onShuffleDeck(); }} data-testid="home.voice-deck.shuffle">
-              <PopIcon name="shuffle" size={15} /><span>Đổi mẫu</span>
-            </button>
-          </div>
-        </div>
-
-        {guestMicNavNotice && (
-          <p role="status" aria-live="polite" className="muted mt-10" data-testid="home.voice-deck.mic-status">
-            {guestMicNavNotice}
-          </p>
-        )}
-
-        {playableHeroDeck.length > 0 ? (
-          <div className="guest-voice-deck-grid">
-            {playableHeroDeck.map(item => {
-              const isPlaying = effectivePlayingId === item.id && effectiveIsPlaying;
-              const topicMeta = getExerciseTopicMeta(item);
-              return (
-                <button
-                  key={item.id} type="button"
-                  className={isPlaying ? 'guest-voice-pill-card playing' : 'guest-voice-pill-card'}
-                  onClick={() => handleGuestPlayItem(item)}
-                  data-testid={`home.hero.voice-card.${item.id}`}
-                >
-                  <span className="guest-voice-pill-icon" aria-hidden="true"><PopIcon name={isPlaying ? 'stop' : 'volume'} size={18} /></span>
-                  <span className="guest-voice-pill-copy">
-                    <strong>{item.targetText}</strong>
-                    <small>{item.minimalPairText ? `Đối âm: “${item.minimalPairText}”` : `${CONTENT_UNIT_SHORT_LABELS[item.contentUnit]} · ${topicMeta.label}`}</small>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="empty-state-box" role="status" data-testid="home.guest.deck-loading">
-            <p className="muted no-margin">Đang kết nối kho bài học tiếng Việt…</p>
-          </div>
-        )}
       </section>
 
       <div className="guest-ai-loop-panel guest-catalog-preview">

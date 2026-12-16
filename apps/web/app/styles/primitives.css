@@ -692,8 +692,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-family: var(--font-body), system-ui, sans-serif;
-  font-weight: 900;
+  font-family: var(--font-display), var(--font-body), -apple-system, sans-serif;
+  font-weight: 800;
+  text-decoration: none;
   border: var(--pop-border);
   border-radius: var(--radius-pill);
   box-shadow: var(--pop-shadow);

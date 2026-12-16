@@ -125,9 +125,9 @@ export function ChildSecondaryTabs({
         />
       )}
 
-      {token && child?.consentActive && childViewMode === 'games' && (
+      {token && (child ? child.consentActive : true) && childViewMode === 'games' && (
         <div id="games-section" data-testid="child.games.view">
-          {child.ageBand === '7-8' && !child.assentGrantedAt ? (
+          {child && child.ageBand === '7-8' && !child.assentGrantedAt ? (
             <section className="panel" role="status" data-testid="child.games.assent-required">
               <h3>Cần sự đồng thuận của con trước khi mở Góc Trò Chơi</h3>
               <p className="muted">
@@ -158,18 +158,19 @@ export function ChildSecondaryTabs({
             </section>
           ) : (
             <SpeechGamesHub
-              key={`${child.id}:${gameLaunchContext.stage ?? ''}:${initialPairFocus ?? ''}:${(gameLaunchContext.exerciseIds ?? []).join(',')}`}
+              key={`${child?.id ?? 'trial'}:${gameLaunchContext.stage ?? ''}:${initialPairFocus ?? ''}:${(gameLaunchContext.exerciseIds ?? []).join(',')}`}
               apiUrl={apiUrl}
               token={token}
-              childId={child.id}
-              childNickname={child.nickname}
-              childAgeBand={child.ageBand}
-              learnerProfile={child.learnerProfile}
-              consentActive={child.consentActive}
-              focusPhonemePairs={child.focusPhonemePairs}
-              initialStage={gameLaunchContext.stage ?? child.currentStage ?? undefined}
+              childId={child?.id ?? ''}
+              childNickname={child?.nickname ?? 'Thử giọng'}
+              childAgeBand={child?.ageBand ?? '4-6'}
+              learnerProfile={child?.learnerProfile}
+              consentActive={child ? child.consentActive : true}
+              focusPhonemePairs={child?.focusPhonemePairs}
+              initialStage={gameLaunchContext.stage ?? child?.currentStage ?? undefined}
               initialPairFocus={initialPairFocus}
               initialExerciseIds={gameLaunchContext.exerciseIds}
+              fallbackExercises={exercises}
             />
           )}
         </div>

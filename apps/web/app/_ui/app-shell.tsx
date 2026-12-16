@@ -215,6 +215,94 @@ export function getRoleNavTabs(role?: string | null): RoleNavTab[] {
   ];
 }
 
+export interface IosEmbeddedWebViewDetection {
+  readonly isEmbedded: boolean;
+  readonly appLabel: string | null;
+}
+
+export function detectIosEmbeddedWebView(rawUa?: string): IosEmbeddedWebViewDetection {
+  const ua =
+    rawUa ??
+    (typeof navigator !== 'undefined' ? (navigator.userAgent ?? '') : '');
+  if (!ua) return { isEmbedded: false, appLabel: null };
+  const isAppleTouch =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (typeof navigator !== 'undefined' &&
+      (navigator as { platform?: string }).platform === 'MacIntel' &&
+      (navigator.maxTouchPoints ?? 0) > 1);
+  if (!isAppleTouch && !/Zalo/i.test(ua)) {
+    return { isEmbedded: false, appLabel: null };
+  }
+  if (/Zalo/i.test(ua)) return { isEmbedded: true, appLabel: 'Zalo' };
+  if (/FBAN|FBAV|Messenger|FBIOS/i.test(ua)) return { isEmbedded: true, appLabel: 'Messenger / Facebook' };
+  if (/Instagram/i.test(ua)) return { isEmbedded: true, appLabel: 'Instagram' };
+  if (/BytedanceWebview|Musical_ly|TikTok/i.test(ua)) return { isEmbedded: true, appLabel: 'TikTok' };
+  if (/\bLine\//i.test(ua)) return { isEmbedded: true, appLabel: 'LINE' };
+  return { isEmbedded: false, appLabel: null };
+}
+
+export function IosInAppMicBanner({ forceUserAgent }: { readonly forceUserAgent?: string }) {
+  const [detectedApp, setDetectedApp] = useState<string | null>(() =>
+    forceUserAgent ? detectIosEmbeddedWebView(forceUserAgent).appLabel : null,
+  );
+  const [micStatus, setMicStatus] = useState<string>('');
+
+  useEffect(() => {
+    if (forceUserAgent !== undefined) {
+      setDetectedApp(detectIosEmbeddedWebView(forceUserAgent).appLabel);
+      return;
+    }
+    if (typeof navigator !== 'undefined') {
+      setDetectedApp(detectIosEmbeddedWebView(navigator.userAgent).appLabel);
+    }
+  }, [forceUserAgent]);
+
+  if (!detectedApp) return null;
+
+  const handleRequestMicNow = () => {
+    const gum =
+      typeof navigator !== 'undefined' && navigator.mediaDevices
+        ? navigator.mediaDevices.getUserMedia?.bind(navigator.mediaDevices)
+        : undefined;
+    if (!gum) {
+      setMicStatus(`Trình duyệt trong ${detectedApp} chặn phần cứng Micro — hãy chạm menu góc trên chọn Mở bằng Safari.`);
+      return;
+    }
+    const streamPromise = gum({ audio: true });
+    setMicStatus('Đang xin quyền Micro từ trình duyệt…');
+    void streamPromise
+      .then(stream => {
+        for (const track of stream.getTracks()) {
+          try { track.stop(); } catch { /* ignore */ }
+        }
+        setMicStatus('Đã cấp quyền Micro thành công! Bạn có thể bấm nút thu âm ngay bên dưới.');
+      })
+      .catch(() => {
+        setMicStatus(`Chưa mở được Micro trong ${detectedApp} — hãy chạm menu góc trên và chọn Mở bằng Safari.`);
+      });
+  };
+
+  return (
+    <div className="ios-inapp-mic-banner" role="status" data-testid="ios.inapp.mic-banner">
+      <span>
+        {micStatus ||
+          `Bạn đang mở trong ${detectedApp}. Nếu không thấy hỏi quyền Micro, hãy chạm menu góc trên chọn Mở bằng Safari.`}
+      </span>
+      <div className="ios-inapp-mic-actions">
+        <button
+          type="button"
+          className="secondary btn-sm"
+          onClick={handleRequestMicNow}
+          data-testid="ios.inapp.test-mic-btn"
+        >
+          <PopIcon name="mic" size={16} />
+          <span>Bấm cấp quyền &amp; Thử Micro ngay</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function extractPathnameFromHref(href?: string): string {
   if (!href) return '/';
   const clean = href.split('#')[0]?.split('?')[0]?.trim() ?? '';
@@ -314,6 +402,7 @@ export function AppHeader({
   const isPhuHuynhActive = surface === 'phu-huynh' || resolvedPath === '/phu-huynh';
 
   return (
+    <>
     <div className="app-shell-top" data-testid="app.shell.header">
       <a
         href="#speakup-main-content"
@@ -685,6 +774,10 @@ export function AppHeader({
         </nav>
       )}
     </div>
+    {(surface === 'home' || surface === 'hoc' || surface === 'mua-chu' || surface === 'voice-lab') && (
+      <IosInAppMicBanner />
+    )}
+    </>
   );
 }
 
@@ -694,10 +787,19 @@ export function FloatingBackToTop() {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const syncVisibility = () => {
-      const inChildMode = Boolean(
-        document.querySelector('.child-practice-shell, .child-bottom-tabbar'),
+      const path = window.location?.pathname ?? '';
+      const onInteractiveAudioRoute =
+        path.startsWith('/voice-lab') ||
+        path.startsWith('/hoc') ||
+        path.startsWith('/mua-chu') ||
+        path.startsWith('/non-la-jump') ||
+        path.startsWith('/quan-tri/thu-mau');
+      const inChildOrVoiceMode = Boolean(
+        document.querySelector(
+          '.child-practice-shell, .child-bottom-tabbar, .voice-lab-shell, .hoc-page-shell, .wr-page-shell, .nlr-standalone-main',
+        ),
       );
-      setVisible(!inChildMode && window.scrollY > 420);
+      setVisible(!onInteractiveAudioRoute && !inChildOrVoiceMode && window.scrollY > 720);
     };
     syncVisibility();
     window.addEventListener('scroll', syncVisibility, { passive: true });

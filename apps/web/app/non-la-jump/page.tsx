@@ -284,7 +284,7 @@ export function NonLaJumpScreen({
             <span>
               {activeChild
                 ? `Hồ sơ ${activeChild.nickname} chưa bật đồng thuận thu âm micro. Micro được giữ tắt hoàn toàn — ba mẹ mở Góc Phụ huynh bật đồng thuận trước khi thu giọng của bé, hoặc bé chơi bằng nút Chạm Nhảy / Chạm Cúi.`
-                : 'Tài khoản chưa chọn hồ sơ bé bật đồng thuận thu âm micro. Micro được giữ tắt hoàn toàn — ba mẹ mở Góc Phụ huynh để tạo và bật đồng thuận hồ sơ bé nhé.'}
+                : 'Tài khoản chưa chọn hồ sơ bé riêng — bạn vẫn có thể bấm Bắt đầu Nói & Nhảy để mở micro chấm thử trực tiếp, hoặc mở Góc Phụ huynh tạo hồ sơ bé.'}
             </span>
             <Link
               href="/phu-huynh"
@@ -311,7 +311,8 @@ export function NonLaJumpScreen({
           authToken={hasAuthSession ? effectiveToken : undefined}
           childId={activeChild?.id}
           ageBand={activeChild?.ageBand}
-          consentActive={hasAuthSession ? Boolean(activeChild?.consentActive) : undefined}
+          consentActive={activeChild ? Boolean(activeChild.consentActive) : undefined}
+          allowAdultTrial={!activeChild}
           assentGrantedAt={activeChild ? activeChild.assentGrantedAt ?? null : undefined}
           onEnsureChildAssent={activeChild ? grantActiveChildAssent : undefined}
           learnerProfile={activeChild?.learnerProfile}

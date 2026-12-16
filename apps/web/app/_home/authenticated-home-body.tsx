@@ -113,27 +113,31 @@ export function AuthenticatedHomeBody(props: AuthenticatedHomeBodyProps) {
   } = props;
 
   const isAdmin = isAdminConsoleRole(person?.role);
+  const toolbarChild: HomeChild | undefined =
+    child ??
+    (isAdmin
+      ? {
+          id: '',
+          nickname: 'Quản trị',
+          ageBand: '4-6',
+          consentActive: true,
+          focusPhonemePairs: ['l/n'],
+          dataEpoch: 1,
+        }
+      : undefined);
   const showMainStage =
     childViewMode === 'overview' ||
     childViewMode === 'focus' ||
     showOnboardingWizard ||
-    !child?.consentActive ||
-    isAdmin;
+    (!isAdmin && !child?.consentActive);
 
   return (
     <div className="child-focused-main">
       <h1 className="sr-only">Không gian luyện nói tiếng Việt SpeakUp Kids</h1>
-      {isAdmin && (
-        <AdminHomeBanner
-          role={person?.role}
-          exerciseCount={exercises.length}
-          onLogout={props.onLogout}
-        />
-      )}
 
-      {!isAdmin && child?.consentActive && (
+      {toolbarChild && (isAdmin || child?.consentActive) && (
         <ChildToolbarAndRoutine
-          child={child}
+          child={toolbarChild}
           childViewMode={childViewMode}
           unlockedStickerCount={unlockedStickerCount}
           routineDurationMin={routineDurationMin}
@@ -167,7 +171,7 @@ export function AuthenticatedHomeBody(props: AuthenticatedHomeBodyProps) {
             />
           )}
 
-          {(childViewMode === 'overview' || childViewMode === 'focus' || !child?.consentActive || isAdmin) && (
+          {(childViewMode === 'overview' || childViewMode === 'focus' || (!isAdmin && !child?.consentActive)) && (
             <ChildPracticeView
               childId={childId}
               childAgeBand={child?.ageBand}
@@ -179,7 +183,7 @@ export function AuthenticatedHomeBody(props: AuthenticatedHomeBodyProps) {
               stage={stage}
               seconds={seconds}
               busy={busy}
-              consentActive={Boolean(child?.consentActive)}
+              consentActive={child ? Boolean(child.consentActive) : true}
               consentBusy={consentBusy}
               playingModelAudio={playingModelAudio}
               speakerTailCooldown={speakerTailCooldown}
@@ -190,7 +194,7 @@ export function AuthenticatedHomeBody(props: AuthenticatedHomeBodyProps) {
               progress={progress}
               focusMode={childViewMode === 'focus'}
               guardianUnlocked={guardianPanelUnlocked}
-              supervisingAdultMode={guardianPanelUnlocked || isAdmin}
+              supervisingAdultMode={guardianPanelUnlocked || isAdmin || !child}
               localRecordedAudioUrl={localRecordedAudioUrl}
               recentRecordings={recentRecordings}
               playbackRate={playbackRate}
@@ -208,9 +212,18 @@ export function AuthenticatedHomeBody(props: AuthenticatedHomeBodyProps) {
               onRecover={props.onRecover}
               onCloseSession={props.onCloseSession}
               onUpdateChildAssent={props.onUpdateChildAssent}
+              onEnableChildConsentNow={child && !child.consentActive ? () => props.onConsent(true) : undefined}
             />
           )}
         </div>
+      )}
+
+      {isAdmin && (
+        <AdminHomeBanner
+          role={person?.role}
+          exerciseCount={exercises.length}
+          onLogout={props.onLogout}
+        />
       )}
 
       {child?.consentActive && childViewMode === 'catalog' && (

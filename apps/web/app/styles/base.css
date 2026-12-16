@@ -41,12 +41,13 @@ body {
   min-height: 100vh;
   margin: 0;
   color: var(--ink);
-  font-family: var(--font-body), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 1rem;
   font-weight: 500;
-  line-height: 1.58;
+  line-height: 1.56;
   background: transparent;
   overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
 }
 
 a:focus-visible,
@@ -131,8 +132,9 @@ header {
   min-height: 48px;
   padding: 4px 2px;
   gap: 10px;
+  font-family: var(--font-display), var(--font-body), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 1.375rem;
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.02em;
   text-decoration: none;
@@ -200,11 +202,11 @@ header {
 
 h1,
 .intro h1 {
-  font-family: var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: clamp(2.5rem, 5.8vw, 4.5rem);
-  font-weight: 900;
+  font-family: var(--font-display), var(--font-body), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: clamp(2.25rem, 5.5vw, 4.25rem);
+  font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1.14;
+  line-height: 1.16;
   margin: 10px 0 14px;
   color: var(--ink);
 }
@@ -222,11 +224,11 @@ main.adult-workspace h1 {
 }
 
 h2 {
-  font-family: var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
-  font-weight: 900;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display), var(--font-body), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: clamp(1.4rem, 3vw, 2.15rem);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
   margin: 8px 0 12px;
   color: var(--ink);
 }
@@ -238,7 +240,7 @@ main.adult-workspace h2 {
 }
 
 h3 {
-  font-family: var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-display), var(--font-body), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 1.15rem;
   font-weight: 800;
   line-height: 1.32;
@@ -399,6 +401,25 @@ button:disabled {
   background: var(--surface);
   color: var(--ink);
   border: 1.5px solid var(--line);
+  text-decoration: none;
+}
+
+a.secondary,
+a.chip-btn,
+a.pop-btn,
+a.button-link,
+a.nav-switch-link,
+a.child-dock-pill,
+a.child-daily-routine-btn,
+a.guest-voice-shuffle-btn,
+a.hoc-btn,
+a.wr-btn,
+a.nlr-mini-btn,
+a.ph-btn,
+.child-dock-pill,
+.child-daily-routine-btn,
+.guest-voice-shuffle-btn {
+  text-decoration: none;
 }
 
 :where(main.adult-workspace button).secondary {

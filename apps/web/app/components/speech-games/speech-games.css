@@ -3673,8 +3673,93 @@
   font-weight: 900;
 }
 
-@media (max-width: 720px) {
-  .nlr-prompt-grid,
+@media (max-width: 768px) {
+  .nlr-standalone-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .nlr-standalone-breadcrumb {
+    gap: 6px;
+    margin-bottom: 0;
+  }
+
+  .nlr-arcade-shell {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .nlr-topbar {
+    order: 1;
+    gap: 6px;
+  }
+
+  .nlr-title {
+    font-size: 1.2rem;
+    line-height: 1.22;
+    margin: 0;
+  }
+
+  .nlr-hud-pills,
+  .nlr-focus-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .nlr-hud-pills::-webkit-scrollbar,
+  .nlr-focus-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nlr-hud-pills > *,
+  .nlr-focus-bar .nlr-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .nlr-focus-bar {
+    order: 2;
+  }
+
+  .nlr-canvas-stage {
+    order: 3;
+  }
+
+  .nlr-controls-dock {
+    order: 4;
+    padding: 8px 10px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    gap: 8px;
+  }
+
+  .nlr-prompts-card {
+    order: 5;
+    padding: 8px 10px;
+  }
+
+  .nlr-consent-banner {
+    order: 6;
+    padding: 8px 10px;
+  }
+
+  .nlr-settings-disclosure {
+    order: 7;
+  }
+
+  .nlr-prompt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
   .sg-g1-btn-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3937,4 +4022,38 @@
   color: #92400e;
   border: 1.5px solid #f59e0b;
 }
+
+@media (max-width: 768px) {
+  .nlr-hud-pills,
+  .nlr-focus-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .nlr-hud-pills::-webkit-scrollbar,
+  .nlr-focus-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nlr-hud-pills > *,
+  .nlr-focus-bar .nlr-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .nlr-controls-dock {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .nlr-controls-dock .nlr-action-buttons {
+    order: -1;
+  }
+}
+
 

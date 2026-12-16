@@ -74,13 +74,18 @@ export function canRunnerAccessMicrophone(params: {
   readonly childId?: string | null;
   readonly consentActive?: boolean;
   readonly guestAdultMicConfirmed?: boolean;
+  readonly allowAdultTrial?: boolean;
 }): boolean {
   if (params.consentActive === false) {
     return false;
   }
   const hasAuth = Boolean(params.authToken && params.authToken.trim().length > 0);
   if (hasAuth) {
-    return Boolean(params.childId && params.childId.trim().length > 0 && params.consentActive === true);
+    const hasChild = Boolean(params.childId && params.childId.trim().length > 0);
+    if (!hasChild && params.allowAdultTrial === true) {
+      return true;
+    }
+    return Boolean(hasChild && params.consentActive === true);
   }
   return params.guestAdultMicConfirmed === true;
 }
@@ -91,6 +96,7 @@ export async function scoreRunnerSpeechChunk(params: {
   readonly childId?: string | null;
   readonly consentActive?: boolean;
   readonly guestAdultMicConfirmed?: boolean;
+  readonly allowAdultTrial?: boolean;
   readonly wavBlob: Blob;
   readonly isFinal: boolean;
   readonly requiredPhrase: string;
@@ -110,7 +116,7 @@ export async function scoreRunnerSpeechChunk(params: {
   const fetcher = params.fetchImpl ?? fetch;
   const cleanBase = (params.apiUrl || '/v1').trim().replace(/\/+$/, '') || '/v1';
 
-  if (token.length > 0) {
+  if (token.length > 0 && (childId.length > 0 || params.allowAdultTrial !== true)) {
     if (!childId || params.consentActive !== true) {
       return { blocked: true, rawTranscript: '', focusVerdict: null };
     }
@@ -174,11 +180,18 @@ export async function scoreRunnerSpeechChunk(params: {
     };
   }
 
-  if (params.consentActive === false || params.guestAdultMicConfirmed !== true) {
+  if (
+    params.consentActive === false ||
+    (token.length === 0 && params.guestAdultMicConfirmed !== true)
+  ) {
     return { blocked: true, rawTranscript: '', focusVerdict: null };
   }
 
   const voiceLabRoot = cleanBase.replace(/\/v1$/, '');
+  const candidatesAscii = JSON.stringify([params.requiredPhrase, params.foilPhrase]).replace(
+    /[\u0100-\uffff]/g,
+    ch => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
   let data: {
     rawTranscript?: string;
     transcript?: string;
@@ -190,11 +203,14 @@ export async function scoreRunnerSpeechChunk(params: {
     const res = await fetcher(`${voiceLabRoot}/voice-lab/transcribe`, {
       method: 'POST',
       headers: {
+        ...(token.length > 0 ? { Authorization: `Bearer ${token}` } : {}),
         'Content-Type': params.wavBlob.type || 'audio/wav',
         'X-Adult-Voice-Consent': 'confirmed',
         'X-Fast-Partial': params.isFinal ? '0' : '1',
         'X-Target-Text': encodeURIComponent(params.requiredPhrase),
         'X-Contrast-Text': encodeURIComponent(params.foilPhrase),
+        'X-Candidates': candidatesAscii,
+        'X-Prefer-Calibrated-Onnx': '1',
       },
       body: params.wavBlob,
       signal: AbortSignal.timeout(3400),
@@ -671,6 +687,7 @@ export function NonLaRunnerArcade({
   childId,
   ageBand,
   consentActive,
+  allowAdultTrial = false,
   assentGrantedAt,
   onEnsureChildAssent,
   initialGuestAdultMicConfirmed = false,
@@ -693,6 +710,7 @@ export function NonLaRunnerArcade({
   childId?: string;
   ageBand?: '4-6' | '7-8' | string | null;
   consentActive?: boolean;
+  allowAdultTrial?: boolean;
   assentGrantedAt?: string | null;
   onEnsureChildAssent?: () => Promise<string | null> | void;
   initialGuestAdultMicConfirmed?: boolean;
@@ -880,6 +898,8 @@ export function NonLaRunnerArcade({
   childIdRef.current = childId ?? '';
   const consentActiveRef = useRef<boolean | undefined>(consentActive);
   consentActiveRef.current = consentActive;
+  const allowAdultTrialRef = useRef<boolean>(allowAdultTrial);
+  allowAdultTrialRef.current = allowAdultTrial;
   const guestAdultMicConfirmedRef = useRef<boolean>(guestAdultMicConfirmed);
   guestAdultMicConfirmedRef.current = guestAdultMicConfirmed;
   const learnerProfileRef = useRef<LearnerProfileType | undefined>(learnerProfile);
@@ -1274,6 +1294,7 @@ export function NonLaRunnerArcade({
           childId: childIdRef.current,
           consentActive: consentActiveRef.current,
           guestAdultMicConfirmed: guestAdultMicConfirmedRef.current,
+          allowAdultTrial: allowAdultTrialRef.current,
         })
       ) {
         return;
@@ -1288,6 +1309,7 @@ export function NonLaRunnerArcade({
           childId: childIdRef.current,
           consentActive: consentActiveRef.current,
           guestAdultMicConfirmed: guestAdultMicConfirmedRef.current,
+          allowAdultTrial: allowAdultTrialRef.current,
           wavBlob,
           isFinal,
           requiredPhrase: chal.requiredPhrase,
@@ -1527,11 +1549,15 @@ export function NonLaRunnerArcade({
   const openMicAndStartRun = useCallback(async () => {
     if (openingMicRef.current) return;
     const hasAuth = Boolean(effectiveTokenRef.current.trim());
+    if (!hasAuth && consentActiveRef.current !== false && !guestAdultMicConfirmedRef.current) {
+      guestAdultMicConfirmedRef.current = true;
+    }
     const micPermitted = canRunnerAccessMicrophone({
       authToken: effectiveTokenRef.current,
       childId: childIdRef.current,
       consentActive: consentActiveRef.current,
       guestAdultMicConfirmed: guestAdultMicConfirmedRef.current,
+      allowAdultTrial: allowAdultTrialRef.current,
     });
     if (!micPermitted) {
       startTouchMicOffRun();
@@ -1543,6 +1569,23 @@ export function NonLaRunnerArcade({
       return;
     }
 
+    // Dòng đồng bộ số 1: gọi acquireIosSafeMicStream -> getUserMedia TRƯỚC mọi AudioContext, setState hay fetch!
+    const needNewMicStream =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.mediaDevices?.getUserMedia === 'function' &&
+      !micStreamRef.current;
+    const preOpenedMediaPromise = needNewMicStream
+      ? acquireIosSafeMicStream({
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        })
+      : null;
+
+    if (!hasAuth && !guestAdultMicConfirmed) {
+      setGuestAdultMicConfirmed(true);
+    }
+
     const p = physicsRef.current;
     clearAiDemoTimers();
     sampleAudioRef.current?.pause();
@@ -1551,20 +1594,22 @@ export function NonLaRunnerArcade({
     p.aiDemoSpeaking = false;
     setAiDemoActive(false);
 
-    if (hasAuth && ageBand === '7-8' && consentActiveRef.current && !localAssentGrantedRef.current) {
-      void ensureChild7To8Assent({
-        apiUrl: apiUrl ?? '/v1',
-        authToken: effectiveTokenRef.current,
-        childId: childIdRef.current,
-        ageBand: '7-8',
-        consentActive: true,
-        fetchImpl,
-      }).then(granted => {
-        if (granted) {
-          localAssentGrantedRef.current = true;
-          void onEnsureChildAssent?.();
-        }
-      });
+    if (hasAuth && childIdRef.current && ageBand === '7-8' && consentActiveRef.current && !localAssentGrantedRef.current) {
+      setTimeout(() => {
+        void ensureChild7To8Assent({
+          apiUrl: apiUrl ?? '/v1',
+          authToken: effectiveTokenRef.current,
+          childId: childIdRef.current,
+          ageBand: '7-8',
+          consentActive: true,
+          fetchImpl,
+        }).then(granted => {
+          if (granted) {
+            localAssentGrantedRef.current = true;
+            void onEnsureChildAssent?.();
+          }
+        });
+      }, 0);
     }
 
     if (!rollingQueueRef.current) {
@@ -1582,18 +1627,12 @@ export function NonLaRunnerArcade({
       });
     }
 
-    if (
-      typeof navigator !== 'undefined' &&
-      typeof navigator.mediaDevices?.getUserMedia === 'function' &&
-      !micStreamRef.current
-    ) {
+    if (preOpenedMediaPromise) {
       openingMicRef.current = true;
       const myOpenEpoch = ++micOpenEpochRef.current;
       const gestureCtx = createUnlockedAudioContextInGesture();
       try {
-        const media = await acquireIosSafeMicStream({
-          echoCancellation: true, noiseSuppression: true, autoGainControl: true,
-        });
+        const media = await preOpenedMediaPromise;
         openingMicRef.current = false;
         if (!mountedRef.current || micOpenEpochRef.current !== myOpenEpoch) {
           safeCloseAudioContext(gestureCtx);
@@ -2324,11 +2363,12 @@ export function NonLaRunnerArcade({
         childId,
         consentActive,
         guestAdultMicConfirmed,
+        allowAdultTrial,
       })
     ) {
       stopMicAndStream();
     }
-  }, [authToken, childId, consentActive, guestAdultMicConfirmed, stopMicAndStream]);
+  }, [allowAdultTrial, authToken, childId, consentActive, guestAdultMicConfirmed, stopMicAndStream]);
 
   const focusPairsKey = (focusPhonemePairs ?? []).join(',');
   useEffect(() => {

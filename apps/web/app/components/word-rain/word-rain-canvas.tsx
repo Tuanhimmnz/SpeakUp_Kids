@@ -945,7 +945,7 @@ export function WordRainCanvas({
       const drained = drainPendingWordRainDailyTurns(engineRef.current);
       if (drained.turns.length > 0) {
         engineRef.current = drained.nextState;
-        if (!propsRef.current.consentActive) {
+        if (!propsRef.current.consentActive || !propsRef.current.childId) {
           return;
         }
         const nowMs = Date.now();
@@ -980,7 +980,7 @@ export function WordRainCanvas({
   const processCapturedWav = useCallback(
     async (wavBlob: Blob) => {
       stopWarmupPreview();
-      if (propsRef.current.authToken && (!propsRef.current.consentActive || !propsRef.current.childId)) {
+      if (propsRef.current.authToken && Boolean(propsRef.current.childId) && !propsRef.current.consentActive) {
         vadRef.current?.setScoringInFlight(false);
         vadRef.current?.setListeningEnabled(false);
         return;
@@ -1094,7 +1094,7 @@ export function WordRainCanvas({
           'Chế độ khách xem thử: Người lớn có thể bấm đồng ý dùng micro thử nhanh phía trên, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu';
         vadRef.current?.setListeningEnabled(false);
       }
-    } else if (!consentActive || !childId) {
+    } else if (Boolean(childId) && !consentActive) {
       micUnavailableRef.current = true;
       micNoticeRef.current =
         'Chưa bật đồng thuận thu âm — bé vẫn có thể chạm thẻ để nghe mẫu và đọc theo tại nhà';
@@ -1302,7 +1302,7 @@ export function WordRainCanvas({
           'Chế độ khách xem thử: Người lớn có thể bấm đồng ý dùng micro thử nhanh phía trên, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu';
         vadRef.current?.setListeningEnabled(false);
       }
-    } else if (!propsRef.current.consentActive || !propsRef.current.childId) {
+    } else if (Boolean(propsRef.current.childId) && !propsRef.current.consentActive) {
       micUnavailableRef.current = true;
       micNoticeRef.current =
         'Chưa bật đồng thuận thu âm — bé vẫn có thể chạm thẻ để nghe mẫu và đọc theo tại nhà';
@@ -1313,19 +1313,22 @@ export function WordRainCanvas({
         vadRef.current?.setListeningEnabled(false);
       }
     } else {
-      if (propsRef.current.ageBand === '7-8' && !localAssentGrantedRef.current) {
-        void ensureChild7To8Assent({
-          apiUrl: propsRef.current.apiUrl,
-          authToken: propsRef.current.authToken,
-          childId: propsRef.current.childId,
-          ageBand: '7-8',
-          consentActive: true,
-        }).then(granted => {
-          if (granted) {
-            localAssentGrantedRef.current = true;
-            void propsRef.current.onEnsureChildAssent?.();
-          }
-        });
+      if (propsRef.current.childId && propsRef.current.ageBand === '7-8' && !localAssentGrantedRef.current) {
+        const snap = propsRef.current;
+        setTimeout(() => {
+          void ensureChild7To8Assent({
+            apiUrl: snap.apiUrl,
+            authToken: snap.authToken,
+            childId: snap.childId,
+            ageBand: '7-8',
+            consentActive: true,
+          }).then(granted => {
+            if (granted) {
+              localAssentGrantedRef.current = true;
+              void snap.onEnsureChildAssent?.();
+            }
+          });
+        }, 0);
       }
       vadRef.current?.setListeningEnabled(true);
       void vadRef.current?.ensureOpen();
@@ -1334,36 +1337,38 @@ export function WordRainCanvas({
   }, [syncUiFromEngine]);
 
   const handleToggleGuestAdultMicConsent = useCallback(() => {
-    resumeSharedMediaAudioContext();
     const next = !guestAdultMicConfirmedRef.current;
     guestAdultMicConfirmedRef.current = next;
-    setGuestAdultMicConfirmed(next);
     if (next) {
+      vadRef.current?.setListeningEnabled(true);
+      void vadRef.current?.ensureOpen();
       vadRef.current?.unlockInUserGesture();
       micUnavailableRef.current = false;
       micNoticeRef.current = null;
-      if (
-        engineRef.current.phase === 'Falling' ||
-        engineRef.current.phase === 'Listening'
-      ) {
-        vadRef.current?.setListeningEnabled(true);
-        void vadRef.current?.ensureOpen();
-      }
     } else {
       micUnavailableRef.current = true;
       vadRef.current?.setListeningEnabled(false);
     }
+    resumeSharedMediaAudioContext();
+    setGuestAdultMicConfirmed(next);
     syncUiFromEngine();
   }, [syncUiFromEngine]);
 
   const handleStartOrRestart = useCallback(() => {
-    resumeSharedMediaAudioContext();
-    if (
-      (!propsRef.current.authToken && guestAdultMicConfirmedRef.current) ||
-      (propsRef.current.authToken && propsRef.current.consentActive && propsRef.current.childId)
-    ) {
+    const canOpenMic =
+      !propsRef.current.authToken ||
+      !propsRef.current.childId ||
+      Boolean(propsRef.current.consentActive);
+    if (!propsRef.current.authToken && !guestAdultMicConfirmedRef.current) {
+      guestAdultMicConfirmedRef.current = true;
+      setGuestAdultMicConfirmed(true);
+    }
+    if (canOpenMic) {
+      vadRef.current?.setListeningEnabled(true);
+      void vadRef.current?.ensureOpen();
       vadRef.current?.unlockInUserGesture();
     }
+    resumeSharedMediaAudioContext();
     stopWarmupPreview();
     stopActiveWordRainModelAudio();
     micNoticeRef.current = null;
@@ -1375,13 +1380,20 @@ export function WordRainCanvas({
   }, [activateRoundStreaming, stopWarmupPreview]);
 
   const handleReplayBasketOnly = useCallback(() => {
-    resumeSharedMediaAudioContext();
-    if (
-      (!propsRef.current.authToken && guestAdultMicConfirmedRef.current) ||
-      (propsRef.current.authToken && propsRef.current.consentActive && propsRef.current.childId)
-    ) {
+    const canOpenMic =
+      !propsRef.current.authToken ||
+      !propsRef.current.childId ||
+      Boolean(propsRef.current.consentActive);
+    if (!propsRef.current.authToken && !guestAdultMicConfirmedRef.current) {
+      guestAdultMicConfirmedRef.current = true;
+      setGuestAdultMicConfirmed(true);
+    }
+    if (canOpenMic) {
+      vadRef.current?.setListeningEnabled(true);
+      void vadRef.current?.ensureOpen();
       vadRef.current?.unlockInUserGesture();
     }
+    resumeSharedMediaAudioContext();
     stopWarmupPreview();
     stopActiveWordRainModelAudio();
     micNoticeRef.current = null;
