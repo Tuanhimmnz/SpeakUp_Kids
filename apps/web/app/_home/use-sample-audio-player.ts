@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ExerciseSnapshot } from '@speakup/contracts';
 import { preloadAudioUrls } from '../_ui/audio-preloader';
+import { isLikelyMobileWebKitDevice } from '../_ui/ios-safe-audio';
 import { configureCrossOriginSampleAudio } from '../_ui/kinetic-primitives';
 import {
   DEFAULT_GUEST_SHOWCASE_DECK,
@@ -205,6 +206,9 @@ export function useSampleAudioPlayer(params: {
   }, [speakerTailCooldown]);
 
   useEffect(() => {
+    if (isLikelyMobileWebKitDevice()) {
+      return;
+    }
     if (
       !token ||
       !child?.consentActive ||

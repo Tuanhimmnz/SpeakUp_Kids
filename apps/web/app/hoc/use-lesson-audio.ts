@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 export { attachWebAudioLosslessWavTap } from '../components/speech-games/voice-turn-recorder';
+import { buildSafariOpenHintVi, detectIosInAppBrowser } from '../_ui/ios-safe-audio';
 import { startIosOneShotAudioCapture, type ActiveIosOneShotCapture } from '../_ui/ios-voice-capture';
 import { configureCrossOriginSampleAudio } from '../_ui/kinetic-primitives';
 import { resolveMediaHref } from '../_ui/media-url';
@@ -147,16 +148,14 @@ export function useLessonAudio({
     modelEl.onended = afterModel; modelEl.onerror = afterModel; void modelEl.play().catch(afterModel);
   }, [apiUrl, armWatchdog, clearWatchdog, comparingSlow, modelAudio, stopPlayback]);
 
-  const toggleRecording = useCallback(async () => {
+  const toggleRecording = useCallback(async (preOpenedStream?: MediaStream | Promise<MediaStream> | null) => {
     if (scoringBusy || openingMicRef.current) return;
     if (recording) { captureRef.current?.stop(); setRecording(false); return; }
     if (needsConsent) { onRetryAlert(consentRequiredMsg); return; }
-    onBeforeOpenMic?.();
     openingMicRef.current = true; const myEpoch = ++recordEpochRef.current;
     try {
-      onRetryAlert(''); stopPlayback();
-      const session = await startIosOneShotAudioCapture({
-        maxDurationMs: 12000,
+      const capturePromise = startIosOneShotAudioCapture({
+        preOpenedStream, maxDurationMs: 12000,
         isStillCurrent: () => mountedRef.current && recordEpochRef.current === myEpoch,
         onFinalized: ({ blob: payload, elapsedMs }) => {
           if (captureRef.current === session) captureRef.current = null;
@@ -171,12 +170,15 @@ export function useLessonAudio({
           onRecordedBlob(payload);
         },
       });
+      onBeforeOpenMic?.(); onRetryAlert(''); stopPlayback();
+      const session = await capturePromise;
       openingMicRef.current = false;
       if (!session) return;
       captureRef.current = session; setRecording(true);
     } catch {
       openingMicRef.current = false;
-      onStatusNotice('Micro chưa mở quyền. Mình có thể bấm nút hoàn thành lượt không cần micro nhé.');
+      const inApp = detectIosInAppBrowser();
+      onStatusNotice(inApp.isInApp ? buildSafariOpenHintVi(inApp.appName) : 'Micro chưa mở quyền. Mình có thể bấm nút hoàn thành lượt không cần micro nhé.');
     }
   }, [consentRequiredMsg, needsConsent, onBeforeOpenMic, onRecordedBlob, onRetryAlert, onStatusNotice, recording, scoringBusy, stopPlayback]);
 

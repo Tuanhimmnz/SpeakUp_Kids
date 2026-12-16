@@ -2,67 +2,36 @@
 
 import { useCallback, useRef, useState } from 'react';
 import type { ExerciseSnapshot } from '@speakup/contracts';
-import {
-  attachWebAudioLosslessWavTap,
-  encodeFloat32ChunksToWavBlob,
-  type WebAudioLosslessWavTap,
-} from '../components/speech-games/voice-turn-recorder';
+import { attachWebAudioLosslessWavTap, encodeFloat32ChunksToWavBlob, type WebAudioLosslessWavTap } from '../components/speech-games/voice-turn-recorder';
 import type { SessionRecordedClip } from '../_ui/child-practice-view';
 import { friendlyPracticeError } from '../_ui/error-messages';
 import {
-  acquireIosSafeMicStream,
-  canBrowserCaptureMicrophoneAudio,
-  createUnlockedAudioContextInGesture,
-  ensureAudioContextRunning,
-  pickIosSafeRecorderMimeType,
-  requestAndStopMediaRecorder,
-  resolveRecordedBlobMimeType,
-  safeCloseAudioContext,
-  startMediaRecorderWithTimeslice,
-  stopMediaStreamTracks,
-  tryDecodeMediaBlobTo16kWav,
+  acquireIosSafeMicStream, canBrowserCaptureMicrophoneAudio, createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning, pickIosSafeRecorderMimeType, requestAndStopMediaRecorder,
+  resolveRecordedBlobMimeType, safeCloseAudioContext, startMediaRecorderWithTimeslice,
+  stopMediaStreamTracks, tryDecodeMediaBlobTo16kWav,
 } from '../_ui/ios-safe-audio';
 import type { SamplePlaybackController } from '../_ui/sample-playback-guard';
 import { resumeSharedMediaAudioContext } from '../_ui/voice-visualizer';
-import {
-  HOME_API_URL,
-  callHomeApi,
-  type HomeAttempt,
-  type HomeChild,
-  type HomeProgress,
-} from './home-types';
-import {
-  pollAttemptToTerminal,
-  reserveSessionAttempt,
-  type ReservedAttemptInfo,
-} from './practice-attempt-api';
+import { HOME_API_URL, callHomeApi, type HomeAttempt, type HomeChild, type HomeProgress } from './home-types';
+import { pollAttemptToTerminal, reserveSessionAttempt, scoreDirectPracticeViaVoiceLab, type ReservedAttemptInfo } from './practice-attempt-api';
 
 export function usePracticeRecorder(params: {
-  token: string;
-  tokenRef: React.MutableRefObject<string>;
-  child: HomeChild | undefined;
-  childId: string;
-  selectedChildIdRef: React.MutableRefObject<string>;
-  exercise: ExerciseSnapshot | undefined;
-  exerciseId: string;
-  consentBusy: boolean;
-  accountBusy: boolean;
-  routineDoneOpen: boolean;
-  playingModelAudio: boolean;
-  speakerTailCooldown: boolean;
+  token: string; tokenRef: React.MutableRefObject<string>; child: HomeChild | undefined; childId: string;
+  selectedChildIdRef: React.MutableRefObject<string>; exercise: ExerciseSnapshot | undefined; exerciseId: string;
+  consentBusy: boolean; accountBusy: boolean; routineDoneOpen: boolean;
+  playingModelAudio: boolean; speakerTailCooldown: boolean;
   assentDeclinedByChild: Record<string, boolean>;
   samplePlaybackRef: React.MutableRefObject<SamplePlaybackController | null>;
-  mountedRef: React.MutableRefObject<boolean>;
-  stopModelAudio: () => void;
+  mountedRef: React.MutableRefObject<boolean>; stopModelAudio: () => void;
   refreshStickers: (targetChildId: string, credential?: string) => Promise<void>;
   onAssentAutoGranted: (targetChildId: string, grantedAt: string | null) => void;
   onError: (msg: string) => void;
 }) {
   const {
     token, tokenRef, child, childId, selectedChildIdRef, exercise, exerciseId,
-    consentBusy, accountBusy, routineDoneOpen, playingModelAudio, speakerTailCooldown,
-    assentDeclinedByChild, samplePlaybackRef, mountedRef, stopModelAudio,
-    refreshStickers, onAssentAutoGranted, onError,
+    consentBusy, accountBusy, routineDoneOpen, assentDeclinedByChild,
+    mountedRef, stopModelAudio, refreshStickers, onAssentAutoGranted, onError,
   } = params;
 
   const [stage, setStage] = useState('IDLE');
@@ -169,35 +138,42 @@ export function usePracticeRecorder(params: {
     await poll(id);
   }
 
-  async function record() {
+  async function record(recordOpts?: { readonly preOpenedStream?: MediaStream | Promise<MediaStream> | null; readonly targetExerciseOverride?: ExerciseSnapshot }) {
     setSessionNotice('');
-    const playbackSnap = samplePlaybackRef.current?.snapshot();
-    if (
-      routineDoneOpen || pendingMicrophone.current || stage === 'UPLOADING' || stage === 'WAITING' ||
-      !child?.consentActive || (child.ageBand === '7-8' && Boolean(childId && assentDeclinedByChild[childId])) ||
-      !exercise || busy || playingModelAudio || speakerTailCooldown || playbackSnap?.isPlaying || playbackSnap?.speakerTailCooldown
-    ) return;
-    stopModelAudio();
-    resumeSharedMediaAudioContext();
+    const targetEx = recordOpts?.targetExerciseOverride ?? exercise;
+    if (routineDoneOpen || pendingMicrophone.current || stage === 'UPLOADING' || stage === 'WAITING' || !targetEx || busy) return;
+    if (child && !child.consentActive) {
+      onError('Hồ sơ bé chưa bật cho phép thu âm micro. Ba mẹ bấm bật cho phép micro cho bé để bắt đầu nhé.'); return;
+    }
+    if (child && child.ageBand === '7-8' && Boolean(childId && assentDeclinedByChild[childId])) {
+      onError('Con đang chọn tạm nghỉ micro. Khi con sẵn sàng, hãy bấm "Con sẵn sàng!" để mở micro nhé.'); return;
+    }
+    if (!recordOpts?.preOpenedStream && !canBrowserCaptureMicrophoneAudio()) {
+      setStage('ERROR'); onError('Thiết bị chưa hỗ trợ ghi âm. Vui lòng mở bằng Safari trên HTTPS hoặc localhost.'); return;
+    }
+    // Line 1 inside user tap gesture: invoke getUserMedia BEFORE stopModelAudio / AudioContext / setState!
+    const pendingMicPromise: Promise<MediaStream> = recordOpts?.preOpenedStream
+      ? Promise.resolve(recordOpts.preOpenedStream)
+      : acquireIosSafeMicStream({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+    stopModelAudio(); resumeSharedMediaAudioContext();
     const gestureAudioCtx = createUnlockedAudioContextInGesture();
-    const activeChildId = childId;
-    const activeExerciseId = exerciseId;
-    const activeChildAgeBand = child.ageBand;
-    const activeChildAssentGrantedAt = child.assentGrantedAt;
-    const activeTargetLabel = exercise.targetText ?? '';
-    const activeTitleLabel = exercise.title ?? activeTargetLabel;
-    const activeInteractionMode = exercise.interactionMode;
+    const isDirectVoiceLabTrial = !child?.id;
+    const activeChildId = child?.id ?? '';
+    const activeExerciseId = targetEx.id || exerciseId;
+    const activeChildAgeBand = child?.ageBand ?? '4-6';
+    const activeChildAssentGrantedAt = child?.assentGrantedAt;
+    const activeTargetLabel = targetEx.targetText ?? '';
+    const activeContrastLabel = targetEx.minimalPairText ?? null;
+    const activeAcceptedAnswers = targetEx.acceptedAnswers ?? null;
+    const activeTitleLabel = targetEx.title ?? activeTargetLabel;
+    const activeInteractionMode = targetEx.interactionMode;
     const epoch = ++recordingEpoch.current;
     const isCurrent = () => mountedRef.current && recordingEpoch.current === epoch;
     pendingMicrophone.current = true; webAudioFinalizeRef.current = null;
     uploadBytes.current = null; currentAttempt.current = null;
     onError(''); setAttempt(null); setSeconds(0); setStage('PERMISSION_REQUEST');
     try {
-      if (!canBrowserCaptureMicrophoneAudio()) {
-        safeCloseAudioContext(gestureAudioCtx);
-        throw new Error('Thiết bị chưa hỗ trợ ghi âm. Dùng HTTPS hoặc localhost.');
-      }
-      const input = await acquireIosSafeMicStream({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+      const input = await pendingMicPromise;
       pendingMicrophone.current = false;
       if (!isCurrent()) { safeCloseAudioContext(gestureAudioCtx); stopMediaStreamTracks(input); return; }
       await ensureAudioContextRunning(gestureAudioCtx);
@@ -258,6 +234,51 @@ export function usePracticeRecorder(params: {
         pendingMicrophone.current = true; setStage('UPLOADING');
         if (pcmTapRef.current === pcmTap) pcmTapRef.current = null;
         const losslessWav = pcmTap?.stopAndEncodeWav({ allowQuietOrShort: !capture }) ?? null;
+        let bytes: Blob;
+        if (losslessWav && losslessWav.size > 44) bytes = losslessWav;
+        else {
+          const fallbackMime = resolveRecordedBlobMimeType(capture, chunks, mimeType);
+          const rawBlob = new Blob(chunks, { type: fallbackMime });
+          const decodedWav = await tryDecodeMediaBlobTo16kWav(rawBlob, encodeFloat32ChunksToWavBlob);
+          bytes = decodedWav && decodedWav.size > 44 ? decodedWav : rawBlob;
+        }
+        const pushLocalClip = (clipId: string) => {
+          if (bytes.size > 0 && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            const clipUrl = URL.createObjectURL(bytes);
+            setLocalRecordedAudioUrl(clipUrl);
+            setRecentRecordings(prev => {
+              const replaced = prev.filter(item => item.id === clipId);
+              const kept = prev.filter(item => item.id !== clipId);
+              const merged = [{ id: clipId, exerciseTitle: activeTitleLabel, targetText: activeTargetLabel, interactionMode: activeInteractionMode, audioUrl: clipUrl, recordedAt: new Date().toISOString(), transcript: null, decisionLabel: 'Đang nhận diện & chấm…', matched: false }, ...kept];
+              for (const stale of [...replaced, ...merged.slice(8)]) if (stale.audioUrl && stale.audioUrl !== clipUrl) URL.revokeObjectURL(stale.audioUrl);
+              const nextClips = merged.slice(0, 8);
+              recordedBlobUrlsRef.current = nextClips.map(item => item.audioUrl);
+              return nextClips;
+            });
+          }
+        };
+        if (isDirectVoiceLabTrial) {
+          pendingMicrophone.current = false;
+          const trialId = typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000001';
+          currentAttempt.current = trialId; pushLocalClip(trialId); setStage('WAITING');
+          practiceUploadAbortRef.current?.abort();
+          const trialCtrl = new AbortController(); practiceUploadAbortRef.current = trialCtrl;
+          try {
+            const scored = await scoreDirectPracticeViaVoiceLab({
+              apiUrl: HOME_API_URL, token: tokenRef.current, targetText: activeTargetLabel,
+              contrastText: activeContrastLabel, acceptedAnswers: activeAcceptedAnswers,
+              audioBlob: bytes, attemptId: trialId, signal: trialCtrl.signal,
+            });
+            if (!isCurrent()) return;
+            setRecentRecordings(prev => prev.map(c => (c.id === trialId ? { ...c, transcript: scored.transcript, decisionLabel: scored.decisionText, matched: scored.matched } : c)));
+            setAttempt(scored.attempt); setStage('FEEDBACK');
+          } catch (failure) {
+            if (isCurrent()) { setStage('ERROR'); onError(friendlyPracticeError((failure as Error).message)); }
+          } finally {
+            if (practiceUploadAbortRef.current === trialCtrl) practiceUploadAbortRef.current = null;
+          }
+          return;
+        }
         let reserved: ReservedAttemptInfo | null = null;
         try { reserved = await reservationPromise; } finally { if (isCurrent()) pendingMicrophone.current = false; }
         if (!isCurrent()) return;
@@ -268,56 +289,31 @@ export function usePracticeRecorder(params: {
           onError(reservationFailure?.message === 'SESSION_CLOSED' ? 'Phiên luyện đã hết hạn. Nhấn ghi âm để mở phiên mới.' : friendlyPracticeError(reservationFailure?.message ?? 'NETWORK_ERROR'));
           return;
         }
-        reservationKey.current = null;
-        let bytes: Blob;
-        if (losslessWav && losslessWav.size > 44) bytes = losslessWav;
-        else {
-          const fallbackMime = resolveRecordedBlobMimeType(capture, chunks, mimeType);
-          const rawBlob = new Blob(chunks, { type: fallbackMime });
-          const decodedWav = await tryDecodeMediaBlobTo16kWav(rawBlob, encodeFloat32ChunksToWavBlob);
-          bytes = decodedWav && decodedWav.size > 44 ? decodedWav : rawBlob;
-        }
-        uploadBytes.current = bytes;
-        if (bytes.size > 0 && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-          const clipUrl = URL.createObjectURL(bytes);
-          setLocalRecordedAudioUrl(clipUrl);
-          setRecentRecordings(prev => {
-            const replaced = prev.filter(item => item.id === reserved!.attemptId);
-            const kept = prev.filter(item => item.id !== reserved!.attemptId);
-            const merged = [{ id: reserved!.attemptId, exerciseTitle: activeTitleLabel, targetText: activeTargetLabel, interactionMode: activeInteractionMode, audioUrl: clipUrl, recordedAt: new Date().toISOString(), transcript: null, decisionLabel: 'Đang nhận diện & chấm…', matched: false }, ...kept];
-            for (const stale of [...replaced, ...merged.slice(8)]) if (stale.audioUrl && stale.audioUrl !== clipUrl) URL.revokeObjectURL(stale.audioUrl);
-            const nextClips = merged.slice(0, 8);
-            recordedBlobUrlsRef.current = nextClips.map(item => item.audioUrl);
-            return nextClips;
-          });
-        }
+        reservationKey.current = null; uploadBytes.current = bytes; pushLocalClip(reserved.attemptId);
         try { await upload(reserved.attemptId, bytes); } catch (failure) {
           if (isCurrent() && currentAttempt.current === reserved.attemptId) { setStage('ERROR'); onError(friendlyPracticeError((failure as Error).message)); }
         }
       };
-
       if (capture) {
         capture.onerror = () => { abortedReasonCode = 'MIC_DISCONNECTED'; if (capture.state === 'recording') capture.stop(); };
         capture.ondataavailable = event => { if (!abortedReasonCode && event.data.size) chunks.push(event.data); };
         capture.onstop = () => { void handleCaptureStopped(); };
         startMediaRecorderWithTimeslice(capture, 200);
-      } else {
-        webAudioFinalizeRef.current = () => { void handleCaptureStopped(); };
-      }
-      setStage('RECORDING');
-      let elapsed = 0;
+      } else { webAudioFinalizeRef.current = () => { void handleCaptureStopped(); }; }
+      setStage('RECORDING'); let elapsed = 0;
       timer.current = setInterval(() => { elapsed++; setSeconds(elapsed); if (elapsed >= 14) stopActiveCaptureEngine(); }, 1000);
-
-      reservationPromise = reserveSessionAttempt({
-        token, activeChildId, activeExerciseId, activeChildAgeBand, activeChildAssentGrantedAt,
-        isCurrent, isAborted: () => Boolean(abortedReasonCode),
-        currentSessionRef: currentSession, reservationKeyRef: reservationKey, currentAttemptRef: currentAttempt,
-        saveUnfinishedPracticeRef, onAssentAutoGranted,
-      }).catch(err => {
-        reservationFailure = err instanceof Error ? err : new Error(String(err));
-        if (isCurrent()) stopActiveCaptureEngine();
-        return null;
-      });
+      if (!isDirectVoiceLabTrial) {
+        reservationPromise = reserveSessionAttempt({
+          token, activeChildId, activeExerciseId, activeChildAgeBand, activeChildAssentGrantedAt,
+          isCurrent, isAborted: () => Boolean(abortedReasonCode),
+          currentSessionRef: currentSession, reservationKeyRef: reservationKey, currentAttemptRef: currentAttempt,
+          saveUnfinishedPracticeRef, onAssentAutoGranted,
+        }).catch(err => {
+          reservationFailure = err instanceof Error ? err : new Error(String(err));
+          if (isCurrent()) stopActiveCaptureEngine();
+          return null;
+        });
+      }
     } catch (failure) {
       safeCloseAudioContext(gestureAudioCtx);
       if (!isCurrent()) return;
@@ -329,7 +325,6 @@ export function usePracticeRecorder(params: {
       onError((failure as Error).name === 'NotAllowedError' ? friendlyPracticeError('MIC_PERMISSION_DENIED') : (failure as Error).message === 'SESSION_CLOSED' ? 'Phiên luyện đã hết hạn. Nhấn ghi âm để mở phiên mới.' : friendlyPracticeError((failure as Error).message));
     }
   }
-
   async function recover() {
     if (busy || pendingMicrophone.current) return;
     const epoch = ++recordingEpoch.current;
@@ -353,15 +348,12 @@ export function usePracticeRecorder(params: {
       if (isCurrent()) { setStage('ERROR'); onError(friendlyPracticeError((failure as Error).message)); }
     }
   }
-
   async function closeSession(action: 'completion' | 'cancellation') {
     const session = currentSession.current;
     if (!session) return;
-    const savedAttempt = currentAttempt.current;
-    const savedBytes = uploadBytes.current;
+    const savedAttempt = currentAttempt.current; const savedBytes = uploadBytes.current;
     stopRecording(); saveUnfinishedPracticeRef(null);
-    currentAttempt.current = null; uploadBytes.current = null;
-    setStage('CLOSING'); onError('');
+    currentAttempt.current = null; uploadBytes.current = null; setStage('CLOSING'); onError('');
     try {
       await callHomeApi('/sessions/' + session.id + '/' + action, 'PUT', undefined, {}, token);
       if (currentSession.current?.id !== session.id) return;
@@ -375,7 +367,6 @@ export function usePracticeRecorder(params: {
       }
     }
   }
-
   return {
     stage, setStage, seconds, sessionNotice, setSessionNotice, attempt, progress, busy,
     activeRecordStream, localRecordedAudioUrl, recentRecordings, recorderRef: recorder,

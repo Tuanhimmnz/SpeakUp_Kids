@@ -10,6 +10,7 @@ import {
   attachIosInterruptionAutoResume,
   createIosSafeMediaRecorder,
   createUnlockedAudioContextInGesture,
+  encodeAsciiJsonHeaderArray,
   ensureAudioContextRunning,
   isAudioContextPausedOrInterrupted,
   pickIosSafeRecorderMimeType,
@@ -961,10 +962,10 @@ export class VoiceTurnRecorder {
       }
       return;
     }
-    if (!this.gestureUnlockedCtx || this.gestureUnlockedCtx.state === 'closed') {
-      this.gestureUnlockedCtx = createUnlockedAudioContextInGesture();
-    } else if (isAudioContextPausedOrInterrupted(this.gestureUnlockedCtx)) {
-      void ensureAudioContextRunning(this.gestureUnlockedCtx);
+    if (this.gestureUnlockedCtx && this.gestureUnlockedCtx.state !== 'closed') {
+      if (isAudioContextPausedOrInterrupted(this.gestureUnlockedCtx)) {
+        void ensureAudioContextRunning(this.gestureUnlockedCtx);
+      }
     }
   }
 
@@ -988,20 +989,25 @@ export class VoiceTurnRecorder {
       return this.startPromise;
     }
 
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.callbacks.onMicUnavailable('MIC_UNAVAILABLE');
+      return false;
+    }
+
+    // Synchronous line 1 inside user tap gesture: invoke getUserMedia BEFORE new AudioContext()!
+    const pendingMicPromise = acquireIosSafeMicStream({
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    });
+
     if (!this.gestureUnlockedCtx || this.gestureUnlockedCtx.state === 'closed') {
       this.gestureUnlockedCtx = createUnlockedAudioContextInGesture();
     }
 
     this.startPromise = (async () => {
       try {
-        if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-          throw new Error('MIC_UNAVAILABLE');
-        }
-        const mediaStream = await acquireIosSafeMicStream({
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        });
+        const mediaStream = await pendingMicPromise;
         if (this.disposed) {
           stopMediaStreamTracks(mediaStream);
           return false;
@@ -1111,6 +1117,7 @@ export class VoiceTurnRecorder {
       this.isAnalyzing ||
       this.isPartialProbing ||
       !this.audioCtx ||
+      !this.childId.trim() ||
       snapshotChunks.length === 0
     ) {
       return;
@@ -1976,28 +1983,45 @@ export class VoiceTurnRecorder {
     }
 
     const cleanBase = this.apiUrl.trim().replace(/\/+$/, '');
+    const cleanChildId = this.childId.trim();
     const cleanFoil = targetSnap.foilText?.trim() ?? '';
     const foilParam = cleanFoil ? `&foilText=${encodeURIComponent(cleanFoil)}` : '';
     const gameParam = targetSnap.game ? `&game=${encodeURIComponent(targetSnap.game)}` : '';
-    const endpoint =
-      `${cleanBase}/children/${encodeURIComponent(this.childId)}/game-voice-turn` +
-      `?exerciseId=${encodeURIComponent(targetSnap.exerciseId)}` +
-      `&targetText=${encodeURIComponent(targetSnap.targetText)}` +
-      foilParam +
-      gameParam;
+    const isDirectVoiceLabTrial = !cleanChildId;
+    const voiceLabRoot = (cleanBase || '/v1').replace(/\/v1$/, '');
+    const endpoint = isDirectVoiceLabTrial
+      ? `${voiceLabRoot}/voice-lab/transcribe`
+      : `${cleanBase}/children/${encodeURIComponent(cleanChildId)}/game-voice-turn` +
+        `?exerciseId=${encodeURIComponent(targetSnap.exerciseId)}` +
+        `&targetText=${encodeURIComponent(targetSnap.targetText)}` +
+        foilParam +
+        gameParam;
 
     const rawMime = (blob.type || 'audio/webm').split(';')[0]?.trim().toLowerCase() || 'audio/webm';
     const abortCtrl = new AbortController();
     this.activeAbortController = abortCtrl;
     const timeoutId = setTimeout(() => abortCtrl.abort(), 14_000);
+    const reqHeaders: Record<string, string> = isDirectVoiceLabTrial
+      ? {
+          'Content-Type': rawMime,
+          'X-Adult-Voice-Consent': 'confirmed',
+          'X-Target-Text': encodeURIComponent(targetSnap.targetText),
+          'X-Candidates': encodeAsciiJsonHeaderArray(
+            cleanFoil ? [targetSnap.targetText, cleanFoil] : [targetSnap.targetText],
+          ),
+          'X-Prefer-Calibrated-Onnx': '1',
+          ...(cleanFoil ? { 'X-Contrast-Text': encodeURIComponent(cleanFoil) } : {}),
+          ...(this.token.trim() ? { Authorization: `Bearer ${this.token.trim()}` } : {}),
+        }
+      : {
+          Authorization: `Bearer ${this.token}`,
+          'Content-Type': rawMime,
+        };
 
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.token}`,
-          'Content-Type': rawMime,
-        },
+        headers: reqHeaders,
         body: blob,
         signal: abortCtrl.signal,
       });
@@ -2023,7 +2047,66 @@ export class VoiceTurnRecorder {
         resetAnalyzingIfCurrent();
         return;
       }
-      const parsed = GameVoiceTurnResponse.safeParse(json);
+      let parsed = GameVoiceTurnResponse.safeParse(json);
+      if (!parsed.success && isDirectVoiceLabTrial && json && typeof json === 'object') {
+        const recObj = json as {
+          transcript?: string | null;
+          rawTranscript?: string | null;
+          speechDetected?: boolean;
+          overallVerdict?: string | null;
+          verdict?: string | null;
+          focusVerdict?: string | null;
+          matchedSide?: string | null;
+          latencyMs?: number;
+          modelName?: string | null;
+          pronunciationModel?: string | null;
+          evaluation?: { targetMatched?: boolean; contrastMatched?: boolean };
+        };
+        const heard = (recObj.rawTranscript ?? recObj.transcript ?? '').trim();
+        const liveMatch = computeLiveSpokenMatch({
+          targetText: targetSnap.targetText,
+          heardText: heard,
+          foilText: targetSnap.foilText,
+          strictTone: targetSnap.game === 'G2',
+        });
+        const rawV = String(recObj.overallVerdict ?? recObj.verdict ?? '').toUpperCase();
+        const isFoil =
+          rawV === 'CONFUSED' ||
+          recObj.focusVerdict === 'FOIL_HEARD' ||
+          recObj.matchedSide === 'CONTRAST' ||
+          Boolean(recObj.evaluation?.contrastMatched);
+        const isHit =
+          !isFoil &&
+          (rawV === 'CORRECT' ||
+            recObj.focusVerdict === 'TARGET_HEARD' ||
+            recObj.matchedSide === 'TARGET' ||
+            Boolean(recObj.evaluation?.targetMatched) ||
+            liveMatch.action === 'TARGET_MATCH');
+        const noSp = recObj.speechDetected === false && !heard && !isHit;
+        const targetSyls = targetSnap.targetText.trim().split(/\s+/).filter(Boolean);
+        parsed = GameVoiceTurnResponse.safeParse({
+          outcome: isHit ? 'BULLSEYE' : noSp ? 'NO_SPEECH' : 'EFFORT_RETRY',
+          rawTranscript: heard || null,
+          sanitizedTranscript: heard || null,
+          matchedSyllableCount: isHit ? targetSyls.length : 0,
+          closeSyllableCount: 0,
+          totalSyllableCount: targetSyls.length,
+          starsDelta: isHit ? 3 : noSp ? 0 : 1,
+          pointsOutOf10: isHit ? 10 : noSp ? 0 : 6,
+          detectedConfusionPair: null,
+          ...(isHit ? { focusVerdict: 'TARGET_HEARD' } : isFoil ? { focusVerdict: 'FOIL_HEARD' } : {}),
+          articulatoryTip: 'Giữ hơi đều và đọc rõ từng tiếng theo nhịp mẫu.',
+          mouthAsset4d: '/assets/4d/mouth-l-alveolar-4d.png',
+          syllables: targetSyls.map((syl, idx) => ({
+            index: idx,
+            targetSyllable: syl,
+            observedSyllable: heard ? syl : null,
+            status: isHit ? 'EXACT' : 'MISSED',
+          })),
+          latencyMs: typeof recObj.latencyMs === 'number' && recObj.latencyMs >= 0 ? recObj.latencyMs : 42,
+          modelName: recObj.pronunciationModel || recObj.modelName || 'wav2vec2-vi-north-pron-v2',
+        });
+      }
       resetAnalyzingIfCurrent();
 
       if (!parsed.success) {

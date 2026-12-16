@@ -203,15 +203,15 @@ export function MouthGymWarmup({
 
   const handleToggleMic = useCallback(async () => {
     if (runMode === 'mic') { stopHardwareAndLoop(true); setStatusNotice(''); return; }
-    stopHardwareAndLoop(false); setCompleted(false);
-    const gestureCtx = createUnlockedAudioContextInGesture();
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      safeCloseAudioContext(gestureCtx);
       setRunMode('idle'); setStatusNotice('Thiết bị chưa sẵn sàng mở micro — mời bấm Tập theo nhịp mẫu để khởi động ngay nhé.'); return;
     }
+    const pendingStream = acquireIosSafeMicStream({ echoCancellation: true, noiseSuppression: false, autoGainControl: true });
+    stopHardwareAndLoop(false); setCompleted(false);
+    const gestureCtx = createUnlockedAudioContextInGesture();
     const epoch = ++micEpochRef.current;
     try {
-      const stream = await acquireIosSafeMicStream({ echoCancellation: true, noiseSuppression: false, autoGainControl: true });
+      const stream = await pendingStream;
       if (!mountedRef.current || !activePropRef.current || micEpochRef.current !== epoch || (typeof document !== 'undefined' && document.hidden)) { safeCloseAudioContext(gestureCtx); stopMediaStreamTracks(stream); return; }
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!gestureCtx && !Ctor) { stopMediaStreamTracks(stream); setStatusNotice('Trình duyệt chưa hỗ trợ phân tích âm thanh nội bộ — mời dùng Tập theo nhịp mẫu.'); return; }

@@ -28,14 +28,98 @@ export function resolveWebAudioContextCtor(): typeof AudioContext | null {
   return typeof ctor === 'function' ? ctor : null;
 }
 
-export function isLikelyAppleWebKitRuntime(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  const ua = navigator.userAgent ?? '';
-  const platform = (navigator as { platform?: string }).platform ?? '';
-  const maxTouch = navigator.maxTouchPoints ?? 0;
+export interface IosInAppBrowserDetection {
+  readonly isIos: boolean;
+  readonly isInApp: boolean;
+  readonly appName: string | null;
+}
+
+export function isLikelyAppleWebKitRuntime(rawUa?: string): boolean {
+  const hasNav = typeof navigator !== 'undefined';
+  if (!hasNav && typeof rawUa !== 'string') return false;
+  const ua = typeof rawUa === 'string' ? rawUa : (navigator.userAgent ?? '');
+  const platform =
+    typeof rawUa === 'string'
+      ? ''
+      : ((navigator as { platform?: string }).platform ?? '');
+  const maxTouch = typeof rawUa === 'string' ? 0 : (navigator.maxTouchPoints ?? 0);
   if (/iPad|iPhone|iPod/i.test(ua)) return true;
   if (platform === 'MacIntel' && maxTouch > 1) return true;
   return /AppleWebKit/i.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/i.test(ua);
+}
+
+export function isLikelyMobileWebKitDevice(rawUa?: string): boolean {
+  const hasNav = typeof navigator !== 'undefined';
+  if (!hasNav && typeof rawUa !== 'string') return false;
+  const ua = typeof rawUa === 'string' ? rawUa : (navigator.userAgent ?? '');
+  if (/iPad|iPhone|iPod/i.test(ua)) return true;
+  if (typeof rawUa !== 'string' && hasNav) {
+    const platform = (navigator as { platform?: string }).platform ?? '';
+    const maxTouch = navigator.maxTouchPoints ?? 0;
+    if (platform === 'MacIntel' && maxTouch > 1) return true;
+  }
+  return false;
+}
+
+/**
+ * Detects embedded iOS social/chat WebViews (Zalo, Messenger, Facebook, Instagram, TikTok, LINE)
+ * where WKWebView often blocks or silently hangs `navigator.mediaDevices.getUserMedia`.
+ */
+export function detectIosInAppBrowser(rawUa?: string): IosInAppBrowserDetection {
+  const hasNav = typeof navigator !== 'undefined';
+  const ua = typeof rawUa === 'string' ? rawUa : hasNav ? (navigator.userAgent ?? '') : '';
+  const isIos = isLikelyMobileWebKitDevice(rawUa);
+  if (!ua) {
+    return { isIos: false, isInApp: false, appName: null };
+  }
+  let appName: string | null = null;
+  if (/\bZalo\b/i.test(ua)) {
+    appName = 'Zalo';
+  } else if (/\b(?:FBAN|FBAV|FB_IAB|FBIOS|Messenger|LightSpeed)\b/i.test(ua)) {
+    appName = 'Messenger / Facebook';
+  } else if (/\bInstagram\b/i.test(ua)) {
+    appName = 'Instagram';
+  } else if (/\b(?:BytedanceWebview|TikTok|musical_ly)\b/i.test(ua)) {
+    appName = 'TikTok';
+  } else if (/\bLine\//i.test(ua)) {
+    appName = 'LINE';
+  } else if (
+    isIos &&
+    /AppleWebKit/i.test(ua) &&
+    !/Safari\/|CriOS\/|FxiOS\/|EdgiOS\/|OPiOS\//i.test(ua)
+  ) {
+    appName = 'Trình duyệt trong ứng dụng';
+  }
+  if (!isIos) {
+    return { isIos: false, isInApp: false, appName: null };
+  }
+  return {
+    isIos: true,
+    isInApp: appName !== null,
+    appName,
+  };
+}
+
+export function buildSafariOpenHintVi(appName?: string | null): string {
+  const cleanName = (appName ?? '').trim();
+  if (cleanName) {
+    return `Đang mở trong ${cleanName} trên iPhone — nếu chưa hiện hộp hỏi quyền Micro, hãy chạm ⋯ góc trên chọn "Mở bằng Safari" hoặc bấm Cấp quyền Micro.`;
+  }
+  return 'Nếu iPhone chưa hiện hộp hỏi quyền Micro, hãy chọn "Mở bằng Safari" hoặc bấm Cấp quyền Micro.';
+}
+
+/**
+ * Encodes a string array as ASCII-only JSON (`\uXXXX` escaping for Vietnamese characters)
+ * so it can be sent safely in HTTP request headers (`X-Candidates`) across Safari/WebKit.
+ */
+export function encodeAsciiJsonHeaderArray(values: readonly string[]): string {
+  const uniqueClean = Array.from(
+    new Set(values.map(v => (v ?? '').trim()).filter(v => v.length > 0)),
+  );
+  return JSON.stringify(uniqueClean).replace(
+    /[\u0080-\uffff]/g,
+    ch => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
 }
 
 export function isAudioContextPausedOrInterrupted(ctx: AudioContext | null | undefined): boolean {
@@ -164,19 +248,72 @@ export function canBrowserCaptureMicrophoneAudio(): boolean {
   return typeof MediaRecorder !== 'undefined' || resolveWebAudioContextCtor() !== null;
 }
 
+export interface AcquireIosMicOptions {
+  readonly timeoutMs?: number;
+}
+
+function awaitWithMicWatchdog(
+  pending: Promise<MediaStream>,
+  timeoutMs: number,
+): Promise<MediaStream> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return pending;
+  }
+  return new Promise<MediaStream>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const err = new Error('IOS_WEBVIEW_MIC_TIMEOUT');
+      err.name = 'NotAllowedError';
+      reject(err);
+    }, timeoutMs);
+    pending.then(
+      stream => {
+        if (settled) {
+          stopMediaStreamTracks(stream);
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        resolve(stream);
+      },
+      err => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 /**
- * Opens microphone stream with preferred constraints and transparently retries `{ audio: true }`
- * if iOS WebKit or external headsets reject specific constraint keys with OverconstrainedError/TypeError.
+ * Synchronously invokes `navigator.mediaDevices.getUserMedia` on line 1 inside the user tap tick
+ * (before any `await`, `fetch`, or `AudioContext` construction) so iOS Safari never drops transient
+ * user activation. Transparently retries `{ audio: true }` on `OverconstrainedError` / `TypeError`
+ * and guards against hung in-app WebView prompts when `timeoutMs > 0`.
  */
-export async function acquireIosSafeMicStream(
+export function requestIosMicrophoneStreamInGesture(
   preferred: MediaTrackConstraints | boolean = DEFAULT_SPEECH_TRACK_CONSTRAINTS,
+  options?: AcquireIosMicOptions,
 ): Promise<MediaStream> {
   if (typeof navigator === 'undefined' || typeof navigator.mediaDevices?.getUserMedia !== 'function') {
-    throw new Error('Thiết bị chưa hỗ trợ ghi âm. Dùng HTTPS hoặc localhost.');
+    return Promise.reject(
+      new Error('Thiết bị chưa hỗ trợ ghi âm. Vui lòng mở bằng Safari trên HTTPS hoặc localhost.'),
+    );
   }
+  let initialRequest: Promise<MediaStream>;
   try {
-    return await navigator.mediaDevices.getUserMedia({ audio: preferred });
-  } catch (err) {
+    initialRequest = navigator.mediaDevices.getUserMedia({ audio: preferred });
+  } catch (syncErr) {
+    initialRequest = Promise.reject(syncErr);
+  }
+  const timeoutMs = options?.timeoutMs ?? 0;
+  const guardedInitial =
+    timeoutMs > 0 ? awaitWithMicWatchdog(initialRequest, timeoutMs) : initialRequest;
+
+  return guardedInitial.catch((err: unknown) => {
     const name =
       err && typeof err === 'object' && 'name' in err && typeof (err as { name?: unknown }).name === 'string'
         ? (err as { name: string }).name
@@ -185,10 +322,22 @@ export async function acquireIosSafeMicStream(
       preferred !== true &&
       (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError' || name === 'TypeError')
     ) {
-      return await navigator.mediaDevices.getUserMedia({ audio: true });
+      const retryReq = navigator.mediaDevices.getUserMedia({ audio: true });
+      return timeoutMs > 0 ? awaitWithMicWatchdog(retryReq, timeoutMs) : retryReq;
     }
     throw err;
-  }
+  });
+}
+
+/**
+ * Opens microphone stream with preferred constraints on synchronous line 1 and transparently
+ * retries `{ audio: true }` if iOS WebKit or external headsets reject specific constraint keys.
+ */
+export function acquireIosSafeMicStream(
+  preferred: MediaTrackConstraints | boolean = DEFAULT_SPEECH_TRACK_CONSTRAINTS,
+  options?: AcquireIosMicOptions,
+): Promise<MediaStream> {
+  return requestIosMicrophoneStreamInGesture(preferred, options);
 }
 
 export function pickIosSafeRecorderMimeType(): string {

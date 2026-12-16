@@ -187,6 +187,7 @@ export async function scoreWordRainUtteranceWav(params: {
   readonly apiUrl: string;
   readonly token?: string;
   readonly childId?: string;
+  readonly allowAdultTrialWithoutChild?: boolean;
   readonly wavBlob: Blob;
   readonly activeCards: readonly WordRainFallingCard[];
   readonly fetchImpl?: typeof fetch;
@@ -249,12 +250,14 @@ export async function scoreWordRainUtteranceWav(params: {
     return { verdict: 'NO_MATCH' };
   }
 
-  // Never fall back to adult /voice-lab/transcribe when an authenticated session token is present without a consented childId
-  if (token) {
+  // When an authenticated token is present WITH a childId, we already handled & returned above
+  // (never falling back to /voice-lab/transcribe for a child session). When childId is absent
+  // (ADMIN / SPECIALIST / PARENT with 0 child profiles, or unauthenticated Guest), allow direct
+  // calibrated ONNX scoring via /voice-lab/transcribe unless explicitly disabled.
+  if (token && params.allowAdultTrialWithoutChild === false) {
     return { verdict: 'NO_MATCH' };
   }
 
-  // Unauthenticated guest preview only: score via /voice-lab/transcribe without child session credentials
   const cleanWords = Array.from(
     new Set(activeCardWords.map(w => w.trim()).filter(w => w.length > 0)),
   );
@@ -268,6 +271,7 @@ export async function scoreWordRainUtteranceWav(params: {
     'Content-Type': params.wavBlob.type || 'audio/wav',
     'X-Adult-Voice-Consent': 'confirmed',
     'X-Fast-Partial': '0',
+    'X-Prefer-Calibrated-Onnx': '1',
     'X-Target-Text': encodeURIComponent(cleanWords[0] ?? ''),
     'X-Candidates': candidatesHeaderJson,
   };
@@ -528,10 +532,10 @@ export class WordRainVadStreamer {
       }
       return;
     }
-    if (!this.gestureUnlockedCtx || this.gestureUnlockedCtx.state === 'closed') {
-      this.gestureUnlockedCtx = createUnlockedAudioContextInGesture();
-    } else if (isAudioContextPausedOrInterrupted(this.gestureUnlockedCtx)) {
-      void ensureAudioContextRunning(this.gestureUnlockedCtx);
+    if (this.gestureUnlockedCtx && this.gestureUnlockedCtx.state !== 'closed') {
+      if (isAudioContextPausedOrInterrupted(this.gestureUnlockedCtx)) {
+        void ensureAudioContextRunning(this.gestureUnlockedCtx);
+      }
     }
   }
 
@@ -548,20 +552,25 @@ export class WordRainVadStreamer {
       return this.openPromise;
     }
 
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.callbacks.onMicUnavailable?.('MIC_UNAVAILABLE');
+      return false;
+    }
+
+    // Synchronous line 1 inside user tap gesture: start getUserMedia BEFORE new AudioContext()!
+    const pendingMicPromise = acquireIosSafeMicStream({
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    });
+
     if (!this.gestureUnlockedCtx || this.gestureUnlockedCtx.state === 'closed') {
       this.gestureUnlockedCtx = createUnlockedAudioContextInGesture();
     }
 
     this.openPromise = (async () => {
       try {
-        if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-          throw new Error('MIC_UNAVAILABLE');
-        }
-        const mediaStream = await acquireIosSafeMicStream({
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        });
+        const mediaStream = await pendingMicPromise;
         if (this.disposed) {
           stopMediaStreamTracks(mediaStream);
           return false;

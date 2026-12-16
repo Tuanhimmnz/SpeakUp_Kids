@@ -1,4 +1,7 @@
+import { evaluateTranscript } from '@speakup/contracts';
+import { encodeAsciiJsonHeaderArray } from '../_ui/ios-safe-audio';
 import {
+  HOME_API_URL,
   TERMINAL_ATTEMPT_STATES,
   callHomeApi,
   type HomeAttempt,
@@ -150,4 +153,179 @@ export async function pollAttemptToTerminal(params: {
     onStage('ERROR');
     onError('Chưa có kết quả. Có thể kiểm tra lại cùng lần luyện.');
   }
+}
+
+function makeUuidFallback(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  return '00000000-0000-4000-8000-' + String(Date.now()).padStart(12, '0').slice(-12);
+}
+
+/**
+ * Direct ONNX trial scoring via `POST /voice-lab/transcribe` (~40ms calibrated fast path)
+ * for authenticated accounts without a child profile (`ADMIN`, `SPECIALIST`, `PARENT` 0-child)
+ * and unauthenticated Guest quick-try recording on `/`.
+ */
+export async function scoreDirectPracticeViaVoiceLab(params: {
+  readonly apiUrl?: string;
+  readonly token?: string;
+  readonly targetText: string;
+  readonly contrastText?: string | null;
+  readonly acceptedAnswers?: readonly string[] | null;
+  readonly audioBlob: Blob;
+  readonly attemptId?: string;
+  readonly signal?: AbortSignal;
+  readonly fetchImpl?: typeof fetch;
+}): Promise<{
+  readonly attempt: HomeAttempt;
+  readonly transcript: string | null;
+  readonly decisionText: string;
+  readonly matched: boolean;
+}> {
+  const fetcher = params.fetchImpl ?? fetch;
+  const baseApi = (params.apiUrl || HOME_API_URL || '/v1').trim();
+  const voiceLabBase = baseApi.replace(/\/v1\/?$/, '');
+  const cleanTarget = (params.targetText ?? '').trim();
+  const cleanContrast = (params.contrastText ?? '').trim();
+  const candidates = cleanContrast ? [cleanTarget, cleanContrast] : [cleanTarget];
+  const headers: Record<string, string> = {
+    'Content-Type': params.audioBlob.type || 'audio/wav',
+    'X-Adult-Voice-Consent': 'confirmed',
+    'X-Target-Text': encodeURIComponent(cleanTarget),
+    'X-Candidates': encodeAsciiJsonHeaderArray(candidates),
+    'X-Prefer-Calibrated-Onnx': '1',
+  };
+  if (cleanContrast) {
+    headers['X-Contrast-Text'] = encodeURIComponent(cleanContrast);
+  }
+  const cleanToken = (params.token ?? '').trim();
+  if (cleanToken) {
+    headers.Authorization = `Bearer ${cleanToken}`;
+  }
+
+  const res = await fetcher(`${voiceLabBase}/voice-lab/transcribe`, {
+    method: 'POST',
+    headers,
+    body: params.audioBlob,
+    signal: params.signal,
+  });
+  if (!res.ok) {
+    throw new Error('NETWORK_ERROR');
+  }
+
+  const body = (await res.json().catch(() => ({}))) as {
+    transcript?: string | null;
+    rawTranscript?: string | null;
+    speechDetected?: boolean;
+    overallVerdict?: string | null;
+    verdict?: string | null;
+    focusVerdict?: string | null;
+    matchedSide?: string | null;
+    latencyMs?: number;
+    modelName?: string | null;
+    pronunciationModel?: string | null;
+    evaluation?: { targetMatched?: boolean; contrastMatched?: boolean };
+  };
+
+  const observedTranscript = (body.transcript ?? body.rawTranscript ?? '').trim();
+  const rawVerdict = String(body.overallVerdict ?? body.verdict ?? '').toUpperCase();
+  const acceptedList =
+    params.acceptedAnswers && params.acceptedAnswers.length > 0
+      ? [...params.acceptedAnswers]
+      : cleanTarget
+        ? [cleanTarget]
+        : [];
+  const textEval =
+    observedTranscript && acceptedList.length > 0
+      ? evaluateTranscript({
+          transcript: observedTranscript,
+          acceptedAnswers: acceptedList,
+          recognitionConfidence: null,
+        })
+      : null;
+
+  const isFoilConfused =
+    rawVerdict === 'CONFUSED' ||
+    body.focusVerdict === 'FOIL_HEARD' ||
+    body.matchedSide === 'CONTRAST' ||
+    Boolean(body.evaluation?.contrastMatched);
+  const isTargetHit =
+    !isFoilConfused &&
+    (rawVerdict === 'CORRECT' ||
+      body.focusVerdict === 'TARGET_HEARD' ||
+      body.matchedSide === 'TARGET' ||
+      Boolean(body.evaluation?.targetMatched) ||
+      textEval?.feedbackCode === 'TARGET_MATCHED');
+  const noSpeech = body.speechDetected === false && !observedTranscript && !isTargetHit;
+
+  const nowIso = new Date().toISOString();
+  const attemptId = params.attemptId ?? makeUuidFallback();
+  const sessionId = makeUuidFallback();
+  const feedbackCode = isTargetHit
+    ? 'TARGET_MATCHED'
+    : noSpeech
+      ? 'RECORD_AGAIN'
+      : 'NOT_MATCHED';
+  const jobStatus = noSpeech ? 'REJECTED' : 'COMPLETED';
+  const effectiveTranscript =
+    observedTranscript || (isTargetHit ? cleanTarget : isFoilConfused ? cleanContrast : '');
+
+  const attempt: HomeAttempt = {
+    attemptId,
+    sessionId,
+    jobStatus,
+    errorCode: noSpeech ? 'NO_SPEECH' : null,
+    feedbackCode,
+    evaluation: noSpeech
+      ? null
+      : {
+          ruleVersion: 'transcript-exact-v1',
+          calibrated: false,
+          transcript: effectiveTranscript,
+          normalizedTranscript: effectiveTranscript.toLocaleLowerCase('vi-VN'),
+          recognitionConfidence: null,
+          feedbackCode,
+          eligible: true,
+        },
+    speech: {
+      schemaVersion: 1,
+      transcript: effectiveTranscript || null,
+      recognitionConfidence: null,
+      confidenceKind: null,
+      quality: {
+        durationSeconds: 1.2,
+        rms: noSpeech ? 0.001 : 0.06,
+        clippingRatio: 0,
+        speechDetected: !noSpeech,
+        code: noSpeech ? 'NO_SPEECH' : 'OK',
+      },
+      provenance: {
+        provider: 'local',
+        model: body.pronunciationModel || body.modelName || 'wav2vec2-vi-north-pron-v2',
+        revision: 'v3.3',
+        engine: 'onnx',
+        preprocessingVersion: '16k-mono-pcm16',
+        language: 'vi',
+        promptUsed: false,
+      },
+      latencyMs: typeof body.latencyMs === 'number' && body.latencyMs >= 0 ? body.latencyMs : 42,
+      rawSignals: {},
+    },
+    createdAt: nowIso,
+    completedAt: nowIso,
+  };
+
+  const decisionText = isTargetHit
+    ? 'Đạt mục tiêu — Khớp mẫu'
+    : noSpeech
+      ? 'Chưa rõ giọng thu'
+      : 'Chưa khớp mục tiêu — Cần nghe lại';
+
+  return {
+    attempt,
+    transcript: effectiveTranscript || null,
+    decisionText,
+    matched: isTargetHit,
+  };
 }

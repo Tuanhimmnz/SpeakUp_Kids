@@ -1,9 +1,10 @@
 'use client';
 
-import type {
-  LearnerProfileType,
-  PronunciationScoreResponseType,
-  PronunciationVerdictType,
+import {
+  PronunciationScoreResponse,
+  type LearnerProfileType,
+  type PronunciationScoreResponseType,
+  type PronunciationVerdictType,
 } from '@speakup/contracts';
 import {
   attachWebAudioLosslessWavTap,
@@ -11,12 +12,13 @@ import {
   type WebAudioLosslessWavTap,
 } from '../components/speech-games/voice-turn-recorder';
 import {
-  acquireIosSafeMicStream,
   canBrowserCaptureMicrophoneAudio,
   createIosSafeMediaRecorder,
   createUnlockedAudioContextInGesture,
+  encodeAsciiJsonHeaderArray,
   ensureAudioContextRunning,
   requestAndStopMediaRecorder,
+  requestIosMicrophoneStreamInGesture,
   resolveRecordedBlobMimeType,
   safeCloseAudioContext,
   startMediaRecorderWithTimeslice,
@@ -33,6 +35,8 @@ export interface ActiveIosOneShotCapture {
 
 export interface StartIosOneShotCaptureOptions {
   readonly constraints?: MediaTrackConstraints | boolean;
+  readonly preOpenedStream?: MediaStream | Promise<MediaStream> | null;
+  readonly micOpenTimeoutMs?: number;
   readonly preferredBitrate?: number;
   readonly timesliceMs?: number;
   readonly maxDurationMs?: number;
@@ -43,32 +47,36 @@ export interface StartIosOneShotCaptureOptions {
 
 /**
  * Unified 3-tier iOS Safari / Chrome iOS / WKWebView one-shot audio capture:
- * 1. Unlocks WebAudio synchronously during the user click/tap gesture before `await getUserMedia`.
- * 2. Captures lossless 16 kHz mono PCM16 WAV via `attachWebAudioLosslessWavTap` (works even when
- *    `typeof MediaRecorder === 'undefined'` in restricted iOS WebViews).
- * 3. Pairs with `MediaRecorder` (`start(200)` + `requestData()`) when available, converting `audio/mp4`
- *    or `audio/aac` blobs to 16 kHz WAV via `decodeAudioData` before falling back to raw container bytes.
+ * 1. Invokes `navigator.mediaDevices.getUserMedia` synchronously on line 1 inside the user tap
+ *    gesture BEFORE any `AudioContext` construction, `await`, or network request.
+ * 2. Unlocks native-rate WebAudio in the same synchronous gesture tick.
+ * 3. Captures lossless 16 kHz mono PCM16 WAV via `attachWebAudioLosslessWavTap` (works even when
+ *    `typeof MediaRecorder === 'undefined'`), paired with `MediaRecorder` + `decodeAudioData` WAV.
  */
 export async function startIosOneShotAudioCapture(
   options: StartIosOneShotCaptureOptions,
 ): Promise<ActiveIosOneShotCapture | null> {
-  resumeSharedMediaAudioContext();
-  const gestureCtx = createUnlockedAudioContextInGesture();
-
-  if (!canBrowserCaptureMicrophoneAudio()) {
-    safeCloseAudioContext(gestureCtx);
+  if (!options.preOpenedStream && !canBrowserCaptureMicrophoneAudio()) {
     throw new Error('MIC_UNSUPPORTED');
   }
 
+  const pendingStreamPromise: Promise<MediaStream> = options.preOpenedStream
+    ? Promise.resolve(options.preOpenedStream)
+    : requestIosMicrophoneStreamInGesture(
+        options.constraints ?? {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        options.micOpenTimeoutMs ? { timeoutMs: options.micOpenTimeoutMs } : undefined,
+      );
+
+  resumeSharedMediaAudioContext();
+  const gestureCtx = createUnlockedAudioContextInGesture();
+
   let stream: MediaStream | null = null;
   try {
-    stream = await acquireIosSafeMicStream(
-      options.constraints ?? {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    );
+    stream = await pendingStreamPromise;
     if (options.isStillCurrent && !options.isStillCurrent()) {
       safeCloseAudioContext(gestureCtx);
       stopMediaStreamTracks(stream);
@@ -216,6 +224,7 @@ export async function scoreGuestLessonAudioViaVoiceLab(params: {
   readonly audioBlob: Blob;
   readonly targetText: string;
   readonly minimalPairText?: string | null;
+  readonly authToken?: string;
   readonly learnerProfile: LearnerProfileType;
   readonly buildFallbackScore: (
     targetText: string,
@@ -229,14 +238,23 @@ export async function scoreGuestLessonAudioViaVoiceLab(params: {
 > {
   const fetcher = params.fetchImpl ?? fetch;
   const voiceLabBase = (params.apiUrl || '/v1').trim().replace(/\/v1\/?$/, '');
+  const cleanContrast = (params.minimalPairText ?? '').trim();
+  const candidates = cleanContrast
+    ? [params.targetText, cleanContrast]
+    : [params.targetText];
   const headers: Record<string, string> = {
     'Content-Type': params.audioBlob.type || 'audio/wav',
     'X-Adult-Voice-Consent': 'confirmed',
     'X-Target-Text': encodeURIComponent(params.targetText),
+    'X-Candidates': encodeAsciiJsonHeaderArray(candidates),
+    'X-Prefer-Calibrated-Onnx': '1',
   };
-  const cleanContrast = (params.minimalPairText ?? '').trim();
   if (cleanContrast) {
     headers['X-Contrast-Text'] = encodeURIComponent(cleanContrast);
+  }
+  const cleanAuth = (params.authToken ?? '').trim();
+  if (cleanAuth) {
+    headers.Authorization = `Bearer ${cleanAuth}`;
   }
   try {
     const res = await fetcher(`${voiceLabBase}/voice-lab/transcribe`, {
@@ -253,22 +271,30 @@ export async function scoreGuestLessonAudioViaVoiceLab(params: {
     }
     const body = (await res.json().catch(() => ({}))) as {
       speechDetected?: boolean;
+      overallVerdict?: string | null;
+      verdict?: string | null;
       focusVerdict?: string | null;
       matchedSide?: string | null;
+      pronunciationScore?: unknown;
       evaluation?: { targetMatched?: boolean; contrastMatched?: boolean };
     };
+    const directParsed = PronunciationScoreResponse.safeParse(body.pronunciationScore ?? body);
+    if (directParsed.success) {
+      return { ok: true, data: directParsed.data };
+    }
+    const rawOverall = String(body.overallVerdict ?? body.verdict ?? '').toUpperCase();
     const verdict: PronunciationVerdictType =
+      rawOverall === 'CONFUSED' ||
       body.focusVerdict === 'FOIL_HEARD' ||
       body.matchedSide === 'CONTRAST' ||
       body.evaluation?.contrastMatched
         ? 'CONFUSED'
-        : body.focusVerdict === 'TARGET_HEARD' ||
+        : rawOverall === 'CORRECT' ||
+            body.focusVerdict === 'TARGET_HEARD' ||
             body.matchedSide === 'TARGET' ||
             body.evaluation?.targetMatched
           ? 'CORRECT'
-          : body.speechDetected === false
-            ? 'UNCLEAR'
-            : 'UNCLEAR';
+          : 'UNCLEAR';
     return {
       ok: true,
       data: params.buildFallbackScore(params.targetText, verdict, params.learnerProfile),

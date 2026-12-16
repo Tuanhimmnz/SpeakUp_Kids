@@ -291,16 +291,17 @@ export async function startStudioWav16kCapture(): Promise<ActiveStudioCaptureSes
     };
   }
 
-  resumeSharedMediaAudioContext();
-  const gestureCtx = createUnlockedAudioContextInGesture();
   if (!canBrowserCaptureMicrophoneAudio()) {
-    safeCloseAudioContext(gestureCtx);
     throw new Error('Trình duyệt hiện tại không hỗ trợ thu âm Web Audio.');
   }
-
+  const pendingStream = acquireIosSafeMicStream({
+    channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+  });
+  resumeSharedMediaAudioContext();
+  const gestureCtx = createUnlockedAudioContextInGesture();
   let stream: MediaStream;
   try {
-    stream = await acquireIosSafeMicStream({ channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+    stream = await pendingStream;
   } catch (err) {
     safeCloseAudioContext(gestureCtx);
     throw err;
