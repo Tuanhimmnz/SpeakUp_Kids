@@ -347,6 +347,7 @@ export function configureHttpSurface(
       'X-Minimal-Pair-Text',
       'X-Fast-Partial',
       'X-Candidates',
+      'X-Prefer-Calibrated-Onnx',
       'Range',
       'If-None-Match',
     ],
@@ -488,8 +489,20 @@ export function configureHttpSurface(
     ),
   );
 
+  const authenticatedRateLimitKey = (req: Request) =>
+    resolveAuthenticatedRateLimitKey(req, resolvedPlatform?.jwtSecret);
   const handler = (request: Request, response: Response) => response.status(429).json(ErrorResponse.parse({ code: 'RATE_LIMITED', message: 'RATE_LIMITED', correlationId: (request as ApiRequest).correlationId ?? randomUUID() }));
-  app.use('/voice-lab', rateLimit({ windowMs: 60_000, limit: 150, standardHeaders: 'draft-8', legacyHeaders: false, handler }));
+  app.use(
+    '/voice-lab',
+    rateLimit({
+      windowMs: 60_000,
+      limit: 150,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      keyGenerator: authenticatedRateLimitKey,
+      handler,
+    }),
+  );
 
   expressApp.get('/voice-lab/ready', async (req: Request, res: Response) => {
     const correlationId = (req as ApiRequest).correlationId ?? randomUUID();
@@ -756,6 +769,24 @@ export function configureHttpSurface(
         fastHeaderVal === 'true' ||
         rawPartialQuery === '1' ||
         rawPartialQuery === 'true';
+      const rawPreferOnnxHeader = req.headers['x-prefer-calibrated-onnx'];
+      const preferOnnxHeaderVal = (
+        Array.isArray(rawPreferOnnxHeader)
+          ? (rawPreferOnnxHeader[0] ?? '')
+          : (rawPreferOnnxHeader ?? '')
+      )
+        .trim()
+        .toLowerCase();
+      const rawOnnxQuery = String(
+        (req.query as Record<string, unknown> | undefined)?.onnx ?? '',
+      )
+        .trim()
+        .toLowerCase();
+      const preferCalibratedOnnx =
+        preferOnnxHeaderVal === '1' ||
+        preferOnnxHeaderVal === 'true' ||
+        rawOnnxQuery === '1' ||
+        rawOnnxQuery === 'true';
 
       const parseCandidatesHeader = (val: string | string[] | undefined): string[] => {
         const rawStr = Array.isArray(val) ? (val[0] ?? '') : (val ?? '');
@@ -775,7 +806,15 @@ export function configureHttpSurface(
           const out: string[] = [];
           for (const item of parsed) {
             if (typeof item !== 'string') continue;
-            const clean = normalizeVietnameseText(item).trim().slice(0, 160);
+            let rawItem = item;
+            if (rawItem.includes('%')) {
+              try {
+                rawItem = decodeURIComponent(rawItem);
+              } catch {
+                // Keep original candidate string
+              }
+            }
+            const clean = normalizeVietnameseText(rawItem).trim().slice(0, 160);
             if (!clean || !analyzeVietnameseText(clean).valid) continue;
             const key = clean.toLocaleLowerCase('vi-VN');
             if (seen.has(key)) continue;
@@ -809,8 +848,16 @@ export function configureHttpSurface(
         const cleanFileName = `voice-lab-recording${detectedAudio.extension}`;
         const timeoutMs = speechTimeoutMs(process.env.SPEECH_TIMEOUT_MS);
 
-        if (fastPartial || xCandidates.length > 0) {
-          const isMultiCardPool = xCandidates.length > 1;
+        if (fastPartial || preferCalibratedOnnx || xCandidates.length > 0) {
+          const normPhraseKey = (s: string) =>
+            normalizeVietnameseText(s).trim().toLocaleLowerCase('vi-VN');
+          const isExplicitTargetFoilPair =
+            Boolean(targetText) &&
+            Boolean(contrastText) &&
+            xCandidates.length === 2 &&
+            xCandidates.some(c => normPhraseKey(c) === normPhraseKey(targetText)) &&
+            xCandidates.some(c => normPhraseKey(c) === normPhraseKey(contrastText));
+          const isMultiCardPool = xCandidates.length > 1 && !isExplicitTargetFoilPair;
           const quickCandidates =
             xCandidates.length > 0
               ? xCandidates.length === 1 &&
@@ -843,7 +890,7 @@ export function configureHttpSurface(
               learnerProfile: 'NORTH_STANDARD',
               correlationId,
               timeoutMs,
-              maxDurationSeconds: 4.5,
+              maxDurationSeconds: fastPartial ? 4.5 : preferCalibratedOnnx ? 12.0 : 4.5,
             });
             if (quickProbe.kind === 'MODEL_BUSY') {
               res.status(503).json(
@@ -1315,8 +1362,6 @@ export function configureHttpSurface(
     },
   );
 
-  const authenticatedRateLimitKey = (req: Request) =>
-    resolveAuthenticatedRateLimitKey(req, resolvedPlatform?.jwtSecret);
   const rawAuthRateLimit = Number(process.env.AUTH_RATE_LIMIT_PER_MIN);
   const baseAuthRateLimit =
     Number.isFinite(rawAuthRateLimit) && rawAuthRateLimit >= 1 ? Math.trunc(rawAuthRateLimit) : 15;
