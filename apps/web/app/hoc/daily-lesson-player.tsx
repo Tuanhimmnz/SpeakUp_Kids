@@ -13,7 +13,7 @@ import {
   postLessonPronunciationScore, sharedHocPendingDailyTurnQueue,
 } from './hoc-turn-sync-queue';
 import { LessonCelebrationCard } from './lesson-celebration-card';
-import { LessonSessionBanners } from './lesson-session-banners';
+import { LessonEmptyStateCard, LessonSessionBanners } from './lesson-session-banners';
 import { LessonPlayerHeader, ListenSelectTurnStage, SpeakingTurnStage } from './lesson-turn-views';
 import { SyllableColorFeedback } from './syllable-color-feedback';
 import { useLessonAudio } from './use-lesson-audio';
@@ -61,7 +61,9 @@ export function DailyLessonPlayer({
   const turns = dailyPath.todayLesson.turns;
   const isEthnic = dailyPath.learnerProfile === 'ETHNIC_MINORITY';
   const isPreReader = ageBand === '4-6';
-  const isGuestPreview = !authToken.trim() || !childId.trim();
+  const hasAuth = Boolean(authToken.trim());
+  const isGuestPreview = !hasAuth || !childId.trim();
+  const needsChildProfile = hasAuth && !childId.trim();
   const needsConsent = !isGuestPreview && !consentActive;
   const [turnIdx, setTurnIdx] = useState(0);
   const currentTurn: DailyPathTurnType | undefined = turns[turnIdx];
@@ -248,6 +250,7 @@ export function DailyLessonPlayer({
     onAdvanceTurn: handleAdvanceTurn, onExitToMap,
   });
 
+  if (turns.length === 0) return <LessonEmptyStateCard ageBand={ageBand} onExitToMap={onExitToMap} />;
   if (lessonCompleted || !currentTurn) {
     return (
       <LessonCelebrationCard
@@ -266,7 +269,7 @@ export function DailyLessonPlayer({
         turns={turns} turnIdx={turnIdx} sourceBucket={currentTurn.sourceBucket}
         playbackRate={playbackRate} onChangeRate={setPlaybackRate} onExitToMap={onExitToMap}
       />
-      <LessonSessionBanners isGuestPreview={isGuestPreview} needsConsent={needsConsent} retryAlert={retryAlert} />
+      <LessonSessionBanners isGuestPreview={!hasAuth} needsChildProfile={needsChildProfile} needsConsent={needsConsent} retryAlert={retryAlert} />
       {currentTurn.turnKind === 'LISTEN_SELECT' ? (
         <ListenSelectTurnStage
           turn={currentTurn} apiUrl={apiUrl} isEthnic={isEthnic} playingModel={audio.playingModel}

@@ -1450,12 +1450,14 @@ export function OtpCodeInput({
   const cooldownDeadlineRef = useRef<number>(Date.now() + resendCooldownSeconds * 1000);
 
   useEffect(() => {
-    const now = Date.now();
-    ttlDeadlineRef.current = now + expiresInSeconds * 1000;
-    cooldownDeadlineRef.current = now + resendCooldownSeconds * 1000;
+    ttlDeadlineRef.current = Date.now() + expiresInSeconds * 1000;
     setTtlLeft(expiresInSeconds);
+  }, [expiresInSeconds]);
+
+  useEffect(() => {
+    cooldownDeadlineRef.current = Date.now() + resendCooldownSeconds * 1000;
     setCooldownLeft(resendCooldownSeconds);
-  }, [expiresInSeconds, resendCooldownSeconds]);
+  }, [resendCooldownSeconds]);
 
   useEffect(() => {
     const syncRemaining = () => {
@@ -1596,9 +1598,10 @@ export function OtpCodeInput({
                 const outcome = await onResend();
                 if (outcome !== false) {
                   const now = Date.now();
-                  cooldownDeadlineRef.current = now + resendCooldownSeconds * 1000;
+                  const nextCooldown = resendCooldownSeconds > 0 ? resendCooldownSeconds : 60;
+                  cooldownDeadlineRef.current = now + nextCooldown * 1000;
                   ttlDeadlineRef.current = now + expiresInSeconds * 1000;
-                  setCooldownLeft(resendCooldownSeconds);
+                  setCooldownLeft(nextCooldown);
                   setTtlLeft(expiresInSeconds);
                 }
               } catch {

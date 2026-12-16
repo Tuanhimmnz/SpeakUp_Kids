@@ -24,6 +24,7 @@ export async function postAuthJson<T>(
   try {
     response = await fetch(apiUrl + path, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -51,7 +52,7 @@ export async function requestOtpResend(
 
 export async function requestOtpCancel(
   apiUrl: string,
-  payload: { email: string; purpose: OtpPurposeType },
+  payload: { email: string; purpose: OtpPurposeType; mfaToken?: string },
   token?: string,
 ): Promise<Partial<OtpChallengeMetadata>> {
   return postAuthJson<Partial<OtpChallengeMetadata>>(apiUrl, '/auth/otp/cancel', payload, token);

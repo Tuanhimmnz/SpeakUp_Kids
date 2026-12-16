@@ -417,6 +417,59 @@ export function filterQueueMissingMedia(
   });
 }
 
+export function clampQueueLocalPageIndex(
+  localPageIndex: number,
+  totalItems: number,
+  sliceSize: number,
+): number {
+  const safeSlice = Math.max(1, Math.trunc(sliceSize));
+  const totalSubpages = Math.max(1, Math.ceil(Math.max(0, totalItems) / safeSlice));
+  return Math.min(Math.max(0, Math.trunc(localPageIndex)), totalSubpages - 1);
+}
+
+export function computeQueueEffectivePageIndex(params: {
+  isServerPaginated: boolean;
+  contentPageIndex?: number;
+  safeLocalPageIndex: number;
+  pageSize: number;
+  queueSliceSize: number;
+}): number {
+  const localIdx = Math.max(0, Math.trunc(params.safeLocalPageIndex));
+  if (!params.isServerPaginated) return localIdx;
+  const serverBatchIdx = Math.max(0, Math.trunc(params.contentPageIndex ?? 0));
+  const subpagesPerServerBatch = Math.max(
+    1,
+    Math.ceil(Math.max(1, params.pageSize) / Math.max(1, params.queueSliceSize)),
+  );
+  return serverBatchIdx * subpagesPerServerBatch + localIdx;
+}
+
+export function filterApprovableQueueIds(
+  selectedIds: readonly string[],
+  items: readonly ContentQueueItem[],
+): string[] {
+  const byId = new Map(items.map(it => [it.id, it]));
+  return selectedIds.filter(id => {
+    const found = byId.get(id);
+    return found ? hasRealReviewableMedia(found).canApprove : false;
+  });
+}
+
+export function formatQueueBadgeLabelVi(
+  approvalTier?: string | null,
+  status?: string | null,
+): string {
+  const tierLabel = formatApprovalTierVi(approvalTier);
+  const statusLabel = formatContentStatusVi(status);
+  if (!statusLabel) return tierLabel;
+  const tierNorm = tierLabel.trim().toLocaleLowerCase('vi-VN');
+  const statusNorm = statusLabel.trim().toLocaleLowerCase('vi-VN');
+  if (tierNorm === statusNorm || tierNorm.startsWith(statusNorm)) {
+    return tierLabel;
+  }
+  return `${tierLabel} · ${statusLabel}`;
+}
+
 export const UTF8_CSV_BOM = '\uFEFF';
 const CSV_FORMULA_TRIGGER_RX = /^[\s]*[=+\-@\t\r]/;
 const RAW_EMAIL_IN_TEXT_RX = /\b([A-Za-z0-9._%+-]{1,64})@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
@@ -1524,9 +1577,6 @@ export function AdminConsole({
   const showFullSections = showAll || isStandaloneOverview;
   const queueSliceSize = isStandaloneOverview ? pageSize : QUEUE_PAGE_SIZE;
   const isServerPaginated = Boolean(onNextContentPage || onPrevContentPage);
-  const effectivePageIndex = isServerPaginated
-    ? (contentPageIndex ?? 0) + localPageIndex
-    : localPageIndex;
 
   const missingMediaQueueCount = useMemo(
     () => filterQueueMissingMedia(contentQueue, true).length,
@@ -1547,26 +1597,64 @@ export function AdminConsole({
     return [...withAudio, ...withoutAudio];
   }, [contentQueue, onlyMissingMedia]);
 
+  const safeLocalPageIndex = clampQueueLocalPageIndex(
+    localPageIndex,
+    prioritizedQueue.length,
+    queueSliceSize,
+  );
+  const effectivePageIndex = computeQueueEffectivePageIndex({
+    isServerPaginated,
+    contentPageIndex,
+    safeLocalPageIndex,
+    pageSize,
+    queueSliceSize,
+  });
+
   const visibleQueue = useMemo(() => {
-    const start = localPageIndex * queueSliceSize;
+    const start = safeLocalPageIndex * queueSliceSize;
     return prioritizedQueue.slice(start, start + queueSliceSize);
-  }, [prioritizedQueue, localPageIndex, queueSliceSize]);
+  }, [prioritizedQueue, safeLocalPageIndex, queueSliceSize]);
+
+  const approvableSelectedIds = useMemo(
+    () => filterApprovableQueueIds(selectedIds, contentQueue),
+    [selectedIds, contentQueue],
+  );
+
+  const selectedLabExercise = useMemo(
+    () => adminExercises.find(ex => ex.id === labExerciseId) ?? null,
+    [adminExercises, labExerciseId],
+  );
+  const selectedLabMediaCheck = useMemo(
+    () =>
+      selectedLabExercise
+        ? assessContentMediaMetadata({
+            interactionMode: selectedLabExercise.interactionMode,
+            targetText: selectedLabExercise.targetText,
+            promptImage: selectedLabExercise.promptImage,
+            modelAudio: selectedLabExercise.modelAudio,
+            mediaSource: selectedLabExercise.mediaSource,
+            mediaLicense: selectedLabExercise.mediaLicense,
+          })
+        : null,
+    [selectedLabExercise],
+  );
 
   const safeFocusedQueueIndex =
     visibleQueue.length > 0 ? Math.min(focusedQueueIndex, visibleQueue.length - 1) : 0;
   const activeTriageItem = visibleQueue[safeFocusedQueueIndex] ?? null;
 
   const hasNextPage =
-    (localPageIndex + 1) * queueSliceSize < prioritizedQueue.length || Boolean(contentNextCursor);
-  const hasPrevPage = localPageIndex > 0 || Boolean(canPrevContentPage);
+    (safeLocalPageIndex + 1) * queueSliceSize < prioritizedQueue.length ||
+    Boolean(contentNextCursor);
+  const hasPrevPage = safeLocalPageIndex > 0 || Boolean(canPrevContentPage);
 
   function handleNextPage() {
     stopPreviewAudio(true);
     setPreviewAudioError('');
     setSelectedIds([]);
     setFocusedQueueIndex(0);
-    if ((localPageIndex + 1) * queueSliceSize < prioritizedQueue.length) {
-      setLocalPageIndex(prev => prev + 1);
+    if ((safeLocalPageIndex + 1) * queueSliceSize < prioritizedQueue.length) {
+      setLocalPageIndex(safeLocalPageIndex + 1);
       return;
     }
     if (onNextContentPage) {
@@ -1580,8 +1668,8 @@ export function AdminConsole({
     setPreviewAudioError('');
     setSelectedIds([]);
     setFocusedQueueIndex(0);
-    if (localPageIndex > 0) {
-      setLocalPageIndex(prev => Math.max(0, prev - 1));
+    if (safeLocalPageIndex > 0) {
+      setLocalPageIndex(Math.max(0, safeLocalPageIndex - 1));
       return;
     }
     if (onPrevContentPage) {
@@ -4128,15 +4216,24 @@ export function AdminConsole({
                       />
                       <button
                         type="button"
-                        disabled={queueBusy || !canApproveContent || selectedIds.length === 0}
+                        disabled={
+                          queueBusy || !canApproveContent || approvableSelectedIds.length === 0
+                        }
+                        title={
+                          selectedIds.length > 0 && approvableSelectedIds.length === 0
+                            ? 'Các bài đang đánh dấu chưa đủ tranh minh họa, âm thanh mẫu hoặc bản quyền để phê duyệt'
+                            : 'Phê duyệt các bài đã chọn đủ điều kiện tư liệu'
+                        }
                         onClick={() => {
-                          onBulkDecideContentItems(selectedIds, 'APPROVE', reviewNote);
-                          setSelectedIds([]);
+                          if (approvableSelectedIds.length === 0) return;
+                          const submitted = new Set(approvableSelectedIds);
+                          onBulkDecideContentItems(approvableSelectedIds, 'APPROVE', reviewNote);
+                          setSelectedIds(prev => prev.filter(id => !submitted.has(id)));
                         }}
                         data-testid="studio.bulk.approve-btn"
                       >
                         <PopIcon name="check" size={16} />
-                        <span>Duyệt cả lô đã chọn ({selectedIds.length})</span>
+                        <span>Duyệt cả lô đã chọn ({approvableSelectedIds.length})</span>
                       </button>
                       <button
                         type="button"
@@ -4219,10 +4316,8 @@ export function AdminConsole({
                                         ? 'badge badge-tech'
                                         : 'badge badge-review'
                                   }
-                                  title={`${item.approvalTier} · ${item.status}`}
                                 >
-                                  {formatApprovalTierVi(item.approvalTier)} ·{' '}
-                                  {formatContentStatusVi(item.status)}
+                                  {formatQueueBadgeLabelVi(item.approvalTier, item.status)}
                                 </span>
                               </div>
                               <p>
@@ -5533,12 +5628,24 @@ export function AdminConsole({
                 <div className="actions no-margin">
                   <button
                     type="button"
+                    disabled={
+                      busy || (selectedLabMediaCheck !== null && !selectedLabMediaCheck.canApprove)
+                    }
+                    title={
+                      selectedLabMediaCheck?.reasonMessage ??
+                      'Phê duyệt và xuất bản bài học đang kiểm định này'
+                    }
                     onClick={() => onChangeExerciseStatus(labExerciseId, 'APPROVED')}
                     data-testid="admin.voice-lab.approve-exercise"
                   >
                     <PopIcon name="check" size={16} />
                     <span>Phê duyệt &amp; Xuất bản bài học đang kiểm định này</span>
                   </button>
+                  {selectedLabMediaCheck &&
+                    !selectedLabMediaCheck.canApprove &&
+                    selectedLabMediaCheck.reasonMessage && (
+                      <small className="error">{selectedLabMediaCheck.reasonMessage}</small>
+                    )}
                 </div>
               )}
             </div>

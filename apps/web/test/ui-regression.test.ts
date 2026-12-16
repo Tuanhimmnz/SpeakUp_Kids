@@ -3034,7 +3034,7 @@ test('V27 Instant Voice Grading & Parent Audio Replay: supervisingAdultMode rend
   );
   assert.equal(collapsedMatchedHtml.includes('data-testid="child.practice.toggle-ai-grade"'), true);
   assert.equal(
-    collapsedMatchedHtml.includes('Phụ huynh bấm xem AI chấm mấy điểm &amp; Nghe lại'),
+    collapsedMatchedHtml.includes('Phụ huynh bấm xem kết quả &amp; Nghe lại'),
     true,
   );
   assert.equal(

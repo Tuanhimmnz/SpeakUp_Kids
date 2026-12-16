@@ -100,13 +100,27 @@ export interface MuaChuScreenProps {
   readonly initialChildren?: readonly ActiveChildProfile[];
   readonly initialSelectedChildId?: string;
   readonly autoFetch?: boolean;
+  readonly fetchImpl?: typeof fetch;
 }
 
-export function MuaChuScreen({ initialChildren, initialSelectedChildId, autoFetch = true }: MuaChuScreenProps) {
-  const { session, childrenList, activeChild, selectChild } = useActiveChildProfile({
-    apiUrl: API_BASE, initialChildren, initialSelectedChildId, autoFetch,
-  });
+export function MuaChuScreen({
+  initialChildren,
+  initialSelectedChildId,
+  autoFetch = true,
+  fetchImpl,
+}: MuaChuScreenProps) {
+  const { session, childrenList, activeChild, loadingChildren, isAuthenticated, selectChild } =
+    useActiveChildProfile({
+      apiUrl: API_BASE,
+      initialChildren,
+      initialSelectedChildId,
+      autoFetch,
+      fetchImpl,
+    });
   const [dueReviewItems, setDueReviewItems] = useState<readonly DueReviewSeed[]>([]);
+  const isChildAccountUser =
+    isAuthenticated && !NON_CHILD_ROLES.has(session.user?.role ?? '');
+  const showNoChildPrompt = isChildAccountUser && !loadingChildren && !activeChild;
 
   useEffect(() => {
     if (!autoFetch) return;
@@ -119,10 +133,17 @@ export function MuaChuScreen({ initialChildren, initialSelectedChildId, autoFetc
     }
     let alive = true;
     const ctrl = new AbortController();
-    void fetchChildDueReviewItems({ apiBaseUrl: API_BASE, token, childId: targetChildId, signal: ctrl.signal })
-      .then(items => { if (alive) setDueReviewItems(items); });
+    void fetchChildDueReviewItems({
+      apiBaseUrl: API_BASE,
+      token,
+      childId: targetChildId,
+      signal: ctrl.signal,
+      fetchImpl,
+    }).then(items => {
+      if (alive) setDueReviewItems(items);
+    });
     return () => { alive = false; ctrl.abort(); };
-  }, [activeChild?.id, autoFetch, session.token, session.user?.role]);
+  }, [activeChild?.id, autoFetch, fetchImpl, session.token, session.user?.role]);
 
   const focusGroups = useMemo(() => extractWordRainFocusGroups(activeChild), [activeChild]);
   const dueReviewEntries = useMemo(() => buildWordRainReviewEntries(dueReviewItems, focusGroups), [dueReviewItems, focusGroups]);
@@ -144,6 +165,17 @@ export function MuaChuScreen({ initialChildren, initialSelectedChildId, autoFetc
                 </option>
               ))}
             </select>
+          </div>
+        )}
+
+        {showNoChildPrompt && (
+          <div className="wr-consent-banner" role="status" data-testid="mua-chu.no-child-banner">
+            <span>
+              Tài khoản chưa có hồ sơ bé. Ba mẹ mở góc Phụ huynh tạo hồ sơ bé để lưu tiến độ và nhận từ ôn tập phù hợp nhé.
+            </span>
+            <Link href="/phu-huynh" className="wr-btn wr-btn-amber-active" data-testid="mua-chu.create-child-link">
+              <span>Tạo hồ sơ bé tại Góc Phụ huynh</span>
+            </Link>
           </div>
         )}
 

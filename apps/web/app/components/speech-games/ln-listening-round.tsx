@@ -8,6 +8,7 @@ import {
   type GameContentItemType,
 } from '@speakup/contracts';
 import { preloadAudioUrls } from '../../_ui/audio-preloader';
+import { configureCrossOriginSampleAudio } from '../../_ui/kinetic-primitives';
 import { resolveMediaHref } from '../../_ui/media-url';
 import { PopIcon } from '../../_ui/icons';
 import { MascotChichSvg } from '../../_ui/mascot-chich-svg';
@@ -356,7 +357,10 @@ export function LnListeningRound({
       stopPromptAudio();
       const resolvedUrl = resolveMediaHref(apiUrl, activePromptOption.audio);
       if (!resolvedUrl) return;
-      const clip = new Audio(resolvedUrl);
+      const clip = new Audio();
+      configureCrossOriginSampleAudio(clip, resolvedUrl);
+      clip.src = resolvedUrl;
+      clip.defaultPlaybackRate = playbackRate;
       clip.playbackRate = playbackRate;
       audioRef.current = clip;
       clip.onended = () => {

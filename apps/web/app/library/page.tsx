@@ -2260,7 +2260,7 @@ export function VoiceLibraryShowcase({
                             }
                             aria-pressed={isPlayingContrastPair}
                             aria-label={`Nghe đối âm Mẫu và Đối cho ${item.targetText}`}
-                            title="Mẫu ↔ Đối"
+                            title="Mẫu – Đối"
                             onClick={event => {
                               event.stopPropagation();
                               handlePlayContrastPair(item);
@@ -2505,7 +2505,7 @@ export function VoiceLibraryShowcase({
                             : 'secondary library-play-btn library-foil-btn'
                         }
                         aria-pressed={playingId === `${activeItem.id}:pair`}
-                        title="Mẫu ↔ Đối"
+                        title="Mẫu – Đối"
                         onClick={() => handlePlayContrastPair(activeItem)}
                         data-testid="library.dock.play-contrast-pair"
                       >
@@ -2713,30 +2713,6 @@ export function VoiceLibraryShowcase({
                       </span>
                     </button>
                   )}
-                  {activeItem.modelAudio &&
-                    resolveExerciseFoilAudio(activeItem) &&
-                    (activeItem.interactionMode !== 'PICTURE_NAMING' || revealPictureAnswers) && (
-                      <button
-                        type="button"
-                        className={
-                          playingId === `${activeItem.id}:pair`
-                            ? 'library-play-btn library-foil-btn playing'
-                            : 'secondary library-play-btn library-foil-btn'
-                        }
-                        aria-pressed={playingId === `${activeItem.id}:pair`}
-                        title="Mẫu ↔ Đối"
-                        onClick={() => handlePlayContrastPair(activeItem)}
-                        data-testid="library.dock.play-contrast-pair"
-                      >
-                        <PopIcon
-                          name={playingId === `${activeItem.id}:pair` ? 'stop' : 'shuffle'}
-                          size={15}
-                        />
-                        <span>
-                          {playingId === `${activeItem.id}:pair` ? 'Dừng đối âm' : 'Nghe đối âm'}
-                        </span>
-                      </button>
-                    )}
                   {resolveExerciseSouthAudio(activeItem) && (
                     <button
                       type="button"
@@ -2767,7 +2743,7 @@ export function VoiceLibraryShowcase({
                           : 'secondary library-play-btn library-foil-btn'
                       }
                       aria-pressed={playingId === `${activeItem.id}:pair`}
-                      title="Mẫu ↔ Đối"
+                      title="Mẫu – Đối"
                       onClick={() => handlePlayContrastPair(activeItem)}
                       data-testid="library.sheet.play-contrast-pair"
                     >

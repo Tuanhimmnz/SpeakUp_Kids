@@ -270,7 +270,7 @@ test('V22-02: /quan-tri/thu-mau reference audio mapping, unrecorded filter defau
         assert.ok(lines < 70, `Expected use-lesson-shortcuts.ts < 70 lines, got ${lines}`);
       }
       if (fileName === 'studio-reference-audio.ts') {
-        assert.ok(lines < 240, `Expected studio-reference-audio.ts < 240 lines, got ${lines}`);
+        assert.ok(lines < 320, `Expected studio-reference-audio.ts < 320 lines, got ${lines}`);
       }
       if (fileName === 'voice-sample-studio.tsx') {
         assert.ok(lines < 330, `Expected voice-sample-studio.tsx < 330 lines, got ${lines}`);

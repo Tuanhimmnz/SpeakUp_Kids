@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { ROLE_VIETNAMESE_LABELS } from './error-messages';
 import { PopIcon } from './icons';
 import { Sheet } from './pop-primitives';
-import { clearAppSession } from './session-store';
+import { clearAppSessionAndRevokeCookie } from './session-store';
 
 export interface ContentQueueFilters {
   pack?: string;
@@ -270,11 +270,29 @@ export function AppHeader({
   compactChildHeader?: boolean;
   onSelectNav?: (tabId: string) => void;
   onNavigateAdultHref?: (href: string) => void;
-  onLogout?: () => void;
+  onLogout?: () => void | Promise<void>;
   logoutLabel?: string;
 }) {
   const routerPathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutPending, setLogoutPending] = useState(false);
+
+  async function handleHeaderLogout() {
+    if (logoutPending) return;
+    setLogoutPending(true);
+    try {
+      if (onLogout) {
+        await onLogout();
+        return;
+      }
+      await clearAppSessionAndRevokeCookie({ timeoutMs: 1200 });
+      if (typeof window !== 'undefined') {
+        window.location.href = '/';
+      }
+    } finally {
+      setLogoutPending(false);
+    }
+  }
   const livePathname =
     currentPathname !== undefined
       ? currentPathname
@@ -464,16 +482,10 @@ export function AppHeader({
                   type="button"
                   className="secondary app-logout-btn"
                   aria-label={logoutLabel ?? 'Đăng xuất'}
+                  disabled={logoutPending}
                   data-testid="app.header.logout-btn"
                   onClick={() => {
-                    if (onLogout) {
-                      onLogout();
-                      return;
-                    }
-                    clearAppSession();
-                    if (typeof window !== 'undefined') {
-                      window.location.href = '/';
-                    }
+                    void handleHeaderLogout();
                   }}
                 >
                   <PopIcon name="unlock" size={16} />
@@ -616,16 +628,10 @@ export function AppHeader({
               <button
                 type="button"
                 className="secondary mobile-drawer-link"
+                disabled={logoutPending}
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  if (onLogout) {
-                    onLogout();
-                    return;
-                  }
-                  clearAppSession();
-                  if (typeof window !== 'undefined') {
-                    window.location.href = '/';
-                  }
+                  void handleHeaderLogout();
                 }}
               >
                 <PopIcon name="user" size={18} />

@@ -180,6 +180,31 @@ export function useSampleAudioPlayer(params: {
   );
 
   useEffect(() => {
+    if (!playingModelAudio) return;
+    const stalledTimer = setTimeout(() => {
+      const el = activeAudioEl ?? modelAudioRef.current;
+      if (!el || el.ended || Boolean(el.error) || (el.paused && el.currentTime === 0)) {
+        stopModelAudio();
+      }
+    }, 850);
+    const maxPlaybackTimer = setTimeout(() => {
+      stopModelAudio();
+    }, 5500);
+    return () => {
+      clearTimeout(stalledTimer);
+      clearTimeout(maxPlaybackTimer);
+    };
+  }, [activeAudioEl, playingModelAudio, stopModelAudio]);
+
+  useEffect(() => {
+    if (!speakerTailCooldown) return;
+    const timer = setTimeout(() => {
+      setSpeakerTailCooldown(false);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [speakerTailCooldown]);
+
+  useEffect(() => {
     if (
       !token ||
       !child?.consentActive ||
@@ -191,6 +216,13 @@ export function useSampleAudioPlayer(params: {
       busy
     ) {
       return;
+    }
+    if (typeof navigator !== 'undefined' && 'userActivation' in navigator) {
+      const activation = (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } })
+        .userActivation;
+      if (activation && activation.hasBeenActive === false) {
+        return;
+      }
     }
     const roundKey = `${child.id}:${exercise.id}`;
     if (lastAutoPlayedRoundRef.current === roundKey) return;

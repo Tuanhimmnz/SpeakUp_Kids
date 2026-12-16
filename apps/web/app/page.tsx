@@ -11,7 +11,7 @@ import { buildChildFocusedPracticeDeck } from './_ui/child-practice-view';
 import { PopIcon } from './_ui/icons';
 import { runWithViewTransition } from './_ui/pop-primitives';
 import {
-  clearAppSession, getActiveChildId, getAppSession, setAdultGateVerified, setAppSession,
+  clearAppSession, getActiveChildId, getAppSession, setAdultGateVerified, setAppSession, subscribeMemorySession,
 } from './_ui/session-store';
 import type { AdventureIslandId } from './_ui/vietnamese-voice-catalog';
 const AuthenticatedHomeBody = dynamic(() => import('./_home/authenticated-home-body').then(m => m.AuthenticatedHomeBody));
@@ -64,6 +64,12 @@ export default function Home() {
 
   selectedChildIdRef.current = childId;
   tokenRef.current = token;
+  useEffect(() => subscribeMemorySession(() => {
+    const snap = getAppSession();
+    setToken(prev => (prev === snap.token ? prev : snap.token));
+    if (snap.user) setPerson(snap.user);
+    else if (!snap.token) setPerson(null);
+  }), []);
   const child = children.find(item => item.id === childId);
   const exercise = exercises.find(item => item.id === exerciseId);
   const navigateTo = useCallback((href: string) => router.push(href), [router]);

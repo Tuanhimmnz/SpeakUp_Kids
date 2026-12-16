@@ -247,7 +247,9 @@ export function SpeechGamesHub({
   autoStartGame = null,
 }: SpeechGamesHubProps) {
   const reducedMotion = usePrefersReducedMotion();
-  const [selectedMode, setSelectedMode] = useState<GameModeValue>('VOICE_AI_LIVE');
+  const [selectedMode, setSelectedMode] = useState<GameModeValue>(() =>
+    consentActive ? 'VOICE_AI_LIVE' : 'ADULT_CONFIRM'
+  );
   const [selectedStage, setSelectedStage] = useState<StageFilterValue>(() =>
     normalizeInitialStage(initialStage)
   );
@@ -328,6 +330,12 @@ export function SpeechGamesHub({
   const voiceRecorderRef = useRef<VoiceTurnRecorder | null>(null);
   const armedSignatureRef = useRef<string>('');
   const autoStartedKeyRef = useRef<string>('');
+  const lastStartAttemptRef = useRef<{
+    gameType: GameTypeValue;
+    overrideLnTier?: GameLnTierValue;
+  } | null>(null);
+  const contentFetchAbortRef = useRef<AbortController | null>(null);
+  const userCancelledLoadRef = useRef<boolean>(false);
   const postedKeysRef = useRef<Set<string>>(new Set());
   const inFlightKeysRef = useRef<Set<string>>(new Set());
 
@@ -467,10 +475,25 @@ export function SpeechGamesHub({
 
   useEffect(() => {
     return () => {
+      contentFetchAbortRef.current?.abort();
+      contentFetchAbortRef.current = null;
       stopAudioAndMetering();
       disposeVoiceRecorder();
     };
   }, [disposeVoiceRecorder, stopAudioAndMetering]);
+
+  useEffect(() => {
+    if (!consentActive) {
+      stopAudioAndMetering();
+      disposeVoiceRecorder();
+      setSelectedMode('ADULT_CONFIRM');
+      setMachineState(prev =>
+        prev && (prev.mode === 'VOICE_AI_LIVE' || prev.mode === 'SOLO_EFFORT')
+          ? reduceGameTurn(prev, { type: 'MIC_UNAVAILABLE', nowMs: Date.now() })
+          : prev
+      );
+    }
+  }, [consentActive, disposeVoiceRecorder, stopAudioAndMetering]);
 
   const ensureVoiceAiRecorder = useCallback(() => {
     if (voiceRecorderRef.current) {
@@ -1021,8 +1044,13 @@ export function SpeechGamesHub({
     }
   }, [activeGame, activeTargetExerciseId]);
 
-  // Manage VoiceTurnRecorder lifecycle & turn arming when mode === 'VOICE_AI_LIVE' (strictly disabled in L0!)
+  // Manage VoiceTurnRecorder lifecycle & turn arming when mode === 'VOICE_AI_LIVE' (strictly disabled in L0 or without consent!)
   useEffect(() => {
+    if (!consentActive) {
+      voiceRecorderRef.current?.disarmTurn();
+      disposeVoiceRecorder();
+      return;
+    }
     if (listeningRoundItems !== null || runnerArcadeItems !== null) {
       voiceRecorderRef.current?.disarmTurn();
       return;
@@ -1079,6 +1107,7 @@ export function SpeechGamesHub({
   }, [
     activeGame,
     awaitingParentUnsure,
+    consentActive,
     disposeVoiceRecorder,
     ensureVoiceAiRecorder,
     listeningRoundItems,
@@ -1215,6 +1244,8 @@ export function SpeechGamesHub({
       );
     };
 
+    const safePromptRate = Math.max(0.5, promptRate);
+
     const scheduleFallback = (delayMs: number) => {
       clearFallback();
       fallbackTimer = setTimeout(() => {
@@ -1228,7 +1259,7 @@ export function SpeechGamesHub({
         ) {
           const remainingMs = Math.max(
             200,
-            Math.ceil((audio.duration - audio.currentTime) * 1000) + 400
+            Math.ceil(((audio.duration - audio.currentTime) / safePromptRate) * 1000) + 400
           );
           scheduleFallback(remainingMs);
           return;
@@ -1242,7 +1273,7 @@ export function SpeechGamesHub({
     audio.onloadedmetadata = () => {
       if (cancelled || finished) return;
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        const actualDurationMs = Math.ceil(audio.duration * 1000);
+        const actualDurationMs = Math.ceil((audio.duration / safePromptRate) * 1000);
         const metaNow = Date.now();
         detectorRef.current?.resetForNewTarget(
           currentTarget.contentUnit,
@@ -1304,12 +1335,19 @@ export function SpeechGamesHub({
 
     let active = true;
     if (machineState.mode === 'SOLO_EFFORT') {
-      meteringController.start().catch(() => {
-        if (!active) return;
+      if (!consentActive) {
+        meteringController.stop();
         setMachineState(prev =>
           prev ? reduceGameTurn(prev, { type: 'MIC_UNAVAILABLE', nowMs: Date.now() }) : prev
         );
-      });
+      } else {
+        meteringController.start().catch(() => {
+          if (!active) return;
+          setMachineState(prev =>
+            prev ? reduceGameTurn(prev, { type: 'MIC_UNAVAILABLE', nowMs: Date.now() }) : prev
+          );
+        });
+      }
     } else {
       meteringController.stop();
     }
@@ -1374,23 +1412,53 @@ export function SpeechGamesHub({
       active = false;
       clearInterval(interval);
     };
-  }, [listeningRoundItems, machineState?.mode, machineState?.phase, meteringController]);
+  }, [consentActive, listeningRoundItems, machineState?.mode, machineState?.phase, meteringController]);
+
+  const cancelPendingGameLoadAndReturnToHub = useCallback(() => {
+    userCancelledLoadRef.current = true;
+    contentFetchAbortRef.current?.abort();
+    contentFetchAbortRef.current = null;
+    stopAudioAndMetering();
+    disposeVoiceRecorder();
+    setLoadingContent(false);
+    setActiveGame(null);
+    setListeningRoundItems(null);
+    setRunnerArcadeItems(null);
+    setMachineState(null);
+    setUnavailableReason(null);
+    setErrorBanner(null);
+  }, [disposeVoiceRecorder, stopAudioAndMetering]);
 
   const startGame = useCallback(
     async (gameType: GameTypeValue, overrideLnTier?: GameLnTierValue) => {
+      lastStartAttemptRef.current = { gameType, overrideLnTier };
+      userCancelledLoadRef.current = false;
+      contentFetchAbortRef.current?.abort();
+      const fetchCtrl = new AbortController();
+      contentFetchAbortRef.current = fetchCtrl;
+      const timeoutId = setTimeout(() => fetchCtrl.abort(), 10000);
+
       const effectiveLnTier = overrideLnTier ?? lnTier;
       if (overrideLnTier && overrideLnTier !== lnTier) {
         setLnTier(overrideLnTier);
+      }
+
+      const effectiveMode: GameModeValue =
+        !consentActive && (selectedMode === 'VOICE_AI_LIVE' || selectedMode === 'SOLO_EFFORT')
+          ? 'ADULT_CONFIRM'
+          : selectedMode;
+      if (effectiveMode !== selectedMode) {
+        setSelectedMode('ADULT_CONFIRM');
       }
 
       const isL0Round =
         gameType === 'G1' &&
         effectiveLnTier === 'L0_DISCRIMINATION' &&
         (overrideLnTier === 'L0_DISCRIMINATION' ||
-          (selectedMode === 'VOICE_AI_LIVE' && pinnedExerciseIds.length === 0));
-      if (isL0Round) {
-        // Strictly keep microphone OFF in L0_DISCRIMINATION!
-        stopAudioAndMetering();
+          (effectiveMode === 'VOICE_AI_LIVE' && pinnedExerciseIds.length === 0));
+      stopAudioAndMetering();
+      if (isL0Round || !consentActive || effectiveMode !== 'VOICE_AI_LIVE') {
+        // Strictly keep microphone OFF in L0_DISCRIMINATION or when consentActive is false!
         disposeVoiceRecorder();
       } else {
         resumeSharedMediaAudioContext();
@@ -1409,6 +1477,7 @@ export function SpeechGamesHub({
       setSelectedStoryBranchText(null);
       setListeningRoundItems(null);
       setRunnerArcadeItems(null);
+      setMachineState(null);
       setLastL0Completion(null);
       undoLnStatsRef.current = null;
       syncLnStats(createEmptyLnTelemetry(gameType === 'G1' ? effectiveLnTier : null));
@@ -1416,11 +1485,7 @@ export function SpeechGamesHub({
       clientSessionKeyRef.current = crypto.randomUUID();
       const allowClose = readAllowClosePreference(startedForChildId);
 
-      if (!isL0Round && selectedMode === 'VOICE_AI_LIVE') {
-        const rec = ensureVoiceAiRecorder();
-        void rec.ensureOpen();
-      }
-
+      setActiveGame(gameType);
       setLoadingContent(true);
       try {
         const params = new URLSearchParams();
@@ -1442,17 +1507,27 @@ export function SpeechGamesHub({
           `${apiUrl}/children/${startedForChildId}/game-content?${params.toString()}`,
           {
             headers: { Authorization: `Bearer ${token}` },
-            signal: AbortSignal.timeout(10000),
+            signal: fetchCtrl.signal,
           }
         );
-        if (activeSessionChildIdRef.current !== startedForChildId) {
+        if (
+          userCancelledLoadRef.current ||
+          contentFetchAbortRef.current !== fetchCtrl ||
+          activeSessionChildIdRef.current !== startedForChildId
+        ) {
           return;
         }
         const data = (await res.json()) as GameContentResponseType & { code?: string };
-        if (activeSessionChildIdRef.current !== startedForChildId) {
+        if (
+          userCancelledLoadRef.current ||
+          contentFetchAbortRef.current !== fetchCtrl ||
+          activeSessionChildIdRef.current !== startedForChildId
+        ) {
           return;
         }
         if (!res.ok) {
+          stopAudioAndMetering();
+          disposeVoiceRecorder();
           setErrorBanner(
             data.code
               ? mapErrorCodeToVietnameseMessage(data.code)
@@ -1461,6 +1536,8 @@ export function SpeechGamesHub({
           return;
         }
         if (!data.available || data.items.length < 5) {
+          stopAudioAndMetering();
+          disposeVoiceRecorder();
           setActiveGame(gameType);
           setUnavailableReason(data.reason ?? GAME_MESSAGES.unavailableDefaultReason);
           setMachineState(null);
@@ -1468,6 +1545,8 @@ export function SpeechGamesHub({
         }
 
         if (isL0Round) {
+          stopAudioAndMetering();
+          disposeVoiceRecorder();
           setActiveGame('G1');
           setMachineState(null);
           setListeningRoundItems(data.items);
@@ -1483,21 +1562,35 @@ export function SpeechGamesHub({
           modelAudioDurationMs: 1500,
           startTimeMs: Date.now(),
         });
+        if (consentActive && effectiveMode === 'VOICE_AI_LIVE') {
+          const rec = ensureVoiceAiRecorder();
+          void rec.ensureOpen();
+        }
         setActiveGame(gameType);
         setMachineState(
           createGameTurnMachine({
             gameType,
-            mode: selectedMode,
+            mode: effectiveMode,
             targets,
             nowMs: Date.now(),
             allowCloseOption: allowClose,
           })
         );
       } catch {
-        if (activeSessionChildIdRef.current === startedForChildId) {
+        stopAudioAndMetering();
+        disposeVoiceRecorder();
+        if (
+          !userCancelledLoadRef.current &&
+          contentFetchAbortRef.current === fetchCtrl &&
+          activeSessionChildIdRef.current === startedForChildId
+        ) {
           setErrorBanner('Mạng đang chậm, mình thử lại nhé.');
         }
       } finally {
+        clearTimeout(timeoutId);
+        if (contentFetchAbortRef.current === fetchCtrl) {
+          contentFetchAbortRef.current = null;
+        }
         if (activeSessionChildIdRef.current === startedForChildId) {
           setLoadingContent(false);
         }
@@ -1506,6 +1599,7 @@ export function SpeechGamesHub({
     [
       apiUrl,
       childId,
+      consentActive,
       disposeVoiceRecorder,
       ensureVoiceAiRecorder,
       lnTier,
@@ -1765,12 +1859,19 @@ export function SpeechGamesHub({
                 type="button"
                 data-testid="mode-btn-VOICE_AI_LIVE"
                 aria-pressed={selectedMode === 'VOICE_AI_LIVE'}
+                disabled={!consentActive}
                 className={
                   selectedMode === 'VOICE_AI_LIVE'
                     ? 'sg-mode-btn active-voice-ai'
                     : 'sg-mode-btn'
                 }
-                onClick={() => setSelectedMode('VOICE_AI_LIVE')}
+                onClick={() => {
+                  if (!consentActive) {
+                    setSelectedMode('ADULT_CONFIRM');
+                    return;
+                  }
+                  setSelectedMode('VOICE_AI_LIVE');
+                }}
               >
                 <PopIcon name="sparkles" size={18} />
                 <span>{GAME_MESSAGES.modeVoiceAiLabel}</span>
@@ -1791,16 +1892,45 @@ export function SpeechGamesHub({
                 type="button"
                 data-testid="mode-btn-SOLO_EFFORT"
                 aria-pressed={selectedMode === 'SOLO_EFFORT'}
+                disabled={!consentActive}
                 className={
                   selectedMode === 'SOLO_EFFORT' ? 'sg-mode-btn active-solo' : 'sg-mode-btn'
                 }
-                onClick={() => setSelectedMode('SOLO_EFFORT')}
+                onClick={() => {
+                  if (!consentActive) {
+                    setSelectedMode('ADULT_CONFIRM');
+                    return;
+                  }
+                  setSelectedMode('SOLO_EFFORT');
+                }}
               >
                 <PopIcon name="mic" size={18} />
                 <span>{GAME_MESSAGES.modeSoloLabel}</span>
               </button>
             </div>
           </div>
+
+          {!consentActive && (
+            <div
+              className="nlr-consent-banner"
+              role="status"
+              data-testid="game-hub-consent-banner"
+            >
+              <span>
+                Hồ sơ bé chưa bật đồng thuận thu âm micro. Micro được giữ tắt và trò chơi chạy ở chế
+                độ Chơi cùng bố mẹ — ba mẹ mở Góc Phụ huynh để bật đồng thuận trước khi thu giọng
+                nhé.
+              </span>
+              <Link
+                href="/phu-huynh"
+                className="secondary nlr-mini-btn"
+                data-testid="game-hub-consent-link"
+              >
+                <PopIcon name="shield" size={16} />
+                <span>Mở Góc Phụ huynh</span>
+              </Link>
+            </div>
+          )}
 
           {pinnedExerciseIds.length > 0 && (
             <div className="sg-pinned-deck-banner" data-testid="game-pinned-deck-banner">
@@ -1929,11 +2059,15 @@ export function SpeechGamesHub({
         </>
       )}
 
-      {errorBanner && (
-        <p role="alert" className="sg-error-banner">
-          {errorBanner}
-        </p>
-      )}
+      {errorBanner &&
+        (!activeGame ||
+          Boolean(machineState) ||
+          listeningRoundItems !== null ||
+          runnerArcadeItems !== null) && (
+          <p role="alert" className="sg-error-banner">
+            {errorBanner}
+          </p>
+        )}
 
       {!activeGame && (
         <div className="sg-cards-grid sg-games-grid">
@@ -2198,6 +2332,81 @@ export function SpeechGamesHub({
           </div>
         </div>
       )}
+
+      {activeGame &&
+        loadingContent &&
+        !unavailableReason &&
+        !machineState &&
+        listeningRoundItems === null &&
+        runnerArcadeItems === null && (
+          <div
+            data-testid="game-stage-loading"
+            className="sg-unavailable-box"
+            role="status"
+            aria-live="polite"
+          >
+            <h3>
+              <PopIcon name="sparkles" size={20} />
+              <span>Đang chuẩn bị thử thách trò chơi cho bé…</span>
+            </h3>
+            <p>Chim Chích đang mở bộ thẻ bài tập phù hợp, bé chờ một nhịp nhé.</p>
+            <button
+              type="button"
+              data-testid="game-loading-cancel-btn"
+              className="sg-unavailable-btn"
+              onClick={cancelPendingGameLoadAndReturnToHub}
+            >
+              <PopIcon name="arrow-left" size={18} />
+              <span>Quay lại Góc trò chơi</span>
+            </button>
+          </div>
+        )}
+
+      {activeGame &&
+        !loadingContent &&
+        Boolean(errorBanner) &&
+        !unavailableReason &&
+        !machineState &&
+        listeningRoundItems === null &&
+        runnerArcadeItems === null && (
+          <div
+            data-testid="game-stage-load-error"
+            className="sg-unavailable-box"
+            role="alert"
+          >
+            <h3>
+              <PopIcon name="alert" size={20} />
+              <span>Chưa mở được vòng chơi lúc này</span>
+            </h3>
+            <p>{errorBanner}</p>
+            <div className="sg-complete-actions">
+              <button
+                type="button"
+                data-testid="game-stage-retry-btn"
+                className="sg-btn-play-again"
+                onClick={() => {
+                  const lastAttempt = lastStartAttemptRef.current;
+                  void startGame(
+                    lastAttempt?.gameType ?? activeGame,
+                    lastAttempt?.overrideLnTier
+                  );
+                }}
+              >
+                <PopIcon name="refresh" size={18} />
+                <span>Thử lại</span>
+              </button>
+              <button
+                type="button"
+                data-testid="game-stage-back-hub-btn"
+                className="sg-btn-back-hub"
+                onClick={cancelPendingGameLoadAndReturnToHub}
+              >
+                <PopIcon name="arrow-left" size={18} />
+                <span>Quay lại Góc trò chơi</span>
+              </button>
+            </div>
+          </div>
+        )}
 
       {activeGame && unavailableReason && (
         <div data-testid="game-unavailable-notice" className="sg-unavailable-box">

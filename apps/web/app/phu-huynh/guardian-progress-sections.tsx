@@ -121,8 +121,6 @@ export function GuardianProgressSections({
           <p className="ph-eyebrow">BIỂU ĐỒ 7 NGÀY GẦN NHẤT (SỐ PHÚT LUYỆN)</p>
           <svg
             viewBox="0 0 420 156"
-            width="420"
-            height="156"
             className="ph-chart-svg"
             role="img"
             aria-label="Biểu đồ cột số phút luyện tập trong 7 ngày gần nhất"

@@ -1240,8 +1240,51 @@ export function ChildPracticeView({
               ? 'Chọn từ rồi bấm nút thu âm nói nhé!'
               : 'Đây là gì nhỉ? Mình nhìn hình và gọi tên nhé.';
 
+  const [playbackWatchdogCleared, setPlaybackWatchdogCleared] = useState(false);
+  const [cooldownWatchdogCleared, setCooldownWatchdogCleared] = useState(false);
+
+  useEffect(() => {
+    if (!playingModelAudio) {
+      setPlaybackWatchdogCleared(false);
+      return;
+    }
+    const stalledTimer = setTimeout(() => {
+      if (
+        !modelAudioElement ||
+        modelAudioElement.ended ||
+        Boolean(modelAudioElement.error) ||
+        (modelAudioElement.paused && modelAudioElement.currentTime === 0)
+      ) {
+        setPlaybackWatchdogCleared(true);
+        onStopModelAudio?.();
+      }
+    }, 900);
+    const maxPlaybackTimer = setTimeout(() => {
+      setPlaybackWatchdogCleared(true);
+      onStopModelAudio?.();
+    }, 4500);
+    return () => {
+      clearTimeout(stalledTimer);
+      clearTimeout(maxPlaybackTimer);
+    };
+  }, [exerciseId, modelAudioElement, onStopModelAudio, playingModelAudio]);
+
+  useEffect(() => {
+    if (!speakerTailCooldown) {
+      setCooldownWatchdogCleared(false);
+      return;
+    }
+    const cooldownTimer = setTimeout(() => {
+      setCooldownWatchdogCleared(true);
+    }, 400);
+    return () => clearTimeout(cooldownTimer);
+  }, [speakerTailCooldown]);
+
+  const effectivePlayingModelAudio = playingModelAudio && !playbackWatchdogCleared;
+  const effectiveSpeakerTailCooldown = speakerTailCooldown && !cooldownWatchdogCleared;
+
   const mascotState =
-    playingModelAudio || stage === 'RECORDING'
+    effectivePlayingModelAudio || stage === 'RECORDING'
       ? 'listening'
       : isInFlightAttempt || stage === 'WAITING' || stage === 'UPLOADING'
         ? 'thinking'
@@ -1256,7 +1299,7 @@ export function ChildPracticeView({
                 : 'hello';
 
   const mascotCompanionGreeting =
-    playingModelAudio
+    effectivePlayingModelAudio
       ? 'Bé lắng nghe giọng đọc mẫu nhé!'
       : stage === 'RECORDING'
         ? 'Chích đang nghiêng tai nghe trực tiếp từng tiếng của bé…'
@@ -1268,7 +1311,7 @@ export function ChildPracticeView({
               ? 'Tuyệt vời! Bé vừa cất giọng thật rõ ràng!'
               : 'Cùng nói vui với Chim Chích nhé!';
 
-  const activeTurnStep = playingModelAudio
+  const activeTurnStep = effectivePlayingModelAudio
     ? 1
     : stage === 'RECORDING' ||
       stage === 'PERMISSION_REQUEST' ||
@@ -2026,15 +2069,25 @@ export function ChildPracticeView({
                     <button
                       type="button"
                       className="secondary tactile-listen-btn"
-                      disabled={busy || stage === 'RECORDING' || playingModelAudio}
+                      disabled={
+                        busy ||
+                        stage === 'RECORDING' ||
+                        (effectivePlayingModelAudio && !onStopModelAudio)
+                      }
                       onClick={() => {
                         stopMicPreflight();
+                        if (effectivePlayingModelAudio && onStopModelAudio) {
+                          setPlaybackWatchdogCleared(true);
+                          onStopModelAudio();
+                          return;
+                        }
+                        setPlaybackWatchdogCleared(false);
                         onPlayModelPrompt();
                       }}
                       data-testid="child.practice.play-sample"
                     >
-                      <PopIcon name={playingModelAudio ? 'stop' : 'volume'} size={18} />
-                      <span>{playingModelAudio ? 'Đang phát mẫu…' : 'Nghe mẫu'}</span>
+                      <PopIcon name={effectivePlayingModelAudio ? 'stop' : 'volume'} size={18} />
+                      <span>{effectivePlayingModelAudio ? 'Dừng phát mẫu' : 'Nghe mẫu'}</span>
                     </button>
                     {onChangePlaybackRate && (
                       <div className="practice-rate-pills" role="group" aria-label="Tốc độ giọng mẫu">
@@ -2042,7 +2095,7 @@ export function ChildPracticeView({
                           type="button"
                           className={playbackRate === 0.8 ? 'chip-btn active' : 'chip-btn'}
                           aria-pressed={playbackRate === 0.8}
-                          disabled={playingModelAudio}
+                          disabled={effectivePlayingModelAudio}
                           onClick={() => onChangePlaybackRate(0.8)}
                           data-testid="child.practice.rate-slow"
                         >
@@ -2053,7 +2106,7 @@ export function ChildPracticeView({
                           type="button"
                           className={playbackRate === 1 ? 'chip-btn active' : 'chip-btn'}
                           aria-pressed={playbackRate === 1}
-                          disabled={playingModelAudio}
+                          disabled={effectivePlayingModelAudio}
                           onClick={() => onChangePlaybackRate(1)}
                           data-testid="child.practice.rate-normal"
                         >
@@ -2128,8 +2181,8 @@ export function ChildPracticeView({
                   disabled={
                     !consentActive ||
                     (childAgeBand === '7-8' && localAssentState !== 'GRANTED') ||
-                    playingModelAudio ||
-                    speakerTailCooldown ||
+                    effectivePlayingModelAudio ||
+                    effectiveSpeakerTailCooldown ||
                     (busy && stage !== 'RECORDING')
                   }
                   onClick={() => {
@@ -2144,7 +2197,7 @@ export function ChildPracticeView({
                     name={
                       stage === 'RECORDING'
                         ? 'stop'
-                        : playingModelAudio
+                        : effectivePlayingModelAudio
                           ? 'volume-wave'
                           : 'mic'
                     }
@@ -2565,11 +2618,7 @@ export function ChildPracticeView({
               <div className="parent-ai-grade-trigger-row">
                 <button
                   type="button"
-                  className={
-                    parentGradeOpen
-                      ? 'secondary parent-ai-grade-toggle-btn'
-                      : 'pop-btn pop-btn-primary parent-ai-grade-toggle-btn'
-                  }
+                  className="secondary parent-ai-grade-toggle-btn"
                   aria-expanded={parentGradeOpen}
                   onClick={() => setParentGradeOpen(prev => !prev)}
                   data-testid="child.practice.toggle-ai-grade"
@@ -2577,10 +2626,10 @@ export function ChildPracticeView({
                   <PopIcon name={parentGradeOpen ? 'close' : 'star'} size={18} />
                   <span>
                     {parentGradeOpen
-                      ? 'Ẩn phần kết quả AI chấm (để bé luyện tiếp)'
+                      ? 'Ẩn phần kết quả lượt nói (để bé luyện tiếp)'
                       : stage === 'UPLOADING' || stage === 'WAITING' || isInFlightAttempt
-                        ? 'AI đang nhận diện… (Phụ huynh bấm mở kết quả)'
-                        : 'Phụ huynh bấm xem AI chấm mấy điểm & Nghe lại'}
+                        ? 'Đang nhận diện… (Phụ huynh bấm mở kết quả)'
+                        : 'Phụ huynh bấm xem kết quả & Nghe lại'}
                   </span>
                 </button>
               </div>
@@ -2604,7 +2653,7 @@ export function ChildPracticeView({
                             className="ai-child-score-points"
                             data-testid="child.practice.ai-score-value"
                           >
-                            AI đang nghe và chấm…
+                            Đang nghe và đối chiếu…
                           </strong>
                           <p className="ai-child-score-cheer">
                             Chờ một nhịp để xem bé đạt mấy điểm và mấy ngôi sao nhé!

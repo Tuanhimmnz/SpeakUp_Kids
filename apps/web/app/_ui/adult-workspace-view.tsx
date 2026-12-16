@@ -313,6 +313,12 @@ export function AdultWorkspaceView({
   const userToggledThemeRef = useRef(false);
   const reloadRef = useRef<() => void>(() => undefined);
   const personRoleRef = useRef<string | undefined>(initialSession.user?.role);
+  const tokenRef = useRef<string>(initialSession.token);
+  const mfaExpiresAtMsRef = useRef<number>(0);
+
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
   useEffect(() => {
     personRoleRef.current = person?.role;
@@ -547,11 +553,40 @@ export function AdultWorkspaceView({
     const syncGateFromSession = () => {
       const snap = getAppSession();
       const role = snap.user?.role ?? personRoleRef.current;
-      setAdultGateVerifiedState(
-        snap.token
-          ? Boolean(snap.adultGateVerified || role === 'ADMIN' || role === 'CONTENT_EDITOR')
-          : false,
-      );
+      const gateOk = snap.token
+        ? Boolean(snap.adultGateVerified || role === 'ADMIN' || role === 'CONTENT_EDITOR')
+        : false;
+      setAdultGateVerifiedState(gateOk);
+      if (snap.user) {
+        personRoleRef.current = snap.user.role;
+        setPerson(prev => (prev?.userId === snap.user?.userId && prev?.role === snap.user?.role ? prev : snap.user));
+      }
+      const prevToken = tokenRef.current;
+      if (!prevToken && snap.token) {
+        tokenRef.current = snap.token;
+        setToken(snap.token);
+        const current = ++generation.current;
+        void completeSessionWithToken(snap.token, current, gateOk).catch(() => {
+          if (generation.current === current) {
+            clearAudioUrl();
+            clearAdminAttemptAudioUrls();
+            tokenRef.current = '';
+            clearAppSession();
+            setToken('');
+            setPerson(null);
+            personRoleRef.current = undefined;
+            setBusy(false);
+          }
+        });
+      } else if (prevToken && snap.token && prevToken !== snap.token) {
+        tokenRef.current = snap.token;
+        setToken(snap.token);
+      } else if (prevToken && !snap.token) {
+        tokenRef.current = '';
+        setToken('');
+        setPerson(null);
+        personRoleRef.current = undefined;
+      }
     };
     const unsubscribe = subscribeMemorySession(syncGateFromSession);
     if (typeof window !== 'undefined') {
@@ -587,6 +622,9 @@ export function AdultWorkspaceView({
       response = await fetch(apiUrl + path, {
         method,
         cache: 'no-store',
+        ...(path.startsWith('/auth/') || (path === '/me' && method === 'DELETE')
+          ? { credentials: 'include' as const }
+          : {}),
         headers: {
           ...(credential ? { Authorization: 'Bearer ' + credential } : {}),
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -880,46 +918,57 @@ export function AdultWorkspaceView({
   }
 
   async function reloadContentStudioPreservingFilters(currentGen: number) {
-    const currentCursor = contentCursorStack[contentCursorStack.length - 1] ?? null;
-    const count = await fetchFilteredContentQueue(
-      activeContentFilters,
-      currentCursor,
-      contentCursorStack,
-      token,
-    );
-    if (generation.current !== currentGen) return;
-    if (count === 0 && contentCursorStack.length > 1) {
-      const prevStack = contentCursorStack.slice(0, -1);
-      const prevCursor = prevStack[prevStack.length - 1] ?? null;
-      await fetchFilteredContentQueue(activeContentFilters, prevCursor, prevStack, token);
+    try {
+      const currentCursor = contentCursorStack[contentCursorStack.length - 1] ?? null;
+      const count = await fetchFilteredContentQueue(
+        activeContentFilters,
+        currentCursor,
+        contentCursorStack,
+        token,
+      );
       if (generation.current !== currentGen) return;
+      if (count === 0 && contentCursorStack.length > 1) {
+        const prevStack = contentCursorStack.slice(0, -1);
+        const prevCursor = prevStack[prevStack.length - 1] ?? null;
+        await fetchFilteredContentQueue(activeContentFilters, prevCursor, prevStack, token);
+        if (generation.current !== currentGen) return;
+      }
+      const [batchRes, opsRes, listRes, overviewRes] = await Promise.all([
+        call('/admin/content-review/sample-batches', 'GET', undefined, token).catch(() => null),
+        person?.role === 'ADMIN' || person?.role === 'AUDITOR'
+          ? call('/admin/ops-metrics', 'GET', undefined, token).catch(() => null)
+          : Promise.resolve(null),
+        person?.role === 'ADMIN' || person?.role === 'CONTENT_EDITOR'
+          ? call('/admin/exercises', 'GET', undefined, token).catch(() => null)
+          : Promise.resolve(null),
+        isAdminConsoleRole(person?.role)
+          ? call('/admin/overview', 'GET', undefined, token).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (generation.current !== currentGen) return;
+      if (batchRes && Array.isArray(batchRes.batches)) {
+        setSampleBatches(batchRes.batches);
+      }
+      if (opsRes && typeof opsRes === 'object') {
+        setOpsMetrics(opsRes as OpsMetricsData);
+      }
+      if (Array.isArray(listRes)) {
+        const parsedExercises = AdminExerciseResponse.array().safeParse(listRes);
+        if (parsedExercises.success) {
+          setAdminExercises(parsedExercises.data);
+        }
+      }
+      if (overviewRes && typeof overviewRes === 'object') {
+        const parsedOverview = AdminOverviewResponse.safeParse(overviewRes);
+        if (parsedOverview.success) {
+          setAdminOverview(parsedOverview.data);
+        }
+      }
+    } finally {
+      if (generation.current === currentGen) {
+        setBusy(false);
+      }
     }
-    const [batchRes, opsRes, listRes, overviewRes] = await Promise.all([
-      call('/admin/content-review/sample-batches', 'GET', undefined, token).catch(() => null),
-      person?.role === 'ADMIN' || person?.role === 'AUDITOR'
-        ? call('/admin/ops-metrics', 'GET', undefined, token).catch(() => null)
-        : Promise.resolve(null),
-      person?.role === 'ADMIN' || person?.role === 'CONTENT_EDITOR'
-        ? call('/admin/exercises', 'GET', undefined, token).catch(() => null)
-        : Promise.resolve(null),
-      isAdminConsoleRole(person?.role)
-        ? call('/admin/overview', 'GET', undefined, token).catch(() => null)
-        : Promise.resolve(null),
-    ]);
-    if (generation.current !== currentGen) return;
-    if (batchRes && Array.isArray(batchRes.batches)) {
-      setSampleBatches(batchRes.batches);
-    }
-    if (opsRes && typeof opsRes === 'object') {
-      setOpsMetrics(opsRes as OpsMetricsData);
-    }
-    if (Array.isArray(listRes)) {
-      setAdminExercises(AdminExerciseResponse.array().parse(listRes));
-    }
-    if (overviewRes && typeof overviewRes === 'object') {
-      setAdminOverview(AdminOverviewResponse.parse(overviewRes));
-    }
-    setBusy(false);
   }
 
   async function refresh(
@@ -1064,9 +1113,17 @@ export function AdultWorkspaceView({
     currentGen: number,
     gateVerified = true,
   ) {
+    tokenRef.current = accessToken;
     setToken(accessToken);
     setAdultGateVerifiedState(gateVerified);
-    setAppSession(accessToken, accessToken === token ? person : null, gateVerified);
+    const existingSnap = getAppSession();
+    const preservedUser =
+      accessToken === token
+        ? person
+        : existingSnap.token === accessToken
+          ? existingSnap.user
+          : null;
+    setAppSession(accessToken, preservedUser, gateVerified);
 
     const account = await call('/me', 'GET', undefined, accessToken);
     if (generation.current !== currentGen) return;
@@ -1176,6 +1233,7 @@ export function AdultWorkspaceView({
             if (generation.current === current) {
               clearAudioUrl();
               clearAdminAttemptAudioUrls();
+              tokenRef.current = '';
               clearAppSession();
               setToken('');
               setPerson(null);
@@ -1194,13 +1252,31 @@ export function AdultWorkspaceView({
     return undefined;
   }, [routeScope]);
 
-  async function switchAuthTab(nextMode: 'LOGIN' | 'REGISTER_OTP' | 'FORGOT_PASSWORD') {
-    if (otpChallengeId && email.trim()) {
-      void requestOtpCancel(apiUrl, {
-        email: email.trim(),
-        purpose: resolveAuthOtpPurpose(authMode),
-      }).catch(() => undefined);
+  function dispatchWorkspaceOtpCancel(
+    targetEmail: string,
+    currentMode: 'LOGIN' | 'REGISTER_OTP' | 'FORGOT_PASSWORD',
+    currentChallengeId: string,
+  ) {
+    if (!targetEmail) return;
+    const purpose = resolveAuthOtpPurpose(currentMode);
+    if (purpose === 'LOGIN_2FA' && currentChallengeId.length >= 16) {
+      void call(
+        '/auth/otp/cancel',
+        'POST',
+        { email: targetEmail, purpose, mfaToken: currentChallengeId },
+        '',
+      ).catch(() => undefined);
+      return;
     }
+    void requestOtpCancel(apiUrl, { email: targetEmail, purpose }).catch(() => undefined);
+  }
+
+  async function switchAuthTab(nextMode: 'LOGIN' | 'REGISTER_OTP' | 'FORGOT_PASSWORD') {
+    const cleanEmail = email.trim();
+    if (otpChallengeId && cleanEmail) {
+      dispatchWorkspaceOtpCancel(cleanEmail, authMode, otpChallengeId);
+    }
+    mfaExpiresAtMsRef.current = 0;
     setAuthMode(nextMode);
     setOtpChallengeId('');
     setOtpCode('');
@@ -1210,7 +1286,8 @@ export function AdultWorkspaceView({
   }
 
   async function handleResendAuthOtp(): Promise<boolean> {
-    if (!email.trim()) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
       void login();
       return false;
     }
@@ -1219,11 +1296,39 @@ export function AdultWorkspaceView({
     setError('');
     setAuthNotice('');
     try {
+      const mfaExpiringSoon =
+        authMode === 'LOGIN' &&
+        password.length > 0 &&
+        (!otpChallengeId ||
+          otpChallengeId.length < 16 ||
+          mfaExpiresAtMsRef.current - Date.now() < 90_000);
+      if (mfaExpiringSoon) {
+        const auth = await call('/auth/otp/login', 'POST', { email: cleanEmail, password }, '');
+        if (generation.current !== current) return false;
+        if (auth.status === 'MFA_REQUIRED' && auth.mfaPendingToken) {
+          const ttl = computeOtpTtlSeconds(auth);
+          mfaExpiresAtMsRef.current = Date.now() + ttl * 1000;
+          setOtpChallengeId(auth.mfaPendingToken);
+          setOtpRecipientMasked(auth.recipientMasked ?? cleanEmail);
+          setOtpExpiresIn(ttl);
+          setOtpCooldown(60);
+          setOtpCode('');
+          setAuthNotice('Đã làm mới phiên xác thực và gửi lại mã OTP mới tới hộp thư của bạn.');
+          return true;
+        }
+        if (auth.accessToken) {
+          mfaExpiresAtMsRef.current = 0;
+          setAdultGateVerified(true);
+          await completeSessionWithToken(auth.accessToken, current, true);
+          return true;
+        }
+      }
       const res = await requestOtpResend(apiUrl, {
-        email: email.trim(),
+        email: cleanEmail,
         purpose: resolveAuthOtpPurpose(authMode),
       });
       if (generation.current !== current) return false;
+      if (res.recipientMasked) setOtpRecipientMasked(res.recipientMasked);
       setOtpExpiresIn(computeOtpTtlSeconds(res));
       setOtpCooldown(60);
       setOtpCode('');
@@ -1242,18 +1347,25 @@ export function AdultWorkspaceView({
   }
 
   function handleCancelAuthOtp() {
-    if (otpChallengeId && email.trim()) {
-      void requestOtpCancel(apiUrl, {
-        email: email.trim(),
-        purpose: resolveAuthOtpPurpose(authMode),
-      }).catch(() => undefined);
+    const cleanEmail = email.trim();
+    if (otpChallengeId && cleanEmail) {
+      dispatchWorkspaceOtpCancel(cleanEmail, authMode, otpChallengeId);
     }
+    mfaExpiresAtMsRef.current = 0;
     setOtpChallengeId('');
     setOtpCode('');
     setError('');
   }
 
   async function login() {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setError('Vui lòng nhập địa chỉ email hợp lệ.');
+      return;
+    }
+    if (cleanEmail !== email) {
+      setEmail(cleanEmail);
+    }
     if (authMode === 'REGISTER_OTP' && password !== confirmPassword) {
       setError('Hai lần nhập mật khẩu chưa khớp.');
       return;
@@ -1264,43 +1376,99 @@ export function AdultWorkspaceView({
     setAuthNotice('');
     try {
       if (authMode === 'REGISTER_OTP') {
-        const req = await call('/auth/otp/register', 'POST', { email, password }, '');
+        const req = await call('/auth/otp/register', 'POST', { email: cleanEmail, password }, '');
         if (generation.current !== current) return;
+        if (typeof req?.accessToken === 'string' && req.accessToken.length > 0) {
+          setAdultGateVerified(true);
+          await completeSessionWithToken(req.accessToken, current, true);
+          return;
+        }
         setOtpChallengeId('REGISTER_VERIFY');
-        setOtpRecipientMasked(req.recipientMasked ?? email);
+        setOtpRecipientMasked(req.recipientMasked ?? cleanEmail);
         setOtpExpiresIn(computeOtpTtlSeconds(req));
         setOtpCooldown(60);
         setOtpCode('');
-        setBusy(false);
+        setAuthNotice('Đã gửi mã xác thực 6 số tới email. Mã có hiệu lực 5 phút.');
         return;
       }
       if (authMode === 'FORGOT_PASSWORD') {
-        const req = await call('/auth/otp/password-reset/request', 'POST', { email }, '');
+        const req = await call('/auth/otp/password-reset/request', 'POST', { email: cleanEmail }, '');
         if (generation.current !== current) return;
         setOtpChallengeId('PASSWORD_RESET');
-        setOtpRecipientMasked(req.recipientMasked ?? email);
+        setOtpRecipientMasked(req.recipientMasked ?? cleanEmail);
         setOtpExpiresIn(computeOtpTtlSeconds(req));
         setOtpCooldown(60);
         setOtpCode('');
-        setBusy(false);
+        setAuthNotice('Đã gửi mã OTP đặt lại mật khẩu 6 số tới email. Mã có hiệu lực 5 phút.');
         return;
       }
-      const auth = await call('/auth/otp/login', 'POST', { email, password }, '');
+      const auth = await call('/auth/otp/login', 'POST', { email: cleanEmail, password }, '');
       if (generation.current !== current) return;
       if (auth.status === 'MFA_REQUIRED' && auth.mfaPendingToken) {
+        const ttl = computeOtpTtlSeconds(auth);
+        mfaExpiresAtMsRef.current = Date.now() + ttl * 1000;
         setOtpChallengeId(auth.mfaPendingToken);
-        setOtpRecipientMasked(auth.recipientMasked ?? email);
-        setOtpExpiresIn(computeOtpTtlSeconds(auth));
+        setOtpRecipientMasked(auth.recipientMasked ?? cleanEmail);
+        setOtpExpiresIn(ttl);
         setOtpCooldown(60);
         setOtpCode('');
-        setBusy(false);
+        setAuthNotice('Đã gửi mã đăng nhập 6 số tới email. Mã có hiệu lực 5 phút.');
         return;
       }
+      mfaExpiresAtMsRef.current = 0;
       setAdultGateVerified(true);
       await completeSessionWithToken(auth.accessToken, current, true);
     } catch (cause) {
+      if (generation.current !== current) return;
+      const errCode = cause instanceof Error ? cause.message : '';
+      if (authMode === 'LOGIN' && errCode === 'EMAIL_VERIFICATION_REQUIRED') {
+        mfaExpiresAtMsRef.current = 0;
+        setAuthMode('REGISTER_OTP');
+        setOtpChallengeId('REGISTER_VERIFY');
+        setOtpRecipientMasked(cleanEmail);
+        setOtpCode('');
+        try {
+          const resent = await requestOtpResend(apiUrl, {
+            email: cleanEmail,
+            purpose: 'REGISTER_VERIFY',
+          });
+          if (generation.current !== current) return;
+          if (resent.recipientMasked) setOtpRecipientMasked(resent.recipientMasked);
+          setOtpExpiresIn(computeOtpTtlSeconds(resent));
+          setOtpCooldown(60);
+          setAuthNotice(
+            'Email chưa xác thực. Đã gửi mã OTP 6 số mới tới hộp thư để hoàn tất kích hoạt tài khoản.',
+          );
+        } catch (resendCause) {
+          if (generation.current !== current) return;
+          const resendCode = resendCause instanceof Error ? resendCause.message : '';
+          setOtpExpiresIn(300);
+          setOtpCooldown(resendCode === 'OTP_COOLDOWN' ? 60 : 0);
+          setAuthNotice(
+            resendCode === 'OTP_COOLDOWN'
+              ? 'Email đang chờ xác thực. Vui lòng nhập mã OTP 6 số đã gửi trong hộp thư của bạn.'
+              : 'Email chưa xác thực. Vui lòng nhập mã OTP 6 số trong hộp thư hoặc bấm Gửi lại mã OTP.',
+          );
+        }
+        return;
+      }
+      if (
+        (authMode === 'REGISTER_OTP' || authMode === 'FORGOT_PASSWORD') &&
+        errCode === 'OTP_COOLDOWN'
+      ) {
+        setOtpChallengeId(authMode === 'REGISTER_OTP' ? 'REGISTER_VERIFY' : 'PASSWORD_RESET');
+        setOtpRecipientMasked(cleanEmail);
+        setOtpExpiresIn(300);
+        setOtpCooldown(60);
+        setOtpCode('');
+        setAuthNotice(
+          'Mã OTP 6 số vừa gửi trước đó vẫn còn hiệu lực. Vui lòng kiểm tra hộp thư và nhập mã bên dưới.',
+        );
+        return;
+      }
+      setError(failure(cause));
+    } finally {
       if (generation.current === current) {
-        setError(failure(cause));
         setBusy(false);
       }
     }
@@ -1316,6 +1484,7 @@ export function AdultWorkspaceView({
       setError('Vui lòng nhập mật khẩu mới tối thiểu 12 ký tự trước khi xác nhận mã OTP.');
       return;
     }
+    const cleanEmail = email.trim();
     const current = ++generation.current;
     setBusy(true);
     setError('');
@@ -1325,9 +1494,10 @@ export function AdultWorkspaceView({
         const verified = await call(
           '/auth/otp/register/verify',
           'POST',
-          { email, code: cleanCode },
+          { email: cleanEmail, code: cleanCode },
           '',
         );
+        mfaExpiresAtMsRef.current = 0;
         setAdultGateVerified(true);
         await completeSessionWithToken(verified.accessToken, current, true);
         return;
@@ -1336,7 +1506,7 @@ export function AdultWorkspaceView({
         await call(
           '/auth/otp/password-reset/confirm',
           'POST',
-          { email, code: cleanCode, newPassword: resetNewPasswordInput },
+          { email: cleanEmail, code: cleanCode, newPassword: resetNewPasswordInput },
           '',
         );
         if (generation.current !== current) return;
@@ -1345,7 +1515,6 @@ export function AdultWorkspaceView({
         setResetNewPasswordInput('');
         setAuthMode('LOGIN');
         setAuthNotice('Đã đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.');
-        setBusy(false);
         return;
       }
       const verified = await call(
@@ -1354,11 +1523,21 @@ export function AdultWorkspaceView({
         { mfaPendingToken: otpChallengeId, code: cleanCode },
         '',
       );
+      mfaExpiresAtMsRef.current = 0;
       setAdultGateVerified(true);
       await completeSessionWithToken(verified.accessToken, current, true);
     } catch (cause) {
       if (generation.current === current) {
+        const errCode = cause instanceof Error ? cause.message : '';
+        if (errCode === 'MFA_TOKEN_INVALID_OR_EXPIRED' || errCode === 'MFA_TOKEN_INVALID') {
+          mfaExpiresAtMsRef.current = 0;
+          setOtpChallengeId('');
+          setOtpCode('');
+        }
         setError(failure(cause));
+      }
+    } finally {
+      if (generation.current === current) {
         setBusy(false);
       }
     }
@@ -1390,24 +1569,46 @@ export function AdultWorkspaceView({
   }
 
   async function handleRequestEmailChange() {
+    const cleanNewEmail = newEmailInput.trim();
+    if (!cleanNewEmail) {
+      setError('Vui lòng nhập địa chỉ email mới hợp lệ.');
+      return;
+    }
+    if (cleanNewEmail !== newEmailInput) {
+      setNewEmailInput(cleanNewEmail);
+    }
     const current = ++generation.current;
     setBusy(true);
     setError('');
     setAuthNotice('');
     try {
       const res = await call('/auth/otp/email-change/request', 'POST', {
-        newEmail: newEmailInput.trim(),
+        newEmail: cleanNewEmail,
         currentPassword: emailChangeCurrentPassword,
       });
       if (generation.current !== current) return;
       setEmailChangeChallengeId('EMAIL_CHANGE');
-      setOtpRecipientMasked(res?.pendingEmailMasked ?? res?.recipientMasked ?? newEmailInput);
+      setOtpRecipientMasked(res?.pendingEmailMasked ?? res?.recipientMasked ?? cleanNewEmail);
       setEmailChangeExpiresIn(computeOtpTtlSeconds(res));
       setEmailChangeCooldown(60);
       setEmailChangeCode('');
       setEmailChangeCurrentPassword('');
     } catch (cause) {
-      if (generation.current === current) setError(failure(cause));
+      if (generation.current === current) {
+        if (cause instanceof Error && cause.message === 'OTP_COOLDOWN') {
+          setEmailChangeChallengeId('EMAIL_CHANGE');
+          setOtpRecipientMasked(cleanNewEmail);
+          setEmailChangeExpiresIn(300);
+          setEmailChangeCooldown(60);
+          setEmailChangeCode('');
+          setEmailChangeCurrentPassword('');
+          setAuthNotice(
+            'Mã OTP xác nhận email mới vừa gửi vẫn còn hiệu lực. Vui lòng nhập mã 6 số bên dưới.',
+          );
+        } else {
+          setError(failure(cause));
+        }
+      }
     } finally {
       if (generation.current === current) setBusy(false);
     }
@@ -1500,6 +1701,9 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
+      }
+    } finally {
+      if (generation.current === current) {
         setBusy(false);
       }
     }
@@ -1519,10 +1723,10 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
-        setBusy(false);
       }
     } finally {
       if (generation.current === current) {
+        setBusy(false);
         setBusyAction(null);
       }
     }
@@ -1552,6 +1756,9 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
+      }
+    } finally {
+      if (generation.current === current) {
         setBusy(false);
       }
     }
@@ -1566,37 +1773,43 @@ export function AdultWorkspaceView({
     const current = ++generation.current;
     setBusy(true);
     setError('');
-    let succeeded = 0;
-    let failedCount = 0;
-    let firstFailureMessage = '';
-    for (const id of exerciseIds) {
-      try {
-        await call('/admin/content-review/items/' + id, 'PUT', {
-          decision: decisionVal,
-          note: note.trim() || 'Kiểm duyệt theo lô qua Content Studio',
-        });
-        succeeded += 1;
-      } catch (cause) {
-        failedCount += 1;
-        if (!firstFailureMessage) {
-          firstFailureMessage = failure(cause);
+    try {
+      let succeeded = 0;
+      let failedCount = 0;
+      let firstFailureMessage = '';
+      for (const id of exerciseIds) {
+        try {
+          await call('/admin/content-review/items/' + id, 'PUT', {
+            decision: decisionVal,
+            note: note.trim() || 'Kiểm duyệt theo lô qua Content Studio',
+          });
+          succeeded += 1;
+        } catch (cause) {
+          failedCount += 1;
+          if (!firstFailureMessage) {
+            firstFailureMessage = failure(cause);
+          }
         }
       }
+      if (generation.current !== current) return;
+      if (succeeded > 0) {
+        setAuthNotice(
+          decisionVal === 'APPROVE'
+            ? `Đã duyệt ${succeeded}/${exerciseIds.length} bài luyện${failedCount > 0 ? ` (${failedCount} bài chưa đủ điều kiện media/bản quyền)` : ''}.`
+            : `Đã trả về ${succeeded}/${exerciseIds.length} bài luyện.`,
+        );
+      }
+      if (failedCount > 0) {
+        setError(
+          `${failedCount}/${exerciseIds.length} bài chưa thể cập nhật: ${firstFailureMessage}`,
+        );
+      }
+      await reloadContentStudioPreservingFilters(current);
+    } finally {
+      if (generation.current === current) {
+        setBusy(false);
+      }
     }
-    if (generation.current !== current) return;
-    if (succeeded > 0) {
-      setAuthNotice(
-        decisionVal === 'APPROVE'
-          ? `Đã duyệt ${succeeded}/${exerciseIds.length} bài luyện${failedCount > 0 ? ` (${failedCount} bài chưa đủ điều kiện media/bản quyền)` : ''}.`
-          : `Đã trả về ${succeeded}/${exerciseIds.length} bài luyện.`,
-      );
-    }
-    if (failedCount > 0) {
-      setError(
-        `${failedCount}/${exerciseIds.length} bài chưa thể cập nhật: ${firstFailureMessage}`,
-      );
-    }
-    await reloadContentStudioPreservingFilters(current);
   }
 
   async function handleSubmitSampleBatch(params: {
@@ -1645,6 +1858,9 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
+      }
+    } finally {
+      if (generation.current === current) {
         setBusy(false);
       }
     }
@@ -1664,9 +1880,12 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
-        setBusy(false);
       }
       return false;
+    } finally {
+      if (generation.current === current) {
+        setBusy(false);
+      }
     }
   }
 
@@ -1693,9 +1912,12 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
-        setBusy(false);
       }
       return false;
+    } finally {
+      if (generation.current === current) {
+        setBusy(false);
+      }
     }
   }
 
@@ -1708,6 +1930,7 @@ export function AdultWorkspaceView({
     setCmdkOpen(false);
     clearAudioUrl();
     clearAdminAttemptAudioUrls();
+    tokenRef.current = '';
     clearAppSession();
     setAdultGateVerifiedState(false);
     setToken('');
@@ -1772,10 +1995,10 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
-        setBusy(false);
       }
     } finally {
       if (generation.current === current) {
+        setBusy(false);
         setBusyAction(null);
       }
     }
@@ -1822,10 +2045,10 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
-        setBusy(false);
       }
     } finally {
       if (generation.current === current) {
+        setBusy(false);
         setBusyAction(null);
       }
     }
@@ -2015,9 +2238,12 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
-        setBusy(false);
       }
       return false;
+    } finally {
+      if (generation.current === current) {
+        setBusy(false);
+      }
     }
   }
 
@@ -2034,6 +2260,9 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
+      }
+    } finally {
+      if (generation.current === current) {
         setBusy(false);
       }
     }
@@ -2061,9 +2290,12 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
-        setBusy(false);
       }
       return false;
+    } finally {
+      if (generation.current === current) {
+        setBusy(false);
+      }
     }
   }
 
@@ -2091,10 +2323,10 @@ export function AdultWorkspaceView({
     } catch (cause) {
       if (generation.current === current) {
         setError(failure(cause));
-        setBusy(false);
       }
     } finally {
       if (generation.current === current) {
+        setBusy(false);
         setBusyAction(null);
       }
     }

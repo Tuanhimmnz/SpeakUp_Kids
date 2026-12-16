@@ -71,16 +71,22 @@ export function AdultAuthPanel({
   const [otpCode, setOtpCode] = useState('');
   const [recipientMasked, setRecipientMasked] = useState('');
   const [expiresIn, setExpiresIn] = useState(300);
+  const [otpInitialCooldownSec, setOtpInitialCooldownSec] = useState(
+    ADULT_AUTH_RESEND_COOLDOWN_SEC,
+  );
   const [resendCooldownSec, setResendCooldownSec] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const generationRef = useRef(0);
   const resendDeadlineMsRef = useRef(0);
+  const mfaExpiresAtMsRef = useRef(0);
 
   function startResendCooldown(seconds = ADULT_AUTH_RESEND_COOLDOWN_SEC) {
-    resendDeadlineMsRef.current = Date.now() + seconds * 1000;
-    setResendCooldownSec(seconds);
+    const safeSec = Math.max(0, Math.trunc(seconds));
+    setOtpInitialCooldownSec(safeSec);
+    resendDeadlineMsRef.current = safeSec > 0 ? Date.now() + safeSec * 1000 : 0;
+    setResendCooldownSec(safeSec);
   }
 
   function clearResendCooldown() {
@@ -121,15 +127,29 @@ export function AdultAuthPanel({
     return postAuthJson<T>(apiUrl, path, body);
   }
 
+  function dispatchOtpCancel(targetEmail: string, currentMode: Mode, currentMfaToken: string) {
+    if (!targetEmail) return Promise.resolve();
+    const purpose = resolveAuthOtpPurpose(currentMode);
+    if (purpose === 'LOGIN_2FA' && currentMfaToken.length >= 16) {
+      return postAuthJson(apiUrl, '/auth/otp/cancel', {
+        email: targetEmail,
+        purpose,
+        mfaToken: currentMfaToken,
+      }).catch(() => undefined);
+    }
+    return requestOtpCancel(apiUrl, {
+      email: targetEmail,
+      purpose,
+    }).catch(() => undefined);
+  }
+
   function switchMode(next: Mode) {
     const cleanEmail = normalizeAdultAuthEmail(email);
     if (otpStep && cleanEmail) {
-      void requestOtpCancel(apiUrl, {
-        email: cleanEmail,
-        purpose: resolveAuthOtpPurpose(mode),
-      }).catch(() => undefined);
+      void dispatchOtpCancel(cleanEmail, mode, mfaPendingToken);
     }
     clearResendCooldown();
+    mfaExpiresAtMsRef.current = 0;
     setMode(next);
     setOtpStep(false);
     setOtpCode('');
@@ -152,6 +172,39 @@ export function AdultAuthPanel({
     const currentGen = ++generationRef.current;
     setBusy(true);
     try {
+      const mfaExpiringSoon =
+        mode === 'LOGIN' &&
+        password.length > 0 &&
+        (!mfaPendingToken || mfaExpiresAtMsRef.current - Date.now() < 90_000);
+      if (mfaExpiringSoon) {
+        const refreshed = await post<{
+          status?: 'AUTHENTICATED' | 'MFA_REQUIRED';
+          mfaPendingToken?: string;
+          recipientMasked?: string;
+          expiresAt?: string;
+          accessToken?: string;
+        }>('/auth/otp/login', { email: cleanEmail, password });
+        if (generationRef.current !== currentGen) return false;
+        if (refreshed.accessToken) {
+          clearResendCooldown();
+          mfaExpiresAtMsRef.current = 0;
+          setPassword('');
+          setOtpCode('');
+          setAppSession(refreshed.accessToken, null, true);
+          setAdultGateVerified(true);
+          onAuthenticated(refreshed.accessToken);
+          return true;
+        }
+        const ttl = computeOtpTtlSeconds(refreshed);
+        mfaExpiresAtMsRef.current = Date.now() + ttl * 1000;
+        setMfaPendingToken(refreshed.mfaPendingToken ?? '');
+        if (refreshed.recipientMasked) setRecipientMasked(refreshed.recipientMasked);
+        setExpiresIn(ttl);
+        startResendCooldown(ADULT_AUTH_RESEND_COOLDOWN_SEC);
+        setOtpCode('');
+        setNotice('Đã làm mới phiên xác thực và gửi mã OTP 6 số mới tới email.');
+        return true;
+      }
       const resent = await requestOtpResend(apiUrl, {
         email: cleanEmail,
         purpose: resolveAuthOtpPurpose(mode),
@@ -175,15 +228,17 @@ export function AdultAuthPanel({
 
   async function cancelOtp() {
     const targetEmail = normalizeAdultAuthEmail(email);
-    const purpose = resolveAuthOtpPurpose(mode);
+    const prevMode = mode;
+    const prevMfaToken = mfaPendingToken;
     clearResendCooldown();
+    mfaExpiresAtMsRef.current = 0;
     setOtpStep(false);
     setOtpCode('');
     setMfaPendingToken('');
     setError('');
     setNotice('');
     if (targetEmail) {
-      await requestOtpCancel(apiUrl, { email: targetEmail, purpose }).catch(() => undefined);
+      await dispatchOtpCancel(targetEmail, prevMode, prevMfaToken);
     }
   }
 
@@ -262,15 +317,65 @@ export function AdultAuthPanel({
         onAuthenticated(result.accessToken);
         return;
       }
+      const ttl = computeOtpTtlSeconds(result);
+      mfaExpiresAtMsRef.current = Date.now() + ttl * 1000;
       setMfaPendingToken(result.mfaPendingToken ?? '');
       setRecipientMasked(result.recipientMasked ?? cleanEmail);
-      setExpiresIn(computeOtpTtlSeconds(result));
+      setExpiresIn(ttl);
       startResendCooldown(ADULT_AUTH_RESEND_COOLDOWN_SEC);
       setOtpStep(true);
       setOtpCode('');
       setNotice('Đã gửi mã đăng nhập 6 số tới email. Mã có hiệu lực 5 phút.');
     } catch (cause) {
-      if (generationRef.current === currentGen) setError(authErrorMessage((cause as Error).message));
+      if (generationRef.current !== currentGen) return;
+      const errCode = (cause as Error).message;
+      if (mode === 'LOGIN' && errCode === 'EMAIL_VERIFICATION_REQUIRED') {
+        mfaExpiresAtMsRef.current = 0;
+        setMfaPendingToken('');
+        setMode('REGISTER');
+        setRecipientMasked(cleanEmail);
+        setOtpCode('');
+        try {
+          const resent = await requestOtpResend(apiUrl, {
+            email: cleanEmail,
+            purpose: 'REGISTER_VERIFY',
+          });
+          if (generationRef.current !== currentGen) return;
+          if (resent.recipientMasked) setRecipientMasked(resent.recipientMasked);
+          setExpiresIn(computeOtpTtlSeconds(resent));
+          startResendCooldown(ADULT_AUTH_RESEND_COOLDOWN_SEC);
+          setOtpStep(true);
+          setNotice(
+            'Email chưa xác thực. Đã gửi mã OTP 6 số mới tới hộp thư để hoàn tất kích hoạt tài khoản.',
+          );
+        } catch (resendErr) {
+          if (generationRef.current !== currentGen) return;
+          const resendCode = (resendErr as Error).message;
+          setExpiresIn(300);
+          startResendCooldown(
+            resendCode === 'OTP_COOLDOWN' ? ADULT_AUTH_RESEND_COOLDOWN_SEC : 0,
+          );
+          setOtpStep(true);
+          setNotice(
+            resendCode === 'OTP_COOLDOWN'
+              ? 'Email đang chờ xác thực. Vui lòng nhập mã OTP 6 số đã gửi trong hộp thư của bạn.'
+              : 'Email chưa xác thực. Vui lòng nhập mã OTP 6 số trong hộp thư hoặc bấm Gửi lại mã OTP.',
+          );
+        }
+        return;
+      }
+      if ((mode === 'REGISTER' || mode === 'FORGOT') && errCode === 'OTP_COOLDOWN') {
+        setRecipientMasked(cleanEmail);
+        setExpiresIn(300);
+        startResendCooldown(ADULT_AUTH_RESEND_COOLDOWN_SEC);
+        setOtpStep(true);
+        setOtpCode('');
+        setNotice(
+          'Mã OTP 6 số vừa gửi trước đó vẫn còn hiệu lực. Vui lòng kiểm tra hộp thư và nhập mã bên dưới.',
+        );
+        return;
+      }
+      setError(authErrorMessage(errCode));
     } finally {
       if (generationRef.current === currentGen) setBusy(false);
     }
@@ -318,6 +423,7 @@ export function AdultAuthPanel({
             });
       if (generationRef.current !== currentGen) return;
       clearResendCooldown();
+      mfaExpiresAtMsRef.current = 0;
       setPassword('');
       setConfirmPassword('');
       setOtpCode('');
@@ -326,7 +432,15 @@ export function AdultAuthPanel({
       onAuthenticated(verified.accessToken);
     } catch (cause) {
       if (generationRef.current === currentGen) {
-        setError(authErrorMessage((cause as Error).message));
+        const errCode = (cause as Error).message;
+        if (errCode === 'MFA_TOKEN_INVALID_OR_EXPIRED' || errCode === 'MFA_TOKEN_INVALID') {
+          clearResendCooldown();
+          mfaExpiresAtMsRef.current = 0;
+          setMfaPendingToken('');
+          setOtpCode('');
+          setOtpStep(false);
+        }
+        setError(authErrorMessage(errCode));
       }
     } finally {
       if (generationRef.current === currentGen) setBusy(false);
@@ -537,9 +651,7 @@ export function AdultAuthPanel({
               onResend={() => resendOtp()}
               onCancel={() => void cancelOtp()}
               expiresInSeconds={expiresIn}
-              resendCooldownSeconds={
-                resendCooldownSec > 0 ? resendCooldownSec : ADULT_AUTH_RESEND_COOLDOWN_SEC
-              }
+              resendCooldownSeconds={otpInitialCooldownSec}
               disabled={busy}
               recipientMasked={recipientMasked}
               autoSubmit={mode !== 'FORGOT' || newPassword.trim().length >= 12}

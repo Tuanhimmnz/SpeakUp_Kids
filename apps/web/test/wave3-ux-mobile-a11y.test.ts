@@ -493,7 +493,8 @@ test('W3-05: /workspace/specialist, OnboardingWizard selectors, /library -> /hoc
   assert.equal(onboardingHtml.includes('data-testid="onboarding.learner-profile-select"'), true);
   assert.equal(onboardingHtml.includes('data-testid="onboarding.daily-goal-select"'), true);
   assert.equal(onboardingHtml.includes('Chuẩn Tiếng Việt miền Bắc'), true);
-  assert.equal(onboardingHtml.includes('Tăng cường Tiếng Việt (dân tộc thiểu số)'), true);
+  assert.equal(onboardingHtml.includes('Tăng cường Tiếng Việt vùng đa ngữ'), true);
+  assert.equal(onboardingHtml.toLowerCase().includes('dân tộc'), false);
   assert.equal(onboardingHtml.includes('audio local'), false);
   assert.equal(onboardingHtml.includes('bản thu âm'), true);
   assert.deepEqual(scanChildSurfaceTextForForbiddenTerms(stripHtmlTags(onboardingHtml)), []);

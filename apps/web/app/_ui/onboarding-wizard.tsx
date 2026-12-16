@@ -397,7 +397,7 @@ export function OnboardingWizard({
               data-testid="onboarding.learner-profile-select"
             >
               <option value="NORTH_STANDARD">Chuẩn Tiếng Việt miền Bắc</option>
-              <option value="ETHNIC_MINORITY">Tăng cường Tiếng Việt (dân tộc thiểu số)</option>
+              <option value="ETHNIC_MINORITY">Tăng cường Tiếng Việt vùng đa ngữ</option>
             </select>
           </label>
 

@@ -20,12 +20,14 @@ export interface HocPageViewProps {
   readonly initialProfile?: LearnerProfileType;
   readonly initialMode?: 'map' | 'lesson';
   readonly initialDailyPath?: DailyPathResponseType;
+  readonly fetchImpl?: typeof fetch;
 }
 
 export function HocDailyPathScreen({
   initialProfile = 'NORTH_STANDARD',
   initialMode = 'map',
   initialDailyPath,
+  fetchImpl,
 }: HocPageViewProps) {
   const {
     session,
@@ -37,9 +39,14 @@ export function HocDailyPathScreen({
     viewMode,
     queryFocus,
     loadingPath,
+    pathError,
+    isChildAccountUser,
+    isAwaitingLivePath,
+    hasNoChildProfile,
     effectivePath,
     handleStartLesson,
     handleSelectChild,
+    handleRetryDailyPath,
     handleSwitchPreviewProfile,
     handleExitToMap,
     handleLessonFinished,
@@ -48,6 +55,7 @@ export function HocDailyPathScreen({
     initialProfile,
     initialMode,
     initialDailyPath,
+    fetchImpl,
   });
 
   return (
@@ -89,7 +97,7 @@ export function HocDailyPathScreen({
               </label>
             )}
 
-            {!liveDailyPath && (
+            {!isChildAccountUser && !liveDailyPath && (
               <div
                 className="hoc-profile-switcher"
                 role="group"
@@ -120,7 +128,7 @@ export function HocDailyPathScreen({
                   onClick={() => handleSwitchPreviewProfile('ETHNIC_MINORITY')}
                   data-testid="hoc.profile.ethnic"
                 >
-                  Tăng cường Tiếng Việt (Dân tộc thiểu số)
+                  Tăng cường Tiếng Việt vùng đa ngữ
                 </button>
               </div>
             )}
@@ -138,6 +146,37 @@ export function HocDailyPathScreen({
           </div>
         </div>
 
+        {hasNoChildProfile && (
+          <div className="hoc-consent-prompt" role="status" data-testid="hoc.no-child-banner">
+            <span>
+              Tài khoản chưa có hồ sơ bé. Ba mẹ mở Góc Phụ huynh tạo hồ sơ bé để Chim Chích mở lộ
+              trình riêng và lưu chuỗi ngày nhé.
+            </span>
+            <Link
+              href="/phu-huynh"
+              className="hoc-btn hoc-btn-accent"
+              data-testid="hoc.create-child-link"
+            >
+              <span>Tạo hồ sơ bé tại Góc Phụ huynh</span>
+            </Link>
+          </div>
+        )}
+
+        {pathError && (
+          <div className="hoc-retry-alert" role="alert" data-testid="hoc.path-error-banner">
+            <PopIcon name="sparkles" size={18} />
+            <span>{pathError}</span>
+            <button
+              type="button"
+              className="hoc-btn hoc-btn-primary"
+              onClick={handleRetryDailyPath}
+              data-testid="hoc.path-retry-btn"
+            >
+              <span>Tải lại lộ trình</span>
+            </button>
+          </div>
+        )}
+
         {activeChild && !activeChild.consentActive && viewMode === 'map' && (
           <div className="hoc-consent-prompt" role="status" data-testid="hoc.map.consent-prompt">
             <span>
@@ -154,18 +193,35 @@ export function HocDailyPathScreen({
           </div>
         )}
 
-        {loadingPath && (
-          <p className="hoc-loading-note" role="status">
-            Đang tải lộ trình hôm nay cho bé...
-          </p>
-        )}
-
-        {viewMode === 'map' ? (
-          <DailyPathMap
-            dailyPath={effectivePath}
-            childNickname={activeChild?.nickname}
-            onStartLesson={handleStartLesson}
-          />
+        {isAwaitingLivePath ? (
+          <section
+            className="hoc-mascot-guide"
+            role="status"
+            aria-live="polite"
+            data-testid="hoc.loading-skeleton"
+          >
+            <p className="hoc-loading-note">
+              {activeChild
+                ? `Đang mở lộ trình hôm nay của ${activeChild.nickname}...`
+                : 'Đang tải hồ sơ và lộ trình hôm nay cho bé...'}
+            </p>
+          </section>
+        ) : isChildAccountUser &&
+          !liveDailyPath &&
+          (Boolean(pathError) || hasNoChildProfile) &&
+          viewMode === 'map' ? null : viewMode === 'map' ? (
+          <>
+            {loadingPath && (
+              <p className="hoc-loading-note" role="status">
+                Đang tải lộ trình hôm nay cho bé...
+              </p>
+            )}
+            <DailyPathMap
+              dailyPath={effectivePath}
+              childNickname={activeChild?.nickname}
+              onStartLesson={handleStartLesson}
+            />
+          </>
         ) : (
           <DailyLessonPlayer
             key={`${effectivePath.todayLesson.unitId}:${queryFocus.exerciseId}:${queryFocus.target}`}
@@ -175,6 +231,7 @@ export function HocDailyPathScreen({
             childId={activeChild?.id ?? ''}
             ageBand={activeChild?.ageBand ?? '4-6'}
             consentActive={activeChild ? activeChild.consentActive : true}
+            fetchImpl={fetchImpl}
             onExitToMap={handleExitToMap}
             onLessonFinished={handleLessonFinished}
           />

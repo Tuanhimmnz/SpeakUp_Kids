@@ -1188,11 +1188,17 @@ export class VoiceTurnRecorder {
     this.turnEpoch += 1;
     this.partialAbortController?.abort();
     this.partialAbortController = null;
+    this.activeAbortController?.abort();
+    this.activeAbortController = null;
     this.armedTarget = null;
     this.onsetCandidateMs = null;
     this.speechStartedAtMs = null;
     this.silenceStartedAtMs = null;
     this.cancelActiveRecorderDiscard();
+    if (this.isAnalyzing) {
+      this.isAnalyzing = false;
+      this.callbacks.onAnalyzingChange?.(false);
+    }
   }
 
   setPaused(paused: boolean): void {
@@ -1749,7 +1755,16 @@ export class VoiceTurnRecorder {
       }
     }
 
-    this.turnEpoch += 1;
+    const submitEpoch = ++this.turnEpoch;
+    const isStaleSubmit = (): boolean =>
+      this.disposed || this.isPaused || this.turnEpoch !== submitEpoch;
+    const resetAnalyzingIfCurrent = (): void => {
+      if (this.turnEpoch === submitEpoch && this.isAnalyzing) {
+        this.isAnalyzing = false;
+        this.callbacks.onAnalyzingChange?.(false);
+      }
+    };
+
     this.armedTarget = null;
     this.onsetCandidateMs = null;
     this.speechStartedAtMs = null;
@@ -1762,9 +1777,8 @@ export class VoiceTurnRecorder {
       this.partialAbortController = null;
     }
     this.partialProbePromise = null;
-    if (this.disposed || this.isPaused) {
-      this.isAnalyzing = false;
-      this.callbacks.onAnalyzingChange?.(false);
+    if (isStaleSubmit()) {
+      resetAnalyzingIfCurrent();
       return;
     }
 
@@ -1801,11 +1815,15 @@ export class VoiceTurnRecorder {
       blob = new Blob(collectedChunks, { type: this.preferredMimeType || 'audio/webm' });
     }
 
+    if (isStaleSubmit()) {
+      resetAnalyzingIfCurrent();
+      return;
+    }
+
     if (!blob || blob.size < 128) {
-      this.isAnalyzing = false;
-      this.callbacks.onAnalyzingChange?.(false);
+      resetAnalyzingIfCurrent();
       // Re-arm cleanly if blob was empty
-      if (!this.disposed && !this.isPaused) {
+      if (!isStaleSubmit()) {
         this.armTurn({ ...targetSnap, muteLeadInMs: 60 });
       }
       return;
@@ -1851,38 +1869,51 @@ export class VoiceTurnRecorder {
         signal: abortCtrl.signal,
       });
       clearTimeout(timeoutId);
-      if (this.disposed || this.isPaused) return;
+      if (isStaleSubmit()) {
+        resetAnalyzingIfCurrent();
+        return;
+      }
 
       if (!res.ok) {
-        this.isAnalyzing = false;
-        this.callbacks.onAnalyzingChange?.(false);
+        resetAnalyzingIfCurrent();
         this.callbacks.onTurnNetworkError?.(
           'Máy chủ nhận diện giọng nói đang bận một nhịp — bé thử đọc lại nhé!'
         );
-        this.armTurn({ ...targetSnap, muteLeadInMs: 120 });
+        if (!isStaleSubmit()) {
+          this.armTurn({ ...targetSnap, muteLeadInMs: 120 });
+        }
         return;
       }
 
       const json = (await res.json()) as unknown;
+      if (isStaleSubmit()) {
+        resetAnalyzingIfCurrent();
+        return;
+      }
       const parsed = GameVoiceTurnResponse.safeParse(json);
-      this.isAnalyzing = false;
-      this.callbacks.onAnalyzingChange?.(false);
+      resetAnalyzingIfCurrent();
 
       if (!parsed.success) {
-        this.armTurn({ ...targetSnap, muteLeadInMs: 120 });
+        if (!isStaleSubmit()) {
+          this.armTurn({ ...targetSnap, muteLeadInMs: 120 });
+        }
         return;
       }
 
       this.callbacks.onTurnResult(parsed.data, targetSnap);
     } catch {
       clearTimeout(timeoutId);
-      if (this.disposed || this.isPaused) return;
-      this.isAnalyzing = false;
-      this.callbacks.onAnalyzingChange?.(false);
+      if (isStaleSubmit()) {
+        resetAnalyzingIfCurrent();
+        return;
+      }
+      resetAnalyzingIfCurrent();
       this.callbacks.onTurnNetworkError?.(
         'Kết nối nhận diện giọng nói hơi chậm — mình nói lại một lần nhé!'
       );
-      this.armTurn({ ...targetSnap, muteLeadInMs: 120 });
+      if (!isStaleSubmit()) {
+        this.armTurn({ ...targetSnap, muteLeadInMs: 120 });
+      }
     } finally {
       if (this.activeAbortController === abortCtrl) {
         this.activeAbortController = null;

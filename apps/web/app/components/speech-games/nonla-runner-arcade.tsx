@@ -88,6 +88,7 @@ export async function scoreRunnerSpeechChunk(params: {
 }): Promise<{
   readonly blocked: boolean;
   readonly authRequired?: boolean;
+  readonly networkError?: boolean;
   readonly rawTranscript: string;
   readonly focusVerdict: 'TARGET_HEARD' | 'FOIL_HEARD' | null;
   readonly prefixSpokenCount?: number;
@@ -109,22 +110,7 @@ export async function scoreRunnerSpeechChunk(params: {
       JSON.stringify([params.requiredPhrase, params.foilPhrase]),
     );
     const endpoint = `${cleanBase}/children/${encodeURIComponent(childId)}/pronunciation-quick?candidates=${candidatesJson}`;
-    const res = await fetcher(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'audio/wav',
-      },
-      body: params.wavBlob,
-      signal: AbortSignal.timeout(3600),
-    });
-    if (res.status === 401 || res.status === 403) {
-      return { blocked: false, authRequired: true, rawTranscript: '', focusVerdict: null };
-    }
-    if (!res.ok) {
-      return { blocked: false, rawTranscript: '', focusVerdict: null };
-    }
-    const data = (await res.json()) as {
+    let data: {
       verdict?: string;
       matchedWord?: string | null;
       rawTranscript?: string;
@@ -133,6 +119,26 @@ export async function scoreRunnerSpeechChunk(params: {
       prefixSpokenCount?: number;
       foilPrefixSpokenCount?: number;
     };
+    try {
+      const res = await fetcher(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'audio/wav',
+        },
+        body: params.wavBlob,
+        signal: AbortSignal.timeout(3600),
+      });
+      if (res.status === 401 || res.status === 403) {
+        return { blocked: false, authRequired: true, rawTranscript: '', focusVerdict: null };
+      }
+      if (!res.ok) {
+        return { blocked: false, rawTranscript: '', focusVerdict: null };
+      }
+      data = (await res.json()) as typeof data;
+    } catch {
+      return { blocked: false, networkError: true, rawTranscript: '', focusVerdict: null };
+    }
     const matchedNorm = normalizeViSpeech(data.matchedWord ?? '');
     const reqNorm = normalizeViSpeech(params.requiredPhrase);
     const foilNorm = normalizeViSpeech(params.foilPhrase);
@@ -162,31 +168,36 @@ export async function scoreRunnerSpeechChunk(params: {
   }
 
   const voiceLabRoot = cleanBase.replace(/\/v1$/, '');
-  const res = await fetcher(`${voiceLabRoot}/voice-lab/transcribe`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'audio/wav',
-      'X-Adult-Voice-Consent': 'confirmed',
-      'X-Fast-Partial': params.isFinal ? '0' : '1',
-      'X-Target-Text': encodeURIComponent(params.requiredPhrase),
-      'X-Contrast-Text': encodeURIComponent(params.foilPhrase),
-    },
-    body: params.wavBlob,
-    signal: AbortSignal.timeout(3400),
-  });
-  if (res.status === 401) {
-    return { blocked: false, authRequired: true, rawTranscript: '', focusVerdict: null };
-  }
-  if (!res.ok) {
-    return { blocked: false, rawTranscript: '', focusVerdict: null };
-  }
-  const data = (await res.json()) as {
+  let data: {
     rawTranscript?: string;
     transcript?: string;
     focusVerdict?: string | null;
     prefixSpokenCount?: number;
     foilPrefixSpokenCount?: number;
   };
+  try {
+    const res = await fetcher(`${voiceLabRoot}/voice-lab/transcribe`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'audio/wav',
+        'X-Adult-Voice-Consent': 'confirmed',
+        'X-Fast-Partial': params.isFinal ? '0' : '1',
+        'X-Target-Text': encodeURIComponent(params.requiredPhrase),
+        'X-Contrast-Text': encodeURIComponent(params.foilPhrase),
+      },
+      body: params.wavBlob,
+      signal: AbortSignal.timeout(3400),
+    });
+    if (res.status === 401) {
+      return { blocked: false, authRequired: true, rawTranscript: '', focusVerdict: null };
+    }
+    if (!res.ok) {
+      return { blocked: false, rawTranscript: '', focusVerdict: null };
+    }
+    data = (await res.json()) as typeof data;
+  } catch {
+    return { blocked: false, networkError: true, rawTranscript: '', focusVerdict: null };
+  }
   const fv =
     data.focusVerdict === 'TARGET_HEARD' || data.focusVerdict === 'FOIL_HEARD'
       ? data.focusVerdict
@@ -872,6 +883,9 @@ export function NonLaRunnerArcade({
   const timeBufRef = useRef<Float32Array<ArrayBuffer> | null>(null);
   const sampleAudioRef = useRef<HTMLAudioElement | null>(null);
   const demoTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  const mountedRef = useRef<boolean>(true);
+  const openingMicRef = useRef<boolean>(false);
+  const micOpenEpochRef = useRef<number>(0);
 
   const clearAiDemoTimers = useCallback(() => {
     for (const timer of demoTimersRef.current) {
@@ -1266,6 +1280,14 @@ export function NonLaRunnerArcade({
           );
           return;
         }
+        if (result.networkError) {
+          if (isFinal && mountedRef.current) {
+            setStatusNotice(
+              'Kết nối nhận giọng đang chậm — bé vẫn có thể chạm Nhảy / Cúi hoặc đọc lại ở nhịp tới nhé!',
+            );
+          }
+          return;
+        }
         if (challengeRef.current.id !== reqChallengeId) return;
         const txt = result.rawTranscript;
         const hasPrefixHit =
@@ -1289,6 +1311,8 @@ export function NonLaRunnerArcade({
   );
 
   const stopMicAndStream = useCallback(() => {
+    micOpenEpochRef.current += 1;
+    openingMicRef.current = false;
     rollingQueueRef.current?.reset();
     if (scriptProcRef.current) {
       scriptProcRef.current.onaudioprocess = null;
@@ -1466,6 +1490,7 @@ export function NonLaRunnerArcade({
   }, [clearAiDemoTimers, spawnNextChallenge, stopMicAndStream]);
 
   const openMicAndStartRun = useCallback(async () => {
+    if (openingMicRef.current) return;
     const hasAuth = Boolean(effectiveTokenRef.current.trim());
     const micPermitted = canRunnerAccessMicrophone({
       authToken: effectiveTokenRef.current,
@@ -1505,10 +1530,17 @@ export function NonLaRunnerArcade({
     }
 
     if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia && !micStreamRef.current) {
+      openingMicRef.current = true;
+      const myOpenEpoch = ++micOpenEpochRef.current;
       try {
         const media = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
+        openingMicRef.current = false;
+        if (!mountedRef.current || micOpenEpochRef.current !== myOpenEpoch) {
+          media.getTracks().forEach(t => t.stop());
+          return;
+        }
         micStreamRef.current = media;
         const AudioCtx =
           window.AudioContext ||
@@ -1517,6 +1549,12 @@ export function NonLaRunnerArcade({
           const ctx = new AudioCtx();
           if (ctx.state === 'suspended') {
             await ctx.resume().catch(() => {});
+          }
+          if (!mountedRef.current || micOpenEpochRef.current !== myOpenEpoch) {
+            media.getTracks().forEach(t => t.stop());
+            if (micStreamRef.current === media) micStreamRef.current = null;
+            void ctx.close().catch(() => {});
+            return;
           }
           const src = ctx.createMediaStreamSource(media);
           const analyser = ctx.createAnalyser();
@@ -1548,6 +1586,8 @@ export function NonLaRunnerArcade({
         }
         setMicReady(true);
       } catch {
+        openingMicRef.current = false;
+        if (!mountedRef.current) return;
         setStatusNotice(
           'Chưa mở được Micro — bạn có thể bấm Thử Giọng Mẫu AI hoặc phím Cách để xem nhịp vượt cọc!',
         );
@@ -2154,6 +2194,7 @@ export function NonLaRunnerArcade({
   }, [reducedMotion, scheduleAiDemoForChallenge, spawnNextChallenge]);
 
   useEffect(() => {
+    mountedRef.current = true;
     const onVis = () => {
       if (document.hidden) {
         pauseRun();
@@ -2161,6 +2202,7 @@ export function NonLaRunnerArcade({
     };
     document.addEventListener('visibilitychange', onVis);
     return () => {
+      mountedRef.current = false;
       document.removeEventListener('visibilitychange', onVis);
       clearAiDemoTimers();
       rollingQueueRef.current?.destroy();
@@ -2758,7 +2800,7 @@ export function NonLaRunnerArcade({
                 <>
                   {' '}
                   <Link
-                    href="/workspace"
+                    href="/phu-huynh"
                     className="secondary nlr-mini-btn"
                     data-testid="nonla-runner.login-link"
                   >

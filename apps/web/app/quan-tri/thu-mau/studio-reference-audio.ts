@@ -3,11 +3,83 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ANONYMIZED_SPEAKER_ID_RE,
+  UserResponse,
+  VoiceSampleListResponse,
   isValidAnonymizedSpeakerId,
   type VoiceSampleExportManifestResponseType,
+  type VoiceSampleListResponseType,
 } from '@speakup/contracts';
 import { resolveMediaHref } from '../../_ui/media-url';
+import type { SessionUser } from '../../_ui/session-store';
 import type { StudioWordPairItem } from './word-pairs-catalog';
+
+export function isVoiceSampleStudioAuthorizedRole(role?: string | null): boolean {
+  return role === 'ADMIN' || role === 'CONTENT_EDITOR';
+}
+
+export type StudioSampleFetchOutcome =
+  | { kind: 'skipped' }
+  | { kind: 'forbidden_role'; user: SessionUser | null }
+  | { kind: 'unauthorized'; message: string }
+  | { kind: 'error'; message: string }
+  | { kind: 'ok'; user: SessionUser | null; sampleList: VoiceSampleListResponseType };
+
+export async function loadAuthorizedStudioSamplesFromApi(params: {
+  apiBaseUrl: string;
+  authToken: string;
+  knownRole?: string | null;
+  fetchImpl?: typeof fetch;
+}): Promise<StudioSampleFetchOutcome> {
+  const { apiBaseUrl, authToken, knownRole, fetchImpl = fetch } = params;
+  if (!authToken) return { kind: 'skipped' };
+  if (knownRole && !isVoiceSampleStudioAuthorizedRole(knownRole)) {
+    return { kind: 'forbidden_role', user: null };
+  }
+  try {
+    const headers = { Authorization: `Bearer ${authToken}` };
+    let verifiedUser: SessionUser | null = null;
+    let effectiveRole = knownRole ?? null;
+
+    const meRes = await fetchImpl(`${apiBaseUrl}/me`, { headers, cache: 'no-store' });
+    if (meRes.status === 401) {
+      return { kind: 'unauthorized', message: 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.' };
+    }
+    if (meRes.ok) {
+      const parsedMe = UserResponse.safeParse(await meRes.json().catch(() => null));
+      if (parsedMe.success) {
+        verifiedUser = parsedMe.data;
+        effectiveRole = parsedMe.data.role;
+      }
+    } else if (!effectiveRole) {
+      return { kind: 'error', message: 'Chưa xác minh được quyền truy cập từ máy chủ. Vui lòng thử lại.' };
+    }
+
+    if (!isVoiceSampleStudioAuthorizedRole(effectiveRole)) {
+      return { kind: 'forbidden_role', user: verifiedUser };
+    }
+
+    const listRes = await fetchImpl(`${apiBaseUrl}/admin/voice-samples`, { headers, cache: 'no-store' });
+    if (listRes.status === 401) {
+      return { kind: 'unauthorized', message: 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.' };
+    }
+    if (listRes.status === 403) {
+      return { kind: 'error', message: 'Tài khoản hiện tại chưa có quyền truy cập kho mẫu thu âm.' };
+    }
+    if (!listRes.ok) {
+      return { kind: 'error', message: 'Chưa tải được danh sách mẫu thu từ máy chủ. Vui lòng thử lại.' };
+    }
+    const parsed = VoiceSampleListResponse.safeParse(await listRes.json().catch(() => null));
+    if (!parsed.success) {
+      return { kind: 'error', message: 'Dữ liệu danh sách mẫu thu trả về chưa đúng định dạng.' };
+    }
+    return { kind: 'ok', user: verifiedUser, sampleList: parsed.data };
+  } catch {
+    return {
+      kind: 'error',
+      message: 'Không kết nối được máy chủ phòng thu mẫu. Vui lòng kiểm tra mạng và thử lại.',
+    };
+  }
+}
 
 export interface StudioPairReferenceAudio {
   readonly audioPath: string;

@@ -1707,7 +1707,7 @@ export function GuardianDashboard({
                           Chế độ: Trẻ miền Bắc phổ thông (L/N, S/X, TR/CH)
                         </option>
                         <option value="ETHNIC_MINORITY">
-                          Chế độ: Dân tộc thiểu số (Thanh điệu &amp; Âm cuối)
+                          Chế độ: Tăng cường Tiếng Việt vùng đa ngữ (Thanh điệu &amp; Âm cuối)
                         </option>
                       </select>
 

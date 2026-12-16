@@ -2,32 +2,23 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  UserResponse, VoiceSampleListResponse,
-  type VoiceSampleExportManifestResponseType, type VoiceSampleListResponseType,
-} from '@speakup/contracts';
+import type { VoiceSampleExportManifestResponseType, VoiceSampleListResponseType } from '@speakup/contracts';
 import { AdultAuthPanel } from '../../components/adult-auth-panel';
 import { resolveApiBaseUrl } from '../../_ui/api-url';
 import { PopIcon } from '../../_ui/icons';
-import { getAppSession, setAppSession, subscribeMemorySession, type SessionUser } from '../../_ui/session-store';
-import {
-  exportStudioManifestFromApi, resolveStudioPairReferenceAudio,
-  useStudioReferenceAudioPlayer, validateStudioSpeakerSlug,
-} from './studio-reference-audio';
+import { clearAppSession, getAppSession, setAppSession, subscribeMemorySession, type SessionUser } from '../../_ui/session-store';
+import { exportStudioManifestFromApi, isVoiceSampleStudioAuthorizedRole, loadAuthorizedStudioSamplesFromApi, resolveStudioPairReferenceAudio, useStudioReferenceAudioPlayer, validateStudioSpeakerSlug } from './studio-reference-audio';
 import { VoiceSampleDatasetPanel, computeStudio100PairCoverage, resolveNextAutoAdvancePairId } from './voice-sample-dataset-panel';
 import { VoiceSampleRecorderPanel } from './voice-sample-recorder-panel';
 import { startStudioWav16kCapture, type ActiveStudioCaptureSession, type StudioRecordedWavClip } from './wav-16k-recorder';
-import {
-  analyzeStudioWav16kQuality, appendStudioSessionTake, buildStudioSessionTake,
-  runStudioBatchOnnxAudit, uploadStudioRecordedSample, verifyStudioSampleWithOnnx,
-  type StudioBatchOnnxAuditSummary, type StudioOnnxVerifySummary,
-  type StudioSessionRecordedTake, type WavQualityPrecheckResult,
-} from './wav-quality-precheck';
+import { analyzeStudioWav16kQuality, appendStudioSessionTake, buildStudioSessionTake, runStudioBatchOnnxAudit, uploadStudioRecordedSample, verifyStudioSampleWithOnnx, type StudioBatchOnnxAuditSummary, type StudioOnnxVerifySummary, type StudioSessionRecordedTake, type WavQualityPrecheckResult } from './wav-quality-precheck';
 import { NORTHERN_WORD_PAIRS_100, formatStudioReadingKindVi, type StudioTopGroupKey } from './word-pairs-catalog';
 
-export { resolveStudioPairReferenceAudio, validateStudioSpeakerSlug } from './studio-reference-audio';
+export { isVoiceSampleStudioAuthorizedRole, loadAuthorizedStudioSamplesFromApi, resolveStudioPairReferenceAudio, validateStudioSpeakerSlug } from './studio-reference-audio';
 
 const DEFAULT_API_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
+const isSameStudioUser = (a?: SessionUser | null, b?: SessionUser | null): boolean =>
+  a === b || Boolean(a && b && a.userId === b.userId && a.role === b.role);
 
 export interface VoiceSampleStudioProps {
   apiBaseUrl?: string; initialToken?: string; initialUser?: SessionUser | null;
@@ -77,10 +68,15 @@ export function VoiceSampleStudio({
   const [error, setError] = useState('');
   const activeCaptureRef = useRef<ActiveStudioCaptureSession | null>(null);
   const previewUrlRef = useRef('');
+  const autoFetchedTokenRef = useRef('');
 
   useEffect(() => {
     if (initialToken !== undefined) return;
-    return subscribeMemorySession(() => { const snap = getAppSession(); setToken(snap.token); setUser(snap.user); });
+    return subscribeMemorySession(() => {
+      const snap = getAppSession();
+      setToken(prev => (prev === snap.token ? prev : snap.token));
+      setUser(prev => (isSameStudioUser(prev, snap.user) ? prev : snap.user));
+    });
   }, [initialToken]);
 
   const revokePreviewUrl = useCallback(() => {
@@ -90,33 +86,45 @@ export function VoiceSampleStudio({
 
   useEffect(() => () => { activeCaptureRef.current?.cancel(); revokePreviewUrl(); }, [revokePreviewUrl]);
 
-  const isAuthorizedRole = user?.role === 'ADMIN' || user?.role === 'CONTENT_EDITOR';
+  const userId = user?.userId ?? null;
+  const userRole = user?.role ?? null;
+  const isAuthorizedRole = isVoiceSampleStudioAuthorizedRole(userRole);
+  const resetExpiredStudioSession = useCallback((message: string) => {
+    autoFetchedTokenRef.current = '';
+    clearAppSession(); setToken(''); setUser(null); setSampleList(null); setError(message);
+  }, []);
+  const syncStudioUser = useCallback((authToken: string, nextUser: SessionUser | null) => {
+    if (!nextUser) return;
+    setUser(prev => (isSameStudioUser(prev, nextUser) ? prev : nextUser));
+    const snap = getAppSession();
+    if (snap.token !== authToken || !isSameStudioUser(snap.user, nextUser)) setAppSession(authToken, nextUser, true);
+  }, []);
 
-  const fetchStudioSamples = useCallback(async (authToken: string): Promise<VoiceSampleListResponseType | null> => {
-    if (!authToken) return null;
-    setRefreshBusy(true);
+  const fetchStudioSamples = useCallback(async (authToken: string, knownRole?: string | null): Promise<VoiceSampleListResponseType | null> => {
+    if (!authToken || (knownRole && !isVoiceSampleStudioAuthorizedRole(knownRole))) return null;
+    setRefreshBusy(true); setError('');
     try {
-      const headers = { Authorization: `Bearer ${authToken}` };
-      const [meRes, listRes] = await Promise.all([
-        fetch(`${apiBaseUrl}/me`, { headers, cache: 'no-store' }).catch(() => null),
-        fetch(`${apiBaseUrl}/admin/voice-samples`, { headers, cache: 'no-store' }),
-      ]);
-      if (meRes?.ok) {
-        const parsedMe = UserResponse.safeParse(await meRes.json().catch(() => null));
-        if (parsedMe.success) { setUser(parsedMe.data); setAppSession(authToken, parsedMe.data, true); }
-      }
-      if (listRes.ok) {
-        const parsed = VoiceSampleListResponse.safeParse(await listRes.json().catch(() => null));
-        if (parsed.success) { setSampleList(parsed.data); return parsed.data; }
+      const res = await loadAuthorizedStudioSamplesFromApi({ apiBaseUrl, authToken, knownRole });
+      if (res.kind === 'unauthorized') { resetExpiredStudioSession(res.message); return null; }
+      if (res.kind === 'forbidden_role') { syncStudioUser(authToken, res.user); return null; }
+      if (res.kind === 'error') { setError(res.message); return null; }
+      if (res.kind === 'ok') {
+        syncStudioUser(authToken, res.user);
+        setSampleList(res.sampleList);
+        return res.sampleList;
       }
       return null;
     } finally { setRefreshBusy(false); }
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, resetExpiredStudioSession, syncStudioUser]);
 
   useEffect(() => {
-    if (!autoFetch || !token || initialSampleList) return;
-    void fetchStudioSamples(token);
-  }, [autoFetch, token, initialSampleList, fetchStudioSamples]);
+    if (!token) { autoFetchedTokenRef.current = ''; return; }
+    if (!autoFetch || initialSampleList) return;
+    if (userRole && !isVoiceSampleStudioAuthorizedRole(userRole)) return;
+    if (autoFetchedTokenRef.current === token) return;
+    autoFetchedTokenRef.current = token;
+    void fetchStudioSamples(token, userRole);
+  }, [autoFetch, token, userId, userRole, initialSampleList, fetchStudioSamples]);
 
   const coverage = useMemo(() => computeStudio100PairCoverage(sampleList?.items, selectedPairId), [sampleList?.items, selectedPairId]);
   const groupPairs = useMemo(() => (groupFilter === 'all' ? NORTHERN_WORD_PAIRS_100 : NORTHERN_WORD_PAIRS_100.filter(p => p.group === groupFilter)), [groupFilter]);
@@ -252,35 +260,25 @@ export function VoiceSampleStudio({
 
         {!token || (user && !isAuthorizedRole) ? (
           <section className="tm-card tm-gate-card" data-testid="thu-mau.auth-prompt">
+            {error && <p className="tm-error" role="alert" data-testid="thu-mau.error">{error}</p>}
             <p className="tm-eyebrow">YÊU CẦU QUYỀN QUẢN TRỊ HOẶC BIÊN TẬP</p>
             <h1 className="tm-title">Đăng nhập Quản trị viên hoặc Biên tập viên để mở Phòng thu mẫu</h1>
-            <p className="tm-subtitle">
-              {token && user && !isAuthorizedRole
-                ? 'Tài khoản hiện tại chưa có quyền Quản trị hoặc Biên tập. Vui lòng đăng nhập bằng tài khoản có thẩm quyền.'
-                : 'Đăng nhập trực tiếp bên dưới hoặc mở Không gian Quản trị để vào Phòng thu mẫu.'}
-            </p>
-            <Link href="/workspace" className="tm-btn tm-btn-secondary" data-testid="thu-mau.workspace-login-link">
-              <PopIcon name="lock" size={16} /><span>Mở Không gian Quản trị</span>
-            </Link>
+            <p className="tm-subtitle">{token && user && !isAuthorizedRole ? 'Tài khoản hiện tại chưa có quyền Quản trị hoặc Biên tập. Vui lòng đăng nhập bằng tài khoản có thẩm quyền.' : 'Đăng nhập trực tiếp bên dưới hoặc mở Không gian Quản trị để vào Phòng thu mẫu.'}</p>
+            <Link href="/workspace" className="tm-btn tm-btn-secondary" data-testid="thu-mau.workspace-login-link"><PopIcon name="lock" size={16} /><span>Mở Không gian Quản trị</span></Link>
             <div className="tm-inline-auth" data-testid="thu-mau.inline-auth">
-              <AdultAuthPanel apiUrl={apiBaseUrl} onAuthenticated={nextToken => { setToken(nextToken); void fetchStudioSamples(nextToken); }} />
+              <AdultAuthPanel apiUrl={apiBaseUrl} onAuthenticated={nextToken => { setError(''); setUser(null); autoFetchedTokenRef.current = nextToken; setToken(nextToken); void fetchStudioSamples(nextToken, null); }} />
             </div>
           </section>
         ) : (
           <>
             {notice && <p className="tm-notice" role="status">{notice}</p>}
-            {error && <p className="tm-error" role="alert">{error}</p>}
+            {error && <p className="tm-error" role="alert" data-testid="thu-mau.error">{error}</p>}
             <VoiceSampleRecorderPanel
-              speakerId={speakerId} speakerReason={speakerValidation.reason}
-              consentConfirmed={consentConfirmed} canRecord={canRecord}
-              groupFilter={groupFilter} unrecordedOnly={unrecordedOnly}
-              unrecordedInGroupCount={unrecordedGroupPairs.length}
-              autoAdvanceOnSave={autoAdvanceOnSave}
+              speakerId={speakerId} speakerReason={speakerValidation.reason} consentConfirmed={consentConfirmed} canRecord={canRecord}
+              groupFilter={groupFilter} unrecordedOnly={unrecordedOnly} unrecordedInGroupCount={unrecordedGroupPairs.length} autoAdvanceOnSave={autoAdvanceOnSave}
               filteredPairs={filteredPairs} selectedPair={selectedPair} readingKind={readingKind}
-              referenceAudio={referenceAudio} isPlayingReference={isPlayingReference}
-              isRecording={isRecording} recordedClip={recordedClip}
-              recordedAudioUrl={recordedAudioUrl} qualityResult={qualityResult}
-              onnxSummary={onnxSummary} onnxBusy={onnxBusy} saveBusy={saveBusy}
+              referenceAudio={referenceAudio} isPlayingReference={isPlayingReference} isRecording={isRecording} recordedClip={recordedClip}
+              recordedAudioUrl={recordedAudioUrl} qualityResult={qualityResult} onnxSummary={onnxSummary} onnxBusy={onnxBusy} saveBusy={saveBusy}
               onChangeSpeakerId={setSpeakerId} onChangeConsent={setConsentConfirmed}
               onSelectGroupFilter={nextGroup => {
                 clearRecordedDraft(); setGroupFilter(nextGroup);
@@ -291,8 +289,7 @@ export function VoiceSampleStudio({
               onToggleUnrecordedOnly={() => {
                 clearRecordedDraft();
                 setUnrecordedOnly(prev => {
-                  const next = !prev;
-                  const nextPool = next ? unrecordedGroupPairs : groupPairs;
+                  const next = !prev; const nextPool = next ? unrecordedGroupPairs : groupPairs;
                   if (nextPool[0] && !nextPool.some(p => p.id === selectedPairId)) setSelectedPairId(nextPool[0].id);
                   return next;
                 });
@@ -301,20 +298,15 @@ export function VoiceSampleStudio({
               onSelectPairId={nextPairId => { clearRecordedDraft(); setSelectedPairId(nextPairId); }}
               onSelectReadingKind={nextKind => { clearRecordedDraft(); setReadingKind(nextKind); }}
               onToggleReferenceAudio={() => toggleReferenceAudio(referenceAudio)}
-              onStartRecord={() => void handleStartRecord()}
-              onStopRecord={() => void handleStopRecord()}
-              onVerifyOnnx={() => void handleVerifyOnnx()}
-              onSaveSample={() => void handleSaveRecordedSample()}
+              onStartRecord={() => void handleStartRecord()} onStopRecord={() => void handleStopRecord()}
+              onVerifyOnnx={() => void handleVerifyOnnx()} onSaveSample={() => void handleSaveRecordedSample()}
             />
             <VoiceSampleDatasetPanel
               sampleList={sampleList} exportManifest={exportManifest} selectedPairId={selectedPair.id}
               speakerFilter={speakerTableFilter} sessionTakeCount={activeBatchTakes.length}
-              batchVerifyBusy={batchVerifyBusy} batchAudit={batchAudit}
-              exportBusy={exportBusy} refreshBusy={refreshBusy}
-              onChangeSpeakerFilter={setSpeakerTableFilter}
-              onBatchVerifyOnnx={() => void handleBatchVerifySession()}
-              onRefreshList={() => void fetchStudioSamples(token)}
-              onExportManifest={() => void handleExportDatasetJson()}
+              batchVerifyBusy={batchVerifyBusy} batchAudit={batchAudit} exportBusy={exportBusy} refreshBusy={refreshBusy}
+              onChangeSpeakerFilter={setSpeakerTableFilter} onBatchVerifyOnnx={() => void handleBatchVerifySession()}
+              onRefreshList={() => void fetchStudioSamples(token, userRole)} onExportManifest={() => void handleExportDatasetJson()}
               onJumpToPair={nextId => { clearRecordedDraft(); setGroupFilter('all'); setSelectedPairId(nextId); }}
             />
           </>

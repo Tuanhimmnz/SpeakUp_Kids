@@ -546,9 +546,14 @@ test('V23-B04: MuaChuScreen (useActiveChildProfile), _home/use-home-routine-and-
       assert.ok(lines < 200, `Expected use-lesson-audio.ts < 200 lines, got ${lines}`);
     }
     assert.equal(src.includes('%'), false, `Expected 0 '%' in hoc/${fileName}`);
+    assert.equal(src.toLowerCase().includes('dân tộc'), false, `Expected 0 'dân tộc' in hoc/${fileName}`);
     assert.equal(EMOJI_RX.test(src), false, `Expected 0 emojis in hoc/${fileName}`);
     assert.equal(storageRx.test(src), false, `Expected 0 browser storage in hoc/${fileName}`);
   }
+  assert.equal(
+    fs.readFileSync(path.join(hocDir, 'page.tsx'), 'utf8').includes('Tăng cường Tiếng Việt vùng đa ngữ'),
+    true,
+  );
 
   const muaChuSrc = fs.readFileSync(path.join(APP_DIR, 'mua-chu', 'page.tsx'), 'utf8');
   assert.equal(muaChuSrc.includes('useActiveChildProfile'), true);

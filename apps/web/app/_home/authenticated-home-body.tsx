@@ -190,7 +190,7 @@ export function AuthenticatedHomeBody(props: AuthenticatedHomeBodyProps) {
               progress={progress}
               focusMode={childViewMode === 'focus'}
               guardianUnlocked={guardianPanelUnlocked}
-              supervisingAdultMode
+              supervisingAdultMode={guardianPanelUnlocked || isAdmin}
               localRecordedAudioUrl={localRecordedAudioUrl}
               recentRecordings={recentRecordings}
               playbackRate={playbackRate}
