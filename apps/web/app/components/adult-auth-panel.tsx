@@ -15,6 +15,32 @@ import { setAdultGateVerified, setAppSession } from '../_ui/session-store';
 
 type Mode = 'LOGIN' | 'REGISTER' | 'FORGOT';
 
+export const ADULT_AUTH_RESEND_COOLDOWN_SEC = 60;
+
+export function normalizeAdultAuthEmail(rawEmail: string): string {
+  return rawEmail.trim();
+}
+
+export function computeAdultAuthResendRemainingSec(
+  deadlineMs: number,
+  nowMs: number = Date.now(),
+): number {
+  if (!Number.isFinite(deadlineMs) || !Number.isFinite(nowMs) || deadlineMs <= nowMs) {
+    return 0;
+  }
+  return Math.min(
+    ADULT_AUTH_RESEND_COOLDOWN_SEC,
+    Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000)),
+  );
+}
+
+export function formatAdultAuthResendCooldownVi(remainingSec: number): string {
+  const safe = Math.max(0, Math.trunc(remainingSec));
+  return safe > 0
+    ? `Có thể gửi lại mã sau ${safe} giây`
+    : 'Đã có thể gửi lại mã OTP mới';
+}
+
 export function authErrorMessage(code: string): string {
   return (
     WORKSPACE_ERROR_MESSAGES[code] ??
@@ -45,10 +71,39 @@ export function AdultAuthPanel({
   const [otpCode, setOtpCode] = useState('');
   const [recipientMasked, setRecipientMasked] = useState('');
   const [expiresIn, setExpiresIn] = useState(300);
+  const [resendCooldownSec, setResendCooldownSec] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const generationRef = useRef(0);
+  const resendDeadlineMsRef = useRef(0);
+
+  function startResendCooldown(seconds = ADULT_AUTH_RESEND_COOLDOWN_SEC) {
+    resendDeadlineMsRef.current = Date.now() + seconds * 1000;
+    setResendCooldownSec(seconds);
+  }
+
+  function clearResendCooldown() {
+    resendDeadlineMsRef.current = 0;
+    setResendCooldownSec(0);
+  }
+
+  useEffect(() => {
+    if (!otpStep || resendDeadlineMsRef.current <= 0) return;
+    const syncCooldown = () => {
+      setResendCooldownSec(computeAdultAuthResendRemainingSec(resendDeadlineMsRef.current));
+    };
+    const timerId = setInterval(syncCooldown, 1000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', syncCooldown);
+    }
+    return () => {
+      clearInterval(timerId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', syncCooldown);
+      }
+    };
+  }, [otpStep, resendCooldownSec > 0]);
 
   useEffect(() => {
     const onPageHide = () => {
@@ -67,12 +122,14 @@ export function AdultAuthPanel({
   }
 
   function switchMode(next: Mode) {
-    if (otpStep && email.trim()) {
+    const cleanEmail = normalizeAdultAuthEmail(email);
+    if (otpStep && cleanEmail) {
       void requestOtpCancel(apiUrl, {
-        email: email.trim(),
+        email: cleanEmail,
         purpose: resolveAuthOtpPurpose(mode),
       }).catch(() => undefined);
     }
+    clearResendCooldown();
     setMode(next);
     setOtpStep(false);
     setOtpCode('');
@@ -82,19 +139,27 @@ export function AdultAuthPanel({
   }
 
   async function resendOtp(): Promise<boolean> {
-    if (busy || !email.trim()) return false;
+    const cleanEmail = normalizeAdultAuthEmail(email);
+    const liveCooldown = computeAdultAuthResendRemainingSec(resendDeadlineMsRef.current);
+    if (busy || !cleanEmail || liveCooldown > 0) {
+      if (liveCooldown !== resendCooldownSec) {
+        setResendCooldownSec(liveCooldown);
+      }
+      return false;
+    }
     setError('');
     setNotice('');
     const currentGen = ++generationRef.current;
     setBusy(true);
     try {
       const resent = await requestOtpResend(apiUrl, {
-        email: email.trim(),
+        email: cleanEmail,
         purpose: resolveAuthOtpPurpose(mode),
       });
       if (generationRef.current !== currentGen) return false;
       if (resent.recipientMasked) setRecipientMasked(resent.recipientMasked);
       setExpiresIn(computeOtpTtlSeconds(resent));
+      startResendCooldown(ADULT_AUTH_RESEND_COOLDOWN_SEC);
       setOtpCode('');
       setNotice('Đã gửi lại mã OTP 6 số mới tới email. Mã có hiệu lực 5 phút.');
       return true;
@@ -109,8 +174,9 @@ export function AdultAuthPanel({
   }
 
   async function cancelOtp() {
-    const targetEmail = email.trim();
+    const targetEmail = normalizeAdultAuthEmail(email);
     const purpose = resolveAuthOtpPurpose(mode);
+    clearResendCooldown();
     setOtpStep(false);
     setOtpCode('');
     setMfaPendingToken('');
@@ -126,6 +192,14 @@ export function AdultAuthPanel({
     if (busy) return;
     setError('');
     setNotice('');
+    const cleanEmail = normalizeAdultAuthEmail(email);
+    if (!cleanEmail) {
+      setError('Vui lòng nhập địa chỉ email hợp lệ.');
+      return;
+    }
+    if (cleanEmail !== email) {
+      setEmail(cleanEmail);
+    }
     if (mode === 'REGISTER' && password !== confirmPassword) {
       setError('Hai lần nhập mật khẩu chưa khớp.');
       return;
@@ -138,10 +212,11 @@ export function AdultAuthPanel({
           recipientMasked?: string;
           expiresAt?: string;
           expiresInSeconds?: number;
-        }>('/auth/otp/password-reset/request', { email });
+        }>('/auth/otp/password-reset/request', { email: cleanEmail });
         if (generationRef.current !== currentGen) return;
-        setRecipientMasked(sent.recipientMasked ?? email);
+        setRecipientMasked(sent.recipientMasked ?? cleanEmail);
         setExpiresIn(computeOtpTtlSeconds(sent));
+        startResendCooldown(ADULT_AUTH_RESEND_COOLDOWN_SEC);
         setOtpStep(true);
         setOtpCode('');
         setNotice('Đã gửi mã OTP đặt lại mật khẩu 6 số tới email. Mã có hiệu lực 5 phút.');
@@ -154,7 +229,7 @@ export function AdultAuthPanel({
           recipientMasked?: string;
           expiresAt?: string;
           expiresInSeconds?: number;
-        }>('/auth/otp/register', { email, password });
+        }>('/auth/otp/register', { email: cleanEmail, password });
         if (generationRef.current !== currentGen) return;
         if (sent.accessToken) {
           setPassword('');
@@ -164,8 +239,9 @@ export function AdultAuthPanel({
           onAuthenticated(sent.accessToken);
           return;
         }
-        setRecipientMasked(sent.recipientMasked ?? email);
+        setRecipientMasked(sent.recipientMasked ?? cleanEmail);
         setExpiresIn(computeOtpTtlSeconds(sent));
+        startResendCooldown(ADULT_AUTH_RESEND_COOLDOWN_SEC);
         setOtpStep(true);
         setOtpCode('');
         setNotice('Đã gửi mã 6 số tới email. Mã có hiệu lực 5 phút.');
@@ -177,7 +253,7 @@ export function AdultAuthPanel({
         recipientMasked?: string;
         expiresAt?: string;
         accessToken?: string;
-      }>('/auth/otp/login', { email, password });
+      }>('/auth/otp/login', { email: cleanEmail, password });
       if (generationRef.current !== currentGen) return;
       if (result.accessToken) {
         setPassword('');
@@ -187,8 +263,9 @@ export function AdultAuthPanel({
         return;
       }
       setMfaPendingToken(result.mfaPendingToken ?? '');
-      setRecipientMasked(result.recipientMasked ?? email);
+      setRecipientMasked(result.recipientMasked ?? cleanEmail);
       setExpiresIn(computeOtpTtlSeconds(result));
+      startResendCooldown(ADULT_AUTH_RESEND_COOLDOWN_SEC);
       setOtpStep(true);
       setOtpCode('');
       setNotice('Đã gửi mã đăng nhập 6 số tới email. Mã có hiệu lực 5 phút.');
@@ -209,17 +286,19 @@ export function AdultAuthPanel({
       setError('Vui lòng nhập mật khẩu mới tối thiểu 12 ký tự trước khi xác nhận mã OTP.');
       return;
     }
+    const cleanEmail = normalizeAdultAuthEmail(email);
     const currentGen = ++generationRef.current;
     setBusy(true);
     setError('');
     try {
       if (mode === 'FORGOT') {
         await post('/auth/otp/password-reset/confirm', {
-          email,
+          email: cleanEmail,
           code,
           newPassword,
         });
         if (generationRef.current !== currentGen) return;
+        clearResendCooldown();
         setNewPassword('');
         setOtpStep(false);
         setOtpCode('');
@@ -229,9 +308,16 @@ export function AdultAuthPanel({
       }
       const verified =
         mode === 'REGISTER'
-          ? await post<{ accessToken: string }>('/auth/otp/register/verify', { email, code })
-          : await post<{ accessToken: string }>('/auth/otp/login/verify', { mfaPendingToken, code });
+          ? await post<{ accessToken: string }>('/auth/otp/register/verify', {
+              email: cleanEmail,
+              code,
+            })
+          : await post<{ accessToken: string }>('/auth/otp/login/verify', {
+              mfaPendingToken,
+              code,
+            });
       if (generationRef.current !== currentGen) return;
+      clearResendCooldown();
       setPassword('');
       setConfirmPassword('');
       setOtpCode('');
@@ -451,11 +537,20 @@ export function AdultAuthPanel({
               onResend={() => resendOtp()}
               onCancel={() => void cancelOtp()}
               expiresInSeconds={expiresIn}
-              resendCooldownSeconds={60}
+              resendCooldownSeconds={
+                resendCooldownSec > 0 ? resendCooldownSec : ADULT_AUTH_RESEND_COOLDOWN_SEC
+              }
               disabled={busy}
               recipientMasked={recipientMasked}
               autoSubmit={mode !== 'FORGOT' || newPassword.trim().length >= 12}
             />
+            <p
+              className="muted"
+              data-testid="adult-auth.resend-cooldown"
+              data-cooldown-sec={resendCooldownSec}
+            >
+              {formatAdultAuthResendCooldownVi(resendCooldownSec)}
+            </p>
           </>
         )}
       </div>

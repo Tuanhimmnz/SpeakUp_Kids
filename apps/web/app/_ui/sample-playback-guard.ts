@@ -5,6 +5,10 @@ export interface SampleAudioElementLike {
   src: string;
   currentTime: number;
   playbackRate: number;
+  defaultPlaybackRate?: number;
+  preservesPitch?: boolean;
+  mozPreservesPitch?: boolean;
+  webkitPreservesPitch?: boolean;
   crossOrigin: string | null;
   onended: ((this: any, ev: any) => any) | null;
   onerror: ((this: any, ev: any, ...rest: any[]) => any) | null;
@@ -74,6 +78,34 @@ function safePauseSampleAudio(audio: SampleAudioElementLike | null | undefined):
   } catch {
     // Ignore pause failures on detached or uninitialized media elements.
   }
+}
+
+export function applySampleAudioPlaybackRateAndPitch(
+  audio: SampleAudioElementLike,
+  requestedRate?: number,
+): number {
+  const rate =
+    typeof requestedRate === 'number' && Number.isFinite(requestedRate) && requestedRate > 0
+      ? requestedRate
+      : 1;
+  try {
+    audio.defaultPlaybackRate = rate;
+  } catch {
+    // Ignore defaultPlaybackRate errors on synthetic or read-only media mocks.
+  }
+  try {
+    audio.playbackRate = rate;
+  } catch {
+    // Ignore playbackRate errors on limited runtimes.
+  }
+  try {
+    audio.preservesPitch = true;
+    audio.mozPreservesPitch = true;
+    audio.webkitPreservesPitch = true;
+  } catch {
+    // Ignore pitch-preservation property assignment errors on synthetic mocks.
+  }
+  return rate;
 }
 
 export function isPlaybackAbortError(cause: unknown): boolean {
@@ -251,19 +283,21 @@ export function createSamplePlaybackController(
 
     try {
       input.configureAudio?.(audio, token);
+      const callerOnLoadedMetadata = audio.onloadedmetadata;
       audio.src = input.src;
       try {
         audio.currentTime = 0;
       } catch {
         // Ignore seek reset before metadata loads.
       }
-      if (typeof input.playbackRate === 'number') {
-        try {
-          audio.playbackRate = input.playbackRate;
-        } catch {
-          // Ignore playbackRate errors on limited runtimes.
+      const resolvedRate = applySampleAudioPlaybackRateAndPitch(audio, input.playbackRate);
+      audio.onloadedmetadata = function onSampleLoadedMetadata(this: unknown, ev: unknown) {
+        if (!isCurrent(token)) return;
+        applySampleAudioPlaybackRateAndPitch(audio, resolvedRate);
+        if (typeof callerOnLoadedMetadata === 'function') {
+          callerOnLoadedMetadata.call(this ?? audio, ev);
         }
-      }
+      };
       audio.onended = () => {
         handleEnded(token);
       };

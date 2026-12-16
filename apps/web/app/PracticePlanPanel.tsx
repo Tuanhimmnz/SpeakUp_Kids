@@ -5,10 +5,12 @@ import {
   PracticePlanInput,
   PracticePlanResponse,
   RecommendationResponse,
+  matchesCanonicalPhonemeGroup10,
   matchesPhonologicalPairGroup,
   normalizeVietnameseText,
   type ContentUnitType,
   type ExerciseSnapshot,
+  type PhonemeContrastGroup10Type,
   type PhonologicalPairGroup,
 } from '@speakup/contracts';
 import type { z } from 'zod';
@@ -18,7 +20,11 @@ import {
   matchesVietnameseVoiceSearch,
 } from './_ui/vietnamese-voice-catalog';
 
-const PLAN_PAIR_FILTER_OPTIONS: ReadonlyArray<readonly ['ALL' | PhonologicalPairGroup, string]> = [
+export type PlanPairFilterGroupKey = Exclude<PhonologicalPairGroup, 'other'> | PhonemeContrastGroup10Type;
+
+export const PLAN_PAIR_FILTER_OPTIONS: ReadonlyArray<
+  readonly ['ALL' | PlanPairFilterGroupKey, string]
+> = [
   ['ALL', 'Tất cả cặp âm'],
   ['l/n', 'l / n'],
   ['tr/ch', 'tr / ch'],
@@ -27,9 +33,12 @@ const PLAN_PAIR_FILTER_OPTIONS: ReadonlyArray<readonly ['ALL' | PhonologicalPair
   ['ng/ngh', 'ng / ngh'],
   ['c/k/q', 'c / k / q'],
   ['hỏi/ngã', 'Hỏi / Ngã'],
+  ['n/ng', '-n / -ng'],
+  ['t/c', '-t / -c'],
+  ['m/p', '-m / -p'],
 ];
 
-const CANONICAL_PAIR_GROUPS = new Set<PhonologicalPairGroup>([
+export const CANONICAL_PAIR_GROUPS = new Set<PlanPairFilterGroupKey>([
   'l/n',
   'tr/ch',
   's/x',
@@ -37,23 +46,81 @@ const CANONICAL_PAIR_GROUPS = new Set<PhonologicalPairGroup>([
   'ng/ngh',
   'c/k/q',
   'hỏi/ngã',
+  'n/ng',
+  't/c',
+  'm/p',
 ]);
 
-export function formatFocusPhonemeBadge(pair: PhonologicalPairGroup): string {
-  if (pair === 'hỏi/ngã') return 'Đúng mục tiêu Hỏi / Ngã';
-  return `Đúng mục tiêu ${pair.toUpperCase().replace(/\//g, ' / ')}`;
+const PLAN_GROUP_ALIAS_MAP: Readonly<Record<string, PlanPairFilterGroupKey>> = {
+  'l/n': 'l/n',
+  'n/l': 'l/n',
+  'tr/ch': 'tr/ch',
+  'ch/tr': 'tr/ch',
+  's/x': 's/x',
+  'x/s': 's/x',
+  'r/d/gi': 'r/d/gi',
+  'd/gi/r': 'r/d/gi',
+  'ng/ngh': 'ng/ngh',
+  'ngh/ng': 'ng/ngh',
+  'c/k/q': 'c/k/q',
+  'hỏi/ngã': 'hỏi/ngã',
+  'ngã/hỏi': 'hỏi/ngã',
+  'hoi/nga': 'hỏi/ngã',
+  'nga/hoi': 'hỏi/ngã',
+  'n/ng': 'n/ng',
+  'ng/n': 'n/ng',
+  't/c': 't/c',
+  'c/t': 't/c',
+  'm/p': 'm/p',
+  'p/m': 'm/p',
+};
+
+export function normalizePlanPairGroupKey(
+  rawPair: string | null | undefined,
+): PlanPairFilterGroupKey | null {
+  if (!rawPair) return null;
+  const cleaned = normalizeVietnameseText(rawPair)
+    .toLocaleLowerCase('vi-VN')
+    .trim()
+    .replace(/_/g, '/')
+    .replace(/\s*\/\s*/g, '/')
+    .replace(/^-/g, '')
+    .replace(/\/-/g, '/');
+  return PLAN_GROUP_ALIAS_MAP[cleaned] ?? null;
+}
+
+export function formatFocusPhonemeBadge(pair: PlanPairFilterGroupKey | PhonologicalPairGroup | string): string {
+  const norm = normalizePlanPairGroupKey(pair) ?? pair;
+  if (norm === 'hỏi/ngã') return 'Đúng mục tiêu Hỏi / Ngã';
+  if (norm === 'n/ng') return 'Đúng mục tiêu -N / -NG';
+  if (norm === 't/c') return 'Đúng mục tiêu -T / -C';
+  if (norm === 'm/p') return 'Đúng mục tiêu -M / -P';
+  return `Đúng mục tiêu ${String(norm).toUpperCase().replace(/\//g, ' / ')}`;
+}
+
+export function matchesPlanPairGroup(
+  targetText: string,
+  group: PlanPairFilterGroupKey,
+  explicitPair?: string | null,
+): boolean {
+  if (!explicitPair && group !== 'n/ng' && group !== 't/c' && group !== 'm/p') {
+    return matchesPhonologicalPairGroup(targetText, group);
+  }
+  return matchesCanonicalPhonemeGroup10(targetText, group, explicitPair);
 }
 
 export function matchChildFocusPhonemePair(
   targetText: string,
   focusPhonemePairs?: readonly string[] | null,
-): PhonologicalPairGroup | null {
+  explicitPair?: string | null,
+): PlanPairFilterGroupKey | null {
   if (!focusPhonemePairs || focusPhonemePairs.length === 0) return null;
   for (const rawPair of focusPhonemePairs) {
-    const normalized = rawPair.trim().toLowerCase() as PhonologicalPairGroup;
+    const normalized = normalizePlanPairGroupKey(rawPair);
     if (
+      normalized &&
       CANONICAL_PAIR_GROUPS.has(normalized) &&
-      matchesPhonologicalPairGroup(targetText, normalized)
+      matchesPlanPairGroup(targetText, normalized, explicitPair)
     ) {
       return normalized;
     }
@@ -163,7 +230,7 @@ export function PracticePlanPanel({
   const [showAllChoices, setShowAllChoices] = useState(false);
   const [choiceSearch, setChoiceSearch] = useState('');
   const [choiceUnit, setChoiceUnit] = useState<'ALL' | ContentUnitType>('ALL');
-  const [choicePair, setChoicePair] = useState<'ALL' | PhonologicalPairGroup>('ALL');
+  const [choicePair, setChoicePair] = useState<'ALL' | PlanPairFilterGroupKey>('ALL');
   const [choiceSelectedOnly, setChoiceSelectedOnly] = useState(false);
   const [saveStatus, setSaveStatus] = useState('');
   const baseFieldId = useId();
@@ -301,7 +368,10 @@ export function PracticePlanPanel({
   const filteredChoices = allChoices.filter(exercise => {
     if (choiceSelectedOnly && !selected.includes(exercise.id)) return false;
     if (choiceUnit !== 'ALL' && exercise.contentUnit !== choiceUnit) return false;
-    if (choicePair !== 'ALL' && !matchesPhonologicalPairGroup(exercise.targetText, choicePair)) {
+    if (
+      choicePair !== 'ALL' &&
+      !matchesPlanPairGroup(exercise.targetText, choicePair, exercise.phonologicalPair)
+    ) {
       return false;
     }
     if (
@@ -318,8 +388,16 @@ export function PracticePlanPanel({
   const sortedChoices = childMode
     ? filteredChoices
     : [...filteredChoices].sort((left, right) => {
-        const leftMatch = matchChildFocusPhonemePair(left.targetText, focusPhonemePairs);
-        const rightMatch = matchChildFocusPhonemePair(right.targetText, focusPhonemePairs);
+        const leftMatch = matchChildFocusPhonemePair(
+          left.targetText,
+          focusPhonemePairs,
+          left.phonologicalPair,
+        );
+        const rightMatch = matchChildFocusPhonemePair(
+          right.targetText,
+          focusPhonemePairs,
+          right.phonologicalPair,
+        );
         if (leftMatch && !rightMatch) return -1;
         if (!leftMatch && rightMatch) return 1;
         return 0;
@@ -329,10 +407,15 @@ export function PracticePlanPanel({
     ? childMode
       ? suggestions.items
       : [...suggestions.items].sort((left, right) => {
-          const leftMatch = matchChildFocusPhonemePair(left.exercise.targetText, focusPhonemePairs);
+          const leftMatch = matchChildFocusPhonemePair(
+            left.exercise.targetText,
+            focusPhonemePairs,
+            left.exercise.phonologicalPair,
+          );
           const rightMatch = matchChildFocusPhonemePair(
             right.exercise.targetText,
             focusPhonemePairs,
+            right.exercise.phonologicalPair,
           );
           if (leftMatch && !rightMatch) return -1;
           if (!leftMatch && rightMatch) return 1;
@@ -374,7 +457,11 @@ export function PracticePlanPanel({
             ? childSafePlanExerciseTitle(item.exercise, idx)
             : item.exercise.title;
           const matchedPair = !childMode
-            ? matchChildFocusPhonemePair(item.exercise.targetText, focusPhonemePairs)
+            ? matchChildFocusPhonemePair(
+                item.exercise.targetText,
+                focusPhonemePairs,
+                item.exercise.phonologicalPair,
+              )
             : null;
           return (
             <article className="adult-history-row" key={item.exercise.id}>
@@ -450,7 +537,9 @@ export function PracticePlanPanel({
               <select
                 className="compact-select"
                 value={choicePair}
-                onChange={event => setChoicePair(event.target.value as 'ALL' | PhonologicalPairGroup)}
+                onChange={event =>
+                  setChoicePair(event.target.value as 'ALL' | PlanPairFilterGroupKey)
+                }
                 aria-label="Lọc theo cặp âm"
                 data-testid="plan.choices.pair"
               >
@@ -503,6 +592,7 @@ export function PracticePlanPanel({
                 const matchedPair = matchChildFocusPhonemePair(
                   exercise.targetText,
                   focusPhonemePairs,
+                  exercise.phonologicalPair,
                 );
                 return (
                   <label

@@ -12,10 +12,12 @@ import { chromium, type Browser, type BrowserContext, type BrowserContextOptions
 import {
   AiFilterSuggestResponse,
   DailyPathResponse,
+  PronunciationProsodySummarySchema,
   PronunciationScoreResponse,
   RecommendationResponse,
   VoiceSampleExportManifestResponse,
 } from '@speakup/contracts';
+import { isStructurallyValidWav, sniffMediaMime } from '../apps/api/src/content-media.js';
 import {
   createOrPromoteAdminAccount,
   isLegacyDemoAccountEmail,
@@ -810,6 +812,78 @@ async function main(): Promise<void> {
         'Expected 48 kHz 32-bit IEEE float WAV fast-path to emit valid prosody.syllableContourShapes',
       );
 
+      // v2.9.0: Construct canonical 40-byte fmt WAVE_FORMAT_EXTENSIBLE (0xFFFE, cbSize=22, subFormat=1 PCM + KSDATAFORMAT GUID tail)
+      // from la.wav, verify content-media structural validator, POST live to :8001/pronunciation/quick, and validate PronunciationProsodySummarySchema
+      const laChannels = laWavBytes.readUInt16LE(22);
+      const laSampleRate = laWavBytes.readUInt32LE(24);
+      const laBlockAlign = laWavBytes.readUInt16LE(32);
+      const laBitsPerSample = laWavBytes.readUInt16LE(34);
+      const laDataSize = laWavBytes.readUInt32LE(40);
+      const laPcmPayload = laWavBytes.subarray(44, 44 + laDataSize);
+      const extFmtSize = 40;
+      const extRiffPayloadSize = 4 + (8 + extFmtSize) + (8 + laPcmPayload.length);
+      const extensibleWav = Buffer.alloc(8 + extRiffPayloadSize);
+      extensibleWav.write('RIFF', 0, 'ascii');
+      extensibleWav.writeUInt32LE(extRiffPayloadSize, 4);
+      extensibleWav.write('WAVE', 8, 'ascii');
+      extensibleWav.write('fmt ', 12, 'ascii');
+      extensibleWav.writeUInt32LE(extFmtSize, 16);
+      extensibleWav.writeUInt16LE(0xfffe, 20); // WAVE_FORMAT_EXTENSIBLE
+      extensibleWav.writeUInt16LE(laChannels, 22);
+      extensibleWav.writeUInt32LE(laSampleRate, 24);
+      extensibleWav.writeUInt32LE(laSampleRate * laBlockAlign, 28);
+      extensibleWav.writeUInt16LE(laBlockAlign, 32);
+      extensibleWav.writeUInt16LE(laBitsPerSample, 34);
+      extensibleWav.writeUInt16LE(22, 36); // cbSize = 22
+      extensibleWav.writeUInt16LE(laBitsPerSample, 38); // validBitsPerSample
+      extensibleWav.writeUInt32LE(laChannels === 1 ? 0x00000004 : 0x00000003, 40); // dwChannelMask
+      extensibleWav.writeUInt16LE(1, 44); // subFormatCode = 1 (PCM)
+      extensibleWav.writeUInt16LE(0, 46); // subFormatReservedHi = 0
+      Buffer.from('00001000800000aa00389b71', 'hex').copy(extensibleWav, 48); // KSDATAFORMAT GUID tail (12 bytes)
+      extensibleWav.write('data', 60, 'ascii');
+      extensibleWav.writeUInt32LE(laPcmPayload.length, 64);
+      laPcmPayload.copy(extensibleWav, 68);
+
+      assert.equal(
+        isStructurallyValidWav(extensibleWav),
+        true,
+        'Expected 40-byte WAVE_FORMAT_EXTENSIBLE (0xFFFE) RIFF/WAVE payload to pass isStructurallyValidWav',
+      );
+      assert.equal(sniffMediaMime(extensibleWav), 'audio/wav');
+
+      const extForm = new FormData();
+      extForm.append('file', new Blob([new Uint8Array(extensibleWav)], { type: 'audio/wav' }), 'la-extensible-0xfffe.wav');
+      extForm.append('candidates', JSON.stringify(['lá', 'nón']));
+      extForm.append('learner_profile', 'NORTH_STANDARD');
+      const extProbe = await fetch(`${SPEECH_BASE}/pronunciation/quick`, {
+        method: 'POST',
+        body: extForm,
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(
+        extProbe.status,
+        200,
+        `Expected :8001 /pronunciation/quick to accept WAVE_FORMAT_EXTENSIBLE (0xFFFE) WAV (HTTP 200), got ${extProbe.status}`,
+      );
+      const extJson = (await extProbe.json()) as {
+        modelId?: string;
+        verdict?: string;
+        prosody?: unknown;
+      };
+      assert.equal(extJson.modelId, 'wav2vec2-vi-north-pron-v2');
+      assert.equal(extJson.verdict, 'CORRECT');
+      const parsedExtProsody = PronunciationProsodySummarySchema.parse(extJson.prosody);
+      assert.equal(
+        parsedExtProsody.rhythmCoachHintVi.includes('%'),
+        false,
+        'PronunciationProsodySummarySchema rhythmCoachHintVi must contain 0 "%"',
+      );
+      assert.ok(
+        Array.isArray(parsedExtProsody.syllableContourShapes) &&
+          parsedExtProsody.syllableContourShapes.length === 1,
+        'Expected WAVE_FORMAT_EXTENSIBLE /pronunciation/quick response to include 1-to-1 syllableContourShapes',
+      );
+
       // v2.8.0: Verify bounded rolling pronunciation telemetry ring on :8001 GET /ready after ONNX scoring
       const readyRes = await fetch(`${SPEECH_BASE}/ready`, {
         signal: AbortSignal.timeout(10_000),
@@ -1079,6 +1153,67 @@ async function main(): Promise<void> {
               slowLabel.toLocaleLowerCase('vi-VN').includes('dân tộc'),
               false,
               'guest.quick-try.slow-toggle active label must contain 0 "dân tộc"',
+            );
+
+            // v2.9.0: Verify HTML5 preservesPitch & 0.8x playbackRate persistence across loadedmetadata on guest /
+            await auditPage
+              .locator('[data-testid^="home.hero.voice-card."]')
+              .first()
+              .waitFor({ state: 'visible', timeout: 10_000 });
+            type ObservedSlowAudioState = {
+              playbackRate: number;
+              defaultPlaybackRate: number;
+              preservesPitch: boolean;
+              hasOnLoadedMetadata: boolean;
+              rateAfterMetadata: number;
+              pitchAfterMetadata: boolean;
+            };
+            const observedSlowPlay = await auditPage.evaluate((): ObservedSlowAudioState | null => {
+              let captured = null as ObservedSlowAudioState | null;
+              const origPlay = HTMLMediaElement.prototype.play;
+              HTMLMediaElement.prototype.play = function spySlowPlay(this: HTMLMediaElement) {
+                const beforeRate = this.playbackRate;
+                const beforeDefaultRate = this.defaultPlaybackRate;
+                const beforePitch = Boolean(this.preservesPitch);
+                const hasMetaHook = typeof this.onloadedmetadata === 'function';
+                // Simulate browser resetting playbackRate -> 1.0 on media load, then firing loadedmetadata
+                this.playbackRate = 1;
+                if (typeof this.onloadedmetadata === 'function') {
+                  this.onloadedmetadata.call(this, new Event('loadedmetadata'));
+                }
+                captured = {
+                  playbackRate: beforeRate,
+                  defaultPlaybackRate: beforeDefaultRate,
+                  preservesPitch: beforePitch,
+                  hasOnLoadedMetadata: hasMetaHook,
+                  rateAfterMetadata: this.playbackRate,
+                  pitchAfterMetadata: Boolean(this.preservesPitch),
+                };
+                return Promise.resolve();
+              };
+              try {
+                const firstCard = document.querySelector<HTMLButtonElement>(
+                  '[data-testid^="home.hero.voice-card."]',
+                );
+                firstCard?.click();
+                firstCard?.click();
+              } finally {
+                HTMLMediaElement.prototype.play = origPlay;
+              }
+              return captured;
+            });
+            assert.ok(observedSlowPlay, `Expected guest slow voice card playback to invoke HTMLMediaElement.play on / (${vp.label})`);
+            assert.ok(
+              Math.abs(observedSlowPlay.playbackRate - 0.8) < 1e-6 &&
+                Math.abs(observedSlowPlay.defaultPlaybackRate - 0.8) < 1e-6,
+              `Expected playbackRate & defaultPlaybackRate === 0.8, got ${JSON.stringify(observedSlowPlay)}`,
+            );
+            assert.equal(observedSlowPlay.preservesPitch, true);
+            assert.equal(observedSlowPlay.hasOnLoadedMetadata, true);
+            assert.ok(
+              Math.abs(observedSlowPlay.rateAfterMetadata - 0.8) < 1e-6 &&
+                observedSlowPlay.pitchAfterMetadata === true,
+              `Expected onloadedmetadata to preserve 0.8x playbackRate & preservesPitch=true, got ${JSON.stringify(observedSlowPlay)}`,
             );
 
             await guestSlowToggle.click();
