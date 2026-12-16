@@ -3656,18 +3656,19 @@ class PronunciationScorer:
         target_text: str | None = None,
         candidates: Sequence[str] | None = None,
         learner_profile: str = "NORTH_STANDARD",
-        max_duration_seconds: float = 1.5,
+        max_duration_seconds: float = 3.0,
     ) -> dict[str, Any]:
-        """Ultra-fast single-pass ONNX scorer for ``/pronunciation/quick`` (default <= 1.5s, configurable 0.4..15.0s).
+        """Ultra-fast single-pass ONNX scorer for ``/pronunciation/quick`` (default <= 3.0s, configurable 0.4..15.0s).
 
         Runs the Wav2Vec2 ONNX encoder **once** and batches ``tone_session`` **once** across all
-        candidates simultaneously for < 75 ms CPU P50 latency!
+        candidates simultaneously for < 75 ms CPU P50 latency! Allows +0.15s tolerance for
+        AAC-LC priming and fragmented MP4 boundary frames from iOS Safari MediaRecorder.
         """
         t0 = time.perf_counter()
         decoded = decode_audio(payload)
         if decoded.code == "TOO_LONG":
             raise InvalidAudioError("TOO_LONG")
-        if decoded.duration > max_duration_seconds + 0.05:
+        if decoded.duration > max_duration_seconds + 0.15:
             raise ValueError("QUICK_AUDIO_TOO_LONG")
         audio_quality = {
             "durationSeconds": round(float(decoded.duration), 3),

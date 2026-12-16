@@ -21,7 +21,9 @@ NO_SIGNAL_RMS = 0.000001
 TOO_QUIET_RMS = 0.003
 CLIPPING_LEVEL = 0.99
 CLIPPED_RATIO = 0.08
-ALLOWED_CONTAINERS = frozenset({"wav", "matroska,webm", "mov,mp4,m4a,3gp,3g2,mj2", "ogg"})
+ALLOWED_CONTAINERS = frozenset(
+    {"wav", "matroska,webm", "mov,mp4,m4a,3gp,3g2,mj2", "ogg", "aac", "caf"}
+)
 _FLOAT_SAMPLE_FORMATS = frozenset({"flt", "fltp", "dbl", "dblp"})
 _FAST_WAV_RATES = frozenset({16000, 32000, 48000})
 _WAV_EXTENSIBLE_TAG = 0xFFFE
@@ -385,16 +387,25 @@ def _decode_audio_pyav_fallback(payload: bytes) -> DecodedAudio:
             stream = next((stream for stream in container.streams if stream.type == "audio"), None)
             if stream is None or stream.codec_context is None or stream.codec_context.codec is None:
                 raise InvalidAudioError()
+            in_rate = getattr(stream.codec_context, "sample_rate", None)
             in_channels = getattr(stream.codec_context, "channels", None)
-            _validate_rate_and_channels(
-                getattr(stream.codec_context, "sample_rate", None),
-                in_channels,
-            )
+            if in_rate not in (None, 0) and (
+                in_rate < MIN_INPUT_SAMPLE_RATE or in_rate > MAX_INPUT_SAMPLE_RATE
+            ):
+                raise InvalidAudioError()
+            if in_channels not in (None, 0) and (
+                in_channels < 1 or in_channels > MAX_INPUT_CHANNELS
+            ):
+                raise InvalidAudioError()
             preserve_stereo = in_channels == 2
-            resampler = av.AudioResampler(
-                format="s16",
-                layout="stereo" if preserve_stereo else "mono",
-                rate=SAMPLE_RATE,
+            resampler: Optional[av.AudioResampler] = (
+                av.AudioResampler(
+                    format="s16",
+                    layout="stereo" if preserve_stereo else "mono",
+                    rate=SAMPLE_RATE,
+                )
+                if in_channels not in (None, 0)
+                else None
             )
             chunks: list[np.ndarray] = []
             chunks_l: list[np.ndarray] = []
@@ -434,10 +445,22 @@ def _decode_audio_pyav_fallback(payload: bytes) -> DecodedAudio:
             within_bound = True
             try:
                 for frame in container.decode(stream):
-                    _validate_rate_and_channels(
-                        getattr(frame, "sample_rate", None),
-                        len(frame.layout.channels) if getattr(frame, "layout", None) is not None else None,
+                    frame_rate = getattr(frame, "sample_rate", None)
+                    frame_channels = (
+                        len(frame.layout.channels)
+                        if getattr(frame, "layout", None) is not None
+                        else None
                     )
+                    _validate_rate_and_channels(frame_rate, frame_channels)
+                    if resampler is None or (
+                        decoded_samples == 0 and (frame_channels == 2) != preserve_stereo
+                    ):
+                        preserve_stereo = frame_channels == 2
+                        resampler = av.AudioResampler(
+                            format="s16",
+                            layout="stereo" if preserve_stereo else "mono",
+                            rate=SAMPLE_RATE,
+                        )
                     fmt_name = getattr(getattr(frame, "format", None), "name", "")
                     if fmt_name in _FLOAT_SAMPLE_FORMATS and not np.all(np.isfinite(frame.to_ndarray())):
                         raise InvalidAudioError()
@@ -447,7 +470,7 @@ def _decode_audio_pyav_fallback(payload: bytes) -> DecodedAudio:
                             break
                     if not within_bound:
                         break
-                if within_bound:
+                if within_bound and resampler is not None:
                     for converted in resampler.resample(None):
                         if not take(converted):
                             within_bound = False

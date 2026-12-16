@@ -891,7 +891,7 @@ async def pronunciation_quick(
                 payload,
                 eval_target,
                 profile,
-                max_dur + 0.05,
+                max_dur + 0.15,
             )
             _get_or_init_pron_telemetry(request.app.state).record_scored(
                 _extract_observed_latency_ms(fb, t0)
