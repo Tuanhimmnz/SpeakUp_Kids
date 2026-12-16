@@ -30,14 +30,14 @@
 
 .mascot-badge-title {
   display: block;
-  font-size: 0.92rem;
+  font-size: 1.125rem;
   font-weight: 800;
   color: var(--ink);
 }
 
 .mascot-badge-copy {
   margin: 0.15rem 0 0;
-  font-size: 0.95rem;
+  font-size: 1.125rem;
   line-height: 1.4;
   color: var(--ink);
 }
@@ -80,7 +80,7 @@
 
 .sticker-card-title {
   display: block;
-  font-size: 0.9rem;
+  font-size: 1.125rem;
   margin-bottom: 0.25rem;
   color: var(--ink);
 }
@@ -130,7 +130,7 @@
 }
 
 .weekly-summary-actions button {
-  min-height: 44px;
+  min-height: 48px;
 }
 
 .child-guard-prompt {
@@ -175,7 +175,7 @@
   border-radius: 10px;
   background: var(--surface-tech);
   color: var(--state-tech);
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -198,7 +198,7 @@
 
 .password-strength-box {
   margin-top: 0.5rem;
-  font-size: 0.86rem;
+  font-size: 1rem;
 }
 
 .password-strength-head {
@@ -269,10 +269,10 @@
   right: 6px;
   top: 50%;
   transform: translateY(-50%);
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: 1rem;
   font-weight: 700;
   border-radius: 8px;
   background: var(--surface-soft);
@@ -303,7 +303,7 @@
   margin-top: 0;
   padding: 0;
   text-align: center;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 800;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   border-radius: 12px;
@@ -334,7 +334,7 @@
 .field-hint {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 1rem;
   font-weight: 500;
   color: var(--muted);
 }
@@ -370,7 +370,7 @@
   gap: 5px;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 1rem;
   font-weight: 700;
   background: var(--surface-mint);
   color: var(--ink);
@@ -521,7 +521,7 @@
 }
 
 .live-spectrum-label {
-  font-size: 12px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--muted);
 }
@@ -583,7 +583,7 @@
   align-items: center;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
-  font-size: 11px;
+  font-size: 1rem;
   font-weight: 700;
   background: var(--surface-mint);
   color: var(--state-done);
@@ -598,7 +598,7 @@
 
 .mic-tester-status {
   margin: 0;
-  font-size: 13px;
+  font-size: 1rem;
   color: var(--muted);
 }
 
@@ -609,8 +609,8 @@
 }
 
 .mic-tester-btn {
-  min-height: 44px;
-  font-size: 13px;
+  min-height: 48px;
+  font-size: 1rem;
 }
 
 .mic-tester-btn.active {
@@ -636,7 +636,7 @@
 }
 
 .chim-chich-helper-badge {
-  font-size: 12px;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--muted);
 }
@@ -649,10 +649,10 @@
 }
 
 .chim-chich-rate-pill {
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 1.125rem;
   font-weight: 700;
   background: var(--surface);
   color: var(--ink);
@@ -666,15 +666,15 @@
 }
 
 .chim-chich-speak-btn {
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: 1.125rem;
 }
 
 .chim-chich-helper-note {
   width: 100%;
   margin: 0;
-  font-size: 12px;
+  font-size: 1.125rem;
   color: var(--muted);
 }
 
@@ -736,7 +736,7 @@
   border: var(--pop-border-child);
   min-height: 64px;
   padding: 12px 24px;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .pop-btn-sun {
@@ -750,21 +750,21 @@
 }
 
 .pop-btn-sm {
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 14px;
-  font-size: 13px;
+  font-size: 1rem;
 }
 
 .pop-btn-md {
   min-height: 48px;
   padding: 10px 20px;
-  font-size: 15px;
+  font-size: 1rem;
 }
 
 .pop-btn-lg {
   min-height: 56px;
   padding: 12px 26px;
-  font-size: 17px;
+  font-size: 1.0625rem;
 }
 
 .pop-btn[data-loading="true"] {
@@ -828,7 +828,7 @@
   border: 2.5px solid #ffffff;
   outline: 2px solid var(--ink);
   box-shadow: var(--pop-shadow-sm);
-  font-size: 12.5px;
+  font-size: 1rem;
   font-weight: 900;
   letter-spacing: 0.01em;
   color: var(--ink);
@@ -960,22 +960,23 @@
 
 .pop-sheet-title {
   display: block;
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-weight: 900;
   color: var(--ink);
 }
 
 .pop-sheet-subtitle {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: 1rem;
   color: var(--muted);
 }
 
 .pop-sheet-close-btn {
-  min-width: 44px;
-  min-height: 44px;
-  width: 44px;
-  height: 44px;
+  min-width: 48px;
+  min-height: 48px;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
   padding: 0;
   border-radius: 50%;
   background: var(--surface);
@@ -1039,7 +1040,11 @@
 }
 
 .pop-confetti-burst {
-  position: relative;
+  position: absolute;
+  top: 36%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1086,10 +1091,11 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  border-radius: 14px;
+  padding: 12px 16px;
+  border-radius: 16px;
   background: var(--surface-soft);
   border: 1px solid var(--line);
+  text-align: left;
 }
 
 .companion-hint-head {
@@ -1102,20 +1108,23 @@
 
 .companion-hint-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 20px;
+  list-style-position: outside;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
+  gap: 8px;
+  font-size: 1rem;
   line-height: 1.5;
   color: var(--ink);
+  text-align: left;
 }
 
 .companion-hint-note {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 1rem;
+  line-height: 1.5;
   color: var(--muted);
+  text-align: left;
 }
 
 

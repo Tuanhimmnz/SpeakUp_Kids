@@ -4,6 +4,7 @@
 @import './styles/primitives.css';
 @import './styles/guest.css';
 @import './styles/child.css';
+@import './components/speech-games/speech-games.css';
 @import './styles/games.css';
 @import './styles/adult.css';
 @import './styles/pages.css';

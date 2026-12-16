@@ -42,10 +42,22 @@ body {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-body), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1rem;
   font-weight: 500;
   line-height: 1.58;
   background: transparent;
   overflow-x: clip;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .sr-only {
@@ -67,13 +79,13 @@ body {
   z-index: 120;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 16px;
   border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
   border: 2px solid var(--accent);
-  font-size: 13.5px;
+  font-size: 1rem;
   font-weight: 800;
   text-decoration: none;
   box-shadow: 0 8px 20px hsl(220 30% 15% / 0.16);
@@ -116,10 +128,10 @@ header {
 .brand {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   padding: 4px 2px;
   gap: 10px;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -151,9 +163,9 @@ header {
   }
 
   .brand {
-    font-size: 16px;
+    font-size: 1rem;
     gap: 6px;
-    min-height: 44px;
+    min-height: 48px;
     flex-shrink: 0;
   }
 
@@ -177,7 +189,7 @@ header {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 1rem;
   letter-spacing: 0.06em;
   line-height: 1.35;
   font-weight: 900;
@@ -189,7 +201,7 @@ header {
 h1,
 .intro h1 {
   font-family: var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: clamp(40px, 5.8vw, 72px);
+  font-size: clamp(2.5rem, 5.8vw, 4.5rem);
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.14;
@@ -198,7 +210,7 @@ h1,
 }
 
 main.adult-workspace h1 {
-  font-size: clamp(26px, 3vw, 34px);
+  font-size: clamp(1.75rem, 3vw, 2.125rem);
   font-weight: 800;
   line-height: 1.24;
 }
@@ -211,7 +223,7 @@ main.adult-workspace h1 {
 
 h2 {
   font-family: var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: clamp(24px, 3vw, 36px);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -220,14 +232,14 @@ h2 {
 }
 
 main.adult-workspace h2 {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 800;
   line-height: 1.28;
 }
 
 h3 {
   font-family: var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: 18px;
+  font-size: 1.15rem;
   font-weight: 800;
   line-height: 1.32;
   letter-spacing: -0.01em;
@@ -264,7 +276,7 @@ main.adult-workspace .panel {
 
 label {
   display: block;
-  font-size: 13.5px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--ink);
   margin: 12px 0;
@@ -276,14 +288,14 @@ select,
 textarea {
   display: block;
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 14px;
   border: 2px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 500;
   line-height: 1.45;
   margin-top: 6px;
@@ -331,7 +343,7 @@ button {
   justify-content: center;
   gap: 8px;
   font: inherit;
-  font-size: 14px;
+  font-size: 1rem;
   font-weight: 800;
   border: 1.5px solid hsl(250 32% 14% / 0.16);
   border-radius: 14px;
@@ -339,7 +351,7 @@ button {
   background: var(--pop-coral);
   color: var(--ink);
   cursor: pointer;
-  min-height: 44px;
+  min-height: 48px;
   box-shadow: 0 2px 8px hsl(250 32% 14% / 0.06);
   transition: transform var(--dur-instant) var(--ease-spring),
     box-shadow var(--dur-instant) var(--ease-standard),
@@ -396,8 +408,8 @@ button:disabled {
 
 .theme-toggle-btn {
   padding: 8px 14px;
-  min-height: 44px;
-  font-size: 13px;
+  min-height: 48px;
+  font-size: 1rem;
 }
 
 .actions {
@@ -432,7 +444,7 @@ button:disabled {
   background: transparent;
   color: var(--ink);
   padding: 8px 10px;
-  min-height: 44px;
+  min-height: 48px;
   text-decoration: underline;
   border: 0;
   box-shadow: none;
@@ -440,18 +452,23 @@ button:disabled {
 }
 
 .consent {
-  font-size: 13px;
+  font-size: 1rem;
   line-height: 1.6;
   padding-top: 16px;
   margin-top: 16px;
   border-top: 1.5px solid var(--line);
 }
 
+.muted {
+  color: var(--muted);
+  line-height: 1.55;
+  font-weight: 500;
+}
+
 .notice,
-.muted,
 small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 1rem;
   line-height: 1.55;
   font-weight: 500;
 }
@@ -479,7 +496,7 @@ small {
 }
 
 .status {
-  font-size: 11.5px;
+  font-size: 1rem;
   font-weight: 800;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
@@ -537,7 +554,7 @@ small {
 
 .evidence {
   text-align: left;
-  font-size: 12.5px;
+  font-size: 1rem;
   padding-top: 16px;
   margin-top: 14px;
   border-top: 1.5px solid var(--line);
@@ -572,7 +589,7 @@ small {
 
 .progress strong {
   font-family: var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -580,7 +597,7 @@ small {
 
 .progress span,
 .progress p {
-  font-size: 12px;
+  font-size: 1rem;
   color: var(--muted);
 }
 
@@ -595,13 +612,13 @@ small {
   border-radius: 14px;
   background: var(--surface-danger);
   color: var(--text-danger);
-  font-size: 13.5px;
+  font-size: 1rem;
   font-weight: 700;
   margin: 12px 0;
 }
 
 footer {
-  font-size: 12.5px;
+  font-size: 1rem;
   color: var(--muted);
   margin-top: 32px;
   padding: 20px 0;

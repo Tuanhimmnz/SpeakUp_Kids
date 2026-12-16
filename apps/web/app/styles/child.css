@@ -26,7 +26,7 @@
   gap: 6px;
   padding: 8px 6px;
   border-radius: 12px;
-  font-size: 12px;
+  font-size: 1.125rem;
   font-weight: 600;
   color: var(--muted);
 }
@@ -51,7 +51,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 1.125rem;
   font-weight: 800;
   flex-shrink: 0;
 }
@@ -103,7 +103,7 @@
   min-width: 56px;
   padding: 8px 10px;
   border-radius: 14px;
-  font-size: 13px;
+  font-size: 1.125rem;
   font-weight: 800;
   white-space: nowrap;
   transition: transform var(--dur-base) var(--ease-spring-gpu),
@@ -118,12 +118,12 @@
 
 .chip-btn {
   padding: 8px 12px;
-  min-height: 44px;
+  min-height: 48px;
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 1.125rem;
   font-weight: 700;
 }
 
@@ -213,7 +213,7 @@ label.lesson-select-inline,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 28px;
+  font-size: 1.75rem;
   line-height: 1;
 }
 
@@ -225,14 +225,14 @@ label.lesson-select-inline,
 }
 
 .lesson-pic-title {
-  font-size: 13.5px;
+  font-size: 1.125rem;
   font-weight: 800;
   color: var(--ink);
   line-height: 1.3;
 }
 
 .lesson-pic-mode {
-  font-size: 11.5px;
+  font-size: 1.125rem;
   color: var(--muted);
   font-weight: 600;
 }
@@ -246,7 +246,7 @@ label.lesson-select-inline,
 }
 
 .practice-feedback-heading {
-  font-size: 20px;
+  font-size: 1.25rem;
   margin: 8px 0 4px;
   color: var(--ink);
 }
@@ -407,7 +407,7 @@ label.lesson-select-inline,
 }
 
 .record-stage-caption {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 850;
   line-height: 1.3;
   color: var(--ink);
@@ -441,7 +441,7 @@ label.lesson-select-inline,
 }
 
 .session-complete-icon {
-  font-size: 28px;
+  font-size: 1.75rem;
   flex-shrink: 0;
 }
 
@@ -463,6 +463,7 @@ label.lesson-select-inline,
 .child-focused-main {
   display: flex;
   flex-direction: column;
+  font-size: 1.125rem;
   gap: 8px;
   min-width: 0;
   padding-bottom: 84px;
@@ -473,6 +474,7 @@ label.lesson-select-inline,
 }
 
 .child-stage-grid {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -517,7 +519,7 @@ label.lesson-select-inline,
 }
 
 .child-practice-column .prompt-card .child-guard-prompt {
-  font-size: 16px;
+  font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.35;
   text-align: center;
@@ -556,9 +558,9 @@ label.lesson-select-inline,
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 12px;
-  font-size: 12.5px;
+  font-size: 1.125rem;
   font-weight: 750;
   color: var(--muted);
   cursor: pointer;
@@ -606,7 +608,7 @@ label.lesson-select-inline,
   color: var(--ink);
   border: 1.5px solid var(--line);
   box-shadow: none;
-  font-size: 14px;
+  font-size: 1.125rem;
   font-weight: 750;
 }
 
@@ -614,7 +616,7 @@ label.lesson-select-inline,
   background: var(--surface);
   color: var(--muted);
   border-color: var(--line);
-  font-size: 14px;
+  font-size: 1.125rem;
 }
 
 .practice-rate-pills .chip-btn.active {
@@ -638,9 +640,9 @@ label.lesson-select-inline,
 }
 
 .btn-sm {
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 12px;
-  font-size: 12.5px;
+  font-size: 1.125rem;
 }
 
 .child-stickers-view-wrap {
@@ -679,7 +681,7 @@ label.lesson-select-inline,
   background: var(--surface-mint);
   color: var(--accent);
   border: 1.5px solid var(--border-mint);
-  font-size: 12px;
+  font-size: 1.125rem;
   font-weight: 800;
 }
 
@@ -687,13 +689,13 @@ label.lesson-select-inline,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
   background: var(--surface-warm);
   color: var(--ink);
   border: 1.5px solid var(--line);
-  font-size: 13px;
+  font-size: 1.125rem;
   font-weight: 800;
 }
 
@@ -712,13 +714,13 @@ label.lesson-select-inline,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--ink);
   border: 1.5px solid var(--line);
-  font-size: 13px;
+  font-size: 1.125rem;
   font-weight: 750;
   cursor: pointer;
   list-style: none;
@@ -755,13 +757,13 @@ label.lesson-select-inline,
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 12px;
   border-radius: 12px;
   background: var(--surface-warm);
   color: var(--ink);
   border: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 1.125rem;
   font-weight: 750;
 }
 
@@ -780,13 +782,13 @@ label.lesson-select-inline,
 }
 
 .child-routine-duration-chip {
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 8px;
   border-radius: 10px;
   background: var(--surface-warm);
   color: var(--ink);
   border: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 1.125rem;
   font-weight: 750;
 }
 
@@ -864,7 +866,7 @@ main:has(.child-bottom-tabbar) {
   min-height: 64px;
   padding: 8px 14px;
   border-radius: var(--radius-pill);
-  font-size: 14px;
+  font-size: 1.125rem;
   font-weight: 800;
   white-space: nowrap;
   background: var(--surface-warm);
@@ -903,7 +905,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 }
 
 .child-practice-shell .panel.progress h2 {
-  font-size: 13px;
+  font-size: 1.375rem;
   margin: 0;
   min-width: 0;
 }
@@ -915,7 +917,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 }
 
 .child-practice-shell .panel.progress strong {
-  font-size: 15px;
+  font-size: 1.125rem;
 }
 
 .child-catalog-deck-panel {
@@ -958,9 +960,9 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 
 .practice-plan-suggestions-grid .adult-history-row button {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 10px;
-  font-size: 12.5px;
+  font-size: 1.125rem;
   white-space: normal;
 }
 
@@ -974,7 +976,11 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 
 .practice-rate-pills {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
   gap: 6px;
 }
 
@@ -1101,7 +1107,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 }
 
 .ai-child-score-points {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 900;
   color: var(--ink);
 }
@@ -1125,7 +1131,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 
 .ai-child-score-cheer {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--ink);
 }
@@ -1169,7 +1175,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 }
 
 .adult-ai-metric-label {
-  font-size: 11px;
+  font-size: 1.125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -1185,7 +1191,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 
 .adult-ai-replay-audio {
   max-width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   height: 44px;
 }
 
@@ -1279,7 +1285,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  font-size: 11px;
+  font-size: 1.125rem;
   font-weight: 800;
   background: var(--surface);
   color: var(--accent);
@@ -1287,19 +1293,19 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 }
 
 .adventure-island-icon {
-  font-size: 22px;
+  font-size: 1.375rem;
   flex-shrink: 0;
 }
 
 .adventure-island-name {
   display: block;
-  font-size: 16px;
+  font-size: 1.125rem;
   font-weight: 800;
 }
 
 .adventure-island-count {
   display: block;
-  font-size: 14px;
+  font-size: 1.125rem;
   color: var(--muted);
 }
 
@@ -1449,7 +1455,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
   margin-left: auto;
   min-height: 56px;
   padding: 10px 18px;
-  font-size: 16px;
+  font-size: 1.125rem;
   white-space: nowrap;
 }
 
@@ -1532,7 +1538,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
   justify-content: center;
   padding: 3px 10px;
   border-radius: var(--radius-pill);
-  font-size: 14px;
+  font-size: 1.125rem;
   font-weight: 800;
   background: var(--surface-warm);
   color: var(--accent);
@@ -1564,7 +1570,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  font-size: 24px;
+  font-size: 1.5rem;
   background: var(--surface-warm);
   border: 1px solid var(--line);
   flex-shrink: 0;
@@ -1578,23 +1584,23 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 }
 
 .adventure-station-copy strong {
-  font-size: 20px;
+  font-size: 1.25rem;
   line-height: 1.2;
 }
 
 .adventure-station-copy small {
-  font-size: 16px;
+  font-size: 1.125rem;
   line-height: 1.3;
 }
 
 .adventure-map-header h2 {
-  font-size: 22px;
+  font-size: 1.375rem;
   line-height: 1.25;
 }
 
 .adventure-map-header p.muted,
 .adventure-station-pagination .muted {
-  font-size: 16px;
+  font-size: 1.125rem;
 }
 
 .adventure-station-actions {
@@ -1607,7 +1613,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 .adventure-go-btn {
   flex: 1 1 auto;
   min-height: 56px;
-  font-size: 16px;
+  font-size: 1.125rem;
 }
 
 /* Only one dominant CTA per page (current/next station); the rest stay quiet. */
@@ -1624,7 +1630,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 .adventure-go-btn.pop-btn-primary {
   flex: 1 1 60%;
   min-height: 60px;
-  font-size: 18px;
+  font-size: 1.125rem;
   border: var(--pop-border-child);
   box-shadow: var(--depth-3d-coral);
   transition: transform var(--dur-instant) var(--ease-standard),
@@ -1638,7 +1644,7 @@ main:has(.speech-games-hub[data-active-game="true"]) .child-experience-dock {
 
 .adventure-station-pagination .secondary {
   box-shadow: none;
-  font-size: 15px;
+  font-size: 1.125rem;
 }
 
 
@@ -1693,10 +1699,10 @@ select.header-child-pill,
   border-radius: var(--radius-pill);
   background: var(--surface-mint);
   border-color: var(--border-mint);
-  font-size: 13px;
+  font-size: 1.125rem;
   font-weight: 750;
   line-height: 1.4;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 14px;
 }
 
@@ -1714,10 +1720,10 @@ select.header-child-pill,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 12px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 1.125rem;
   font-weight: 750;
   color: var(--ink);
   list-style: none;
@@ -1746,7 +1752,7 @@ select.header-child-pill,
 
   main:has(.child-focused-main) .app-header {
     padding: 6px 14px;
-    min-height: 46px;
+    min-height: 48px;
     margin-bottom: 6px;
   }
 
@@ -1761,9 +1767,9 @@ select.header-child-pill,
   }
 
   .child-top-toolbar {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 10px;
-    margin-bottom: 2px;
+    margin-bottom: 4px;
   }
 
   .child-experience-dock,
@@ -1773,7 +1779,9 @@ select.header-child-pill,
     bottom: auto;
     transform: none;
     z-index: 2;
-    width: fit-content;
+    flex-wrap: wrap;
+    width: auto;
+    max-width: 100%;
     padding: 4px 8px;
     margin-bottom: 0;
     gap: 8px;
@@ -1785,7 +1793,7 @@ select.header-child-pill,
   .child-dock-pill {
     min-height: 64px;
     padding: 6px 14px;
-    font-size: 13.5px;
+    font-size: 1.125rem;
     gap: 6px;
   }
 
@@ -1795,12 +1803,12 @@ select.header-child-pill,
 
   .child-practice-shell .practice>.eyebrow {
     margin: 0 0 2px;
-    font-size: 10.5px;
+    font-size: 1.125rem;
   }
 
   .child-practice-shell .practice>h2 {
     margin: 0 0 4px;
-    font-size: 17px;
+    font-size: 1.375rem;
     line-height: 1.2;
   }
 
@@ -1847,14 +1855,14 @@ select.header-child-pill,
     min-height: 56px;
     min-width: 0;
     padding: 4px 8px;
-    font-size: 14px;
+    font-size: 1.125rem;
   }
 
   .child-practice-column .practice-game-bridge-btn {
     min-height: 56px;
     min-width: 0;
     padding: 4px 10px;
-    font-size: 14px;
+    font-size: 1.125rem;
   }
 
   .child-stage-footer {
@@ -1870,7 +1878,7 @@ select.header-child-pill,
 
   .prompt-card .child-guard-prompt p {
     margin: 1px 0;
-    font-size: 12.5px;
+    font-size: 1.125rem;
   }
 
   .prompt-card .mascot-badge {
@@ -1886,28 +1894,27 @@ select.header-child-pill,
   }
 
   .prompt-card .mascot-badge strong {
-    font-size: 12.5px;
+    font-size: 1.125rem;
   }
 
   .prompt-card .mascot-badge p.muted {
-    font-size: 11px;
+    font-size: 1.125rem;
     margin: 1px 0 0;
   }
 
   .child-stage-right .turn-stepper {
-    margin: 0;
-    padding: 4px 6px;
+    margin: 0 0 6px;
+    padding: 6px 8px;
     gap: 6px;
-    max-height: 40px;
   }
 
   .child-stage-right .turn-step {
     padding: 4px 6px;
-    font-size: 11.5px;
+    font-size: 1.125rem;
   }
 
   .child-stage-right .practice-listen-controls {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
     margin: 0;
   }
@@ -1930,7 +1937,7 @@ select.header-child-pill,
   }
 
   .child-stage-right .practice-feedback-heading {
-    font-size: 16px;
+    font-size: 1.125rem;
     margin: 1px 0;
   }
 
@@ -1940,12 +1947,12 @@ select.header-child-pill,
   }
 
   .adventure-map-header h2 {
-    font-size: 20px;
+    font-size: 1.375rem;
     margin: 0;
   }
 
   .adventure-map-header p.muted {
-    font-size: 16px;
+    font-size: 1.125rem;
     margin: 1px 0 0;
     line-height: 1.3;
     display: -webkit-box;
@@ -1984,7 +1991,7 @@ select.header-child-pill,
 
   .adventure-station-head h3 {
     margin: 0;
-    font-size: 17px;
+    font-size: 1.15rem;
   }
 
   .adventure-station-grid {
@@ -2019,12 +2026,12 @@ select.header-child-pill,
   .adventure-go-btn {
     min-height: 56px;
     padding: 4px 8px;
-    font-size: 15px;
+    font-size: 1.125rem;
   }
 
   .adventure-go-btn.pop-btn-primary {
     min-height: 56px;
-    font-size: 15.5px;
+    font-size: 1.125rem;
   }
 
   .child-catalog-deck-panel .library-card-grid {
@@ -2039,7 +2046,7 @@ select.header-child-pill,
   }
 
   .child-catalog-deck-panel button {
-    min-height: 44px;
+    min-height: 48px;
   }
 
   .child-stickers-view-wrap .panel {
@@ -2077,12 +2084,13 @@ select.header-child-pill,
 
   .child-focused-main {
     padding: 0;
-    gap: 5px;
+    gap: 8px;
     min-width: 0;
     max-width: 100%;
+    font-size: 1.125rem;
   }
 
-  /* In-flow child tab bar on mobile/tablet: equal-width cells, 0px overflow, never overlaps record button. */
+  /* In-flow child tab bar on mobile/tablet: responsive wrap cells, 0px overflow, never overlaps record button. */
   .child-experience-dock.child-bottom-tabbar {
     position: relative;
     left: auto;
@@ -2091,12 +2099,11 @@ select.header-child-pill,
     transform: none;
     z-index: 2;
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
     align-items: stretch;
     width: 100%;
     max-width: 100%;
-    overflow: hidden;
+    overflow: visible;
     padding: 4px;
     gap: 4px;
     border-radius: 16px;
@@ -2109,23 +2116,21 @@ select.header-child-pill,
     justify-content: center;
     min-width: 0;
     min-height: 64px;
-    padding: 6px 4px;
-    gap: 3px;
-    border-radius: 14px;
+    padding: 8px 6px;
+    gap: 4px;
+    border-radius: 12px;
     border-color: transparent;
     background: transparent;
     box-shadow: none;
-    font-size: 12px;
-    line-height: 1.15;
+    font-size: 1.125rem;
+    line-height: 1.25;
     text-align: center;
     white-space: normal;
   }
 
   .child-bottom-tabbar .child-dock-pill span {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    display: block;
+    overflow-wrap: anywhere;
     max-width: 100%;
   }
 
@@ -2144,12 +2149,12 @@ select.header-child-pill,
   }
 
   .child-practice-column .practice>.eyebrow {
-    font-size: 12px;
+    font-size: 1.125rem;
     margin: 0 0 2px;
   }
 
   .child-practice-column .practice>h2 {
-    font-size: 18px;
+    font-size: 1.375rem;
     line-height: 1.25;
     margin: 0 0 4px;
   }
@@ -2161,8 +2166,8 @@ select.header-child-pill,
 
   .child-practice-column .lesson-drawer-summary {
     padding: 6px 10px;
-    min-height: 44px;
-    font-size: 14px;
+    min-height: 48px;
+    font-size: 1.125rem;
     flex-wrap: nowrap;
   }
 
@@ -2200,7 +2205,7 @@ select.header-child-pill,
   .child-practice-column .child-guard-prompt {
     padding: 4px 8px;
     margin: 0;
-    font-size: 16px;
+    font-size: 1.125rem;
     line-height: 1.35;
   }
 
@@ -2220,7 +2225,7 @@ select.header-child-pill,
   }
 
   .child-practice-column .mascot-badge-copy {
-    font-size: 16px;
+    font-size: 1.125rem;
     line-height: 1.35;
     margin: 0;
   }
@@ -2235,7 +2240,7 @@ select.header-child-pill,
 
   .child-practice-column .turn-step {
     padding: 4px 3px;
-    font-size: 12px;
+    font-size: 1.125rem;
     gap: 4px;
     white-space: nowrap;
   }
@@ -2243,7 +2248,7 @@ select.header-child-pill,
   .child-practice-column .turn-dot {
     width: 18px;
     height: 18px;
-    font-size: 11px;
+    font-size: 1.125rem;
   }
 
   .child-practice-column .practice-listen-controls {
@@ -2258,7 +2263,7 @@ select.header-child-pill,
     min-height: 56px;
     min-width: 56px;
     padding: 8px 14px;
-    font-size: 16px;
+    font-size: 1.125rem;
     line-height: 1.3;
     white-space: nowrap;
   }
@@ -2283,7 +2288,7 @@ select.header-child-pill,
   }
 
   .child-practice-column .record-stage-caption {
-    font-size: 16px;
+    font-size: 1.125rem;
     line-height: 1.35;
   }
 
@@ -2302,7 +2307,7 @@ select.header-child-pill,
   }
 
   .child-practice-column .live-spectrum-label {
-    font-size: 13px;
+    font-size: 1.125rem;
     white-space: nowrap;
   }
 
@@ -2313,7 +2318,7 @@ select.header-child-pill,
   }
 
   .child-practice-column .practice-feedback-heading {
-    font-size: 18px;
+    font-size: 1.125rem;
     line-height: 1.35;
     margin: 0;
   }
@@ -2324,9 +2329,9 @@ select.header-child-pill,
   }
 
   .child-practice-column .child-adult-tools-summary {
-    min-height: 44px;
+    min-height: 48px;
     padding: 6px 10px;
-    font-size: 13px;
+    font-size: 1.125rem;
   }
 
   .child-practice-shell .panel.progress {
@@ -2336,16 +2341,16 @@ select.header-child-pill,
   }
 
   .child-practice-shell .panel.progress h2 {
-    font-size: 11.5px;
+    font-size: 1.375rem;
     flex: 0 1 auto;
   }
 
   .child-practice-shell .panel.progress strong {
-    font-size: 13px;
+    font-size: 1.125rem;
   }
 
   .child-practice-shell .panel.progress span {
-    font-size: 10.5px;
+    font-size: 1.125rem;
   }
 
   .practice-plan-suggestions-grid {
@@ -2401,9 +2406,9 @@ select.header-child-pill,
 
   .adventure-sample-btn,
   .adventure-go-btn {
-    min-height: 46px;
+    min-height: 48px;
     padding: 4px 10px;
-    font-size: 15px;
+    font-size: 1.125rem;
   }
 
   .child-catalog-deck-panel {
@@ -2442,7 +2447,7 @@ select.header-child-pill,
 
 @media (min-width: 600px) and (max-width: 1023px) {
   .child-bottom-tabbar .child-dock-pill {
-    font-size: 13px;
+    font-size: 1.125rem;
     gap: 4px;
   }
 }
@@ -2455,9 +2460,9 @@ select.header-child-pill,
 }
 
 .library-dock-collapse-btn {
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: 1.125rem;
 }
 
 @media (max-width: 767px) {
@@ -2474,7 +2479,7 @@ select.header-child-pill,
   }
 
   .child-practice-column .practice>h2 {
-    font-size: 15px;
+    font-size: 1.375rem;
     line-height: 1.2;
     margin: 0;
   }
@@ -2511,20 +2516,20 @@ select.header-child-pill,
   }
 
   .child-practice-column .mascot-badge-copy {
-    font-size: 14px;
+    font-size: 1.125rem;
     line-height: 1.15;
   }
 
   .child-practice-column .turn-step {
     padding: 2px;
-    font-size: 10.5px;
+    font-size: 1.125rem;
     gap: 3px;
   }
 
   .child-practice-column .turn-dot {
     width: 16px;
     height: 16px;
-    font-size: 10px;
+    font-size: 1.125rem;
   }
 
   .child-practice-column .practice-listen-controls {
@@ -2537,7 +2542,7 @@ select.header-child-pill,
     flex: 1 1 auto;
     min-width: 0;
     padding: 4px 8px;
-    font-size: 13px;
+    font-size: 1.125rem;
   }
 
   .child-top-toolbar {
@@ -2547,7 +2552,7 @@ select.header-child-pill,
 
   .child-focus-pair-badge {
     padding: 2px 7px;
-    font-size: 11px;
+    font-size: 1.125rem;
   }
 
   .child-practice-column .record-stage-group {
@@ -2556,13 +2561,13 @@ select.header-child-pill,
   }
 
   .child-practice-column .record-stage-caption {
-    font-size: 15px;
+    font-size: 1.125rem;
     line-height: 1.2;
   }
 
   .child-practice-column .practice-stage-card p.muted {
     margin: 0;
-    font-size: 12px;
+    font-size: 1.125rem;
     line-height: 1.2;
   }
 
@@ -2585,7 +2590,7 @@ select.header-child-pill,
     min-height: 56px;
     min-width: 56px;
     padding: 4px 8px;
-    font-size: 15px;
+    font-size: 1.125rem;
   }
 
   .child-practice-column .live-spectrum {
@@ -2601,7 +2606,7 @@ select.header-child-pill,
   }
 
   .child-practice-column .child-adult-tools-summary {
-    min-height: 44px;
+    min-height: 48px;
     padding: 4px 10px;
   }
 
@@ -2613,7 +2618,7 @@ select.header-child-pill,
   .child-practice-column .child-deck-btn,
   .child-practice-column .practice-game-bridge-btn {
     padding: 4px 4px;
-    font-size: 12.5px;
+    font-size: 1.125rem;
     line-height: 1.15;
     gap: 3px;
     min-height: 56px;
@@ -2678,7 +2683,7 @@ select.header-child-pill,
   border-radius: 14px;
   background: var(--surface-mint);
   border: 1.5px solid var(--border-mint);
-  font-size: 13.5px;
+  font-size: 1.125rem;
   color: var(--ink);
 }
 
@@ -2694,9 +2699,9 @@ select.header-child-pill,
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 4px 10px;
-  font-size: 12.5px;
+  font-size: 1.125rem;
   font-weight: 800;
   color: var(--ink);
   cursor: pointer;
@@ -2765,7 +2770,7 @@ select.header-child-pill,
 .practice-game-bridge-btn {
   min-height: 56px;
   padding: 6px 10px;
-  font-size: 12.5px;
+  font-size: 1.125rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -2793,7 +2798,7 @@ select.header-child-pill,
   border-radius: 12px;
   border: 1.5px solid var(--line);
   background: var(--surface);
-  font-size: 13px;
+  font-size: 1.125rem;
 }
 
 .syllable-chip-exact {
@@ -2846,7 +2851,7 @@ select.header-child-pill,
   }
 
   .child-practice-column .child-guard-prompt {
-    font-size: 14px;
+    font-size: 1.125rem;
     line-height: 1.15;
     margin: 0;
     padding: 0;
@@ -2904,8 +2909,8 @@ select.header-child-pill,
   }
 
   .adventure-go-btn.pop-btn-primary {
-    min-height: 46px;
-    font-size: 15px;
+    min-height: 48px;
+    font-size: 1.125rem;
   }
 
   .child-practice-column .child-guard-target {
@@ -2937,28 +2942,24 @@ select.header-child-pill,
   }
 
   .child-focus-pair-badge {
-    padding: 3px 7px;
-    font-size: 11px;
-    max-width: 140px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: 4px 12px;
+    font-size: 1.125rem;
+    max-width: 100%;
+    white-space: normal;
     flex-shrink: 1;
   }
 
   .child-focus-pair-badge > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
     min-width: 0;
   }
 
   .child-daily-routine-btn,
   .child-parent-tools-summary {
-    padding: 5px 8px;
-    font-size: 11.5px;
-    gap: 4px;
-    white-space: nowrap;
+    padding: 8px 12px;
+    font-size: 1.125rem;
+    gap: 8px;
+    white-space: normal;
     flex-shrink: 1;
     max-width: 100%;
   }
@@ -2968,9 +2969,9 @@ select.header-child-pill,
    V41: 5-Group Quick-Try, 5-World Child Catalog, Collectible Sticker Book & CHOICE_SPEAK
    ========================================================================== */
 .guest-voice-deck-box .guest-voice-unit-row .chip-btn {
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 11px;
-  font-size: 12px;
+  font-size: 1.125rem;
   white-space: nowrap;
 }
 
@@ -2998,11 +2999,11 @@ select.header-child-pill,
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
   padding: 6px 11px;
   border-radius: var(--radius-pill);
-  font-size: 12.5px;
+  font-size: 1.125rem;
   font-weight: 800;
   white-space: nowrap;
   flex-shrink: 0;
@@ -3076,10 +3077,10 @@ select.header-child-pill,
   flex-shrink: 0;
   width: auto;
   margin-top: 0;
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
   padding: 6px 10px;
-  font-size: 12.5px;
+  font-size: 1.125rem;
   font-weight: 800;
   white-space: nowrap;
   overflow: visible;
@@ -3089,10 +3090,10 @@ select.header-child-pill,
 .child-catalog-deck-panel .library-voice-card .adventure-go-btn {
   flex: 1 1 auto;
   flex-shrink: 0;
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
   padding: 6px 10px;
-  font-size: 12.5px;
+  font-size: 1.125rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -3104,12 +3105,12 @@ select.header-child-pill,
 
 .child-sticker-book-panel .panel-header-row h2 {
   margin: 0 0 3px;
-  font-size: 20px;
+  font-size: 1.375rem;
 }
 
 .child-sticker-book-panel .panel-header-row p.muted {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 1.125rem;
   line-height: 1.35;
 }
 
@@ -3124,10 +3125,10 @@ select.header-child-pill,
 }
 
 .album-filter-pills .album-expand-btn {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
   padding: 6px 13px;
-  font-size: 12.5px;
+  font-size: 1.125rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -3143,7 +3144,7 @@ select.header-child-pill,
   background: var(--surface-warm);
   border: 0;
   box-shadow: none;
-  font-size: 13.5px;
+  font-size: 1.125rem;
   line-height: 1.35;
 }
 
@@ -3166,8 +3167,8 @@ select.header-child-pill,
 }
 
 .sticker-spotlight-bar .btn-sm {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
   flex-shrink: 0;
 }
 
@@ -3178,7 +3179,7 @@ select.header-child-pill,
 }
 
 .sticker-spotlight-meta {
-  font-size: 12px;
+  font-size: 1.125rem;
   font-weight: 800;
   color: var(--accent);
   white-space: nowrap;
@@ -3270,7 +3271,7 @@ select.header-child-pill,
 
 .child-sticker-book-panel .sticker-card-title {
   margin-bottom: 0;
-  font-size: 13.5px;
+  font-size: 1.125rem;
   font-weight: 800;
   line-height: 1.25;
 }
@@ -3357,7 +3358,7 @@ select.header-child-pill,
 
   .child-catalog-world-pills .child-world-pill,
   .child-catalog-deck-panel .child-catalog-world-pills .child-world-pill {
-    min-height: 44px;
+    min-height: 48px;
     min-width: 0;
     width: 100%;
     padding: 6px 8px;
@@ -3381,7 +3382,7 @@ select.header-child-pill,
 
   .adventure-topic-filter-bar .child-world-pill {
     max-width: 100%;
-    min-width: 44px;
+    min-width: 48px;
     overflow: hidden;
   }
 

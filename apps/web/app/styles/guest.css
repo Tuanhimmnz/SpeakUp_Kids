@@ -32,7 +32,7 @@
   min-width: 110px;
   background: transparent;
   color: var(--ink);
-  min-height: 44px;
+  min-height: 48px;
   border-radius: 12px;
   font-weight: 600;
   transition: background var(--dur-base) ease, box-shadow var(--dur-base) ease;
@@ -47,7 +47,7 @@
 .auth-submit {
   width: 100%;
   margin-top: 8px;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   min-height: 52px;
   border-radius: var(--radius-md);
@@ -68,7 +68,7 @@
   border-radius: 12px;
   background: var(--surface-mint);
   color: var(--state-done);
-  font-size: 14px;
+  font-size: 1rem;
   border-left: 4px solid var(--accent);
 }
 
@@ -106,7 +106,8 @@
 .app-nav {
   display: inline-flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 5px;
   min-width: 0;
 }
@@ -116,9 +117,9 @@
   align-items: center;
   justify-content: center;
   padding: 8px 10px;
-  min-height: 44px;
+  min-height: 48px;
   border-radius: var(--radius-pill);
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 750;
   line-height: 1.3;
   white-space: nowrap;
@@ -167,7 +168,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  max-width: 100%;
   min-width: 0;
   flex-shrink: 1;
 }
@@ -175,8 +177,8 @@
 .app-header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
+  gap: 8px;
+  flex-wrap: wrap;
   justify-content: flex-end;
   flex-shrink: 1;
   min-width: 0;
@@ -212,17 +214,17 @@
 .app-header-demo-cta,
 .app-logout-btn,
 .app-header-actions .nav-switch-link {
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: 1rem;
   line-height: 1.3;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .mobile-nav-trigger {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
   padding: 8px 10px;
   border-radius: 12px;
   flex-shrink: 0;
@@ -249,7 +251,7 @@
   border-radius: 14px;
   background: var(--surface-warm);
   color: var(--ink);
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 800;
   text-decoration: none;
 }
@@ -262,11 +264,11 @@
   gap: 6px;
   padding: 9px 15px;
   border-radius: 12px;
-  font-size: 13.5px;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1.4;
   text-decoration: none;
-  min-height: 44px;
+  min-height: 48px;
   background: var(--accent);
   color: var(--btn-primary-fg);
 }
@@ -283,7 +285,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  max-width: 100%;
   min-width: 0;
 }
 
@@ -292,9 +295,9 @@ select.compact-select.header-child-pill {
   width: auto;
   max-width: 196px;
   min-width: 88px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 10px;
-  font-size: 12.5px;
+  font-size: 1rem;
 }
 
 @media (max-width: 1360px) {
@@ -305,20 +308,20 @@ select.compact-select.header-child-pill {
   .workspace-header-actions .cmdk-trigger-btn,
   .workspace-header-actions .theme-toggle-btn {
     padding: 8px 10px;
-    min-height: 44px;
-    min-width: 44px;
+    min-height: 48px;
+    min-width: 48px;
   }
 
   .global-route-pill {
     padding: 8px 10px;
-    font-size: 12.5px;
+    font-size: 1rem;
   }
 
   .app-header-demo-cta,
   .app-logout-btn,
   .app-header-actions .nav-switch-link {
     padding: 8px 10px;
-    font-size: 12.5px;
+    font-size: 1rem;
   }
 }
 
@@ -345,25 +348,27 @@ select.compact-select.header-child-pill {
   }
 
   .app-header-inner {
-    flex-wrap: nowrap;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .app-brand-group {
-    gap: 6px;
+    gap: 8px;
+    flex-shrink: 0;
   }
 
   .brand {
-    font-size: 16px;
-    gap: 6px;
-    min-height: 44px;
+    font-size: 1.05rem;
+    gap: 8px;
+    min-height: 48px;
+    white-space: nowrap;
     flex-shrink: 0;
   }
 
   .app-header-actions {
-    gap: 4px;
+    gap: 8px;
     min-width: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: flex-end;
     flex: 1 1 auto;
   }
@@ -375,15 +380,15 @@ select.compact-select.header-child-pill {
 
   .app-header-inner .workspace-header-actions .theme-toggle-btn,
   .app-header-inner .workspace-header-actions .cmdk-trigger-btn {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: 48px;
+    min-width: 48px;
     padding: 8px 10px;
   }
 
   .app-logout-btn {
     padding: 6px 10px;
-    min-height: 44px;
-    font-size: 12px;
+    min-height: 48px;
+    font-size: 1rem;
   }
 
   .header-compact-bar {
@@ -393,17 +398,17 @@ select.compact-select.header-child-pill {
   select.compact-select.header-child-pill {
     max-width: 124px;
     min-width: 72px;
-    min-height: 44px;
+    min-height: 48px;
     padding: 4px 22px 4px 8px;
-    font-size: 12px;
+    font-size: 1rem;
     text-overflow: ellipsis;
     margin-top: 0;
   }
 
   .header-compact-bar .theme-toggle-btn {
     padding: 4px 7px;
-    min-height: 44px;
-    font-size: 11px;
+    min-height: 48px;
+    font-size: 1rem;
     gap: 4px;
     white-space: nowrap;
   }
@@ -419,7 +424,7 @@ select.compact-select.header-child-pill {
   .auth-tab {
     min-width: 0;
     padding: 6px 4px;
-    font-size: 12px;
+    font-size: 1rem;
   }
 }
 
@@ -429,7 +434,7 @@ select.compact-select.header-child-pill {
   }
 
   .brand {
-    font-size: 13.5px;
+    font-size: 1rem;
     gap: 4px;
   }
 
@@ -449,12 +454,12 @@ select.compact-select.header-child-pill {
     max-width: 168px;
     min-width: 96px;
     padding: 4px 18px 4px 8px;
-    font-size: 11.5px;
+    font-size: 1rem;
   }
 
   .header-compact-bar .theme-toggle-btn {
     padding: 4px 7px;
-    font-size: 10.5px;
+    font-size: 1rem;
     gap: 3px;
   }
 
@@ -469,8 +474,8 @@ select.compact-select.header-child-pill {
   }
 
   .app-header-actions .app-logout-btn {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 48px;
+    min-height: 48px;
     padding: 8px;
   }
 
@@ -499,12 +504,12 @@ select.compact-select.header-child-pill {
   align-items: center;
   justify-content: center;
   padding: 8px 14px;
-  min-height: 44px;
+  min-height: 48px;
   border-radius: var(--radius-pill);
   background: var(--surface-raised);
   color: var(--ink);
   border: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
@@ -521,7 +526,7 @@ select.compact-select.header-child-pill {
   align-items: center;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -549,7 +554,7 @@ select.compact-select.header-child-pill {
   margin-top: 20px;
   padding: 16px 0 12px;
   border-top: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 1rem;
   color: var(--muted);
 }
 
@@ -582,7 +587,7 @@ select.compact-select.header-child-pill {
 }
 
 .app-footer-col-title {
-  font-size: 12.5px;
+  font-size: 1rem;
   font-weight: 800;
   color: var(--ink);
   margin-bottom: 2px;
@@ -610,7 +615,7 @@ select.compact-select.header-child-pill {
 .app-footer-ethics,
 .app-footer-legal {
   margin: 0;
-  font-size: 12px;
+  font-size: 1rem;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -636,10 +641,10 @@ select.compact-select.header-child-pill {
 .app-footer-link {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 6px;
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: 1rem;
   font-weight: 650;
   text-decoration: none;
   overflow-wrap: anywhere;
@@ -647,7 +652,7 @@ select.compact-select.header-child-pill {
 }
 
 .app-footer-mega .app-footer-link {
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 0;
   color: var(--muted);
 }
@@ -679,15 +684,15 @@ select.compact-select.header-child-pill {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   padding: 8px 14px;
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--ink);
   border: 1.5px solid var(--ink);
   box-shadow: var(--pop-shadow-sm);
-  font-size: 12.5px;
+  font-size: 1rem;
   font-weight: 800;
   cursor: pointer;
   transition: transform var(--dur-base) var(--ease-spring-gpu),
@@ -772,7 +777,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 
 .pop-hero-copy h1 {
   margin: 0;
-  font-size: clamp(40px, 4.2vw, 52px);
+  font-size: clamp(2.5rem, 4.2vw, 3.25rem);
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -796,7 +801,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: 13.5px;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.4;
   color: var(--muted);
@@ -885,14 +890,14 @@ body:has(.library-dock-expanded) .app-back-to-top {
 }
 
 .home-benefit-copy strong {
-  font-size: 15.5px;
+  font-size: 1rem;
   font-weight: 800;
   line-height: 1.3;
   color: var(--ink);
 }
 
 .home-benefit-copy small {
-  font-size: 13.5px;
+  font-size: 1rem;
   font-weight: 500;
   line-height: 1.45;
   color: var(--muted);
@@ -927,7 +932,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 
 .home-auth-intro h2 {
   margin: 0;
-  font-size: clamp(24px, 2.4vw, 30px);
+  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
   font-weight: 900;
   line-height: 1.2;
   color: var(--ink);
@@ -936,7 +941,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 .home-auth-intro-lead {
   margin: 0;
   max-width: 44ch;
-  font-size: 15.5px;
+  font-size: 1rem;
   font-weight: 500;
   line-height: 1.5;
   color: var(--muted);
@@ -955,7 +960,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 14px;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.45;
   color: var(--ink);
@@ -979,13 +984,13 @@ body:has(.library-dock-expanded) .app-back-to-top {
 
 .home-auth-panel-shell .auth-card h2 {
   margin: 2px 0;
-  font-size: 17px;
+  font-size: 1.375rem;
   line-height: 1.2;
 }
 
 .home-auth-panel-shell .auth-card > p.muted {
   margin: 0 0 4px;
-  font-size: 12.5px;
+  font-size: 1rem;
   line-height: 1.3;
 }
 
@@ -997,12 +1002,12 @@ body:has(.library-dock-expanded) .app-back-to-top {
 .home-auth-panel-shell .auth-tab {
   min-height: 48px;
   padding: 8px 10px;
-  font-size: 12.5px;
+  font-size: 1rem;
 }
 
 .home-auth-panel-shell label {
   margin-top: 4px;
-  font-size: 12.5px;
+  font-size: 1rem;
 }
 
 .home-auth-panel-shell input {
@@ -1014,7 +1019,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 .home-auth-panel-shell .auth-submit {
   min-height: 48px;
   margin-top: 6px;
-  font-size: 14.5px;
+  font-size: 1rem;
 }
 
 @media (max-width: 960px) {
@@ -1052,11 +1057,11 @@ body:has(.library-dock-expanded) .app-back-to-top {
   }
 
   .pop-hero-copy h1 {
-    font-size: 32px;
+    font-size: 2rem;
   }
 
   .guest-hero-lead {
-    font-size: 15px;
+    font-size: 1rem;
     line-height: 1.38;
   }
 
@@ -1072,7 +1077,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
     width: 100%;
     min-width: 0;
     padding: 10px 12px;
-    font-size: 14px;
+    font-size: 1rem;
     white-space: nowrap;
   }
 
@@ -1108,7 +1113,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 
 .guest-hero-lead {
   margin: 0;
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.5;
   color: var(--muted);
@@ -1154,10 +1159,10 @@ body:has(.library-dock-expanded) .app-back-to-top {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
-  font-size: 12.5px;
+  font-size: 1rem;
   font-weight: 800;
   white-space: nowrap;
   transition: transform var(--dur-base) var(--ease-spring-gpu),
@@ -1181,7 +1186,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  min-height: 44px;
+  min-height: 48px;
   border-radius: 12px;
   background: var(--surface-warm);
   color: var(--ink);
@@ -1206,7 +1211,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 }
 
 .guest-voice-pill-icon {
-  font-size: 18px;
+  font-size: 1.125rem;
   line-height: 1;
   flex-shrink: 0;
 }
@@ -1220,7 +1225,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 
 .guest-voice-pill-copy strong,
 .guest-voice-pill-card strong {
-  font-size: 13.5px;
+  font-size: 1rem;
   line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
@@ -1229,7 +1234,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 
 .guest-voice-pill-copy span,
 .guest-voice-pill-copy small {
-  font-size: 11px;
+  font-size: 1rem;
   line-height: 1.35;
   color: var(--muted);
   white-space: nowrap;
@@ -1253,9 +1258,9 @@ body:has(.library-dock-expanded) .app-back-to-top {
 .guest-card-play-btn {
   width: 100%;
   margin-top: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: 1rem;
 }
 
 .admin-home-banner {
@@ -1292,7 +1297,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: 1rem;
   color: var(--muted);
 }
 
@@ -1319,7 +1324,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 1rem;
   font-weight: 800;
   background: var(--surface-soft);
   color: var(--ink);
@@ -1365,7 +1370,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
   display: grid;
   gap: 6px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 1rem;
 }
 
 .consent-active-actions {
@@ -1464,10 +1469,10 @@ body:has(.library-dock-expanded) .app-back-to-top {
 
 .album-expand-btn,
 .plan-expand-btn {
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 16px;
   border-radius: var(--radius-pill);
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 750;
 }
 
@@ -1568,7 +1573,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 }
 
 .tone-card-unit-text {
-  font-size: 12px;
+  font-size: 1rem;
   font-weight: 650;
   color: var(--muted);
   white-space: nowrap;
@@ -1577,12 +1582,12 @@ body:has(.library-dock-expanded) .app-back-to-top {
 }
 
 .home-bento-card .tone-card-word {
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.3;
 }
 
 .home-bento-card .tone-card-meta {
-  font-size: 12px;
+  font-size: 1rem;
   line-height: 1.4;
 }
 
@@ -1602,13 +1607,13 @@ body:has(.library-dock-expanded) .app-back-to-top {
 .landing-tab-pill,
 .persona-tab-btn {
   flex: 1 1 auto;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 14px;
   border-radius: 10px;
   background: transparent;
   color: var(--ink);
   border: 1px solid transparent;
-  font-size: 12.5px;
+  font-size: 1rem;
   font-weight: 750;
   line-height: 1.3;
   white-space: nowrap;
@@ -1696,7 +1701,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 }
 
 .tone-card-badge {
-  font-size: 11.5px;
+  font-size: 1rem;
   line-height: 1.4;
   white-space: nowrap;
   flex-shrink: 0;
@@ -1734,7 +1739,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 
 .tone-card-word {
   display: block;
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 800;
   line-height: 1.35;
   color: var(--ink);
@@ -1742,7 +1747,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 
 .tone-card-meta {
   display: block;
-  font-size: 12.5px;
+  font-size: 1rem;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -1753,11 +1758,11 @@ body:has(.library-dock-expanded) .app-back-to-top {
   justify-content: center;
   gap: 6px;
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   margin-top: 2px;
   padding: 8px 12px;
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 750;
   text-decoration: none;
   box-sizing: border-box;
@@ -1783,7 +1788,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
   padding-left: 20px;
   display: grid;
   gap: 8px;
-  font-size: 14px;
+  font-size: 1rem;
   line-height: 1.58;
   color: var(--ink);
 }
@@ -1839,7 +1844,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  font-size: 12px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--ink);
   background: var(--surface-mint);
@@ -1878,13 +1883,13 @@ body:has(.library-dock-expanded) .app-back-to-top {
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 12px;
   border-radius: 14px;
   background: var(--surface);
   color: var(--ink);
   border: 1.5px solid var(--line);
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 750;
   text-align: left;
   transition: border-color var(--dur-fast) var(--ease-standard),
@@ -1919,10 +1924,10 @@ body:has(.library-dock-expanded) .app-back-to-top {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 12px;
   border-radius: var(--radius-pill);
-  font-size: 12.5px;
+  font-size: 1rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -1934,8 +1939,8 @@ body:has(.library-dock-expanded) .app-back-to-top {
 }
 
 .library-dialect-pill {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 48px;
+  min-width: 48px;
   border-radius: var(--radius-pill);
   box-shadow: none;
 }
@@ -1960,13 +1965,13 @@ body:has(.library-dock-expanded) .app-back-to-top {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 14px;
   border-radius: var(--radius-pill);
   border: 1.5px solid var(--line);
   background: var(--surface);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 800;
   line-height: 1.3;
   white-space: nowrap;
@@ -2005,13 +2010,13 @@ body:has(.library-dock-expanded) .app-back-to-top {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 13px;
   border-radius: var(--radius-pill);
   border: 1.5px solid var(--line);
   background: var(--surface-soft);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: 1rem;
   font-weight: 750;
   line-height: 1.3;
   white-space: nowrap;
@@ -2102,7 +2107,7 @@ body:has(.library-dock-expanded) .app-back-to-top {
 .showcase-dual-play-row .tone-card-play-btn {
   margin-top: 0;
   padding: 8px 6px;
-  font-size: 12.5px;
+  font-size: 1rem;
   white-space: nowrap;
 }
 

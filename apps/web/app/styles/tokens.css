@@ -34,18 +34,24 @@
   --brand-coral: hsl(12 92% 62%);
   --brand-mint: hsl(162 68% 46%);
   --brand-sun: hsl(46 100% 60%);
-  --brand-amber: hsl(35 90% 42%);
+  --brand-amber: hsl(32 92% 30%);
   --brand-lavender: hsl(264 80% 76%);
   --brand-teal: hsl(178 68% 28%);
   --brand-teal-dark: hsl(174 60% 52%);
+  --brand-teal-strong: #0a524f;
+  --brand-sky-strong: #0369a1;
+  --brand-sky-hover: #075985;
+  --brand-record: #be123c;
+  --brand-record-active: #9f1239;
+  --brand-primary: var(--brand-teal);
   --brand-violet: hsl(258 85% 72%);
 
   --state-done: hsl(150 62% 25%);
-  --state-review: hsl(258 60% 48%);
+  --state-review: hsl(258 64% 38%);
   --state-tech: hsl(32 92% 28%);
-  --state-danger: hsl(6 72% 44%);
-  --state-info: hsl(210 80% 40%);
-  --ai-badge: hsl(280 60% 50%);
+  --state-danger: hsl(6 76% 37%);
+  --state-info: hsl(210 84% 31%);
+  --ai-badge: hsl(280 64% 37%);
 
   --bg: hsl(28 100% 96%);
   --surface: hsl(0 0% 100%);
@@ -62,35 +68,45 @@
   --surface-info: hsl(204 88% 94%);
   --surface-danger: hsl(12 100% 96%);
   --text-danger: hsl(10 74% 26%);
+  --surface-teal-soft: var(--surface-mint);
   --border-danger: hsl(10 58% 66%);
   --border-mint: hsl(162 48% 72%);
   --border: hsl(250 22% 84%);
   --text: hsl(250 32% 14%);
   --text-muted: hsl(248 16% 36%);
-  --focus-ring: hsl(204 92% 44%);
+  --text-secondary: var(--text-muted);
+  --focus-ring: hsl(204 92% 38%);
   --btn-primary-fg: hsl(0 0% 100%);
   --btn-danger-bg: hsl(4 72% 42%);
   --btn-danger-fg: hsl(0 0% 100%);
+  --shadow-card: 0 2px 10px hsl(220 30% 15% / 0.06);
+  --shadow-float: 0 8px 24px hsl(220 30% 15% / 0.12);
+  --touch-min: 48px;
+  --touch-child: 56px;
 
   /* Radius Scale (ui-spec.md §1.5) */
   --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
   --radius-pill: 999px;
 
-  /* Unified 6-Step Fluid Typography & 4-Step Spacing Scale */
-  --text-xs: 0.78rem;
-  --text-sm: 0.88rem;
+  /* Unified Typography (>=16px body, >=18px child) & 4/8/12/16/24/32 Spacing Scale */
+  --text-xs: 1rem;
+  --text-sm: 1rem;
   --text-base: 1rem;
-  --text-lg: clamp(1.12rem, 1.8vw, 1.3rem);
-  --text-xl: clamp(1.35rem, 2.4vw, 1.75rem);
-  --text-hero: clamp(2.5rem, 6vw, 3.9rem);
-  --space-1: 6px;
-  --space-2: 12px;
-  --space-3: 20px;
-  --space-4: 32px;
+  --text-child: 1.125rem;
+  --text-lg: clamp(1.15rem, 1.8vw, 1.3rem);
+  --text-xl: clamp(1.375rem, 2.4vw, 1.75rem);
+  --text-2xl: clamp(1.875rem, 4vw, 2.6rem);
+  --text-hero: clamp(2.25rem, 5vw, 3.5rem);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
 
   /* Tactile 3D Extruded Depth Tokens (Duolingo ABC / Lingokids physical toy feel) */
   --depth-3d-coral: 0 6px 0 hsl(10 82% 40%);
@@ -138,9 +154,10 @@
   --line: hsl(220 15% 88%);
   --text: hsl(222 30% 12%);
   --ink: hsl(222 30% 12%);
-  --text-muted: hsl(220 10% 40%);
-  --muted: hsl(220 10% 40%);
-  --focus-ring: hsl(178 60% 36%);
+  --text-muted: hsl(220 14% 33%);
+  --muted: hsl(220 14% 33%);
+  --text-secondary: hsl(220 14% 33%);
+  --focus-ring: hsl(178 68% 28%);
 }
 
 [data-theme="adult-dark"] {
@@ -167,10 +184,20 @@
   --line: hsl(225 15% 22%);
   --text: hsl(220 20% 94%);
   --ink: hsl(220 20% 94%);
-  --text-muted: hsl(220 10% 65%);
-  --muted: hsl(220 10% 65%);
+  --text-muted: hsl(220 14% 72%);
+  --muted: hsl(220 14% 72%);
+  --text-secondary: hsl(220 14% 72%);
   --accent: hsl(174 60% 52%);
   --brand-teal: hsl(174 60% 52%);
+  --brand-primary: hsl(174 60% 52%);
+  --brand-teal-strong: #7ce8df;
+  --brand-sky-strong: #7dd3fc;
+  --brand-sky-hover: #bae6fd;
+  --brand-record: #fb7185;
+  --brand-record-active: #fda4af;
+  --surface-teal-soft: hsl(168 32% 18%);
+  --shadow-card: 0 4px 16px hsl(225 50% 4% / 0.4);
+  --shadow-float: 0 12px 32px hsl(225 50% 4% / 0.55);
   --honey: hsl(46 95% 62%);
   --focus-ring: hsl(174 60% 52%);
   --btn-primary-fg: hsl(222 32% 10%);
