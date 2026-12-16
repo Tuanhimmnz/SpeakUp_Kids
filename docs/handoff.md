@@ -1,6 +1,6 @@
-# Tài Liệu Bàn Giao Kỹ Thuật & Vận Hành — SpeakUp Kids (`v3.1.0`)
+# Tài Liệu Bàn Giao Kỹ Thuật & Vận Hành — SpeakUp Kids (`v3.2.0`)
 
-Tài liệu này cung cấp hướng dẫn bàn giao ngắn gọn, chính xác để giảng viên phản biện, hội đồng chấm đồ án hoặc kỹ sư tiếp nhận có thể dựng lại toàn bộ hệ thống **SpeakUp Kids `v3.1.0`** từ bản sao kho mã sạch, chạy kiểm chứng 10 cổng tự động và vận hành kịch bản trình diễn bảo vệ.
+Tài liệu này cung cấp hướng dẫn bàn giao ngắn gọn, chính xác để giảng viên phản biện, hội đồng chấm đồ án hoặc kỹ sư tiếp nhận có thể dựng lại toàn bộ hệ thống **SpeakUp Kids `v3.2.0`** từ bản sao kho mã sạch, chạy kiểm chứng 10 cổng tự động và vận hành kịch bản trình diễn bảo vệ.
 
 - **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"*
 - **Sinh viên thực hiện**: **Dương Trọng Tuấn** (`1771020715`, Lớp `CNTT 17-08`, Khoa CNTT — Trường Đại học Đại Nam) · **GVHD**: **ThS. Lê Tuấn Anh**
@@ -64,7 +64,7 @@ node scripts/prepush-check.mjs --all
 ```
 
 Các cổng kiểm chứng mở rộng:
-- **Kiểm thử kịch bản xuất hồ sơ & thống kê Python**: `.\.venv\Scripts\python.exe -m unittest discover -s scripts -p "test_*.py"` (`46` bài đạt, `1` bài bỏ qua có chủ đích do môi trường chạy không nạp `torch`).
+- **Kiểm thử kịch bản xuất hồ sơ, ngữ liệu chuẩn & thống kê Python**: `.\.venv\Scripts\python.exe -m unittest discover -s scripts -p "test_*.py"` (`50` bài đạt, `1` bài bỏ qua có chủ đích do môi trường chạy không nạp `torch`).
 - **Đóng gói bundle di động Hermes (`ios` & `android`)**: `npx --prefix apps/mobile expo export --output-dir ../../.local/mobile-export --clear`.
 - **Kiểm thử trình duyệt đầu-cuối Playwright (`e2e/run-e2e.ts`)**: `npm run test:e2e` đạt **`85/85` mặt cắt** (`13/13` tuyến × 3 khung hình, **`28/28` phóng chữ `200%`**, **`19/19` `Tab`**, **`6/6` luồng chính**, `0` lỗi), xác nhận dựng máy một lệnh từ bản sao chép sạch (`G4`: `2.606` bài & `3` tài khoản `@speakup.local`) và **`2/2` vòng bắt lỗi ca biên liên tiếp `P0=0, P1=0`**.
 
@@ -76,7 +76,7 @@ Các cổng kiểm chứng mở rộng:
 - **Báo cáo tiến độ & 6 Chương thuyết minh**: [00-TIEN-DO-THUC-HIEN-DU-AN.md](thesis-report/00-TIEN-DO-THUC-HIEN-DU-AN.md), [Chương 1](thesis-report/CHUONG-1-TONG-QUAN-DE-TAI.md), [Chương 2](thesis-report/CHUONG-2-CO-SO-LY-THUYET-NGU-AM-VA-PHOWHISPER.md), [Chương 3](thesis-report/CHUONG-3-PHAN-TICH-THIET-KE-HE-THONG-VA-GAME-4D.md), [Chương 4](thesis-report/CHUONG-4-HIEN-THUC-HOA-SAN-PHAM-VA-ADMIN-CMS.md), [Chương 5](thesis-report/CHUONG-5-THUC-NGHIEM-KIEM-THU-VA-DANH-GIA.md), [Chương 6](thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md).
 - **Tạo tác đóng quyển & trình chiếu**: `docs/thesis-report/Do_An_Tot_Nghiep_SpeakUp_Kids_V31_Full_6_Chuong.docx` và `docs/thesis-report/Slide_Bao_Ve_Do_An_SpeakUp_Kids_V32_15_Slides.pptx`.
 - **Bộ sổ tay bảo vệ Hội đồng & kiểm tra tiến độ**: [Tổng quan gói bảo vệ](defense/README.md), [Hồ sơ kiểm tra tiến độ 50–60% kỳ 11–15/01/2027](defense/progress-check-2027-01.md), [Đề cương 7 slide kiểm tra tiến độ](defense/progress-slides-outline.md), [Tóm tắt 1 trang họp GVHD](defense/advisor-meeting-brief.md), [Kịch bản trình diễn trực tiếp 5 chặng](defense/demo-runbook.md), [Đề cương 15 trang chiếu](defense/slides-outline.md), [21 câu hỏi & đáp án phản biện](defense/defense-qa.md), [Ma trận giới hạn trung thực](defense/limitations-matrix.md), [Hướng dẫn cấu trúc 6 chương & bảng số liệu chuẩn](defense/thesis-report-chapters-guide.md).
-- **Nghiên cứu liên quan & Thực nghiệm độ bền mô phỏng**: [Tổng quan 13 công trình liên quan & đối sánh hệ thống](research/related-work.md), [Hồ sơ xin cấp quyền ngữ liệu VLSP 2023 VMD & trường mầm non](research/data-request-letters.md), [Thực nghiệm độ bền mô phỏng cao độ/formant trên val_eval](ai/experiments/child-robustness-v31.md).
+- **Nghiên cứu liên quan, Ngữ liệu chuẩn & Thực nghiệm độ bền**: [Tổng quan 13 công trình liên quan & đối sánh hệ thống](research/related-work.md), [Hồ sơ 5 kho ngữ liệu giọng chuẩn tiếng Việt nguồn mở](research/standard-speech-corpora.md), [Hồ sơ xin cấp quyền ngữ liệu VLSP 2023 VMD & trường mầm non](research/data-request-letters.md), [Thực nghiệm độ bền mô phỏng cao độ/formant trên val_eval](ai/experiments/child-robustness-v31.md), [Bộ 360 mẫu giọng chuẩn 10 nhóm âm Bắc Bộ](ai/experiments/external-standard-corpus-v32.md).
 - **Kiến trúc, hợp đồng & vận hành**: [Thiết kế hệ thống](architecture/system-design.md), [Sao lưu & sổ cái xóa](architecture/backup-retention.md), [Hợp đồng tích hợp](contracts/integration.md), [Ma trận truy vết](quality/traceability.md), [Trạng thái dự án](project-status.md), [Kế hoạch hoàn thiện](plan/completion-plan.md), [Sổ tay VPS HTTPS](ops/vps-runbook.md).
 
 ### 3.2. Các tệp khóa bất biến tuyệt đối không chỉnh sửa tay

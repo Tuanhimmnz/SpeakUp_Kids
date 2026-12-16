@@ -1,4 +1,4 @@
-# Bản Tóm Tắt Một Trang Báo Cáo Giảng Viên Hướng Dẫn (Họp Tối Thứ Sáu — `v3.1.0`)
+# Bản Tóm Tắt Một Trang Báo Cáo Giảng Viên Hướng Dẫn (Họp Tối Thứ Sáu — `v3.2.0`)
 
 - **Đề tài**: Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ (**SpeakUp Kids**)
 - **Sinh viên**: Dương Trọng Tuấn — MSV `1771020715` — Lớp `CNTT 17-08` (Khoa CNTT, Trường Đại học Đại Nam)
@@ -20,7 +20,7 @@
 ## 2. Sản Phẩm Đã Vận Hành Thật Để Trình Thầy Xem Ngay (5–7 Phút)
 
 - **Địa chỉ chạy thật**: Máy cục bộ **`http://localhost:3100`** (dựng toàn bộ bằng một lệnh `npx tsx scripts/local-stack.ts`) và máy chủ trực tuyến HTTPS **`https://speakup.160-250-133-168.sslip.io`**.
-- **Quy mô đã kiểm định xanh 10/10 cổng tự động**: `13` tuyến trang Web, `87` đường dẫn / `98` thao tác `OpenAPI 3.0.3`, `27` bảng PostgreSQL 17, Giáo trình 5 Bậc **`2.606` bài đã duyệt** (`3.227` tệp WAV `16 kHz`), `5` trò chơi điều khiển bằng giọng nói 60 khung hình/giây, ứng dụng di động Expo React Native (`147` bài kiểm thử đạt) và **`797` bài kiểm thử tự động đạt** toàn kho (`434` Monorepo + `147` Mobile + `170` Speech Python + `46` Script Python).
+- **Quy mô đã kiểm định xanh 10/10 cổng tự động**: `13` tuyến trang Web, `87` đường dẫn / `98` thao tác `OpenAPI 3.0.3`, `27` bảng PostgreSQL 17, Giáo trình 5 Bậc **`2.606` bài đã duyệt** (`3.227` tệp WAV `16 kHz`), `5` trò chơi điều khiển bằng giọng nói 60 khung hình/giây, ứng dụng di động Expo React Native (`147` bài kiểm thử đạt), kiến trúc thu âm 3 tầng chạy mượt trên cả iPhone Safari / WKWebView, bộ `360` mẫu giọng người lớn chuẩn phòng thu nguồn mở phủ đều 10 nhóm âm Bắc Bộ ([external-standard-corpus-v32.md](../ai/experiments/external-standard-corpus-v32.md)) và **`817` bài kiểm thử tự động đạt** toàn kho (`444` Monorepo + `147` Mobile + `176` Speech Python + `50` Script Python).
 - **Luồng trình diễn tối thứ Sáu**: (1) `/voice-lab` thu trực tiếp cặp *"nón lá" / "lón lá"* xem mặt cắt thanh đạo & chấm 3 phần âm tiết trong `~30 ms` → (2) `/hoc` xem gương khẩu hình RAM cục bộ, nghe chậm `0,8×` và nâng hộp ôn tập Leitner → (3) `/phu-huynh` xem tiến bộ 10 nhóm âm Bắc Bộ (`0` `%`), thẻ *Gợi ý 5 phút tối nay cùng con*, phiếu in tuần A4 ẩn danh và hàng rào đồng thuận hai tầng `dataEpoch`.
 
 ---

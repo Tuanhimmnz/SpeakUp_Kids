@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "v3.1.0",
-  "generatedAt": "2026-12-16T07:39:57.091303+00:00",
+  "version": "v3.2.0",
+  "generatedAt": "2026-12-16T09:09:09.262523+00:00",
   "outputDocx": "docs/thesis-report/Do_An_Tot_Nghiep_SpeakUp_Kids_V31_Full_6_Chuong.docx",
-  "docxSha256": "8cbbed775d28d59044a94e29b17f266cce56037c9fab4c6b2f9ddcb65185a380",
-  "docxSizeBytes": 14037100,
+  "docxSha256": "63b201c0b96c0df71deadecb50687d215f0dfe6c33c00e6aeb34ad8d65ae0cd5",
+  "docxSizeBytes": 14039752,
   "originalProposalDocxUnchanged": true,
   "originalProposalDocxSha256": "eefb4685fcab28f3f0d6862e01d9c5d03d6d3a0ed3a5fdc1df7adb3449f8d39b",
   "chapters": [
@@ -16,8 +16,8 @@
     },
     {
       "file": "docs/thesis-report/CHUONG-2-CO-SO-LY-THUYET-NGU-AM-VA-PHOWHISPER.md",
-      "sha256": "ce12a353d142719fb5da145ac772b57f619201db18d030fc42ced0b304cb5c01",
-      "bytes": 46559,
+      "sha256": "d5c29bade3281e8c534ddfa0d093b627bed172cc2fe895a79f982f2fc3edbc14",
+      "bytes": 47464,
       "blocks": 71
     },
     {
@@ -28,34 +28,34 @@
     },
     {
       "file": "docs/thesis-report/CHUONG-4-HIEN-THUC-HOA-SAN-PHAM-VA-ADMIN-CMS.md",
-      "sha256": "99a4a246c8ba68c581a3b5e88cfcead439d9fbc4874c7c2893fc35821c8d8998",
-      "bytes": 28488,
+      "sha256": "e1a82224421fa3f4c98393c3912609ec0ffea428dcc75d3981d1a67656f91a6c",
+      "bytes": 29569,
       "blocks": 64
     },
     {
       "file": "docs/thesis-report/CHUONG-5-THUC-NGHIEM-KIEM-THU-VA-DANH-GIA.md",
-      "sha256": "55208a754056a9b09068b376f987ac85175c459d61ddb73cfc494f9389c24f44",
-      "bytes": 33125,
-      "blocks": 48
+      "sha256": "cc812742a846ca7044caf359c3a49d5915bdc9a527dee1e7302fe8fb0021faf6",
+      "bytes": 35453,
+      "blocks": 51
     },
     {
       "file": "docs/thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md",
-      "sha256": "6b787e7205cc6cee7b681cc8dc9dc48a643f569a20ea3860cd001461156179be",
-      "bytes": 19456,
+      "sha256": "226004ee02724d519ffafca3bd384301dea1fb8939d6bf411973b4e72b6ef573",
+      "bytes": 19542,
       "blocks": 44
     },
     {
       "file": "docs/thesis-report/00-TIEN-DO-THUC-HIEN-DU-AN.md",
-      "sha256": "51c4c57e9aa467a3706eaba15117456e776e4e9dbad60f5555fdc69215e5b48c",
-      "bytes": 35407,
+      "sha256": "ad14941a68a4858f52cc48ad43f96404d80fccc81de48e361631bddf0cc5256e",
+      "bytes": 35676,
       "blocks": 74
     }
   ],
   "structure": {
     "chaptersIncluded": 7,
-    "headings": 78,
+    "headings": 79,
     "tables": 22,
-    "paragraphs": 309,
+    "paragraphs": 311,
     "mermaidDiagramsRendered": 17,
     "codeAndMermaidBlocks": 17,
     "embeddedScreenshots": 39

@@ -1,4 +1,4 @@
-# Kịch Bản Trình Diễn Trực Tiếp 5–7 Phút và Phương Án Dự Phòng (`v3.1.0`)
+# Kịch Bản Trình Diễn Trực Tiếp 5–7 Phút và Phương Án Dự Phòng (`v3.2.0`)
 
 Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**5–7 phút**) trước Hội đồng Chấm Đồ án Tốt nghiệp trên hệ thống **SpeakUp Kids** đang vận hành thật tại địa chỉ cục bộ **`http://localhost:3100`** (hoặc máy chủ trực tuyến dự phòng **`https://speakup.160-250-133-168.sslip.io`**), bao phủ trọn vẹn 5 luồng nghiệp vụ cốt lõi và đối chiếu khớp 100% với giao diện hiện hành.
 

@@ -1,6 +1,6 @@
-# Bộ 21 Câu Hỏi Phản Biện Chuyên Sâu và Đáp Án Kỹ Thuật — SpeakUp Kids (`v3.1.0`)
+# Bộ 21 Câu Hỏi Phản Biện Chuyên Sâu và Đáp Án Kỹ Thuật — SpeakUp Kids (`v3.2.0`)
 
-- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống phần mềm: **SpeakUp Kids `v3.1.0`**)
+- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống phần mềm: **SpeakUp Kids `v3.2.0`**)
 - **Sinh viên thực hiện**: **Dương Trọng Tuấn** (MSV `1771020715`, Lớp `CNTT 17-08`, Khoa Công nghệ thông tin — Trường Đại học Đại Nam) · Giảng viên hướng dẫn: **ThS. Lê Tuấn Anh**
 
 Tài liệu này tổng hợp câu trả lời súc tích, chính xác về mặt kỹ thuật kèm dẫn chứng tệp mã nguồn và bằng chứng kiểm thử cho **21 câu hỏi chuyên môn trọng tâm** dự kiến từ Hội đồng Chấm Đồ án Tốt nghiệp.
@@ -223,7 +223,8 @@ Hệ thống kết hợp **khóa dòng bi quan (`SELECT ... FOR UPDATE`) trên m
 2. **Thu trực tiếp `16 kHz PCM WAV` qua bộ lọc chống răng cưa `17-tap Hann-Windowed Sinc FIR`**:
    - Tầng thu âm WebAudio trích trực tiếp luồng mẫu PCM từ nút âm thanh, lọc thông thấp chống gập phổ bằng bộ lọc đối xứng `17-tap Sinc` cửa sổ Hann (`fc = 7.600 Hz`) trước khi hạ mẫu xuống `16.000 Hz` và đóng gói `RIFF PCM WAV` không nén (`attachWebAudioLosslessWavTap`).
    - Giải pháp này bảo toàn thêm **`+5,671 dB`** năng lượng dải cao `4,0–7,6 kHz`, đồng thời giúp dịch vụ Python `:8001` đi thẳng vào đường giải mã nhanh `Zero-PyAV` chỉ tốn **`0,341 ms`** thay vì phải giải mã container nén phức tạp.
-- **Dẫn chứng**: `apps/web/app/components/speech-games/voice-turn-recorder.ts`, `services/speech/audio.py`, [eval-final.md](../ai/eval-final.md).
+   - Trên trình duyệt Safari của iPhone và WKWebView, mô-đun `ios-safe-audio.ts` mở khóa `AudioContext` ở tần số gốc phần cứng (`44,1/48 kHz`) ngay trong nhịp chạm, tự phục hồi trạng thái `'interrupted'` và hỗ trợ giải mã đa container (`fMP4 AAC`, `ADTS AAC`, `CoreAudio CAF`, `WAV`) xuyên suốt 11 bề mặt thu âm.
+- **Dẫn chứng**: `apps/web/app/_ui/ios-safe-audio.ts`, `apps/web/app/components/speech-games/voice-turn-recorder.ts`, `services/speech/audio.py`, [eval-final.md](../ai/eval-final.md).
 
 ---
 
@@ -237,7 +238,7 @@ Hệ thống kết hợp **khóa dòng bi quan (`SELECT ... FOR UPDATE`) trên m
    - Thực nghiệm đo lường đầy đủ `F1`, `Accuracy`, `falsePraiseRate`, `Tone Acc` và phân rã 5 nhóm lỗi Bắc Bộ (`l/n`, `s/x`, `tr/ch`, `thanh điệu / hỏi-ngã`, `âm cuối`) qua các mức nâng cao độ **`+2`, `+4`, `+6` nửa cung**, dịch bao hình formant **`×1,10`, `×1,20`** và co giãn đồng thời trục tần số – tốc độ phổ **`×1,10`, `×1,20`**: nhờ nâng trần theo dõi `MAX_F0_HZ = 620 Hz` và bổ sung chuẩn hóa bao hình formant cepstral 2 chiều (`normalize_child_acoustic_2d_16k`), mô hình giữ **`0 / 94` lệch phán quyết** trên `val_eval.jsonl` gốc (`F1 = 86,87%`), giữ cặp trọng tâm **`l/n` ở mức `F1 = 96,30%` với `0,00%` khen nhầm** trên toàn bộ biến thể formant/trục tần số, cải thiện `formant_x1.20` thêm **`+1,49` điểm phần trăm** và `freq_axis_x1.20` thêm **`+1,94` điểm phần trăm** (`+2,00 pp` lên `86,21%` trên `adult_clean` `N = 54`), đồng thời khống chế tỷ lệ khen nhầm luôn **`<= 12,77% < 15%`**. Toàn bộ báo cáo đóng dấu minh bạch là **DỮ LIỆU MÔ PHỎNG TRÊN TẬP XÁC THỰC NGƯỜI LỚN** (không gọi là giọng trẻ thật). Khi tín hiệu vượt ngưỡng tin cậy âm học, hệ thống chủ động đưa lượt thu vào vùng an toàn `UNCLEAR` để phụ huynh nghe lại ở tốc độ `0,8×` thay vì chấm sai hoặc khen nhầm.
 3. **Hạ tầng sẵn sàng và văn bản xin cấp quyền ngữ liệu nghiên cứu**:
    - Hệ thống đã hoàn thiện sẵn phân hệ thu mẫu ẩn danh `/quan-tri/thu-mau` (kiểm định tức thời `SNR`, tỷ lệ cắt đỉnh, chia gói bất giao người đọc `60/20/20`) cùng bộ dự thảo công văn học thuật xin tiếp cận phi thương mại tập ngữ liệu giọng trẻ 5–7 tuổi của kỳ thi **VLSP 2023 Vietnamese Mispronunciation Detection** (do Trường CNTT&TT – ĐH Bách khoa Hà Nội `SoICT–HUST` và Hội Tâm lý – Giáo dục học Việt Nam xây dựng) và đề cương xin phép trường mầm non tại `docs/research/data-request-letters.md`.
-- **Dẫn chứng**: [limitations-matrix.md](limitations-matrix.md), [recording-protocol.md](../data/recording-protocol.md), [data-request-letters.md](../research/data-request-letters.md), [child-robustness-v31.md](../ai/experiments/child-robustness-v31.md), `scripts/experiments/eval_child_robustness_val.py`.
+- **Dẫn chứng**: [limitations-matrix.md](limitations-matrix.md), [recording-protocol.md](../data/recording-protocol.md), [data-request-letters.md](../research/data-request-letters.md), [standard-speech-corpora.md](../research/standard-speech-corpora.md), [child-robustness-v31.md](../ai/experiments/child-robustness-v31.md), [external-standard-corpus-v32.md](../ai/experiments/external-standard-corpus-v32.md), `scripts/experiments/eval_child_robustness_val.py`.
 
 ---
 

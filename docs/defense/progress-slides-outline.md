@@ -1,6 +1,6 @@
 # Đề Cương 7 Trang Trình Chiếu Kiểm Tra Tiến Độ `50–60%` (Kỳ `11–15/01/2027`)
 
-- **Đề tài**: Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ (**SpeakUp Kids** `v3.1.0`)
+- **Đề tài**: Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ (**SpeakUp Kids** `v3.2.0`)
 - **Sinh viên thực hiện**: Dương Trọng Tuấn — MSV `1771020715` — Lớp `CNTT 17-08` — Khoa CNTT, Trường Đại học Đại Nam
 - **Giảng viên hướng dẫn**: ThS. Lê Tuấn Anh
 - **Khung trình bày**: **`7` trang chiếu (`16:9`) trong `8 phút`** + **`7 phút` trình diễn trực tiếp** trên hệ thống thật (`http://localhost:3100` & dự phòng `https://speakup.160-250-133-168.sslip.io`)
@@ -73,7 +73,7 @@
 ### Slide 6 — Mười Cổng Kiểm Định Tự Động & Chuyển Sang Demo Trực Tiếp `7 Phút` (`00 phút 45 giây`)
 
 - **Nội dung hiển thị trên slide**:
-  - Bảng trạng thái **`10/10` cổng kiểm định xanh (`EXIT = 0`)**: TypeScript Monorepo & Mobile, Unit/Integration Tests (**`434` Monorepo + `147` Mobile + `170` Speech Python + `46/47` Script Python**), Kiểm toán pháp lý Việt Nam (`10 GREEN_PASS`), Kiểm toán học liệu (`2.606/2.606`), Toàn vẹn tài liệu (`validate:docs`), `defense-preflight` (`14/14`) và `prepush-check` (`0` cảnh báo) cùng bộ E2E Playwright Chromium phủ `13/13` tuyến trang.
+  - Bảng trạng thái **`10/10` cổng kiểm định xanh (`EXIT = 0`)**: TypeScript Monorepo & Mobile, Unit/Integration Tests (**`444` Monorepo + `147` Mobile + `176` Speech Python + `50/51` Script Python**), Kiểm toán pháp lý Việt Nam (`10 GREEN_PASS`), Kiểm toán học liệu (`2.606/2.606`), Toàn vẹn tài liệu (`validate:docs`), `defense-preflight` (`14/14`) và `prepush-check` (`0` cảnh báo) cùng bộ E2E Playwright (`Flow 1..6`, gồm cả mô phỏng thu âm iPhone Safari & WKWebView) phủ `13/13` tuyến trang và bộ `360` mẫu giọng chuẩn 10 nhóm âm Bắc Bộ (`SNR = 36,86 dB`).
   - Sơ đồ 5 chặng demo trực tiếp `7 phút` ngay sau slide: `/voice-lab` (`l/n`, âm cuối) → `/hoc` (`F5` cookie `HttpOnly`, gương RAM, `0,8×`, Leitner) → `/mua-chu` (60 FPS) → `/phu-huynh` (`0` `%`, phiếu tuần A4, `dataEpoch`) → `/workspace/specialist` & `/quan-tri/thu-mau`.
 
 ### Slide 7 — Ranh Giới Trung Thực (`NOT_VERIFIED`), Kế Hoạch Tới `22/02/2027` & Xin Ý Kiến GVHD (`01 phút`)

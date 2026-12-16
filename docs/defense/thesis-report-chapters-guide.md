@@ -1,4 +1,4 @@
-# Hướng Dẫn Cấu Trúc 6 Chương Cuốn Thuyết Minh Đồ Án Tốt Nghiệp & Bảng Số Liệu Chuẩn Hóa — SpeakUp Kids (`v3.1.0`)
+# Hướng Dẫn Cấu Trúc 6 Chương Cuốn Thuyết Minh Đồ Án Tốt Nghiệp & Bảng Số Liệu Chuẩn Hóa — SpeakUp Kids (`v3.2.0`)
 
 Tài liệu này dùng để đối chiếu nhanh bố cục học thuật và **bộ số liệu kỹ thuật chuẩn xác duy nhất** xuyên suốt 7 tệp bản thảo cuốn Thuyết minh Đồ án Tốt nghiệp tại [00-TIEN-DO-THUC-HIEN-DU-AN.md](../thesis-report/00-TIEN-DO-THUC-HIEN-DU-AN.md) đến [CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md](../thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md), bám sát đề cương đăng ký Khoa Công nghệ thông tin — Trường Đại học Đại Nam (`docs/proposal/De_cuong_Duong_Trong_Tuan_1771020715.docx`), [Đề cương triển khai phiên bản 2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Danh bạ mô hình `registry.json`](../../models/registry.json), [Báo cáo đánh giá `eval-final`](../ai/eval-final.md) và [Ma trận giới hạn](limitations-matrix.md).
 
@@ -40,7 +40,7 @@ Tài liệu này dùng để đối chiếu nhanh bố cục học thuật và *
 ### Chương 5: Thực nghiệm, kiểm thử và đánh giá kết quả ([CHUONG-5-THUC-NGHIEM-KIEM-THU-VA-DANH-GIA.md](../thesis-report/CHUONG-5-THUC-NGHIEM-KIEM-THU-VA-DANH-GIA.md))
 - **5.1. Phương pháp kiểm chứng 10 cổng tự động và phân tách 4 cấp độ bằng chứng (`E-1` → `E-4`)**.
 - **5.2. Kết quả thực nghiệm mô hình chấm âm vị `wav2vec2-vi-north-pron-v2` đối sánh `PhoWhisper`**: Toàn bộ số liệu tập mù `test.jsonl` (`804` câu) và `test_eval.jsonl` (`126` ca), phân tích độ trễ CPU `int8`, thực nghiệm chống nhiễu/khử vang và thực nghiệm độ bền mô phỏng biến đổi cao độ – formant trên `val_eval` (`0/94` sai lệch mẫu sạch, [child-robustness-v31.md](../ai/experiments/child-robustness-v31.md)) cùng kết quả 14 cấu hình `PhoWhisper`.
-- **5.3. Kết quả kiểm thử đơn vị, tích hợp, đầu-cuối Playwright `13` tuyến, chịu tải và tuân thủ pháp lý**: Tổng hợp kết quả `434` bài kiểm thử Monorepo (`73` contracts + `178` API + `183` Web), `147` bài Mobile, `170` bài giọng nói Python, `46/47` bài kịch bản Python, E2E 3 khung hình, chịu tải 20 luồng đồng thời (`P95 = 205 ms`) và kiểm toán 6 văn bản pháp luật Việt Nam (`10/10` tiêu chí áp dụng đạt).
+- **5.3. Kết quả kiểm thử đơn vị, tích hợp, đầu-cuối Playwright `13` tuyến, chịu tải và tuân thủ pháp lý**: Tổng hợp kết quả `444` bài kiểm thử Monorepo (`73` contracts + `182` API + `189` Web), `147` bài Mobile, `176` bài giọng nói Python, `50/51` bài kịch bản Python, E2E 3 khung hình, chịu tải 20 luồng đồng thời (`P95 = 205 ms`) và kiểm toán 6 văn bản pháp luật Việt Nam (`10/10` tiêu chí áp dụng đạt).
 
 ### Chương 6: Kết luận và hướng phát triển ([CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md](../thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md))
 - **6.1. Tổng kết các kết quả đạt được của đồ án**: Đối chiếu mức độ hoàn thành với mục tiêu đề tài và 15 yêu cầu `R-01` → `R-15`.
@@ -50,7 +50,7 @@ Tài liệu này dùng để đối chiếu nhanh bố cục học thuật và *
 
 ---
 
-## 2. Bảng Tra Cứu Nhanh Số Liệu Chuẩn Hóa Toàn Kho Mã (`v3.1.0`)
+## 2. Bảng Tra Cứu Nhanh Số Liệu Chuẩn Hóa Toàn Kho Mã (`v3.2.0`)
 
 | Hạng mục kỹ thuật | Số liệu chuẩn xác duy nhất | Nguồn đối chứng trong kho mã |
 |---|---|---|
@@ -64,5 +64,5 @@ Tài liệu này dùng để đối chiếu nhanh bố cục học thuật và *
 | Tài nguyên âm thanh & hình ảnh | **`3.227` tệp WAV `16 kHz`** (`159` WAV `CC0-1.0`, `378` WAV giáo trình 5 Bậc), **`504` SVG cơ sở** (`474` mục + `30` chủ đề) trên **`588` tổng SVG**, **`474` PNG `240×240`**, `16` PNG minh họa chủ đề | `apps/web/public/`, `scripts/defense-preflight.ts` |
 | Mô hình chấm âm vị chính | **`wav2vec2-vi-north-pron-v2`** (`int8` ONNX, `48` âm vị CTC + `NorthernToneHead` 6 thanh): `test.jsonl` (`804` câu) **`PER = 9,95%`**, **`Tone Acc = 91,25%`**; `test_eval.jsonl` (`126` ca) **`F1 = 89,86%`** (`+19,05` điểm phần trăm so với `PhoWhisper` `70,81%`), **`Accuracy = 88,89%`**, **`finalCodaF1 = 92,31%`**, **`falsePraiseRate = 1,59%` (`1/63`)**, McNemar **`35 : 2`**, độ trễ CPU **`P50 = 29,87 ms`** (`/score`) & **`46,43 ms`** (`/quick`) | [eval-final.md](../ai/eval-final.md), [registry.json](../../models/registry.json) |
 | Nhánh chép lời dự phòng | **`14` cấu hình `PhoWhisper` ghim `SHA-256`** (`phowhisper-base-vi-5stage-v4` `77,59%` clean/Opus; `phowhisper-small-vi-5stage-v3` `83,62%` clean / `65,61%` 5 Bậc; `calibrated = false`) | `services/speech/engine.py`, [benchmark-report.md](../ai/benchmark-report.md) |
-| Bộ kiểm thử tự động | **`434` bài Monorepo** (`73` contracts + `178` API + `183` Web), **`147` bài Mobile**, **`170` bài giọng nói Python**, **`46/47` bài kịch bản Python** (`1` bài bỏ qua có chủ đích do không nạp `torch`), **`14/14` preflight ngoại tuyến (`19/19` trực tuyến)** | `npm test`, `npm run test:mobile`, `services/speech/test_*.py`, `scripts/test_*.py` |
+| Bộ kiểm thử tự động | **`444` bài Monorepo** (`73` contracts + `182` API + `189` Web), **`147` bài Mobile**, **`176` bài giọng nói Python**, **`50/51` bài kịch bản Python** (`1` bài bỏ qua có chủ đích do không nạp `torch`), **`14/14` preflight ngoại tuyến (`19/19` trực tuyến)** | `npm test`, `npm run test:mobile`, `services/speech/test_*.py`, `scripts/test_*.py` |
 | Pháp lý & ranh giới dữ liệu trẻ | **`6` văn bản pháp luật Việt Nam (`10` `GREEN_PASS`, `0` `RED_FIX_NOW`)**; `childConsentFieldDataUsed = false`; **`G5-01`, `G5-03 = NOT_VERIFIED`** | `scripts/vn-law-audit.ts`, [limitations-matrix.md](limitations-matrix.md) |
