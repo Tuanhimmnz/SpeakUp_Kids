@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createConnection, createServer, type Server as NetServer, type Socket } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { PrismaClient } from '@prisma/client';
@@ -59,9 +60,9 @@ const PYTHON_EXE =
     ? resolve(REPO_ROOT, '.venv', 'Scripts', 'python.exe')
     : resolve(REPO_ROOT, '.venv', 'bin', 'python');
 
-const API_BASE = 'http://127.0.0.1:4000/v1';
-const SPEECH_BASE = 'http://127.0.0.1:8001';
-const WEB_BASE = (process.env.WEB_QA_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+const API_BASE = (process.env.API_QA_URL ?? 'http://127.0.0.1:4000/v1').replace(/\/+$/, '');
+const SPEECH_BASE = (process.env.SPEECH_QA_URL ?? 'http://127.0.0.1:8001').replace(/\/+$/, '');
+let WEB_BASE = (process.env.WEB_QA_URL ?? 'http://localhost:3100').replace(/\/+$/, '');
 const SMTP_PORT = Number(process.env.SMTP_PORT || 1025);
 const CACHE_E2E_DIR = resolve(REPO_ROOT, '.cache', 'e2e');
 const SCREENSHOT_DIR = resolve(
@@ -435,14 +436,86 @@ async function auditPageDomA11yAndOverflow(
   };
 }
 
+interface ErrorCollectorBundle {
+  readonly consoleErrors: string[];
+  readonly pageErrors: string[];
+  readonly http404Errors: string[];
+  readonly http5xxErrors: string[];
+  allowExpectedAuthFailure: boolean;
+}
+
+async function withExpectedAuthFailure<T>(
+  collectors: ErrorCollectorBundle,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const prev = collectors.allowExpectedAuthFailure;
+  collectors.allowExpectedAuthFailure = true;
+  try {
+    return await fn();
+  } finally {
+    collectors.allowExpectedAuthFailure = prev;
+  }
+}
+
+async function resolveWebBase(): Promise<string> {
+  const explicit = process.env.WEB_QA_URL?.trim();
+  if (explicit) return explicit.replace(/\/+$/, '');
+  if (await isHttpOk('http://localhost:3100', 1500)) return 'http://localhost:3100';
+  if (await isHttpOk('http://localhost:3000', 1500)) return 'http://localhost:3000';
+  return 'http://localhost:3100';
+}
+
+async function assertChildAndGuardianC4Guardrails(
+  page: Page,
+  route: string,
+  scopeLabel: string,
+): Promise<void> {
+  const isChildSurface = route === '/hoc' || route === '/mua-chu' || route === '/non-la-jump';
+  const isGuardianSurface = route === '/phu-huynh';
+  if (!isChildSurface && !isGuardianSurface) return;
+
+  const snap = await page.evaluate(() => ({
+    bodyText: document.body?.innerText ?? '',
+    localKeys: Object.keys(localStorage),
+    sessionKeys: Object.keys(sessionStorage),
+  }));
+
+  assert.deepEqual(
+    { local: snap.localKeys, session: snap.sessionKeys },
+    { local: [], session: [] },
+    `Expected 0 Web Storage keys on ${route} (${scopeLabel}), got local=${snap.localKeys.join(',')} session=${snap.sessionKeys.join(',')}`,
+  );
+  assert.equal(
+    snap.bodyText.includes('%'),
+    false,
+    `Expected 0 "%" characters on ${route} (${scopeLabel})`,
+  );
+  assert.equal(
+    snap.bodyText.toLocaleLowerCase('vi-VN').includes('dân tộc'),
+    false,
+    `Expected 0 "dân tộc" labels on ${route} (${scopeLabel})`,
+  );
+  if (isChildSurface) {
+    assert.equal(
+      /\p{Extended_Pictographic}/u.test(snap.bodyText),
+      false,
+      `Expected 0 emojis on child surface ${route} (${scopeLabel})`,
+    );
+    assert.equal(
+      /\b\d+\s*\/\s*10\s*điểm\b/i.test(snap.bodyText),
+      false,
+      `Expected 0 raw numeric 0-10 score on child surface ${route} (${scopeLabel})`,
+    );
+  }
+}
+
 async function measureRouteLcp(
   context: BrowserContext,
   route: string,
-  consoleErrors: string[],
-  pageErrors: string[],
+  collectors: ErrorCollectorBundle,
 ): Promise<LcpMeasurement> {
   const page = await context.newPage();
-  attachErrorCollectors(page, `lcp:${route}`, consoleErrors, pageErrors);
+  attachErrorCollectors(page, `lcp:${route}`, collectors);
 
   await page.addInitScript(() => {
     const win = window as unknown as {
@@ -518,15 +591,33 @@ async function measureRouteLcp(
 function attachErrorCollectors(
   page: Page,
   scope: string,
-  consoleErrors: string[],
-  pageErrors: string[],
+  collectors: ErrorCollectorBundle,
 ): void {
   page.on('pageerror', err => {
-    pageErrors.push(`[${scope} @ ${page.url()}] ${err.name}: ${err.message}`);
+    collectors.pageErrors.push(`[${scope} @ ${page.url()}] ${err.name}: ${err.message}`);
   });
   page.on('console', msg => {
     if (msg.type() === 'error') {
-      consoleErrors.push(`[${scope} @ ${page.url()}] ${msg.text()}`);
+      const text = msg.text();
+      if (
+        collectors.allowExpectedAuthFailure &&
+        /status of (?:400|401|403|422|429)\b/i.test(text)
+      ) {
+        return;
+      }
+      collectors.consoleErrors.push(`[${scope} @ ${page.url()}] ${text}`);
+    }
+  });
+  page.on('response', res => {
+    const status = res.status();
+    if (status === 404) {
+      collectors.http404Errors.push(
+        `[${scope} @ ${page.url()}] HTTP 404: ${res.request().method()} ${res.url()}`,
+      );
+    } else if (status >= 500) {
+      collectors.http5xxErrors.push(
+        `[${scope} @ ${page.url()}] HTTP ${status}: ${res.request().method()} ${res.url()}`,
+      );
     }
   });
 }
@@ -535,7 +626,10 @@ async function createCleanContext(
   browser: Browser,
   options: BrowserContextOptions,
 ): Promise<BrowserContext> {
-  const ctx = await browser.newContext(options);
+  const ctx = await browser.newContext({
+    permissions: ['microphone'],
+    ...options,
+  });
   ctx.setDefaultTimeout(30_000);
   ctx.setDefaultNavigationTimeout(45_000);
   // Prevent tsx/esbuild keepNames (__name) helper ReferenceError inside page.evaluate callbacks
@@ -556,6 +650,10 @@ async function main(): Promise<void> {
     });
   }
 
+  WEB_BASE = await resolveWebBase();
+  const webUrlObj = new URL(WEB_BASE);
+  const webPort = webUrlObj.port || (webUrlObj.protocol === 'https:' ? '443' : '3100');
+
   const smtpCatcher = new EphemeralSmtpCatcher();
   let ownedPortable: ChildProcess | null = null;
   let ownedSpeech: ChildProcess | null = null;
@@ -565,6 +663,7 @@ async function main(): Promise<void> {
 
   const createdUserIds: string[] = [];
   const createdChildIds: string[] = [];
+  const createdExerciseIds: string[] = [];
   const createdVoiceSampleIds: string[] = [];
   const createdVoiceSampleSpeakers = new Set<string>();
 
@@ -984,21 +1083,25 @@ async function main(): Promise<void> {
       assert.equal(rangeBuf.byteLength, 512, `Expected 512 bytes for Range 0-511, got ${rangeBuf.byteLength}`);
     }
 
-    // 6. Ensure Next.js production build & start Next.js production server (:3000)
-    const buildIdPath = resolve(REPO_ROOT, 'apps', 'web', '.next', 'BUILD_ID');
-    if (!existsSync(buildIdPath) || process.env.E2E_REBUILD_WEB === '1') {
-      console.log('[e2e:stack] Building Next.js production web app...');
-      await execFileAsync(process.execPath, [NEXT_CLI, 'build'], {
-        cwd: resolve(REPO_ROOT, 'apps', 'web'),
-        env: childEnv,
-        windowsHide: true,
-        timeout: 240_000,
-        maxBuffer: 16 * 1024 * 1024,
-      });
-    }
-    if (!(await isHttpOk(WEB_BASE))) {
-      console.log('[e2e:stack] Starting Next.js production server (:3000)...');
-      ownedWeb = spawn(process.execPath, [NEXT_CLI, 'start', '-p', '3000'], {
+    // 6. Attach to running Next.js server (:3100 / WEB_BASE) or build & start standalone server
+    //    Never run `next build` over a live running Next.js server (.next collision guard).
+    const webAlreadyUp = await isHttpOk(WEB_BASE);
+    if (webAlreadyUp) {
+      console.log(`[e2e:stack] Attaching to running Next.js server at ${WEB_BASE} (skipping next build)...`);
+    } else {
+      const buildIdPath = resolve(REPO_ROOT, 'apps', 'web', '.next', 'BUILD_ID');
+      if (!existsSync(buildIdPath) || process.env.E2E_REBUILD_WEB === '1') {
+        console.log('[e2e:stack] Building Next.js production web app...');
+        await execFileAsync(process.execPath, [NEXT_CLI, 'build'], {
+          cwd: resolve(REPO_ROOT, 'apps', 'web'),
+          env: childEnv,
+          windowsHide: true,
+          timeout: 240_000,
+          maxBuffer: 16 * 1024 * 1024,
+        });
+      }
+      console.log(`[e2e:stack] Starting Next.js production server (:${webPort})...`);
+      ownedWeb = spawn(process.execPath, [NEXT_CLI, 'start', '-p', webPort], {
         cwd: resolve(REPO_ROOT, 'apps', 'web'),
         env: childEnv,
         windowsHide: true,
@@ -1006,12 +1109,16 @@ async function main(): Promise<void> {
       });
       ownedWeb.stdout?.resume();
       ownedWeb.stderr?.resume();
-      await waitForHttpOk('Next.js Web (:3000)', WEB_BASE, 45_000);
+      await waitForHttpOk(`Next.js Web (:${webPort})`, WEB_BASE, 45_000);
     }
 
     // =========================================================================
-    // Launch Real Chromium via playwright-core
+    // Launch Real Chromium via playwright-core with Fake Mic WAV (la.wav)
     // =========================================================================
+    const laWavSourcePath = resolve(REPO_ROOT, 'apps', 'web', 'public', 'audio', 'curated-vi', 'la.wav');
+    const fakeMicWavPath = join(tmpdir(), 'speakup-e2e-fake-mic-la.wav');
+    await copyFile(laWavSourcePath, fakeMicWavPath);
+
     const chromeExecutable =
       process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
     const browser = await chromium.launch({
@@ -1021,11 +1128,22 @@ async function main(): Promise<void> {
         '--disable-background-timer-throttling',
         '--disable-backgrounding-occluded-windows',
         '--disable-renderer-backgrounding',
+        '--use-fake-ui-for-media-stream',
+        `--use-fake-device-for-media-stream=${fakeMicWavPath}`,
       ],
     });
 
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
+    const http404Errors: string[] = [];
+    const http5xxErrors: string[] = [];
+    const collectors: ErrorCollectorBundle = {
+      consoleErrors,
+      pageErrors,
+      http404Errors,
+      http5xxErrors,
+      allowExpectedAuthFailure: false,
+    };
     const a11yAudits: RouteAuditMetrics[] = [];
     const lcpMeasurements: LcpMeasurement[] = [];
     const tapTargetHeights: Record<string, number> = {};
@@ -1047,7 +1165,7 @@ async function main(): Promise<void> {
         deviceScaleFactor: 2,
       });
       for (const route of ['/', '/hoc', '/mua-chu', '/phu-huynh']) {
-        const metric = await measureRouteLcp(lcpContext, route, consoleErrors, pageErrors);
+        const metric = await measureRouteLcp(lcpContext, route, collectors);
         lcpMeasurements.push(metric);
         console.log(
           `  -> ${metric.route}: LCP = ${metric.lcpMs} ms (TTFB = ${metric.ttfbMs} ms, tag = ${metric.elementTag ?? 'text'})`,
@@ -1056,26 +1174,33 @@ async function main(): Promise<void> {
       await lcpContext.close();
 
       // =======================================================================
-      // Audit 0B: All 8 Routes on Desktop (1440x900) & Mobile (390x844)
-      //           0 console.error, 0 pageerror, lang="vi", 0 overflow, 0 unlabeled inputs/buttons
+      // Audit 0B: All 13 Routes on Desktop (1440x900), Mobile (390x844 & 360x740)
+      //           0 console.error, 0 pageerror, 0 404/5xx, lang="vi", 0 overflow, 0 unlabeled inputs/buttons
       // =======================================================================
       const allRoutes = [
         '/',
+        '/about',
         '/hoc',
+        '/library',
         '/mua-chu',
         '/non-la-jump',
         '/phu-huynh',
         '/quan-tri/thu-mau',
-        '/library',
         '/voice-lab',
         '/workspace',
+        '/workspace/admin',
+        '/workspace/guardian',
+        '/workspace/specialist',
       ] as const;
 
-      console.log('[e2e:a11y] Auditing 9 routes across Desktop (1440x900) and Mobile (390x844)...');
-      for (const vp of [
+      const allViewports = [
         { label: 'desktop-1440x900', width: 1440, height: 900 },
         { label: 'mobile-390x844', width: 390, height: 844 },
-      ]) {
+        { label: 'mobile-360x740', width: 360, height: 740 },
+      ] as const;
+
+      console.log('[e2e:a11y] Auditing 13 routes across Desktop (1440x900) and Mobile (390x844, 360x740) as Guest...');
+      for (const vp of allViewports) {
         const auditCtx = await createCleanContext(browser, {
           viewport: { width: vp.width, height: vp.height },
           locale: 'vi-VN',
@@ -1083,7 +1208,7 @@ async function main(): Promise<void> {
           reducedMotion: 'reduce',
         });
         const auditPage = await auditCtx.newPage();
-        attachErrorCollectors(auditPage, `audit:${vp.label}`, consoleErrors, pageErrors);
+        attachErrorCollectors(auditPage, `audit:${vp.label}`, collectors);
 
         for (const route of allRoutes) {
           const resp = await auditPage.goto(`${WEB_BASE}${route}`, { waitUntil: 'networkidle' });
@@ -1229,8 +1354,8 @@ async function main(): Promise<void> {
             await auditPage.getByTestId('non-la-jump.warmup-preview-btn').waitFor({ state: 'visible' });
           }
 
-          // Wave 3 Mobile 390x844 Regression Gate: /mua-chu Start CTA must not be clipped by .wr-stage-frame (overflow: hidden)
-          if (vp.label === 'mobile-390x844' && route === '/mua-chu') {
+          // Mobile 390x844 & 360x740 Regression Gate: /mua-chu Start CTA must not be clipped by .wr-stage-frame
+          if ((vp.label === 'mobile-390x844' || vp.label === 'mobile-360x740') && route === '/mua-chu') {
             const startBtn = auditPage.getByTestId('word-rain.start-btn');
             await startBtn.scrollIntoViewIfNeeded();
             const clipCheck = await auditPage.evaluate(() => {
@@ -1247,29 +1372,32 @@ async function main(): Promise<void> {
                 insideViewport: b.top >= 0 && b.bottom <= window.innerHeight,
               };
             });
-            assert.ok(clipCheck, 'word-rain.start-btn & .wr-stage-frame must exist on mobile 390x844');
+            assert.ok(clipCheck, `word-rain.start-btn & .wr-stage-frame must exist on ${vp.label}`);
             assert.ok(
               clipCheck.btnHeight >= 48,
-              `Expected word-rain.start-btn height >= 48px on 390x844, got ${clipCheck.btnHeight}`,
+              `Expected word-rain.start-btn height >= 48px on ${vp.label}, got ${clipCheck.btnHeight}`,
             );
             assert.equal(
               clipCheck.insideFrame,
               true,
-              `word-rain.start-btn clipped by .wr-stage-frame on 390x844: ${JSON.stringify(clipCheck)}`,
+              `word-rain.start-btn clipped by .wr-stage-frame on ${vp.label}: ${JSON.stringify(clipCheck)}`,
             );
             assert.equal(
               clipCheck.insideViewport,
               true,
-              `word-rain.start-btn not visible in 390x844 viewport after scrollIntoView: ${JSON.stringify(clipCheck)}`,
+              `word-rain.start-btn not visible in ${vp.label} viewport after scrollIntoView: ${JSON.stringify(clipCheck)}`,
             );
           }
+
+          await assertChildAndGuardianC4Guardrails(auditPage, route, `guest:${vp.label}`);
         }
         await auditCtx.close();
       }
 
       // =======================================================================
-      // FLOW 1: Parent OTP Registration via /workspace UI -> Create 2 Child Profiles
-      //         (NORTH_STANDARD & ETHNIC_MINORITY)
+      // FLOW 1: Parent OTP Registration via /workspace UI -> Create 2 Child Profiles,
+      //         F5 HttpOnly Session Restore, Logout -> AdultAuthPanel Re-Login,
+      //         Home Child Fake-Mic ParentGate Guard (U-01/U-06), & Auth 13x3 Audit (U-02..U-04)
       // =======================================================================
       console.log('[e2e:flow1] Registering brand-new parent via /workspace + SMTP OTP and creating 2 child profiles...');
       const guardianCtx = await createCleanContext(browser, {
@@ -1278,7 +1406,7 @@ async function main(): Promise<void> {
         deviceScaleFactor: 2,
       });
       const page = await guardianCtx.newPage();
-      attachErrorCollectors(page, 'guardian-flows', consoleErrors, pageErrors);
+      attachErrorCollectors(page, 'guardian-flows', collectors);
 
       let capturedAuthToken = '';
       page.on('request', req => {
@@ -1289,9 +1417,11 @@ async function main(): Promise<void> {
       });
       page.on('response', async res => {
         if (
-          res.url().includes('/v1/auth/otp/register/verify') &&
+          (res.url().includes('/v1/auth/otp/register/verify') ||
+            res.url().includes('/v1/auth/otp/login') ||
+            res.url().includes('/v1/auth/refresh')) &&
           res.request().method() === 'POST' &&
-          res.ok()
+          res.status() === 200
         ) {
           try {
             const body = (await res.json()) as { accessToken?: string };
@@ -1314,6 +1444,23 @@ async function main(): Promise<void> {
 
       const parentOtp = await smtpCatcher.waitForOtp(parentEmail, beforeParentOtpMs);
       assert.match(parentOtp, /^\d{6}$/, 'Captured parent registration OTP must be 6 digits');
+
+      // Verify clean Vietnamese error message on wrong 6-digit OTP (E2-03)
+      const wrongParentOtp = parentOtp === '000000' ? '111111' : '000000';
+      await withExpectedAuthFailure(collectors, async () => {
+        await page.getByTestId('auth.otp.box.0').fill(wrongParentOtp);
+        const wsErr = page.getByTestId('workspace.error');
+        await wsErr.waitFor({ state: 'visible', timeout: 10_000 });
+        const wsErrText = (await wsErr.innerText()).trim();
+        assert.ok(
+          /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(wsErrText) &&
+            !wsErrText.includes('OTP_INVALID') &&
+            !wsErrText.includes('{'),
+          `Expected clean Vietnamese invalid-OTP notice on /workspace, got: ${wsErrText}`,
+        );
+      });
+
+      await page.getByTestId('auth.otp.box.0').fill('');
       await page.getByTestId('auth.otp.box.0').fill(parentOtp);
 
       await page.getByTestId('app.header.role-badge').waitFor({ state: 'visible', timeout: 15_000 });
@@ -1376,8 +1523,218 @@ async function main(): Promise<void> {
       const ethnicChild = dbChildren.find(c => c.learnerProfile === 'ETHNIC_MINORITY');
       assert.ok(northChild && northChild.consentActive, 'NORTH_STANDARD child must exist with active consent');
       assert.ok(ethnicChild && ethnicChild.consentActive, 'ETHNIC_MINORITY child must exist with active consent');
+
+      // U-07: Verify F5 (page.reload) restores session via HttpOnly cookie on /phu-huynh & /workspace with 0 Web Storage keys
+      // Note: /phu-huynh renders its own .ph-topbar (phu-huynh.print-btn + phu-huynh.profile-card), not AppHeader.
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByTestId('phu-huynh.profile-card').waitFor({ state: 'visible', timeout: 15_000 });
+      await page.getByTestId('phu-huynh.print-btn').waitFor({ state: 'visible', timeout: 15_000 });
+      await page
+        .locator('[data-testid="phu-huynh.child-select"] option', { hasText: 'Bé Minh Bắc' })
+        .waitFor({ state: 'attached', timeout: 15_000 });
+      await page
+        .locator('[data-testid="phu-huynh.child-select"] option', { hasText: 'Bé Bản Cao' })
+        .waitFor({ state: 'attached', timeout: 15_000 });
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          local: Object.keys(localStorage),
+          session: Object.keys(sessionStorage),
+        })),
+        { local: [], session: [] },
+        'Expected 0 Web Storage keys after F5 session restore on /phu-huynh',
+      );
+
+      await page.goto(`${WEB_BASE}/workspace`, { waitUntil: 'networkidle' });
+      await page.getByTestId('workspace.shell').waitFor({ state: 'visible', timeout: 15_000 });
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByTestId('workspace.shell').waitFor({ state: 'visible', timeout: 15_000 });
+      await page.getByTestId('app.header.role-badge').waitFor({ state: 'visible', timeout: 15_000 });
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          local: Object.keys(localStorage),
+          session: Object.keys(sessionStorage),
+        })),
+        { local: [], session: [] },
+        'Expected 0 Web Storage keys after F5 session restore on /workspace',
+      );
+
+      // E2-03: Parent Logout on /workspace redirects to / (home.auth) & revokes HttpOnly cookie so F5 stays Guest
+      await page.getByTestId('app.header.logout-btn').click();
+      const homeAuth = page.getByTestId('home.auth');
+      await homeAuth.waitFor({ state: 'visible', timeout: 15_000 });
+      await page.reload({ waitUntil: 'networkidle' });
+      await homeAuth.waitFor({ state: 'visible', timeout: 15_000 });
+      assert.equal(
+        await page.getByTestId('child.practice.card').count(),
+        0,
+        'Expected Guest state to persist after Logout + F5 reload on /',
+      );
+
+      await homeAuth.getByTestId('home.auth.tab.login').click();
+      await homeAuth.locator('input[name="email"]').fill(parentEmail);
+      await homeAuth.locator('input[name="password"]').fill('SaiMatKhau!000');
+      await withExpectedAuthFailure(collectors, async () => {
+        await homeAuth.getByTestId('home.auth.submit').click();
+        const homeErr = homeAuth.getByTestId('home.auth.error');
+        await homeErr.waitFor({ state: 'visible', timeout: 10_000 });
+        const homeErrText = (await homeErr.innerText()).trim();
+        assert.ok(
+          /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(homeErrText) &&
+            !homeErrText.includes('UNAUTHENTICATED') &&
+            !homeErrText.includes('{'),
+          `Expected clean Vietnamese wrong-password notice in AdultAuthPanel, got: ${homeErrText}`,
+        );
+      });
+
+      const beforeReloginMs = Date.now();
+      await homeAuth.locator('input[name="email"]').fill(`  ${parentEmail}  `);
+      await homeAuth.locator('input[name="password"]').fill(parentPassword);
+      await homeAuth.getByTestId('home.auth.submit').click();
+      // Handle either direct AUTHENTICATED or MFA OTP challenge cleanly
+      const reloginOutcome = await Promise.race([
+        page
+          .getByTestId('child.practice.card')
+          .waitFor({ state: 'visible', timeout: 15_000 })
+          .then(() => 'AUTHENTICATED' as const),
+        page
+          .getByTestId('auth.otp.container')
+          .waitFor({ state: 'visible', timeout: 15_000 })
+          .then(() => 'OTP_REQUIRED' as const),
+      ]);
+      if (reloginOutcome === 'OTP_REQUIRED') {
+        const reloginOtp = await smtpCatcher.waitForOtp(parentEmail, beforeReloginMs);
+        await page.getByTestId('auth.otp.box.0').fill('');
+        await page.getByTestId('auth.otp.box.0').fill(reloginOtp);
+        await page.getByTestId('child.practice.card').waitFor({ state: 'visible', timeout: 15_000 });
+      }
+      // In compactChildHeader mode on /, role/email badge is hidden by design; home.parent-gate.open is shown instead
+      await page.getByTestId('home.parent-gate.open').waitFor({ state: 'visible', timeout: 15_000 });
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          local: Object.keys(localStorage),
+          session: Object.keys(sessionStorage),
+        })),
+        { local: [], session: [] },
+        'Expected 0 Web Storage keys after AdultAuthPanel re-login',
+      );
+
+      // U-01 & U-06 Regression Gate on / (guardianPanelUnlocked === false):
+      // child.practice.record-btn must become enabled without stalling, record via fake mic,
+      // and NEVER expose raw numeric score or transcript without ParentGate unlock!
+      const homeRecordBtn = page.locator('[data-testid="child.practice.record-btn"]:not([disabled])');
+      await homeRecordBtn.waitFor({ state: 'visible', timeout: 12_000 });
+      await homeRecordBtn.click();
+      await page
+        .locator('[data-testid="child.practice.record-btn"][aria-pressed="true"]')
+        .waitFor({ state: 'visible', timeout: 5_000 });
+      await sleep(900);
+      await page.getByTestId('child.practice.record-btn').click();
+      await page.getByTestId('child.practice.evidence').waitFor({ state: 'visible', timeout: 20_000 });
+
+      assert.equal(
+        await page.getByTestId('child.practice.toggle-ai-grade').count(),
+        0,
+        'U-01: Adult score toggle must NOT render on child home when guardianPanelUnlocked === false',
+      );
+      assert.equal(
+        await page.getByTestId('child.practice.ai-score-value').count(),
+        0,
+        'U-01: Raw numeric score must NOT render on child home when guardianPanelUnlocked === false',
+      );
+      assert.equal(
+        await page.getByTestId('child.practice.adult-transcript').count(),
+        0,
+        'U-01: Raw speech transcript must NOT render on child home when guardianPanelUnlocked === false',
+      );
+      await page.locator('details[data-testid="child.practice.evidence"] > summary').click();
+      await page.getByTestId('child.practice.evidence-gate').waitFor({ state: 'visible', timeout: 5_000 });
+      assert.equal(await page.getByTestId('child.practice.ai-score-value').count(), 0);
+      assert.equal(await page.getByTestId('child.practice.adult-transcript').count(), 0);
+      const homeChildCardText = await page.getByTestId('child.practice.card').innerText();
+      assert.equal(homeChildCardText.includes('%'), false, 'Child practice card on / must contain 0 "%"');
+      assert.equal(
+        /\b\d+\s*\/\s*10\s*điểm\b/i.test(homeChildCardText),
+        false,
+        `U-01: Child practice card on / leaked raw /10 score: ${homeChildCardText}`,
+      );
+
+      // E2-05 & U-02..U-04: Audit all 13 routes across 1440x900, 390x844, 360x740 as authenticated PARENT
+      console.log('[e2e:a11y:auth] Auditing 13 routes across 1440x900, 390x844, 360x740 as authenticated PARENT...');
+      const authAuditPage = await guardianCtx.newPage();
+      attachErrorCollectors(authAuditPage, 'audit-auth-parent', collectors);
+      const thuMauForbiddenUrls: string[] = [];
+      authAuditPage.on('response', res => {
+        if (authAuditPage.url().includes('/quan-tri/thu-mau') && res.status() === 403) {
+          thuMauForbiddenUrls.push(`${res.request().method()} ${res.url()}`);
+        }
+      });
+
+      for (const vp of allViewports) {
+        await authAuditPage.setViewportSize({ width: vp.width, height: vp.height });
+        for (const route of allRoutes) {
+          const resp = await authAuditPage.goto(`${WEB_BASE}${route}`, { waitUntil: 'networkidle' });
+          const status = resp?.status() ?? 0;
+          assert.equal(
+            status,
+            200,
+            `Expected HTTP 200 on authenticated ${route} (${vp.label}), got ${status}`,
+          );
+          if (route === '/phu-huynh') {
+            await authAuditPage.getByTestId('phu-huynh.goal-ring').waitFor({ state: 'visible', timeout: 15_000 });
+            await authAuditPage.getByTestId('phu-huynh.streak-card').waitFor({ state: 'visible', timeout: 15_000 });
+          }
+          if (route === '/') {
+            await authAuditPage.getByTestId('child.practice.record-btn').waitFor({ state: 'visible', timeout: 15_000 });
+          }
+
+          const report = await auditPageDomA11yAndOverflow(
+            authAuditPage,
+            route,
+            `auth-parent-${vp.label}`,
+            status,
+          );
+          a11yAudits.push(report);
+          assert.equal(report.htmlLang, 'vi', `Expected <html lang="vi"> on authenticated ${route}`);
+          assert.equal(
+            report.horizontalOverflowPx,
+            0,
+            `Authenticated horizontal overflow (${report.scrollWidth} > ${report.innerWidth}) on ${route} (${vp.label})`,
+          );
+
+          // U-02: Floating bottom dock must NOT overlap child.practice.record-btn on mobile
+          if (route === '/' && (vp.label === 'mobile-390x844' || vp.label === 'mobile-360x740')) {
+            const recBtn = authAuditPage.getByTestId('child.practice.record-btn');
+            await recBtn.scrollIntoViewIfNeeded();
+            const dockLoc = authAuditPage.getByTestId('child.experience.dock');
+            if ((await dockLoc.count()) > 0 && (await dockLoc.isVisible())) {
+              const recBox = await recBtn.boundingBox();
+              const dockBox = await dockLoc.boundingBox();
+              assert.ok(recBox && dockBox, `Expected bounding boxes for mic & dock on / (${vp.label})`);
+              const overlaps =
+                recBox.y + recBox.height > dockBox.y + 1 &&
+                recBox.y < dockBox.y + dockBox.height - 1 &&
+                recBox.x + recBox.width > dockBox.x + 1 &&
+                recBox.x < dockBox.x + dockBox.width - 1;
+              assert.equal(
+                overlaps,
+                false,
+                `U-02: child.experience.dock (${JSON.stringify(dockBox)}) overlaps child.practice.record-btn (${JSON.stringify(recBox)}) on / (${vp.label})`,
+              );
+            }
+          }
+
+          await assertChildAndGuardianC4Guardrails(authAuditPage, route, `auth-parent:${vp.label}`);
+        }
+      }
+      assert.deepEqual(
+        thuMauForbiddenUrls,
+        [],
+        `U-04: Expected 0 HTTP 403 calls when PARENT opens /quan-tri/thu-mau, got: ${thuMauForbiddenUrls.join(', ')}`,
+      );
+      await authAuditPage.close();
+
       console.log(
-        `[e2e:flow1] PASS — Registered parent (${parentRow.id}) & created NORTH_STANDARD (${northChild.id}) + ETHNIC_MINORITY (${ethnicChild.id}).`,
+        `[e2e:flow1] PASS — Registered parent (${parentRow.id}), created NORTH_STANDARD (${northChild.id}) + ETHNIC_MINORITY (${ethnicChild.id}), verified F5 HttpOnly restore, Logout/Re-Login, U-01..U-04 across 13x3 authenticated viewports.`,
       );
 
       // =======================================================================
@@ -1386,8 +1743,7 @@ async function main(): Promise<void> {
       //         Complete Full 8-Turn Daily Lesson -> goalMet === true & streakDays >= 1
       // =======================================================================
       console.log('[e2e:flow2] Running /hoc ETHNIC_MINORITY daily learning path & completing full lesson...');
-      // Navigate via SPA Link: /phu-huynh -> / -> /hoc (preserves in-memory session!)
-      await page.locator('a[href="/"]').first().click();
+      // Navigate via SPA Link: / -> /hoc (preserves in-memory session!)
       await page.getByTestId('app.header.nav-hoc').waitFor({ state: 'visible', timeout: 15_000 });
       await page.getByTestId('app.header.nav-hoc').click();
       await page.getByTestId('hoc.map.root').waitFor({ state: 'visible', timeout: 15_000 });
@@ -1521,6 +1877,9 @@ async function main(): Promise<void> {
       const turn0HasMinimalAudio = Boolean(
         initialEthnicPath.todayLesson.turns[0]?.exercise.minimalPairAudio,
       );
+      // Seed at least 1 missed turn via gentle foil selection on Turn 1 before selecting target
+      await page.getByTestId('hoc.listen-select.option-foil').click();
+      await page.getByTestId('hoc.listen-select.gentle-hint').waitFor({ state: 'visible', timeout: 5_000 });
       await page.getByTestId('hoc.listen-select.option-target').click();
       await page.getByTestId('hoc.lesson.next-turn-btn').waitFor({ state: 'visible' });
       // v2.3.0: Verify 1-tap minimal-pair ear-training button when minimalPairAudio is available
@@ -1532,21 +1891,81 @@ async function main(): Promise<void> {
       }
       await page.getByTestId('hoc.lesson.next-turn-btn').click();
 
-      // Turn 2: Speaking turn with Ethnic Step 2 banner -> trigger syllable feedback + SVG guides
+      // Turn 2 (E2-02): Real browser recording via hoc.speak.record-btn + Chromium fake mic (la.wav)
+      // -> real POST /v1/children/:id/pronunciation-score -> ONNX 3-part syllable feedback!
       await page.getByTestId('hoc.speak.ethnic-step2').waitFor({ state: 'visible', timeout: 10_000 });
       const recordBtnBox = await page.getByTestId('hoc.speak.record-btn').boundingBox();
       assert.ok(recordBtnBox && recordBtnBox.height >= 44, 'hoc.speak.record-btn height must be >= 44px');
       tapTargetHeights['hoc.speak.record-btn'] = Math.round(recordBtnBox.height);
 
-      await page.evaluate(async () => {
-        await window.__SPEAKUP_TEST_DAILY_LESSON__?.completeCurrentTurn('CONFUSED');
+      const hocPronScorePromise = new Promise<{
+        status: number;
+        modelId: string;
+        overallVerdict: string;
+        syllableCount: number;
+      }>((resolveScore, rejectScore) => {
+        const cleanupScore = () => {
+          clearTimeout(scoreTimer);
+          page.off('response', onScoreRes);
+          page.off('requestfailed', onScoreFail);
+        };
+        const scoreTimer = setTimeout(() => {
+          cleanupScore();
+          rejectScore(new Error('Timed out (20s) waiting for browser POST /pronunciation-score on /hoc'));
+        }, 20_000);
+        const onScoreFail = (req: import('playwright-core').Request) => {
+          if (req.url().includes('/pronunciation-score') && req.method() === 'POST') {
+            cleanupScore();
+            rejectScore(
+              new Error(
+                `POST /pronunciation-score failed in browser: ${req.failure()?.errorText ?? 'unknown error'}`,
+              ),
+            );
+          }
+        };
+        const onScoreRes = async (res: import('playwright-core').Response) => {
+          if (res.url().includes('/pronunciation-score') && res.request().method() === 'POST') {
+            cleanupScore();
+            const json = (await res.json().catch(() => ({}))) as {
+              modelId?: string;
+              overallVerdict?: string;
+              syllables?: unknown[];
+            };
+            resolveScore({
+              status: res.status(),
+              modelId: String(json.modelId ?? ''),
+              overallVerdict: String(json.overallVerdict ?? ''),
+              syllableCount: Array.isArray(json.syllables) ? json.syllables.length : 0,
+            });
+          }
+        };
+        page.on('response', onScoreRes);
+        page.on('requestfailed', onScoreFail);
       });
 
+      await page.getByTestId('hoc.speak.record-btn').click();
+      await page.locator('[data-testid="hoc.speak.record-btn"].hoc-recording').waitFor({
+        state: 'visible',
+        timeout: 8_000,
+      });
+      await sleep(1050);
+      const [observedHocScore] = await Promise.all([
+        hocPronScorePromise,
+        page.getByTestId('hoc.speak.record-btn').click(),
+      ]);
+      assert.ok(
+        observedHocScore.status === 200 || observedHocScore.status === 201,
+        `Expected 200/201 from browser POST /pronunciation-score on /hoc, got ${observedHocScore.status}`,
+      );
+      assert.equal(observedHocScore.modelId, 'wav2vec2-vi-north-pron-v2');
+      assert.ok(observedHocScore.syllableCount >= 1, 'Expected >= 1 scored syllable from ONNX on /hoc');
+
       await page.getByTestId('hoc.syllable-feedback').waitFor({ state: 'visible', timeout: 10_000 });
+      await page.getByTestId('hoc.feedback.compare-slow').waitFor({ state: 'visible', timeout: 5_000 });
       await page.getByTestId('hoc.syllable.0.initial').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.syllable.0.rime').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.syllable.0.tone').waitFor({ state: 'visible' });
-      // v2.3.0: Verify school-orthography G2P display (0 raw "∅" or "d_" G2P code leaks on /hoc)
+      // v2.3.0 + E2-06: Verify school-orthography G2P display (0 raw "∅" / "d_", 0 "%", 0 "dân tộc")
       const syllableFeedbackText = await page.getByTestId('hoc.syllable-feedback').innerText();
       assert.equal(
         syllableFeedbackText.includes('∅') || syllableFeedbackText.includes('d_'),
@@ -1557,6 +1976,11 @@ async function main(): Promise<void> {
         syllableFeedbackText.includes('%'),
         false,
         'Child /hoc syllable feedback must contain 0 "%" characters',
+      );
+      assert.equal(
+        syllableFeedbackText.toLocaleLowerCase('vi-VN').includes('dân tộc'),
+        false,
+        'Child /hoc syllable feedback must contain 0 "dân tộc" labels',
       );
       await page.getByTestId('hoc.ethnic.l1-select').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.ethnic.l1-select').selectOption('hmong_dao');
@@ -1570,14 +1994,22 @@ async function main(): Promise<void> {
       }
       await page.getByTestId('hoc.guide.tone-curve').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.guide.final-consonant').waitFor({ state: 'visible' });
+
       const feedbackPanel = page.getByTestId('hoc.syllable-feedback');
-      await feedbackPanel.getByTestId('hoc.mirror.panel').waitFor({ state: 'visible' });
-      const mirrorPrivacyText = await feedbackPanel.getByTestId('hoc.mirror.privacy-note').innerText();
-      assert.ok(
-        mirrorPrivacyText.includes('Gương khẩu hình tại máy'),
-        `Expected local privacy mirror note on /hoc, got: ${mirrorPrivacyText}`,
-      );
-      await feedbackPanel.getByTestId('hoc.articulation.contrast-toggle').waitFor({ state: 'visible' });
+      if (observedHocScore.overallVerdict !== 'CORRECT') {
+        await feedbackPanel.getByTestId('hoc.mirror.panel').waitFor({ state: 'visible' });
+        const mirrorPrivacyText = await feedbackPanel.getByTestId('hoc.mirror.privacy-note').innerText();
+        assert.ok(
+          mirrorPrivacyText.includes('Gương khẩu hình tại máy'),
+          `Expected local privacy mirror note on /hoc, got: ${mirrorPrivacyText}`,
+        );
+        await feedbackPanel.getByTestId('hoc.articulation.contrast-toggle').waitFor({ state: 'visible' });
+      } else {
+        const mirrorDisc = page.getByTestId('hoc.speak.mirror-disclosure');
+        await mirrorDisc.locator('summary').click();
+        await mirrorDisc.getByTestId('hoc.mirror.panel').waitFor({ state: 'visible' });
+      }
+      await assertChildAndGuardianC4Guardrails(page, '/hoc', 'hoc:active-lesson');
 
       // Screenshot #2: /hoc lesson turn showing 3-part color-coded syllable feedback + tone curve + final-consonant mouth guide
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -1598,6 +2030,16 @@ async function main(): Promise<void> {
       assert.match(celebrationStreakText, /[1-9]\d*\s+ngày liên tiếp/);
       await page.getByTestId('hoc.celebration.mistake-repair-card').waitFor({ state: 'visible' });
       await page.getByTestId('hoc.celebration.start-repair-btn').waitFor({ state: 'visible' });
+
+      // Exercise Mistake Repair round end-to-end before returning to /hoc map
+      await page.getByTestId('hoc.celebration.start-repair-btn').click();
+      await page.getByTestId('hoc.repair.stage').waitFor({ state: 'visible', timeout: 10_000 });
+      for (let repairStep = 0; repairStep < 3; repairStep += 1) {
+        if ((await page.getByTestId('hoc.repair.stage').count()) === 0) break;
+        await page.getByTestId('hoc.repair.a11y-complete-btn').click();
+        await sleep(150);
+      }
+      await page.getByTestId('hoc.celebration.repair-done').waitFor({ state: 'visible', timeout: 10_000 });
 
       // Return to /hoc map and verify goalMet === true & streakDays >= 1 in UI and PostgreSQL API
       await page.getByTestId('hoc.celebration.back-to-map').click();
@@ -1686,6 +2128,18 @@ async function main(): Promise<void> {
       await page.getByTestId('word-rain.level.2').click();
       await page.getByTestId('word-rain.slow-toggle').click();
       assert.equal(await page.getByTestId('word-rain.slow-toggle').getAttribute('aria-pressed'), 'true');
+
+      // Gate background fake-mic loop during deterministic WordRain Pause-freeze + explicit WAV injection
+      await page.evaluate(() => {
+        const md = navigator.mediaDevices as MediaDevices & {
+          __origGum?: MediaDevices['getUserMedia'];
+        };
+        if (md && typeof md.getUserMedia === 'function' && !md.__origGum) {
+          md.__origGum = md.getUserMedia.bind(md);
+          md.getUserMedia = () =>
+            Promise.reject(new DOMException('Controlled WordRain WAV injection mode', 'NotAllowedError'));
+        }
+      });
 
       // Start 90s round (v2.4.0: warm-up preview auto-disables while gameplay round is active)
       await page.getByTestId('word-rain.start-btn').click();
@@ -1927,6 +2381,16 @@ async function main(): Promise<void> {
       const liveConfusedQuick = PronunciationScoreResponse.parse(await liveConfusedQuickRes.json());
       assert.equal(liveConfusedQuick.modelId, 'wav2vec2-vi-north-pron-v2');
       assert.equal(liveConfusedQuick.overallVerdict, 'CONFUSED');
+      await page.evaluate(() => {
+        const md = navigator.mediaDevices as MediaDevices & {
+          __origGum?: MediaDevices['getUserMedia'];
+        };
+        if (md?.__origGum) {
+          md.getUserMedia = md.__origGum;
+          delete md.__origGum;
+        }
+      });
+      await assertChildAndGuardianC4Guardrails(page, '/mua-chu', 'mua-chu:active-round');
       console.log(
         `[e2e:flow3] PASS — HiDPI 1520x1000, Pause freeze 0-drift, Slow 0.8x, live ONNX /pronunciation-quick CORRECT (+10 XP -> dailyPath todayXp=${afterWrPath.todayXp}) & 0-penalty CONFUSED hint verified.`,
       );
@@ -2111,6 +2575,18 @@ async function main(): Promise<void> {
         false,
         'Entire /phu-huynh page must contain 0 "%" characters',
       );
+      assert.equal(
+        entirePhuHuynhText.toLocaleLowerCase('vi-VN').includes('dân tộc'),
+        false,
+        'Entire /phu-huynh page (incl. Tonight card) must contain 0 "dân tộc" labels (Rule C4)',
+      );
+      const tonightCardText = await page.getByTestId('phu-huynh.tonight-card').innerText();
+      assert.equal(
+        tonightCardText.toLocaleLowerCase('vi-VN').includes('dân tộc'),
+        false,
+        'phu-huynh.tonight-card must contain 0 "dân tộc" labels (Rule C4)',
+      );
+      await assertChildAndGuardianC4Guardrails(page, '/phu-huynh', 'phu-huynh:dashboard');
 
       // Screenshot #4: /phu-huynh Guardian dashboard showing weekly chart, 4 mastery levels & Tone/Final-Consonant split
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -2279,11 +2755,11 @@ async function main(): Promise<void> {
       console.log('[e2e:flow4] PASS — /phu-huynh Daily Goal ring, Streak, 7-day chart, 4 mastery levels (0 "%"), adult-dark contrast, 7-8yo consent re-grant, /library->/hoc bridge, and /voice-lab ONNX 3-part breakdown verified.');
 
       // =======================================================================
-      // FLOW 5: Real Admin via createOrPromoteAdminAccount -> 2FA OTP Login ->
-      //         /quan-tri/thu-mau Voice Sample Studio -> Consent + 16 kHz WAV Upload
-      //         across nguoimau_bac_01..03 & 4 reading kinds -> 60/20/20 Export
+      // FLOW 5: Real Admin -> AdultAuthPanel 2FA OTP Login (WA-01 timer tick) ->
+      //         F5 HttpOnly Restore -> End-to-End Content Moderation (E2-01, BE-02, U-09) ->
+      //         /quan-tri/thu-mau 16 kHz WAV Studio & 60/20/20 Export
       // =======================================================================
-      console.log('[e2e:flow5] Creating real ADMIN via createOrPromoteAdminAccount, authenticating with 2FA OTP, and testing /quan-tri/thu-mau 16 kHz WAV studio + 60/20/20 export...');
+      console.log('[e2e:flow5] Creating real ADMIN, authenticating via AdultAuthPanel 2FA OTP, running end-to-end content moderation, and testing /quan-tri/thu-mau 16 kHz WAV studio...');
       const adminCreated = await createOrPromoteAdminAccount(db, {
         email: adminEmail,
         password: adminPassword,
@@ -2300,7 +2776,7 @@ async function main(): Promise<void> {
         acceptDownloads: true,
       });
       const adminPage = await adminCtx.newPage();
-      attachErrorCollectors(adminPage, 'admin-flow5', consoleErrors, pageErrors);
+      attachErrorCollectors(adminPage, 'admin-flow5', collectors);
 
       let adminToken = '';
       adminPage.on('request', req => {
@@ -2311,9 +2787,10 @@ async function main(): Promise<void> {
       });
       adminPage.on('response', async res => {
         if (
-          res.url().includes('/v1/auth/otp/login/verify') &&
+          (res.url().includes('/v1/auth/otp/login/verify') ||
+            res.url().includes('/v1/auth/refresh')) &&
           res.request().method() === 'POST' &&
-          res.ok()
+          res.status() === 200
         ) {
           try {
             const body = (await res.json()) as { accessToken?: string };
@@ -2324,23 +2801,223 @@ async function main(): Promise<void> {
         }
       });
 
-      await adminPage.goto(`${WEB_BASE}/workspace`, { waitUntil: 'networkidle' });
-      await adminPage.locator('input[name="email"]').fill(adminEmail);
-      await adminPage.locator('input[name="password"]').fill(adminPassword);
+      // Authenticate ADMIN via AdultAuthPanel on / to verify WA-01 OTP countdown tick & wrong-OTP Vietnamese copy
+      await adminPage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
+      const adminHomeAuth = adminPage.getByTestId('home.auth');
+      await adminHomeAuth.waitFor({ state: 'visible', timeout: 15_000 });
+      await adminHomeAuth.getByTestId('home.auth.tab.login').click();
+      await adminHomeAuth.locator('input[name="email"]').fill(`  ${adminEmail}  `);
+      await adminHomeAuth.locator('input[name="password"]').fill(adminPassword);
 
       const beforeAdminOtpMs = Date.now();
-      await adminPage.getByTestId('auth.submit').click();
+      await adminHomeAuth.getByTestId('home.auth.submit').click();
       await adminPage.getByTestId('auth.otp.container').waitFor({ state: 'visible', timeout: 15_000 });
+
+      // WA-01 Regression Gate: OTP 5:00 validity countdown in AdultAuthPanel must tick down (not freeze at 5:00)
+      const parseOtpTtlSec = (raw: string): number => {
+        const m = raw.match(/(\d+):(\d{2})/);
+        return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+      };
+      const ttlBefore = parseOtpTtlSec(await adminPage.getByTestId('auth.otp.countdown').innerText());
+      await sleep(1450);
+      const ttlAfter = parseOtpTtlSec(await adminPage.getByTestId('auth.otp.countdown').innerText());
+      assert.ok(
+        ttlBefore > 0 && ttlAfter > 0 && ttlAfter < ttlBefore,
+        `WA-01: Expected AdultAuthPanel OTP countdown to tick down (before=${ttlBefore}s, after=${ttlAfter}s)`,
+      );
+      const cooldownBannerLoc = adminPage.getByTestId('adult-auth.resend-cooldown');
+      if ((await cooldownBannerLoc.count()) > 0) {
+        const cdText = await cooldownBannerLoc.innerText();
+        assert.equal(cdText.includes('%'), false, 'adult-auth.resend-cooldown must contain 0 "%"');
+        assert.equal(/\p{Extended_Pictographic}/u.test(cdText), false, 'adult-auth.resend-cooldown must contain 0 emojis');
+      }
 
       const adminOtp = await smtpCatcher.waitForOtp(adminEmail, beforeAdminOtpMs);
       assert.match(adminOtp, /^\d{6}$/, 'Captured admin 2FA OTP must be 6 digits');
-      await adminPage.getByTestId('auth.otp.box.0').fill(adminOtp);
 
-      await adminPage.getByTestId('workspace.shortcut.thu-mau').waitFor({ state: 'visible', timeout: 15_000 });
+      const wrongAdminOtp = adminOtp === '000000' ? '222222' : '000000';
+      await withExpectedAuthFailure(collectors, async () => {
+        await adminPage.getByTestId('auth.otp.box.0').fill(wrongAdminOtp);
+        const homeOtpErr = adminHomeAuth.getByTestId('home.auth.error');
+        await homeOtpErr.waitFor({ state: 'visible', timeout: 10_000 });
+        const errCopy = (await homeOtpErr.innerText()).trim();
+        assert.ok(
+          /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(errCopy) &&
+            !errCopy.includes('OTP_INVALID') &&
+            !errCopy.includes('{'),
+          `Expected clean Vietnamese 2FA invalid-OTP error in AdultAuthPanel, got: ${errCopy}`,
+        );
+      });
+
+      await adminPage.getByTestId('auth.otp.box.0').fill('');
+      await adminPage.getByTestId('auth.otp.box.0').fill(adminOtp);
+      await adminPage.getByTestId('home.admin-banner').waitFor({ state: 'visible', timeout: 15_000 });
       assert.ok(adminToken.length > 20, 'Admin accessToken must be issued after 2FA OTP');
 
-      // v2.5.0 + v2.6.0: Verify /workspace Content Queue missing-media filter, keyboard triage ("X"), & Operations masked CSV exports
-      await adminPage.getByTestId('admin.cms.tab.queue').click();
+      // Navigate to /workspace and verify F5 (page.reload) restores ADMIN session via HttpOnly cookie (0 Web Storage keys)
+      await adminPage.goto(`${WEB_BASE}/workspace`, { waitUntil: 'networkidle' });
+      await adminPage.getByTestId('workspace.shortcut.thu-mau').waitFor({ state: 'visible', timeout: 15_000 });
+      await adminPage.reload({ waitUntil: 'networkidle' });
+      await adminPage.getByTestId('workspace.shortcut.thu-mau').waitFor({ state: 'visible', timeout: 15_000 });
+      await adminPage.getByTestId('admin.console.root').waitFor({ state: 'visible', timeout: 15_000 });
+      assert.deepEqual(
+        await adminPage.evaluate(() => ({
+          local: Object.keys(localStorage),
+          session: Object.keys(sessionStorage),
+        })),
+        { local: [], session: [] },
+        'Expected 0 Web Storage keys after ADMIN F5 session restore on /workspace',
+      );
+
+      // E2-01 & BE-02: End-to-End Admin Content Creation (Stage 3 DRAFT) -> /v1/admin/exercises 5-Stage Check ->
+      //                Moderation Queue Approval (U-09 active tab contrast) -> Audit Event -> Live /library Visibility
+      await adminPage.getByTestId('admin.cms.tab.catalog').click();
+      const createDetails = adminPage.getByTestId('admin.catalog.create-details');
+      await createDetails.waitFor({ state: 'visible', timeout: 15_000 });
+      const isCreateOpen = await createDetails.evaluate(el => (el as HTMLDetailsElement).open);
+      if (!isCreateOpen) {
+        await createDetails.locator('summary').click();
+      }
+      await adminPage.getByTestId('admin.catalog.create-form').waitFor({ state: 'visible', timeout: 10_000 });
+      await adminPage
+        .locator('[data-testid="admin.catalog.mode-listen"]:not([disabled])')
+        .waitFor({ state: 'visible', timeout: 15_000 });
+
+      const draftTitle = `Bậc 3 · Kiểm duyệt E2E ${runTag}`;
+      await adminPage.getByTestId('admin.catalog.mode-listen').click();
+      await adminPage.getByTestId('admin.catalog.new-stage').selectOption('STAGE_3_WORD_POSITION');
+      await adminPage.getByTestId('admin.catalog.new-pair').selectOption('l/n');
+      await adminPage.getByTestId('admin.catalog.new-title').fill(draftTitle);
+      await adminPage.getByTestId('admin.catalog.new-target').fill('lá');
+      await adminPage
+        .locator('[data-testid="admin.catalog.create-form"] input[name="newAccepted"]')
+        .fill('lá');
+      await adminPage
+        .locator('[data-testid="admin.catalog.create-form"] input[name="newImage"]')
+        .fill('/assets/4d/island-stage3-words-4d.png');
+      await adminPage.getByTestId('admin.catalog.new-audio').fill('/audio/curated-vi/la.wav');
+      await adminPage
+        .locator('[data-testid="admin.catalog.create-form"] input[name="newLicense"]')
+        .fill('CC0-1.0');
+      await adminPage.getByTestId('admin.catalog.new-source').selectOption('CURATED_CC0');
+      await adminPage
+        .locator('[data-testid="admin.catalog.create-submit"]:not([disabled])')
+        .waitFor({ state: 'visible', timeout: 10_000 });
+
+      const createdExercisePromise = new Promise<string>((resolveEx, rejectEx) => {
+        const cleanupEx = () => {
+          clearTimeout(exTimer);
+          adminPage.off('response', onExRes);
+        };
+        const exTimer = setTimeout(() => {
+          cleanupEx();
+          rejectEx(new Error('Timed out (15s) waiting for POST /v1/admin/exercises'));
+        }, 15_000);
+        const onExRes = async (res: import('playwright-core').Response) => {
+          if (res.url().endsWith('/v1/admin/exercises') && res.request().method() === 'POST') {
+            cleanupEx();
+            if (res.status() !== 200 && res.status() !== 201) {
+              const errBody = await res.text().catch(() => '');
+              rejectEx(new Error(`POST /v1/admin/exercises returned HTTP ${res.status()}: ${errBody}`));
+              return;
+            }
+            const body = (await res.json().catch(() => ({}))) as { id?: string };
+            resolveEx(String(body.id ?? ''));
+          }
+        };
+        adminPage.on('response', onExRes);
+      });
+
+      const [createdExerciseId] = await Promise.all([
+        createdExercisePromise,
+        adminPage.getByTestId('admin.catalog.create-submit').click(),
+      ]);
+      assert.ok(createdExerciseId.length > 10, 'Expected UUID from POST /v1/admin/exercises');
+      createdExerciseIds.push(createdExerciseId);
+
+      const draftRow = await db.exercise.findUnique({ where: { id: createdExerciseId } });
+      assert.ok(draftRow, 'Created Stage 3 exercise must exist in PostgreSQL');
+      assert.equal(draftRow.status, 'DRAFT');
+      assert.equal(draftRow.approved, false);
+      assert.equal(draftRow.curriculumStage, 'STAGE_3_WORD_POSITION');
+
+      // BE-02 Regression Gate: GET /v1/admin/exercises must include newly created Stage 3 DRAFT & span all 5 stages
+      const adminExercisesRes = await fetch(`${API_BASE}/admin/exercises`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(adminExercisesRes.status, 200, 'Expected HTTP 200 on GET /v1/admin/exercises');
+      const adminExercisesList = (await adminExercisesRes.json()) as Array<{
+        id: string;
+        status: string;
+        curriculumStage: string;
+      }>;
+      assert.ok(
+        adminExercisesList.some(item => item.id === createdExerciseId && item.status === 'DRAFT'),
+        `BE-02: Newly created Stage 3 DRAFT exercise (${createdExerciseId}) must appear in GET /v1/admin/exercises`,
+      );
+      const distinctAdminStages = new Set(adminExercisesList.map(item => item.curriculumStage));
+      assert.equal(
+        distinctAdminStages.size,
+        5,
+        `BE-02: Expected GET /v1/admin/exercises to span all 5 CURRICULUM_STAGES, got ${[...distinctAdminStages].join(', ')}`,
+      );
+
+      // v2.5.0 + v2.6.0 + E2-01 + U-09: Moderation Queue active tab contrast, missing-media shortcut ("X"), & item approval
+      const queueTabBtn = adminPage.getByTestId('admin.cms.tab.queue');
+      await queueTabBtn.click();
+      await adminPage
+        .locator('[data-testid="admin.cms.tab.queue"].active')
+        .waitFor({ state: 'visible', timeout: 10_000 });
+      const queueTabContrast = await adminPage.evaluate(() => {
+        const btn = document.querySelector('[data-testid="admin.cms.tab.queue"]') as HTMLElement | null;
+        if (!btn) return 0;
+        const prevTransition = btn.style.transition;
+        btn.style.setProperty('transition', 'none', 'important');
+        void btn.offsetHeight;
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1;
+          canvas.height = 1;
+          const ctx = canvas.getContext('2d');
+          const parseCssColor = (cssColor: string): [number, number, number, number] => {
+            if (!ctx || !cssColor || cssColor === 'transparent') return [0, 0, 0, 0];
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = cssColor;
+            ctx.fillRect(0, 0, 1, 1);
+            const d = ctx.getImageData(0, 0, 1, 1).data;
+            return [d[0]!, d[1]!, d[2]!, d[3]! / 255];
+          };
+          let bgEl: HTMLElement | null = btn;
+          let bgRgb: [number, number, number, number] = [255, 255, 255, 1];
+          while (bgEl) {
+            const parsed = parseCssColor(getComputedStyle(bgEl).backgroundColor);
+            if (parsed[3] > 0.05) {
+              bgRgb = parsed;
+              break;
+            }
+            bgEl = bgEl.parentElement;
+          }
+          const fgRgb = parseCssColor(getComputedStyle(btn).color);
+          const lum = (rgb: [number, number, number, number]) => {
+            const chan = (v: number) => {
+              const c = v / 255;
+              return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            };
+            return 0.2126 * chan(rgb[0]) + 0.7152 * chan(rgb[1]) + 0.0722 * chan(rgb[2]);
+          };
+          const l1 = lum(fgRgb);
+          const l2 = lum(bgRgb);
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        } finally {
+          btn.style.transition = prevTransition;
+        }
+      });
+      assert.ok(
+        queueTabContrast >= 4.5,
+        `U-09: Expected active admin.cms.tab.queue contrast >= 4.5:1, got ${queueTabContrast.toFixed(2)}:1`,
+      );
+
       const missingMediaBtn = adminPage.getByTestId('admin.filter-missing-media');
       await adminPage
         .locator('[data-testid="admin.filter-missing-media"]:not([disabled])')
@@ -2365,13 +3042,110 @@ async function main(): Promise<void> {
         'Expected pressing "X" again to toggle admin.filter-missing-media OFF',
       );
 
+      // Search & approve the newly created Stage 3 DRAFT item end-to-end
+      const filterDrawer = adminPage.locator('details.studio-advanced-filters-drawer');
+      await filterDrawer.waitFor({ state: 'visible', timeout: 10_000 });
+      const isFilterDrawerOpen = await filterDrawer.evaluate(el => (el as HTMLDetailsElement).open);
+      if (!isFilterDrawerOpen) {
+        await filterDrawer.locator('summary').click();
+      }
+      await adminPage
+        .locator('[data-testid="studio.filter.search"]:not([disabled])')
+        .waitFor({ state: 'visible', timeout: 15_000 });
+      await adminPage.getByTestId('studio.filter.search').fill(`Kiểm duyệt E2E ${runTag}`);
+      await adminPage.getByTestId('studio.filter.apply').click();
+      await adminPage
+        .getByTestId(`admin.content-review.item.${createdExerciseId}`)
+        .waitFor({ state: 'visible', timeout: 15_000 });
+      await adminPage
+        .getByTestId(`studio.item.preview-audio.${createdExerciseId}`)
+        .waitFor({ state: 'visible', timeout: 10_000 });
+      const approveItemBtn = adminPage.locator(
+        `[data-testid="studio.item.approve.${createdExerciseId}"]:not([disabled])`,
+      );
+      await approveItemBtn.waitFor({ state: 'visible', timeout: 15_000 });
+
+      const approveApiPromise = new Promise<void>((resolveApprove, rejectApprove) => {
+        const cleanupApprove = () => {
+          clearTimeout(approveTimer);
+          adminPage.off('response', onApproveRes);
+        };
+        const approveTimer = setTimeout(() => {
+          cleanupApprove();
+          rejectApprove(new Error(`Timed out (15s) waiting for PUT /v1/admin/content-review/items/${createdExerciseId}`));
+        }, 15_000);
+        const onApproveRes = async (res: import('playwright-core').Response) => {
+          if (
+            res.url().includes(`/v1/admin/content-review/items/${createdExerciseId}`) &&
+            res.request().method() === 'PUT'
+          ) {
+            cleanupApprove();
+            if (!res.ok()) {
+              const errBody = await res.text().catch(() => '');
+              rejectApprove(new Error(`PUT content-review returned HTTP ${res.status()}: ${errBody}`));
+              return;
+            }
+            resolveApprove();
+          }
+        };
+        adminPage.on('response', onApproveRes);
+      });
+
+      await Promise.all([approveApiPromise, approveItemBtn.click()]);
+
+      const approvedRow = await db.exercise.findUnique({ where: { id: createdExerciseId } });
+      assert.ok(approvedRow, 'Approved exercise must exist in PostgreSQL');
+      assert.equal(approvedRow.status, 'APPROVED');
+      assert.equal(approvedRow.approved, true);
+      assert.equal(approvedRow.enabled, true);
+      assert.equal(approvedRow.approvedById, adminCreated.userId);
+
+      const approvalAudit = await db.systemAuditEvent.findFirst({
+        where: {
+          actorId: adminCreated.userId,
+          action: 'CONTENT_HUMAN_APPROVED',
+          targetId: createdExerciseId,
+        },
+      });
+      assert.ok(approvalAudit, 'Expected CONTENT_HUMAN_APPROVED SystemAuditEvent in PostgreSQL');
+
       await adminPage.getByTestId('admin.cms.tab.ops').click();
       await adminPage.getByTestId('admin.audit-events.export-csv').waitFor({ state: 'visible', timeout: 10_000 });
       await adminPage.getByTestId('admin.email-logs.export-csv').waitFor({ state: 'visible', timeout: 10_000 });
-      await adminPage.getByTestId('admin.cms.tab.overview').click();
 
-      // Navigate via SPA Link to /quan-tri/thu-mau
-      await adminPage.getByTestId('workspace.shortcut.thu-mau').click();
+      // Check authenticated /workspace/admin on narrow 360x740 mobile viewport (0px overflow)
+      await adminPage.setViewportSize({ width: 360, height: 740 });
+      const adminMobileResp = await adminPage.goto(`${WEB_BASE}/workspace/admin`, { waitUntil: 'networkidle' });
+      assert.equal(adminMobileResp?.status(), 200);
+      await adminPage.getByTestId('admin.console.root').waitFor({ state: 'visible', timeout: 15_000 });
+      const adminMobileAudit = await auditPageDomA11yAndOverflow(
+        adminPage,
+        '/workspace/admin',
+        'auth-admin-mobile-360x740',
+        200,
+      );
+      a11yAudits.push(adminMobileAudit);
+      assert.equal(
+        adminMobileAudit.horizontalOverflowPx,
+        0,
+        `Horizontal overflow (${adminMobileAudit.scrollWidth} > ${adminMobileAudit.innerWidth}) on authenticated /workspace/admin (360x740)`,
+      );
+      await adminPage.setViewportSize({ width: 1440, height: 900 });
+
+      // Verify newly approved Stage 3 exercise is immediately visible on public /library by exact UUID
+      await adminPage.goto(
+        `${WEB_BASE}/library?q=${encodeURIComponent(`Kiểm duyệt E2E ${runTag}`)}`,
+        { waitUntil: 'networkidle' },
+      );
+      await adminPage
+        .getByTestId(`library.card.${createdExerciseId}`)
+        .waitFor({ state: 'visible', timeout: 15_000 });
+      await adminPage
+        .getByTestId(`library.practice-hoc.${createdExerciseId}`)
+        .waitFor({ state: 'visible', timeout: 10_000 });
+
+      // Navigate to /quan-tri/thu-mau for 16 kHz WAV studio & 60/20/20 export
+      await adminPage.goto(`${WEB_BASE}/quan-tri/thu-mau`, { waitUntil: 'networkidle' });
       await adminPage.getByTestId('thu-mau.step1-consent').waitFor({ state: 'visible', timeout: 15_000 });
 
       // Assert record button is disabled before consent checkbox is checked
@@ -2622,8 +3396,18 @@ async function main(): Promise<void> {
       assert.equal(finalReadyJson.pronTelemetry.windowMax, 128);
 
       // =======================================================================
-      // Final Zero-Error Gate: 0 console.error & 0 uncaught pageerror
+      // Final Zero-Error Gate: 0 HTTP 404, 0 HTTP 5xx, 0 console.error & 0 uncaught pageerror
       // =======================================================================
+      assert.deepEqual(
+        http404Errors,
+        [],
+        `HTTP 404 resource/API response(s) detected during E2E:\n${http404Errors.join('\n')}`,
+      );
+      assert.deepEqual(
+        http5xxErrors,
+        [],
+        `HTTP 5xx server error(s) detected during E2E:\n${http5xxErrors.join('\n')}`,
+      );
       assert.deepEqual(
         pageErrors,
         [],
@@ -2639,6 +3423,7 @@ async function main(): Promise<void> {
         status: 'PASS',
         startedAt,
         finishedAt: new Date().toISOString(),
+        webBase: WEB_BASE,
         screenshotDir: SCREENSHOT_DIR,
         screenshots: [
           'e2e_01_hoc_daily_path.png',
@@ -2651,15 +3436,17 @@ async function main(): Promise<void> {
         pronunciationModelId: 'wav2vec2-vi-north-pron-v2',
         speechPronTelemetry: finalReadyJson.pronTelemetry,
         flows: {
-          flow1_parentOtpAndChildProfiles: 'PASS',
-          flow2_hocEthnicDailyLessonAndStreak: 'PASS',
+          flow1_parentOtpF5ReloginAndChildProfiles: 'PASS',
+          flow2_hocFakeMicLiveOnnxLessonAndRepair: 'PASS',
           flow3_muaChuWordRain60fpsAndLiveOnnxQuick: 'PASS',
-          flow4_phuHuynhProgressAndZeroPercent: 'PASS',
-          flow5_adminThuMau16kWavAnd60_20_20Export: 'PASS',
+          flow4_phuHuynhProgressAndC4Guardrails: 'PASS',
+          flow5_adminContentModerationAndThuMauExport: 'PASS',
         },
         lcpMeasurements,
         tapTargetHeightsPx: tapTargetHeights,
         routesAuditedCount: a11yAudits.length,
+        http404Count: http404Errors.length,
+        http5xxCount: http5xxErrors.length,
         consoleErrorCount: consoleErrors.length,
         pageErrorCount: pageErrors.length,
       };
@@ -2668,13 +3455,14 @@ async function main(): Promise<void> {
         JSON.stringify(summaryReport, null, 2) + '\n',
         'utf8',
       );
-      console.log('\n[e2e] ALL 5 END-TO-END FLOWS + A11Y + LCP (< 2500 ms) + 0 CONSOLE ERRORS PASSED 100%!');
+      console.log('\n[e2e] ALL 5 END-TO-END FLOWS + 13x3 A11Y (GUEST & AUTH) + LCP (< 2500 ms) + 0 404/5XX/CONSOLE ERRORS PASSED 100%!');
       console.log(JSON.stringify(summaryReport, null, 2));
     } catch (err) {
       console.error('[e2e:error]', err);
       throw err;
     } finally {
       await Promise.race([browser.close().catch(() => undefined), sleep(4_000)]);
+      await rm(fakeMicWavPath, { force: true }).catch(() => undefined);
     }
   } finally {
     if (ownedWeb) await forceTerminateChildPid(ownedWeb, 'web-next');
@@ -2694,6 +3482,19 @@ async function main(): Promise<void> {
             force: true,
           }).catch(() => undefined);
         }
+        const orphanE2eExercises = await db.exercise.findMany({
+          where: {
+            OR: [
+              ...(createdExerciseIds.length > 0 ? [{ id: { in: createdExerciseIds } }] : []),
+              { title: { contains: 'Kiểm duyệt E2E ' } },
+            ],
+          },
+          select: { id: true },
+        });
+        const allE2eExerciseIds = [
+          ...new Set([...createdExerciseIds, ...orphanE2eExercises.map(e => e.id)]),
+        ];
+
         const orphanE2eUsers = await db.user.findMany({
           where: {
             OR: [
@@ -2715,11 +3516,30 @@ async function main(): Promise<void> {
         const allE2eChildIds = [...new Set([...createdChildIds, ...allE2eChildren.map(c => c.id)])];
 
         if (allE2eChildIds.length > 0) {
+          await db.reviewRevision.deleteMany({ where: { attempt: { childId: { in: allE2eChildIds } } } });
+          await db.practiceAttempt.deleteMany({ where: { childId: { in: allE2eChildIds } } });
+          await db.practiceSession.deleteMany({ where: { childId: { in: allE2eChildIds } } });
+          await db.practicePlanRevision.deleteMany({ where: { childId: { in: allE2eChildIds } } });
+          await db.practiceSchedule.deleteMany({ where: { childId: { in: allE2eChildIds } } });
+          await db.stickerUnlock.deleteMany({ where: { childId: { in: allE2eChildIds } } });
+          await db.gameSession.deleteMany({ where: { childId: { in: allE2eChildIds } } });
           await db.reviewItem.deleteMany({ where: { childId: { in: allE2eChildIds } } });
           await db.dailyProgress.deleteMany({ where: { childId: { in: allE2eChildIds } } });
           await db.auditEvent.deleteMany({ where: { childId: { in: allE2eChildIds } } });
           await db.consentEvent.deleteMany({ where: { childId: { in: allE2eChildIds } } });
           await db.childProfile.deleteMany({ where: { id: { in: allE2eChildIds } } });
+        }
+        if (allE2eExerciseIds.length > 0) {
+          await db.reviewRevision.deleteMany({
+            where: { attempt: { session: { exerciseId: { in: allE2eExerciseIds } } } },
+          });
+          await db.practiceAttempt.deleteMany({
+            where: { session: { exerciseId: { in: allE2eExerciseIds } } },
+          });
+          await db.practiceSession.deleteMany({ where: { exerciseId: { in: allE2eExerciseIds } } });
+          await db.reviewItem.deleteMany({ where: { exerciseId: { in: allE2eExerciseIds } } });
+          await db.systemAuditEvent.deleteMany({ where: { targetId: { in: allE2eExerciseIds } } });
+          await db.exercise.deleteMany({ where: { id: { in: allE2eExerciseIds } } });
         }
         if (allE2eUserIds.length > 0) {
           await db.systemAuditEvent.deleteMany({ where: { actorId: { in: allE2eUserIds } } });
