@@ -986,8 +986,26 @@ select.library-sort-select {
 }
 
 .about-page-root .tone-card {
+  min-width: 0;
   padding: 8px 10px;
   gap: 4px;
+}
+
+.about-surface-card,
+.about-journey-card,
+.about-island-card,
+.about-law-card {
+  min-width: 0;
+}
+
+.about-page-root .pop-sticker,
+.about-page-root .badge,
+.about-page-root .tone-card-badge,
+.about-page-root .about-chapter-kicker,
+.about-page-root .persona-tab-btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .about-page-root .tone-card-contour-svg {
@@ -1686,6 +1704,13 @@ select.library-sort-select {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
+  .about-editorial-stats,
+  .about-journey-grid,
+  .about-islands-grid,
+  .about-law-grid,
+  .about-page-root .tone-explorer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 420px) {
@@ -1843,7 +1868,9 @@ input[type="radio"] {
 
 .about-island-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  min-width: 0;
   gap: 12px;
 }
 

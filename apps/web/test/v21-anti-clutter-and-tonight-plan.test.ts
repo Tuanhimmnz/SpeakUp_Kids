@@ -422,6 +422,7 @@ test('V21-04: /phu-huynh 7-day recentDays Math.max merge, folded A4 <details> sh
         }
         if (group === 'l/n') {
           assert.equal(plan.steps[0].instruction.includes('hai bên lưỡi'), true);
+          assert.equal(plan.steps[0].instruction.includes('chính tả'), true);
           assert.equal(plan.steps[0].instruction.includes('hai bên má'), false);
         }
         if (northernMergedSpellingGroups.has(group)) {

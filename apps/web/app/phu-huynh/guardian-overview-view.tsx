@@ -58,7 +58,7 @@ export function GuardianOverviewView(props: GuardianOverviewViewProps) {
             <div>
               <strong>SpeakUp Kids · Góc Phụ Huynh</strong>
               <span className="ph-subtitle">
-                Đồng hành giọng Bắc chuẩn &amp; tăng cường tiếng Việt
+                Đồng hành chuẩn phát âm – chính tả học đường &amp; tăng cường tiếng Việt
               </span>
             </div>
           </div>

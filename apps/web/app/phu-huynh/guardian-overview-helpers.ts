@@ -31,7 +31,7 @@ export const LEARNER_PROFILE_OPTIONS: ReadonlyArray<{
     value: 'NORTH_STANDARD',
     shortLabel: 'Chế độ tiếng Việt phổ thông',
     printLabel: 'Chế độ nghe chuẩn 1,0×',
-    description: 'Chế độ tiếng Việt phổ thông (ưu tiên nhóm âm L/N, S/X, TR/CH)',
+    description: 'Chế độ chuẩn phát âm – chính tả học đường (tôn trọng phương ngữ · ưu tiên L/N, S/X, TR/CH)',
   },
   {
     value: 'ETHNIC_MINORITY',
@@ -44,7 +44,10 @@ export const LEARNER_PROFILE_OPTIONS: ReadonlyArray<{
 export const DAILY_GOAL_MINUTE_OPTIONS = [5, 10, 15] as const;
 
 export const GUARDIAN_HOME_ETHICS_NOTE =
-  'Bảng theo dõi giáo dục tại nhà giúp bố mẹ đồng hành cùng con, không chấm điểm phần trăm và không thay thế đánh giá chuyên môn.';
+  'Bảng theo dõi giáo dục tại nhà giúp bố mẹ đồng hành cùng con rèn chuẩn phát âm – chính tả học đường, tôn trọng phương ngữ gia đình, không quy đổi thang điểm và không thay thế đánh giá chuyên môn.';
+
+export const GUARDIAN_LN_SCHOOL_ORTHOGRAPHY_TIP =
+  'Chạm nhẹ cánh mũi cảm nhận âm N ngân mũi khác âm L bật bên lưỡi; đồng hành nhẹ nhàng để con phân biệt mặt chữ L / N theo chuẩn đọc – chính tả ở trường, tôn trọng giọng nói tự nhiên tại nhà.';
 
 export function normalizeMasteryKey(
   raw: DailyMasteryLevelType | PhonemeMasteryTierType | string | null | undefined,
@@ -184,6 +187,8 @@ export function buildPhonemeRows(
   const unitMap = resolveDailyUnitMasteryMap(dailyPath);
 
   return PHONEME_GROUP_MASTERY_META.map(meta => {
+    const defaultTipVi =
+      meta.group === 'l/n' ? GUARDIAN_LN_SCHOOL_ORTHOGRAPHY_TIP : meta.homeTipVi;
     const fromReport = reportMap.get(meta.group);
     if (fromReport) {
       const tier =
@@ -199,11 +204,15 @@ export function buildPhonemeRows(
         fromReport.evaluatedTurns > 0
           ? `${fromReport.matchedTurns} / ${fromReport.evaluatedTurns} lượt nghe rõ`
           : trackedViaDailyPath ? 'Đang theo dõi qua lộ trình hằng ngày' : 'Chưa có lượt luyện trong kỳ';
+      const resolvedTipVi =
+        fromReport.homeTipVi && fromReport.homeTipVi !== meta.homeTipVi
+          ? fromReport.homeTipVi
+          : defaultTipVi;
       return {
         group: meta.group, labelVi: fromReport.labelVi || meta.labelVi,
         masteryKey: effectiveKey, masteryLabel: GUARDIAN_MASTERY_LABELS[effectiveKey],
         evaluatedTurns: fromReport.evaluatedTurns, matchedTurns: fromReport.matchedTurns,
-        homeTipVi: fromReport.homeTipVi || meta.homeTipVi, trackedViaDailyPath, turnNoteVi,
+        homeTipVi: resolvedTipVi, trackedViaDailyPath, turnNoteVi,
       };
     }
     const fallbackKey = lookupDailyUnitMasteryForGroup(unitMap, meta.group);
@@ -211,7 +220,7 @@ export function buildPhonemeRows(
     return {
       group: meta.group, labelVi: meta.labelVi,
       masteryKey: fallbackKey, masteryLabel: GUARDIAN_MASTERY_LABELS[fallbackKey],
-      evaluatedTurns: 0, matchedTurns: 0, homeTipVi: meta.homeTipVi, trackedViaDailyPath,
+      evaluatedTurns: 0, matchedTurns: 0, homeTipVi: defaultTipVi, trackedViaDailyPath,
       turnNoteVi: trackedViaDailyPath ? 'Đang theo dõi qua lộ trình hằng ngày' : 'Chưa có lượt luyện trong kỳ',
     };
   });

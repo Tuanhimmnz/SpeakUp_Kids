@@ -2629,6 +2629,34 @@ select.header-child-pill,
 
 }
 
+@media (max-width: 480px) {
+  .turn-stepper,
+  .child-stage-right .turn-stepper,
+  .child-practice-column .turn-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px;
+    border-radius: 12px;
+  }
+
+  .turn-step,
+  .child-stage-right .turn-step,
+  .child-practice-column .turn-step {
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 6px 8px;
+    gap: 6px;
+    font-size: 1.125rem;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .child-practice-column .turn-dot {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   .record.record-orb,

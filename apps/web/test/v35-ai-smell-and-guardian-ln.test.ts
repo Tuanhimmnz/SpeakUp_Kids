@@ -217,7 +217,7 @@ test('V35-01: buildParentWeeklySummary + GuardianDashboard static render with ga
   });
   assert.equal(
     selectWeeklyLnCoachingTip(gameSummaryWithLn.lnSummary),
-    'Gợi ý tối nay: đặt nhẹ ngón tay lên cánh mũi bé khi ngân âm N để bé cảm nhận độ rung nhẹ.',
+    'Gợi ý tối nay: đặt nhẹ ngón tay lên cánh mũi bé khi ngân âm N (như «nửa», «nón») để cảm nhận độ rung nhẹ, giúp con gắn khẩu hình với mặt chữ N khi đọc – viết chính tả ở trường.',
   );
   assert.equal(
     selectWeeklyLnCoachingTip({
@@ -225,7 +225,7 @@ test('V35-01: buildParentWeeklySummary + GuardianDashboard static render with ga
       directionNtoL: 0,
       directionLtoN: 2,
     }),
-    'Gợi ý tối nay: cho bé hát nhịp la-la-la để đầu lưỡi chạm lợi trên rồi bật nhẹ ra miệng.',
+    'Gợi ý tối nay: cho bé hát nhịp la-la-la để đầu lưỡi chạm lợi trên rồi bật nhẹ ra miệng (như «lửa», «lá»), giúp con nhận rõ chữ L theo chuẩn phát âm – chính tả học đường.',
   );
   assert.equal(
     selectWeeklyLnCoachingTip({
@@ -233,7 +233,7 @@ test('V35-01: buildParentWeeklySummary + GuardianDashboard static render with ga
       directionNtoL: 0,
       directionLtoN: 0,
     }),
-    'Gợi ý tối nay: duy trì 10 phút nghe phân biệt và gọi tên tranh cùng bé.',
+    'Gợi ý tối nay: duy trì 5–10 phút nghe phân biệt cặp từ L / N theo nghĩa và gọi tên tranh cùng bé trên nền tôn trọng giọng nói tự nhiên của gia đình.',
   );
 
   const baseGuardianProps = {
@@ -307,7 +307,7 @@ test('V35-01: buildParentWeeklySummary + GuardianDashboard static render with ga
     assert.equal(plain.includes('Lượt chưa chắc không tính vào kết quả của bé'), true);
     assert.equal(
       plain.includes(
-        'Gợi ý tối nay: đặt nhẹ ngón tay lên cánh mũi bé khi ngân âm N để bé cảm nhận độ rung nhẹ.',
+        'Gợi ý tối nay: đặt nhẹ ngón tay lên cánh mũi bé khi ngân âm N (như «nửa», «nón») để cảm nhận độ rung nhẹ, giúp con gắn khẩu hình với mặt chữ N khi đọc – viết chính tả ở trường.',
       ),
       true,
     );
@@ -315,7 +315,7 @@ test('V35-01: buildParentWeeklySummary + GuardianDashboard static render with ga
     assert.equal(plain.includes(GUARDIAN_WEEKLY_LN_ETHICS_FOOTER), true);
     assert.equal(
       plain.includes(
-        'Sau 4 tuần tập đều mà chưa thấy tiến bộ, gia đình nên gặp chuyên viên âm ngữ.',
+        'rèn chuẩn phát âm – chính tả học đường, tôn trọng thói quen phương ngữ vùng miền',
       ),
       true,
     );

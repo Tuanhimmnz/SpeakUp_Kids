@@ -74,7 +74,7 @@ function describeParentWindow(window: { from: string; to: string; timeZone: stri
 }
 
 export const GUARDIAN_WEEKLY_LN_ETHICS_FOOTER =
-  'Công cụ luyện tập tại nhà, không thay thế chuyên viên. Sau 4 tuần tập đều mà chưa thấy tiến bộ, gia đình nên gặp chuyên viên âm ngữ.';
+  'Công cụ đồng hành tại nhà giúp bé rèn chuẩn phát âm – chính tả học đường, tôn trọng thói quen phương ngữ vùng miền và không thay thế đánh giá chuyên môn. Gia đình có thể tham vấn thêm chuyên viên âm ngữ nếu bé gặp khó khăn giao tiếp kéo dài ở nhiều nhóm âm.';
 
 export function computeEffectiveCompletedSessions(
   report: Pick<Report, 'metrics' | 'adherence'> | null | undefined,
@@ -156,12 +156,12 @@ export function selectWeeklyLnCoachingTip(
   const nToL = lnSummary?.directionNtoL ?? 0;
   const lToN = lnSummary?.directionLtoN ?? 0;
   if (nToL > lToN) {
-    return 'Gợi ý tối nay: đặt nhẹ ngón tay lên cánh mũi bé khi ngân âm N để bé cảm nhận độ rung nhẹ.';
+    return 'Gợi ý tối nay: đặt nhẹ ngón tay lên cánh mũi bé khi ngân âm N (như «nửa», «nón») để cảm nhận độ rung nhẹ, giúp con gắn khẩu hình với mặt chữ N khi đọc – viết chính tả ở trường.';
   }
   if (lToN > 0) {
-    return 'Gợi ý tối nay: cho bé hát nhịp la-la-la để đầu lưỡi chạm lợi trên rồi bật nhẹ ra miệng.';
+    return 'Gợi ý tối nay: cho bé hát nhịp la-la-la để đầu lưỡi chạm lợi trên rồi bật nhẹ ra miệng (như «lửa», «lá»), giúp con nhận rõ chữ L theo chuẩn phát âm – chính tả học đường.';
   }
-  return 'Gợi ý tối nay: duy trì 10 phút nghe phân biệt và gọi tên tranh cùng bé.';
+  return 'Gợi ý tối nay: duy trì 5–10 phút nghe phân biệt cặp từ L / N theo nghĩa và gọi tên tranh cùng bé trên nền tôn trọng giọng nói tự nhiên của gia đình.';
 }
 
 export function buildParentWeeklySummary(input: {
@@ -1721,7 +1721,7 @@ export function GuardianDashboard({
                         data-testid="guardian.learner-profile-select"
                       >
                         <option value="NORTH_STANDARD">
-                          Chế độ: Trẻ miền Bắc phổ thông (L/N, S/X, TR/CH)
+                          Chế độ: Chuẩn phát âm – chính tả học đường miền Bắc (L/N, S/X, TR/CH)
                         </option>
                         <option value="ETHNIC_MINORITY">
                           Chế độ: Tăng cường Tiếng Việt vùng đa ngữ (Thanh điệu &amp; Âm cuối)
