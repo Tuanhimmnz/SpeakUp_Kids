@@ -2,6 +2,13 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PopIcon, type PopIconName } from './icons';
+import {
+  acquireIosSafeMicStream,
+  createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning,
+  safeCloseAudioContext,
+  stopMediaStreamTracks,
+} from './ios-safe-audio';
 
 export interface OnboardingChild {
   id: string;
@@ -258,16 +265,19 @@ export function OnboardingWizard({
     cleanupMicResources();
     const epoch = ++micEpochRef.current;
     setMicStatus('checking');
+    const gestureCtx = createUnlockedAudioContextInGesture();
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
+        safeCloseAudioContext(gestureCtx);
         if (mountedRef.current && micEpochRef.current === epoch) {
           setMicStatus('blocked');
         }
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await acquireIosSafeMicStream(true);
       if (!mountedRef.current || micEpochRef.current !== epoch || document.hidden) {
-        stream.getTracks().forEach(t => t.stop());
+        safeCloseAudioContext(gestureCtx);
+        stopMediaStreamTracks(stream);
         return;
       }
       activeStreamRef.current = stream;
@@ -277,9 +287,10 @@ export function OnboardingWizard({
           ? (window.AudioContext ??
             (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
           : undefined;
-      if (AudioContextCtor) {
-        const audioCtx = new AudioContextCtor();
+      if (gestureCtx || AudioContextCtor) {
+        const audioCtx = gestureCtx ?? new AudioContextCtor!();
         activeAudioCtxRef.current = audioCtx;
+        await ensureAudioContextRunning(audioCtx);
         const source = audioCtx.createMediaStreamSource(stream);
         const analyser = audioCtx.createAnalyser();
         analyser.fftSize = 256;
@@ -298,6 +309,7 @@ export function OnboardingWizard({
         setMicStatus('ready');
       }
     } catch {
+      safeCloseAudioContext(gestureCtx);
       const stillActive = mountedRef.current && micEpochRef.current === epoch;
       cleanupMicResources();
       if (stillActive) {

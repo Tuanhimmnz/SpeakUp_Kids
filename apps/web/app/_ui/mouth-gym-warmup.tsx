@@ -4,6 +4,10 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { estimatePitchMpmFromTimeDomain } from '../components/speech-games/index';
 import { PopIcon, type PopIconName } from './icons';
 import {
+  acquireIosSafeMicStream, attachIosInterruptionAutoResume, createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning, isAudioContextPausedOrInterrupted, safeCloseAudioContext, stopMediaStreamTracks,
+} from './ios-safe-audio';
+import {
   RollingSpeakerPitchNormalizer, VOICED_PITCH_MAX_HZ, VOICED_PITCH_MIN_HZ,
   isValidVoicedPitchHz, mapPitchHzToHillY, mapSemitonesToHillY, sampleToneHillCurveY,
 } from './mouth-gym-pitch';
@@ -148,6 +152,7 @@ export function MouthGymWarmup({
       const analyser = analyserRef.current;
       const audioCtx = audioCtxRef.current;
       if (mode === 'mic' && analyser && audioCtx) {
+        if (isAudioContextPausedOrInterrupted(audioCtx)) void ensureAudioContextRunning(audioCtx);
         let floatBuf = pcmBufferRef.current;
         if (!floatBuf || floatBuf.length !== analyser.fftSize) { floatBuf = new Float32Array(analyser.fftSize); pcmBufferRef.current = floatBuf; }
         if (typeof analyser.getFloatTimeDomainData === 'function') {
@@ -199,24 +204,28 @@ export function MouthGymWarmup({
   const handleToggleMic = useCallback(async () => {
     if (runMode === 'mic') { stopHardwareAndLoop(true); setStatusNotice(''); return; }
     stopHardwareAndLoop(false); setCompleted(false);
+    const gestureCtx = createUnlockedAudioContextInGesture();
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      safeCloseAudioContext(gestureCtx);
       setRunMode('idle'); setStatusNotice('Thiết bị chưa sẵn sàng mở micro — mời bấm Tập theo nhịp mẫu để khởi động ngay nhé.'); return;
     }
     const epoch = ++micEpochRef.current;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } });
-      if (!mountedRef.current || !activePropRef.current || micEpochRef.current !== epoch || (typeof document !== 'undefined' && document.hidden)) { stream.getTracks().forEach(t => t.stop()); return; }
+      const stream = await acquireIosSafeMicStream({ echoCancellation: true, noiseSuppression: false, autoGainControl: true });
+      if (!mountedRef.current || !activePropRef.current || micEpochRef.current !== epoch || (typeof document !== 'undefined' && document.hidden)) { safeCloseAudioContext(gestureCtx); stopMediaStreamTracks(stream); return; }
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!Ctor) { stream.getTracks().forEach(t => t.stop()); setStatusNotice('Trình duyệt chưa hỗ trợ phân tích âm thanh nội bộ — mời dùng Tập theo nhịp mẫu.'); return; }
-      const ctx = new Ctor();
-      if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
-      if (!mountedRef.current || !activePropRef.current || micEpochRef.current !== epoch) { stream.getTracks().forEach(t => t.stop()); void ctx.close().catch(() => undefined); return; }
+      if (!gestureCtx && !Ctor) { stopMediaStreamTracks(stream); setStatusNotice('Trình duyệt chưa hỗ trợ phân tích âm thanh nội bộ — mời dùng Tập theo nhịp mẫu.'); return; }
+      const ctx = gestureCtx ?? new Ctor!();
+      if (isAudioContextPausedOrInterrupted(ctx)) await ensureAudioContextRunning(ctx);
+      if (!mountedRef.current || !activePropRef.current || micEpochRef.current !== epoch) { stopMediaStreamTracks(stream); safeCloseAudioContext(ctx); return; }
+      attachIosInterruptionAutoResume(ctx);
       const analyser = ctx.createAnalyser(); analyser.fftSize = 2048; ctx.createMediaStreamSource(stream).connect(analyser);
       micStreamRef.current = stream; audioCtxRef.current = ctx; analyserRef.current = analyser;
       stream.getAudioTracks()[0]?.addEventListener('ended', () => { stopHardwareAndLoop(true); if (mountedRef.current) setStatusNotice('Micro vừa ngắt kết nối — bạn có thể tiếp tục với Tập theo nhịp mẫu.'); }, { once: true });
       setRunMode('mic'); setStatusNotice('Micro trực tiếp trên máy (không ghi lưu âm thanh) — hãy thổi nhẹ hoặc ngân êm nhé!');
       startAnimationLoop('mic', Math.max(0, MOUTH_GYM_EXERCISES.findIndex(item => item.id === selectedStepId)));
     } catch {
+      safeCloseAudioContext(gestureCtx);
       if (mountedRef.current && micEpochRef.current === epoch) { stopHardwareAndLoop(true); setStatusNotice('Chưa mở được quyền micro — mời bấm Tập theo nhịp mẫu để khởi động ngay không cần micro nhé.'); }
     }
   }, [runMode, selectedStepId, startAnimationLoop, stopHardwareAndLoop]);

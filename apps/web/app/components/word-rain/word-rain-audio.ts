@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  acquireIosSafeMicStream,
+  attachIosInterruptionAutoResume,
+  createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning,
+  isAudioContextPausedOrInterrupted,
+  safeCloseAudioContext,
+  stopMediaStreamTracks,
+} from '../../_ui/ios-safe-audio';
 import { resolveMediaHref } from '../../_ui/media-url';
 import { getWordRainMuted } from '../../_ui/session-store';
 import {
@@ -214,7 +223,7 @@ export async function scoreWordRainUtteranceWav(params: {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${token}`,
-            'Content-Type': 'audio/wav',
+            'Content-Type': params.wavBlob.type || 'audio/wav',
           },
           body: params.wavBlob,
           signal: ctrl.signal,
@@ -256,7 +265,7 @@ export async function scoreWordRainUtteranceWav(params: {
   const voiceLabRoot = base.replace(/\/v1$/, '');
   const transcribeUrl = `${voiceLabRoot}/voice-lab/transcribe`;
   const headers: Record<string, string> = {
-    'Content-Type': 'audio/wav',
+    'Content-Type': params.wavBlob.type || 'audio/wav',
     'X-Adult-Voice-Consent': 'confirmed',
     'X-Fast-Partial': '0',
     'X-Target-Text': encodeURIComponent(cleanWords[0] ?? ''),
@@ -447,8 +456,8 @@ export function playWordRainHarmonicChime(): void {
   try {
     const ctx = getOrCreateSharedChimeAudioContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {});
+    if (isAudioContextPausedOrInterrupted(ctx)) {
+      void ensureAudioContextRunning(ctx);
     }
     const notes = [523.25, 659.25, 783.99];
     const baseNow = ctx.currentTime;
@@ -483,6 +492,8 @@ export class WordRainVadStreamer {
   private readonly callbacks: WordRainVadStreamerCallbacks;
   private stream: MediaStream | null = null;
   private audioCtx: AudioContext | null = null;
+  private gestureUnlockedCtx: AudioContext | null = null;
+  private detachAutoResume: (() => void) | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private analyser: AnalyserNode | null = null;
   private scriptProcessor: ScriptProcessorNode | null = null;
@@ -509,11 +520,26 @@ export class WordRainVadStreamer {
     this.callbacks = callbacks;
   }
 
+  unlockInUserGesture(): void {
+    if (this.disposed) return;
+    if (this.audioCtx && this.audioCtx.state !== 'closed') {
+      if (isAudioContextPausedOrInterrupted(this.audioCtx)) {
+        void ensureAudioContextRunning(this.audioCtx);
+      }
+      return;
+    }
+    if (!this.gestureUnlockedCtx || this.gestureUnlockedCtx.state === 'closed') {
+      this.gestureUnlockedCtx = createUnlockedAudioContextInGesture();
+    } else if (isAudioContextPausedOrInterrupted(this.gestureUnlockedCtx)) {
+      void ensureAudioContextRunning(this.gestureUnlockedCtx);
+    }
+  }
+
   async ensureOpen(): Promise<boolean> {
     if (this.disposed) return false;
     if (this.stream && this.audioCtx && this.analyser) {
-      if (this.audioCtx.state === 'suspended') {
-        await this.audioCtx.resume().catch(() => {});
+      if (isAudioContextPausedOrInterrupted(this.audioCtx)) {
+        await ensureAudioContextRunning(this.audioCtx);
       }
       this.startVadLoop();
       return true;
@@ -522,40 +548,48 @@ export class WordRainVadStreamer {
       return this.openPromise;
     }
 
+    if (!this.gestureUnlockedCtx || this.gestureUnlockedCtx.state === 'closed') {
+      this.gestureUnlockedCtx = createUnlockedAudioContextInGesture();
+    }
+
     this.openPromise = (async () => {
       try {
         if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
           throw new Error('MIC_UNAVAILABLE');
         }
-        const mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
+        const mediaStream = await acquireIosSafeMicStream({
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
         });
         if (this.disposed) {
-          mediaStream.getTracks().forEach(t => t.stop());
+          stopMediaStreamTracks(mediaStream);
           return false;
         }
+
+        const preCtx =
+          this.gestureUnlockedCtx && this.gestureUnlockedCtx.state !== 'closed'
+            ? this.gestureUnlockedCtx
+            : null;
+        this.gestureUnlockedCtx = null;
 
         const win = window as unknown as {
           AudioContext?: typeof AudioContext;
           webkitAudioContext?: typeof AudioContext;
         };
         const AudioCtx = win.AudioContext ?? win.webkitAudioContext;
-        if (typeof AudioCtx !== 'function') {
-          mediaStream.getTracks().forEach(t => t.stop());
+        if (!preCtx && typeof AudioCtx !== 'function') {
+          stopMediaStreamTracks(mediaStream);
           throw new Error('AUDIO_CTX_UNAVAILABLE');
         }
 
-        const ctx = new AudioCtx();
-        if (ctx.state === 'suspended') {
-          await ctx.resume().catch(() => {});
+        const ctx = preCtx ?? new AudioCtx!();
+        if (isAudioContextPausedOrInterrupted(ctx)) {
+          await ensureAudioContextRunning(ctx);
         }
         if (this.disposed) {
-          mediaStream.getTracks().forEach(t => t.stop());
-          void ctx.close().catch(() => {});
+          stopMediaStreamTracks(mediaStream);
+          safeCloseAudioContext(ctx);
           return false;
         }
 
@@ -609,12 +643,16 @@ export class WordRainVadStreamer {
 
         this.stream = mediaStream;
         this.audioCtx = ctx;
+        this.detachAutoResume?.();
+        this.detachAutoResume = attachIosInterruptionAutoResume(ctx);
         this.sourceNode = source;
         this.analyser = analyser;
         this.timeBuffer = new Float32Array(analyser.fftSize);
         this.startVadLoop();
         return true;
       } catch (err) {
+        safeCloseAudioContext(this.gestureUnlockedCtx);
+        this.gestureUnlockedCtx = null;
         const reason = err instanceof Error ? err.message : 'MIC_UNAVAILABLE';
         this.callbacks.onMicUnavailable?.(reason);
         return false;
@@ -675,6 +713,9 @@ export class WordRainVadStreamer {
   private processFrame(now: number): void {
     if (!this.analyser || !this.timeBuffer || !this.audioCtx) {
       return;
+    }
+    if (isAudioContextPausedOrInterrupted(this.audioCtx)) {
+      void ensureAudioContextRunning(this.audioCtx);
     }
 
     if (!this.listeningEnabled || this.scoringInFlight || now < this.mutedUntilMs) {
@@ -854,12 +895,18 @@ export class WordRainVadStreamer {
     }
     this.analyser = null;
     this.timeBuffer = null;
+    this.detachAutoResume?.();
+    this.detachAutoResume = null;
+    if (this.gestureUnlockedCtx) {
+      safeCloseAudioContext(this.gestureUnlockedCtx);
+      this.gestureUnlockedCtx = null;
+    }
     if (this.stream) {
-      this.stream.getTracks().forEach(t => t.stop());
+      stopMediaStreamTracks(this.stream);
       this.stream = null;
     }
     if (this.audioCtx) {
-      void this.audioCtx.close().catch(() => {});
+      safeCloseAudioContext(this.audioCtx);
       this.audioCtx = null;
     }
   }

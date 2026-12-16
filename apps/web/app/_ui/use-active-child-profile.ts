@@ -8,6 +8,7 @@ import {
   type GamePairFocusType,
   type LearnerProfileType,
 } from '@speakup/contracts';
+import { ensureChild7To8Assent } from './ios-safe-audio';
 import {
   getActiveChildId,
   getAppSession,
@@ -21,6 +22,7 @@ export interface ActiveChildProfile {
   readonly nickname: string;
   readonly ageBand: '4-6' | '7-8';
   readonly consentActive: boolean;
+  readonly assentGrantedAt?: string | null;
   readonly learnerProfile: LearnerProfileType;
   readonly focusPhonemePairs: readonly string[];
   readonly currentStage: CurriculumStageType | null;
@@ -42,6 +44,10 @@ export function parseActiveChildProfiles(payload: unknown): ActiveChildProfile[]
         : 'Bé';
     const ageBand: '4-6' | '7-8' = rec.ageBand === '7-8' ? '7-8' : '4-6';
     const consentActive = Boolean(rec.consentActive);
+    const assentGrantedAt =
+      typeof rec.assentGrantedAt === 'string' && rec.assentGrantedAt.trim()
+        ? rec.assentGrantedAt.trim()
+        : null;
     const learnerProfile: LearnerProfileType =
       rec.learnerProfile === 'ETHNIC_MINORITY' ? 'ETHNIC_MINORITY' : 'NORTH_STANDARD';
     const focusPhonemePairs = Array.isArray(rec.focusPhonemePairs)
@@ -61,6 +67,7 @@ export function parseActiveChildProfiles(payload: unknown): ActiveChildProfile[]
       nickname,
       ageBand,
       consentActive,
+      assentGrantedAt,
       learnerProfile,
       focusPhonemePairs,
       currentStage,
@@ -163,6 +170,7 @@ export interface ActiveChildProfileState {
   readonly loadingChildren: boolean;
   readonly isAuthenticated: boolean;
   readonly selectChild: (childId: string) => void;
+  readonly grantActiveChildAssent: () => Promise<string | null>;
 }
 
 export function useActiveChildProfile({
@@ -249,6 +257,26 @@ export function useActiveChildProfile({
     setActiveChildId(clean);
   }, []);
 
+  const grantActiveChildAssent = useCallback(async (): Promise<string | null> => {
+    const token = session.token.trim();
+    if (!activeChild?.id || !token) return null;
+    const grantedAt = await ensureChild7To8Assent({
+      apiUrl,
+      authToken: token,
+      childId: activeChild.id,
+      ageBand: activeChild.ageBand,
+      consentActive: activeChild.consentActive,
+      assentGrantedAt: activeChild.assentGrantedAt,
+      fetchImpl,
+    });
+    if (grantedAt) {
+      setChildrenList(prev =>
+        prev.map(c => (c.id === activeChild.id ? { ...c, assentGrantedAt: grantedAt } : c)),
+      );
+    }
+    return grantedAt;
+  }, [activeChild, apiUrl, fetchImpl, session.token]);
+
   return {
     session,
     childrenList,
@@ -257,5 +285,6 @@ export function useActiveChildProfile({
     loadingChildren,
     isAuthenticated: session.token.trim().length > 0,
     selectChild,
+    grantActiveChildAssent,
   };
 }

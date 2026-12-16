@@ -42,6 +42,16 @@ import {
 } from '../../_ui/sample-playback-guard';
 import { resolveMediaHref } from '../../_ui/media-url';
 import { PopIcon, type PopIconName } from '../../_ui/icons';
+import {
+  acquireIosSafeMicStream,
+  attachIosInterruptionAutoResume,
+  createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning,
+  ensureChild7To8Assent,
+  isAudioContextPausedOrInterrupted,
+  safeCloseAudioContext,
+  stopMediaStreamTracks,
+} from '../../_ui/ios-safe-audio';
 import { resumeSharedMediaAudioContext } from '../../_ui/voice-visualizer';
 import { LnListeningRound } from './ln-listening-round';
 import { NonLaRunnerArcade, type RunnerSessionTelemetry } from './nonla-runner-arcade';
@@ -328,6 +338,8 @@ export function SpeechGamesHub({
   const slowPromptAudioRef = useRef<HTMLAudioElement | null>(null);
   const detectorRef = useRef<SpeechActivityDetector | null>(null);
   const voiceRecorderRef = useRef<VoiceTurnRecorder | null>(null);
+  const soloGestureCtxRef = useRef<AudioContext | null>(null);
+  const promptGestureAudioRef = useRef<HTMLAudioElement | null>(null);
   const armedSignatureRef = useRef<string>('');
   const autoStartedKeyRef = useRef<string>('');
   const lastStartAttemptRef = useRef<{
@@ -378,20 +390,24 @@ export function SpeechGamesHub({
           if (!navigator.mediaDevices?.getUserMedia) {
             throw new Error('MIC_UNAVAILABLE');
           }
-          const mediaStream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true,
-            },
+          const preCtx =
+            soloGestureCtxRef.current && soloGestureCtxRef.current.state !== 'closed'
+              ? soloGestureCtxRef.current
+              : createUnlockedAudioContextInGesture();
+          soloGestureCtxRef.current = null;
+          const mediaStream = await acquireIosSafeMicStream({
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
           });
           const AudioCtx =
             window.AudioContext ||
             (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-          const audioCtx = new AudioCtx();
-          if (audioCtx.state === 'suspended') {
-            await audioCtx.resume().catch(() => {});
+          const audioCtx = preCtx ?? new AudioCtx();
+          if (isAudioContextPausedOrInterrupted(audioCtx)) {
+            await ensureAudioContextRunning(audioCtx);
           }
+          const detachResume = attachIosInterruptionAutoResume(audioCtx);
           const source = audioCtx.createMediaStreamSource(mediaStream);
           const analyser = audioCtx.createAnalyser();
           analyser.fftSize = 512;
@@ -400,8 +416,8 @@ export function SpeechGamesHub({
 
           return {
             readDb: () => {
-              if (audioCtx.state === 'suspended') {
-                void audioCtx.resume().catch(() => {});
+              if (isAudioContextPausedOrInterrupted(audioCtx)) {
+                void ensureAudioContextRunning(audioCtx);
               }
               analyser.getFloatTimeDomainData(buffer);
               let sumSquares = 0;
@@ -414,8 +430,9 @@ export function SpeechGamesHub({
               return Math.max(-100, Math.min(0, 20 * Math.log10(rms) + 10));
             },
             close: () => {
-              mediaStream.getTracks().forEach(t => t.stop());
-              void audioCtx.close().catch(() => {});
+              detachResume();
+              stopMediaStreamTracks(mediaStream);
+              safeCloseAudioContext(audioCtx);
             },
           };
         },
@@ -901,8 +918,18 @@ export function SpeechGamesHub({
   );
 
   const startNonLaRunnerArcade = useCallback(async () => {
+    resumeSharedMediaAudioContext();
     stopAudioAndMetering();
     disposeVoiceRecorder();
+    if (consentActiveRef.current && childAgeBandRef.current === '7-8' && token && childId) {
+      void ensureChild7To8Assent({
+        apiUrl,
+        authToken: token,
+        childId,
+        ageBand: '7-8',
+        consentActive: true,
+      });
+    }
     setErrorBanner(null);
     setUnavailableReason(null);
     setListeningRoundItems(null);
@@ -1173,7 +1200,8 @@ export function SpeechGamesHub({
       audioRef.current = null;
     }
 
-    const audio = new Audio();
+    const audio = promptGestureAudioRef.current ?? new Audio();
+    promptGestureAudioRef.current = audio;
 
     const failPromptAudio = () => {
       clearFallback();
@@ -1457,11 +1485,33 @@ export function SpeechGamesHub({
         (overrideLnTier === 'L0_DISCRIMINATION' ||
           (effectiveMode === 'VOICE_AI_LIVE' && pinnedExerciseIds.length === 0));
       stopAudioAndMetering();
-      if (isL0Round || !consentActive || effectiveMode !== 'VOICE_AI_LIVE') {
+      resumeSharedMediaAudioContext();
+      if (typeof Audio !== 'undefined' && !promptGestureAudioRef.current) {
+        promptGestureAudioRef.current = new Audio();
+      }
+      if (consentActive && childAgeBandRef.current === '7-8' && token && childId) {
+        void ensureChild7To8Assent({
+          apiUrl,
+          authToken: token,
+          childId,
+          ageBand: '7-8',
+          consentActive: true,
+        });
+      }
+      if (isL0Round || !consentActive || (effectiveMode !== 'VOICE_AI_LIVE' && effectiveMode !== 'SOLO_EFFORT')) {
         // Strictly keep microphone OFF in L0_DISCRIMINATION or when consentActive is false!
         disposeVoiceRecorder();
-      } else {
-        resumeSharedMediaAudioContext();
+      } else if (effectiveMode === 'VOICE_AI_LIVE') {
+        // Open microphone & unlock AudioContext synchronously inside user gesture BEFORE await fetch!
+        const rec = ensureVoiceAiRecorder();
+        rec.unlockInUserGesture();
+        void rec.ensureOpen();
+      } else if (effectiveMode === 'SOLO_EFFORT') {
+        disposeVoiceRecorder();
+        if (!soloGestureCtxRef.current || soloGestureCtxRef.current.state === 'closed') {
+          soloGestureCtxRef.current = createUnlockedAudioContextInGesture();
+        }
+        void meteringController.start().catch(() => undefined);
       }
 
       const startedForChildId = childId;
@@ -1603,6 +1653,7 @@ export function SpeechGamesHub({
       disposeVoiceRecorder,
       ensureVoiceAiRecorder,
       lnTier,
+      meteringController,
       pairFocus,
       pinnedExerciseIds,
       selectedMode,

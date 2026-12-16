@@ -2,6 +2,15 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PopIcon } from './icons';
+import {
+  acquireIosSafeMicStream,
+  createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning,
+  isAudioContextPausedOrInterrupted,
+  primeAudioContextWithSilentTick,
+  safeCloseAudioContext,
+  stopMediaStreamTracks,
+} from './ios-safe-audio';
 
 interface ConnectedAudioElementNode {
   analyser: AnalyserNode;
@@ -50,8 +59,11 @@ function ensureElementPlayResumeListener(
 export function resumeSharedMediaAudioContext(): void {
   try {
     const ctx = getOrCreateSharedMediaAudioContext();
-    if (ctx && (ctx.state as string) !== 'running') {
-      void ctx.resume().catch(() => {});
+    if (ctx) {
+      if (isAudioContextPausedOrInterrupted(ctx)) {
+        void ensureAudioContextRunning(ctx);
+      }
+      primeAudioContextWithSilentTick(ctx);
     }
   } catch {
     // Ignore AudioContext activation errors on restricted devices.
@@ -145,8 +157,8 @@ export function LiveAudioSpectrum({
     if (mediaStream) {
       try {
         streamCtx = new AudioContextCtor();
-        if (streamCtx.state === 'suspended') {
-          void streamCtx.resume().catch(() => undefined);
+        if (isAudioContextPausedOrInterrupted(streamCtx)) {
+          void ensureAudioContextRunning(streamCtx);
         }
         const source = streamCtx.createMediaStreamSource(mediaStream);
         analyser = streamCtx.createAnalyser();
@@ -366,11 +378,13 @@ export function InteractiveMicTester({
       return;
     }
 
+    const gestureCtx = createUnlockedAudioContextInGesture();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await acquireIosSafeMicStream(true);
       pendingStartRef.current = false;
       if (!mountedRef.current || epochRef.current !== myEpoch || document.hidden) {
-        stream.getTracks().forEach(track => track.stop());
+        safeCloseAudioContext(gestureCtx);
+        stopMediaStreamTracks(stream);
         return;
       }
       streamRef.current = stream;
@@ -378,13 +392,13 @@ export function InteractiveMicTester({
       setTesting(true);
       setEnergyState('waiting');
 
-      const ctx = new AudioContextCtor();
-      if (ctx.state === 'suspended') {
-        await ctx.resume().catch(() => undefined);
+      const ctx = gestureCtx ?? new AudioContextCtor();
+      if (isAudioContextPausedOrInterrupted(ctx)) {
+        await ensureAudioContextRunning(ctx);
       }
       if (!mountedRef.current || epochRef.current !== myEpoch || document.hidden) {
-        stream.getTracks().forEach(track => track.stop());
-        void ctx.close().catch(() => undefined);
+        stopMediaStreamTracks(stream);
+        safeCloseAudioContext(ctx);
         return;
       }
       audioCtxRef.current = ctx;

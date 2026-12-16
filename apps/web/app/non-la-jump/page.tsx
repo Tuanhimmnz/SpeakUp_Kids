@@ -12,6 +12,7 @@ import {
   useActiveChildProfile,
   type ActiveChildProfile,
 } from '../_ui/use-active-child-profile';
+import { resumeSharedMediaAudioContext } from '../_ui/voice-visualizer';
 import {
   NonLaRunnerArcade,
   getRunnerCuratedDeck,
@@ -21,25 +22,11 @@ import {
 
 const API_BASE = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
-const VALID_RUNNER_FOCUS_GROUPS = new Set<RunnerFocusGroup>([
-  'L_N',
-  'S_X',
-  'TR_CH',
-  'FINAL_CODA',
-  'TONE',
-]);
-
+const VALID_RUNNER_FOCUS_GROUPS = new Set<RunnerFocusGroup>(['L_N', 'S_X', 'TR_CH', 'FINAL_CODA', 'TONE']);
 const GAMEPLAY_OR_MIC_START_TESTIDS = new Set([
-  'nonla-runner.start-btn',
-  'nonla-runner.guest-mic-consent-btn',
-  'nonla-runner.sample-btn',
-  'nonla-runner.ai-demo-btn',
-  'nonla-runner.touch-jump',
-  'nonla-runner.touch-duck',
-  'nonla-runner.sim-jump',
-  'nonla-runner.sim-duck',
-  'nonla-runner.switch-l0',
-  'nonla-runner.pause-btn',
+  'nonla-runner.start-btn', 'nonla-runner.guest-mic-consent-btn', 'nonla-runner.sample-btn',
+  'nonla-runner.ai-demo-btn', 'nonla-runner.touch-jump', 'nonla-runner.touch-duck',
+  'nonla-runner.sim-jump', 'nonla-runner.sim-duck', 'nonla-runner.switch-l0', 'nonla-runner.pause-btn',
 ]);
 
 export interface NonLaJumpWarmupPreview {
@@ -114,29 +101,26 @@ export function NonLaJumpScreen({
   initialToken,
   autoFetch = true,
 }: NonLaJumpScreenProps) {
-  const { session, childrenList, activeChild, selectChild } = useActiveChildProfile({
-    apiUrl: API_BASE,
-    initialChildren,
-    initialSelectedChildId,
-    autoFetch,
-  });
+  const { session, childrenList, activeChild, selectChild, grantActiveChildAssent } =
+    useActiveChildProfile({
+      apiUrl: API_BASE,
+      initialChildren,
+      initialSelectedChildId,
+      autoFetch,
+    });
 
   const [focusOverride, setFocusOverride] = useState<RunnerFocusGroup | null>(null);
   const [warmupPlaying, setWarmupPlaying] = useState(false);
   const warmupAudioRef = useRef<HTMLAudioElement | null>(null);
+  const warmupWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
 
   const stopWarmupPreview = useCallback(() => {
+    if (warmupWatchdogRef.current !== null) { clearTimeout(warmupWatchdogRef.current); warmupWatchdogRef.current = null; }
     const el = warmupAudioRef.current;
     if (el) {
-      el.onended = null;
-      el.onerror = null;
-      try {
-        el.pause();
-        el.currentTime = 0;
-      } catch {
-        // Ignore media teardown race
-      }
+      el.onended = null; el.onerror = null;
+      try { el.pause(); el.currentTime = 0; } catch { /* ignore */ }
     }
     if (mountedRef.current) setWarmupPlaying(false);
   }, []);
@@ -192,6 +176,7 @@ export function NonLaJumpScreen({
       return;
     }
     if (!warmupPreview.modelAudioUrl || typeof Audio === 'undefined') return;
+    resumeSharedMediaAudioContext();
     stopWarmupPreview();
     const el = warmupAudioRef.current ?? (warmupAudioRef.current = new Audio());
     configureCrossOriginSampleAudio(el, warmupPreview.modelAudioUrl);
@@ -200,8 +185,13 @@ export function NonLaJumpScreen({
     el.playbackRate = 0.8;
     setWarmupPlaying(true);
     const finish = () => {
+      if (warmupWatchdogRef.current !== null) {
+        clearTimeout(warmupWatchdogRef.current);
+        warmupWatchdogRef.current = null;
+      }
       if (mountedRef.current) setWarmupPlaying(false);
     };
+    warmupWatchdogRef.current = setTimeout(finish, 6500);
     el.onended = finish;
     el.onerror = finish;
     void el.play().catch(finish);
@@ -307,12 +297,23 @@ export function NonLaJumpScreen({
           </div>
         )}
 
+        {hasAuthSession && activeChild && activeChild.consentActive && activeChild.ageBand === '7-8' && !activeChild.assentGrantedAt && (
+          <div className="nlr-consent-banner" role="status" data-testid="non-la-jump.assent-banner">
+            <span>{activeChild.nickname} (7–8 tuổi) bấm đồng ý chơi Nón Lá Nói &amp; Nhảy bằng giọng nói cùng Chim Chích nhé.</span>
+            <button type="button" className="secondary nlr-mini-btn active" onClick={() => void grantActiveChildAssent()} data-testid="non-la-jump.grant-assent-btn">
+              <PopIcon name="mic" size={16} /><span>Bé đồng ý dùng micro</span>
+            </button>
+          </div>
+        )}
+
         <NonLaRunnerArcade
           apiUrl={API_BASE}
           authToken={hasAuthSession ? effectiveToken : undefined}
           childId={activeChild?.id}
           ageBand={activeChild?.ageBand}
           consentActive={hasAuthSession ? Boolean(activeChild?.consentActive) : undefined}
+          assentGrantedAt={activeChild ? activeChild.assentGrantedAt ?? null : undefined}
+          onEnsureChildAssent={activeChild ? grantActiveChildAssent : undefined}
           learnerProfile={activeChild?.learnerProfile}
           focusPhonemePairs={activeChild?.focusPhonemePairs}
         />

@@ -32,6 +32,11 @@ import {
 import type { ContentQueueFilters } from './app-shell';
 import { ROLE_VIETNAMESE_LABELS } from './error-messages';
 import { PopIcon, type PopIconName } from './icons';
+import { pickIosSafeRecorderMimeType } from './ios-safe-audio';
+import {
+  startIosOneShotAudioCapture,
+  type ActiveIosOneShotCapture,
+} from './ios-voice-capture';
 import { resolveMediaHref } from './media-url';
 import {
   createSamplePlaybackController,
@@ -378,14 +383,7 @@ function formatEmailStatusVi(status: string): string {
 }
 
 function pickSupportedMicMimeType(): string {
-  if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') return '';
-  const list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
-  for (const mime of list) {
-    if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mime)) {
-      return mime;
-    }
-  }
-  return '';
+  return pickIosSafeRecorderMimeType();
 }
 
 function TablePagination({
@@ -1354,9 +1352,7 @@ export function AdminConsole({
   const [labError, setLabError] = useState('');
   const [labRecordedUrl, setLabRecordedUrl] = useState('');
   const [labResult, setLabResult] = useState<CmsVoiceLabResult | null>(null);
-  const labRecorderRef = useRef<MediaRecorder | null>(null);
-  const labStreamRef = useRef<MediaStream | null>(null);
-  const labStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const labCaptureRef = useRef<ActiveIosOneShotCapture | null>(null);
   const labRecordedUrlRef = useRef<string>('');
   const labAbortRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef<boolean>(true);
@@ -1364,24 +1360,9 @@ export function AdminConsole({
 
   const cleanupVoiceLabResources = useCallback(() => {
     labSessionEpochRef.current += 1;
-    if (labStopTimerRef.current) {
-      clearTimeout(labStopTimerRef.current);
-      labStopTimerRef.current = null;
-    }
-    const rec = labRecorderRef.current;
-    labRecorderRef.current = null;
-    if (rec && rec.state !== 'inactive') {
-      try {
-        rec.stop();
-      } catch {
-        // Ignore recorder teardown race
-      }
-    }
-    const stream = labStreamRef.current;
-    labStreamRef.current = null;
-    if (stream) {
-      stream.getTracks().forEach(t => t.stop());
-    }
+    const cap = labCaptureRef.current;
+    labCaptureRef.current = null;
+    cap?.abort();
     labAbortRef.current?.abort();
     labAbortRef.current = null;
     if (isMountedRef.current) {
@@ -1492,73 +1473,37 @@ export function AdminConsole({
     if (labIsRecording || labIsTranscribing) return;
     setLabError('');
     setLabResult(null);
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setLabError(
-        'Trình duyệt hiện tại chưa cấp quyền micro. Bạn có thể bấm nút Kiểm định bằng tệp Audio Mẫu bên cạnh.',
-      );
-      return;
-    }
     const myEpoch = ++labSessionEpochRef.current;
-    let openedStream: MediaStream | null = null;
+    const preferredMime = pickSupportedMicMimeType();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      const cap = await startIosOneShotAudioCapture({
+        maxDurationMs: 7500,
+        isStillCurrent: () =>
+          isMountedRef.current &&
+          labSessionEpochRef.current === myEpoch &&
+          !(typeof document !== 'undefined' && document.hidden),
+        onFinalized: ({ blob: recorded, mimeType: finalMime }) => {
+          if (labCaptureRef.current === cap) labCaptureRef.current = null;
+          if (!isMountedRef.current) return;
+          setLabIsRecording(false);
+          if (labSessionEpochRef.current !== myEpoch) return;
+          if (recorded.size < 256) {
+            setLabError('Bản thu quá ngắn. Hãy đọc rõ ràng trong khoảng 1 đến 4 giây.');
+            return;
+          }
+          if (labRecordedUrlRef.current) {
+            URL.revokeObjectURL(labRecordedUrlRef.current);
+          }
+          const nextUrl = URL.createObjectURL(recorded);
+          labRecordedUrlRef.current = nextUrl;
+          setLabRecordedUrl(nextUrl);
+          void submitVoiceLabAudioBlob(recorded, finalMime || preferredMime || 'audio/wav', myEpoch);
+        },
       });
-      openedStream = stream;
-      if (
-        !isMountedRef.current ||
-        labSessionEpochRef.current !== myEpoch ||
-        (typeof document !== 'undefined' && document.hidden)
-      ) {
-        stream.getTracks().forEach(t => t.stop());
-        return;
-      }
-      labStreamRef.current = stream;
-      const mimeType = pickSupportedMicMimeType();
-      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-      labRecorderRef.current = recorder;
-      const chunks: BlobPart[] = [];
-      recorder.ondataavailable = ev => {
-        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-      };
-      recorder.onstop = () => {
-        stream.getTracks().forEach(t => t.stop());
-        if (labStreamRef.current === stream) labStreamRef.current = null;
-        if (labStopTimerRef.current) {
-          clearTimeout(labStopTimerRef.current);
-          labStopTimerRef.current = null;
-        }
-        if (!isMountedRef.current) return;
-        setLabIsRecording(false);
-        if (labSessionEpochRef.current !== myEpoch) return;
-        const finalMime = recorder.mimeType || mimeType || 'audio/webm';
-        const recorded = new Blob(chunks, { type: finalMime });
-        if (recorded.size < 256) {
-          setLabError('Bản thu quá ngắn. Hãy đọc rõ ràng trong khoảng 1 đến 4 giây.');
-          return;
-        }
-        if (labRecordedUrlRef.current) {
-          URL.revokeObjectURL(labRecordedUrlRef.current);
-        }
-        const nextUrl = URL.createObjectURL(recorded);
-        labRecordedUrlRef.current = nextUrl;
-        setLabRecordedUrl(nextUrl);
-        void submitVoiceLabAudioBlob(recorded, finalMime, myEpoch);
-      };
-      recorder.start(150);
+      if (!cap) return;
+      labCaptureRef.current = cap;
       setLabIsRecording(true);
-      labStopTimerRef.current = setTimeout(() => {
-        if (labRecorderRef.current === recorder && recorder.state === 'recording') {
-          recorder.stop();
-        }
-      }, 7500);
     } catch {
-      if (openedStream) {
-        openedStream.getTracks().forEach(t => t.stop());
-      }
-      if (labStreamRef.current === openedStream) {
-        labStreamRef.current = null;
-      }
       if (isMountedRef.current && labSessionEpochRef.current === myEpoch) {
         setLabIsRecording(false);
         setLabError(
@@ -1569,14 +1514,9 @@ export function AdminConsole({
   }
 
   function handleStopLabMic() {
-    if (labStopTimerRef.current) {
-      clearTimeout(labStopTimerRef.current);
-      labStopTimerRef.current = null;
-    }
-    const rec = labRecorderRef.current;
-    if (rec && rec.state === 'recording') {
-      rec.stop();
-    }
+    const cap = labCaptureRef.current;
+    labCaptureRef.current = null;
+    cap?.stop();
   }
 
   async function handleTestLabWithSampleAudio() {

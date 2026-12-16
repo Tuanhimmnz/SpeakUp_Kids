@@ -50,6 +50,7 @@ export function HocDailyPathScreen({
     handleSwitchPreviewProfile,
     handleExitToMap,
     handleLessonFinished,
+    handleGrantChildAssent,
   } = useHocDailyPath({
     apiBase: API_BASE,
     initialProfile,
@@ -193,6 +194,27 @@ export function HocDailyPathScreen({
           </div>
         )}
 
+        {activeChild &&
+          activeChild.consentActive &&
+          activeChild.ageBand === '7-8' &&
+          !activeChild.assentGrantedAt &&
+          viewMode === 'map' && (
+            <div className="hoc-consent-prompt" role="status" data-testid="hoc.assent-banner">
+              <span>
+                {activeChild.nickname} (7–8 tuổi) bấm xác nhận đồng ý luyện nói cùng Chim Chích để mở
+                lộ trình và micro hôm nay nhé.
+              </span>
+              <button
+                type="button"
+                className="hoc-btn hoc-btn-accent"
+                onClick={() => void handleGrantChildAssent()}
+                data-testid="hoc.grant-assent-btn"
+              >
+                <span>Bé đồng ý luyện nói</span>
+              </button>
+            </div>
+          )}
+
         {isAwaitingLivePath ? (
           <section
             className="hoc-mascot-guide"
@@ -231,6 +253,8 @@ export function HocDailyPathScreen({
             childId={activeChild?.id ?? ''}
             ageBand={activeChild?.ageBand ?? '4-6'}
             consentActive={activeChild ? activeChild.consentActive : true}
+            assentGrantedAt={activeChild ? activeChild.assentGrantedAt ?? null : undefined}
+            onGrantChildAssent={activeChild ? handleGrantChildAssent : undefined}
             fetchImpl={fetchImpl}
             onExitToMap={handleExitToMap}
             onLessonFinished={handleLessonFinished}

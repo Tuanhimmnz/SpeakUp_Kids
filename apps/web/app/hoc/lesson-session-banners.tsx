@@ -39,13 +39,21 @@ export function LessonEmptyStateCard({
 
 export function LessonSessionBanners({
   isGuestPreview,
+  guestMicConfirmed = false,
+  onToggleGuestMicConsent,
   needsChildProfile = false,
   needsConsent,
+  needsChildAssent = false,
+  onGrantChildAssent,
   retryAlert,
 }: {
   readonly isGuestPreview: boolean;
+  readonly guestMicConfirmed?: boolean;
+  readonly onToggleGuestMicConsent?: () => void;
   readonly needsChildProfile?: boolean;
   readonly needsConsent: boolean;
+  readonly needsChildAssent?: boolean;
+  readonly onGrantChildAssent?: () => void;
   readonly retryAlert: string;
 }) {
   return (
@@ -58,8 +66,42 @@ export function LessonSessionBanners({
         >
           <PopIcon name="sparkles" size={18} />
           <span>
-            Chế độ xem thử chưa đăng nhập — Đăng nhập để chấm giọng thật &amp; lưu tiến độ
+            {guestMicConfirmed
+              ? 'Chế độ khách người lớn thử micro trực tiếp đang bật — Đăng nhập để lưu tiến độ cho bé'
+              : 'Chế độ xem thử chưa đăng nhập — Người lớn có thể bật micro chấm thử hoặc đăng nhập lưu tiến độ'}
           </span>
+          {onToggleGuestMicConsent && (
+            <button
+              type="button"
+              className="hoc-btn hoc-btn-accent"
+              aria-pressed={guestMicConfirmed}
+              onClick={onToggleGuestMicConsent}
+              data-testid="hoc.guest.mic-consent-btn"
+            >
+              <span>{guestMicConfirmed ? 'Đã xác nhận người lớn thử micro' : 'Người lớn đồng ý thử micro'}</span>
+            </button>
+          )}
+        </div>
+      )}
+      {needsChildAssent && (
+        <div
+          className="hoc-consent-prompt"
+          role="status"
+          data-testid="hoc.lesson.assent-prompt"
+        >
+          <span>
+            Bé 7–8 tuổi xác nhận đồng ý luyện nói cùng Chim Chích trước khi thu âm bài học hôm nay nhé.
+          </span>
+          {onGrantChildAssent && (
+            <button
+              type="button"
+              className="hoc-btn hoc-btn-accent"
+              onClick={onGrantChildAssent}
+              data-testid="hoc.lesson.grant-assent-btn"
+            >
+              <span>Bé đồng ý luyện nói</span>
+            </button>
+          )}
         </div>
       )}
       {needsChildProfile && (

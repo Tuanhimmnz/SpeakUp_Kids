@@ -39,6 +39,15 @@ import {
 import { friendlyStageLabel } from './error-messages';
 import { preloadAudioUrls } from './audio-preloader';
 import { PopIcon } from './icons';
+import {
+  acquireIosSafeMicStream,
+  attachIosInterruptionAutoResume,
+  createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning,
+  isAudioContextPausedOrInterrupted,
+  safeCloseAudioContext,
+  stopMediaStreamTracks,
+} from './ios-safe-audio';
 import { MascotChichSvg } from './mascot-chich-svg';
 import { resolveMediaHref } from './media-url';
 import { MouthGymWarmup } from './mouth-gym-warmup';
@@ -579,9 +588,10 @@ export function ChildPracticeView({
     const epoch = ++preflightEpochRef.current;
     preflightPendingRef.current = true;
     setPreflightStarting(true);
+    const gestureAudioCtx = createUnlockedAudioContextInGesture();
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await acquireIosSafeMicStream(true);
       preflightPendingRef.current = false;
       if (mountedRef.current) {
         setPreflightStarting(false);
@@ -596,22 +606,23 @@ export function ChildPracticeView({
         stageRef.current === 'RECORDING' ||
         playingModelAudioRef.current
       ) {
-        stream.getTracks().forEach(track => track.stop());
+        safeCloseAudioContext(gestureAudioCtx);
+        stopMediaStreamTracks(stream);
         return;
       }
 
       const AudioContextCtor =
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioContextCtor) {
-        stream.getTracks().forEach(track => track.stop());
+      if (!gestureAudioCtx && !AudioContextCtor) {
+        stopMediaStreamTracks(stream);
         setPreflightError('Thiết bị chưa hỗ trợ bộ phân tích tín hiệu âm thanh nội bộ.');
         return;
       }
 
-      const audioCtx = new AudioContextCtor();
-      if (audioCtx.state === 'suspended') {
-        await audioCtx.resume().catch(() => undefined);
+      const audioCtx = gestureAudioCtx ?? new AudioContextCtor!();
+      if (isAudioContextPausedOrInterrupted(audioCtx)) {
+        await ensureAudioContextRunning(audioCtx);
       }
       if (
         !mountedRef.current ||
@@ -622,10 +633,11 @@ export function ChildPracticeView({
         stageRef.current === 'RECORDING' ||
         playingModelAudioRef.current
       ) {
-        stream.getTracks().forEach(track => track.stop());
-        void audioCtx.close().catch(() => undefined);
+        stopMediaStreamTracks(stream);
+        safeCloseAudioContext(audioCtx);
         return;
       }
+      attachIosInterruptionAutoResume(audioCtx);
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 1024;
@@ -684,6 +696,7 @@ export function ChildPracticeView({
         setPreflightMeterStep(step);
       }, 90);
     } catch {
+      safeCloseAudioContext(gestureAudioCtx);
       const stillRelevant = mountedRef.current && preflightEpochRef.current === epoch;
       if (stillRelevant) {
         stopMicPreflight();
@@ -1109,6 +1122,9 @@ export function ChildPracticeView({
     let timerId: ReturnType<typeof setInterval> | null = null;
     try {
       ctx = new AudioCtx();
+      if (isAudioContextPausedOrInterrupted(ctx)) {
+        void ensureAudioContextRunning(ctx);
+      }
       const src = ctx.createMediaStreamSource(recordingStream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
@@ -1119,6 +1135,9 @@ export function ChildPracticeView({
 
       timerId = setInterval(() => {
         if (!mountedRef.current || autoStoppedForRecordingRef.current) return;
+        if (isAudioContextPausedOrInterrupted(ctx)) {
+          void ensureAudioContextRunning(ctx);
+        }
         analyser.getFloatTimeDomainData(buf);
         let sq = 0;
         for (let i = 0; i < buf.length; i++) {

@@ -238,7 +238,7 @@ export default function Home() {
           onSelectExercise={nextId => { recorderState.resetPractice(); setExerciseId(nextId); }}
           onPlayModelPrompt={() => audioPlayer.playModelPrompt()} onStopModelAudio={audioPlayer.stopModelAudio}
           onToggleRecord={() => {
-            if (recorderState.stage === 'RECORDING') { if (recorderState.recorderRef.current?.state === 'recording') recorderState.recorderRef.current.stop(); return; }
+            if (recorderState.stage === 'RECORDING') { recorderState.finishRecording(); return; }
             if (recorderState.stage === 'UPLOADING' || recorderState.stage === 'WAITING' || recorderState.pendingMicrophoneRef.current) return;
             void recorderState.record();
           }}

@@ -49,6 +49,7 @@ export function GuestLandingSections({
 }: GuestLandingSectionsProps) {
   const [guestRate, setGuestRate] = useState<GuestSamplePlaybackRate>(() => (playbackRate === 0.8 ? 0.8 : 1));
   const [localPlayingId, setLocalPlayingId] = useState<string | null>(null);
+  const [guestMicNavNotice, setGuestMicNavNotice] = useState<string>('');
   const localAudioRef = useRef<HTMLAudioElement | null>(null);
   const localPlaybackRef = useRef<SamplePlaybackController | null>(null);
   const mountedRef = useRef(true);
@@ -215,7 +216,16 @@ export function GuestLandingSections({
               <PopIcon name="turtle" size={15} />
               <span>{formatGuestSlowToggleLabelVi(effectiveRate)}</span>
             </button>
-            <Link href={`/voice-lab?group=${encodeURIComponent(activeQuickTryGroupMeta.pairGroup)}`} className="secondary guest-voice-shuffle-btn" data-testid="home.voice-deck.try-ln-mic">
+            <Link
+              href={`/voice-lab?group=${encodeURIComponent(activeQuickTryGroupMeta.pairGroup)}`}
+              className="secondary guest-voice-shuffle-btn"
+              onClick={() => {
+                resumeSharedMediaAudioContext();
+                stopLocalPlayback();
+                setGuestMicNavNotice(`Đang mở Phòng thử giọng micro cho ${activeQuickTryGroupMeta.label}…`);
+              }}
+              data-testid="home.voice-deck.try-ln-mic"
+            >
               <PopIcon name="mic" size={15} /><span>{`Nói thử ${activeQuickTryGroupMeta.shortBadge}`}</span>
             </Link>
             <button type="button" className="secondary guest-voice-shuffle-btn" onClick={() => { stopLocalPlayback(); onShuffleDeck(); }} data-testid="home.voice-deck.shuffle">
@@ -223,6 +233,12 @@ export function GuestLandingSections({
             </button>
           </div>
         </div>
+
+        {guestMicNavNotice && (
+          <p role="status" aria-live="polite" className="muted mt-10" data-testid="home.voice-deck.mic-status">
+            {guestMicNavNotice}
+          </p>
+        )}
 
         {playableHeroDeck.length > 0 ? (
           <div className="guest-voice-deck-grid">

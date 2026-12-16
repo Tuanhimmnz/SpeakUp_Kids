@@ -42,7 +42,21 @@ import {
 import { describeVietnamesePhonetics } from './vietnamese-voice-catalog';
 import { LiveAudioSpectrum, resumeSharedMediaAudioContext } from './voice-visualizer';
 import {
+  acquireIosSafeMicStream,
+  canBrowserCaptureMicrophoneAudio,
+  createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning,
+  pickIosSafeRecorderMimeType,
+  requestAndStopMediaRecorder,
+  resolveRecordedBlobMimeType,
+  safeCloseAudioContext,
+  startMediaRecorderWithTimeslice,
+  stopMediaStreamTracks,
+  tryDecodeMediaBlobTo16kWav,
+} from './ios-safe-audio';
+import {
   attachWebAudioLosslessWavTap,
+  encodeFloat32ChunksToWavBlob,
   type WebAudioLosslessWavTap,
 } from '../components/speech-games/voice-turn-recorder';
 
@@ -1639,21 +1653,7 @@ function resolveVoiceLabBaseUrl(apiUrl: string): string {
 }
 
 function pickSupportedRecorderMimeType(): string {
-  if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
-    return '';
-  }
-  const candidates = [
-    'audio/webm;codecs=opus',
-    'audio/webm',
-    'audio/ogg;codecs=opus',
-    'audio/mp4',
-  ];
-  for (const mime of candidates) {
-    if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mime)) {
-      return mime;
-    }
-  }
-  return '';
+  return pickIosSafeRecorderMimeType();
 }
 
 export function isSafeZeroPiiPracticePhrase(text: string): boolean {
@@ -1751,6 +1751,8 @@ export function NonLaVoiceLab({
   const sampleControllerRef = useRef<SamplePlaybackController | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const pcmTapRef = useRef<WebAudioLosslessWavTap | null>(null);
+  const webAudioStopRef = useRef<(() => void) | null>(null);
+  const consentCheckboxRef = useRef<HTMLInputElement | null>(null);
   const activeStreamRef = useRef<MediaStream | null>(null);
   const cancelledRecordingRef = useRef<boolean>(false);
   const recordGenRef = useRef<number>(0);
@@ -1806,6 +1808,7 @@ export function NonLaVoiceLab({
     }
     pcmTapRef.current?.dispose();
     pcmTapRef.current = null;
+    webAudioStopRef.current = null;
     const rec = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
     if (rec && rec.state !== 'inactive') {
@@ -1817,9 +1820,7 @@ export function NonLaVoiceLab({
     }
     const stream = activeStreamRef.current;
     activeStreamRef.current = null;
-    if (stream) {
-      stream.getTracks().forEach(t => t.stop());
-    }
+    stopMediaStreamTracks(stream);
     if (mountedRef.current) {
       setActiveMicStream(null);
       setIsRecording(false);
@@ -2077,8 +2078,8 @@ export function NonLaVoiceLab({
       if (contrastSnapshot) {
         headers['X-Contrast-Text'] = encodeURIComponent(contrastSnapshot);
       }
-      if (authToken) {
-        headers.Authorization = `Bearer ${authToken}`;
+      if (authToken && authToken.trim().length > 0) {
+        headers.Authorization = `Bearer ${authToken.trim()}`;
       }
       const res = await fetch(`${baseUrl}/voice-lab/transcribe`, {
         method: 'POST',
@@ -2131,11 +2132,18 @@ export function NonLaVoiceLab({
 
   async function handleStartRecording() {
     if (isRecording || pendingMicRef.current) return;
+    resumeSharedMediaAudioContext();
     if (!adultVoiceConsent) {
-      setLabError('Tích xác nhận người lớn ở trên trước khi thu âm giọng thật.');
+      setLabError('Vui lòng tích ô Người lớn thử giọng ngay phía trên nút thu âm để mở micro.');
+      try {
+        consentCheckboxRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      } catch {
+        // Ignore scrollIntoView limitations.
+      }
+      consentCheckboxRef.current?.focus();
       return;
     }
-    resumeSharedMediaAudioContext();
+    const gestureAudioCtx = createUnlockedAudioContextInGesture();
     sampleControllerRef.current?.invalidate();
     setPlayingSampleKey(null);
     setLabError('');
@@ -2143,63 +2151,89 @@ export function NonLaVoiceLab({
     setActiveProofId(null);
     setAiCoachingAnswer('');
 
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    if (!canBrowserCaptureMicrophoneAudio()) {
+      safeCloseAudioContext(gestureAudioCtx);
       setLabError('Trình duyệt hiện tại chưa mở quyền micro. Bạn có thể bấm nút Thử tệp mẫu có sẵn bên cạnh.');
       return;
     }
 
     pendingMicRef.current = true;
+    webAudioStopRef.current = null;
     const myGen = ++recordGenRef.current;
     cancelledRecordingRef.current = false;
     let openedStream: MediaStream | null = null;
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
+      const stream = await acquireIosSafeMicStream({
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
       });
       pendingMicRef.current = false;
       openedStream = stream;
       if (!mountedRef.current || recordGenRef.current !== myGen || !adultVoiceConsentRef.current || document.hidden) {
-        stream.getTracks().forEach(t => t.stop());
+        safeCloseAudioContext(gestureAudioCtx);
+        stopMediaStreamTracks(stream);
+        return;
+      }
+      await ensureAudioContextRunning(gestureAudioCtx);
+      if (!mountedRef.current || recordGenRef.current !== myGen || !adultVoiceConsentRef.current || document.hidden) {
+        safeCloseAudioContext(gestureAudioCtx);
+        stopMediaStreamTracks(stream);
         return;
       }
       activeStreamRef.current = stream;
       setActiveMicStream(stream);
       const mimeType = pickSupportedRecorderMimeType();
-      let recorder: MediaRecorder;
-      if (mimeType) {
-        try {
-          recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 96000 });
-        } catch {
-          recorder = new MediaRecorder(stream, { mimeType });
+      let recorder: MediaRecorder | null = null;
+      if (typeof MediaRecorder !== 'undefined') {
+        if (mimeType) {
+          try {
+            recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 96000 });
+          } catch {
+            try {
+              recorder = new MediaRecorder(stream, { mimeType });
+            } catch {
+              recorder = null;
+            }
+          }
         }
-      } else {
-        try {
-          recorder = new MediaRecorder(stream, { audioBitsPerSecond: 96000 });
-        } catch {
-          recorder = new MediaRecorder(stream);
+        if (!recorder) {
+          try {
+            recorder = new MediaRecorder(stream, { audioBitsPerSecond: 96000 });
+          } catch {
+            try {
+              recorder = new MediaRecorder(stream);
+            } catch {
+              recorder = null;
+            }
+          }
         }
       }
       mediaRecorderRef.current = recorder;
       pcmTapRef.current?.dispose();
-      const pcmTap = attachWebAudioLosslessWavTap(stream);
+      const pcmTap = attachWebAudioLosslessWavTap(stream, {
+        unlockedAudioContext: gestureAudioCtx,
+        enableAnalyserFallback: !recorder,
+      });
       pcmTapRef.current = pcmTap;
-      const chunks: BlobPart[] = [];
+      if (!recorder && !pcmTap) {
+        safeCloseAudioContext(gestureAudioCtx);
+        throw new Error('UNSUPPORTED_AUDIO_CAPTURE');
+      }
+      const chunks: Blob[] = [];
+      let finalized = false;
 
-      recorder.ondataavailable = event => {
-        if (event.data && event.data.size > 0) {
-          chunks.push(event.data);
-        }
-      };
-
-      recorder.onstop = () => {
-        stream.getTracks().forEach(t => t.stop());
+      const handleFinalizeCapture = async () => {
+        if (finalized) return;
+        finalized = true;
+        webAudioStopRef.current = null;
+        stopMediaStreamTracks(stream);
         if (activeStreamRef.current === stream) {
           activeStreamRef.current = null;
+        }
+        if (mediaRecorderRef.current === recorder) {
+          mediaRecorderRef.current = null;
         }
         if (!mountedRef.current) {
           pcmTap?.dispose();
@@ -2220,12 +2254,16 @@ export function NonLaVoiceLab({
         if (pcmTapRef.current === pcmTap) {
           pcmTapRef.current = null;
         }
-        const losslessWav = pcmTap?.stopAndEncodeWav() ?? null;
-        const fallbackMime = recorder.mimeType || mimeType || 'audio/webm';
-        const recordedBlob =
-          losslessWav && losslessWav.size > 44
-            ? losslessWav
-            : new Blob(chunks, { type: fallbackMime });
+        const losslessWav = pcmTap?.stopAndEncodeWav({ allowQuietOrShort: !recorder }) ?? null;
+        const fallbackMime = resolveRecordedBlobMimeType(recorder, chunks, mimeType);
+        let recordedBlob: Blob;
+        if (losslessWav && losslessWav.size > 44) {
+          recordedBlob = losslessWav;
+        } else {
+          const rawBlob = new Blob(chunks, { type: fallbackMime });
+          const decodedWav = await tryDecodeMediaBlobTo16kWav(rawBlob, encodeFloat32ChunksToWavBlob);
+          recordedBlob = decodedWav && decodedWav.size > 44 ? decodedWav : rawBlob;
+        }
         const finalMime = recordedBlob.type || fallbackMime;
         if (recordedBlob.size < 256) {
           setLabError('Bản thu quá ngắn. Hãy giữ nhịp nói tự nhiên khoảng 1 đến 3 giây rồi bấm dừng.');
@@ -2235,21 +2273,42 @@ export function NonLaVoiceLab({
         void sendAudioToVoiceLab(recordedBlob, finalMime, { source: 'live-mic' });
       };
 
-      recorder.start(150);
+      if (recorder) {
+        recorder.ondataavailable = event => {
+          if (event.data && event.data.size > 0) {
+            chunks.push(event.data);
+          }
+        };
+        recorder.onstop = () => {
+          void handleFinalizeCapture();
+        };
+        startMediaRecorderWithTimeslice(recorder, 200);
+      } else {
+        webAudioStopRef.current = () => {
+          void handleFinalizeCapture();
+        };
+      }
+
       shouldRestoreRecorderFocusRef.current = true;
       setIsRecording(true);
       stopTimerRef.current = setTimeout(() => {
-        if (mediaRecorderRef.current === recorder && recorder.state === 'recording') {
-          recorder.stop();
+        if (recorder) {
+          if (mediaRecorderRef.current === recorder && recorder.state === 'recording') {
+            requestAndStopMediaRecorder(recorder);
+          }
+        } else if (webAudioStopRef.current) {
+          const stopFn = webAudioStopRef.current;
+          webAudioStopRef.current = null;
+          stopFn();
         }
       }, 7500);
     } catch {
+      safeCloseAudioContext(gestureAudioCtx);
       pendingMicRef.current = false;
+      webAudioStopRef.current = null;
       pcmTapRef.current?.dispose();
       pcmTapRef.current = null;
-      if (openedStream) {
-        openedStream.getTracks().forEach(t => t.stop());
-      }
+      stopMediaStreamTracks(openedStream);
       if (activeStreamRef.current === openedStream) {
         activeStreamRef.current = null;
       }
@@ -2269,7 +2328,13 @@ export function NonLaVoiceLab({
     shouldRestoreRecorderFocusRef.current = true;
     const recorder = mediaRecorderRef.current;
     if (recorder && recorder.state === 'recording') {
-      recorder.stop();
+      requestAndStopMediaRecorder(recorder);
+      return;
+    }
+    if (webAudioStopRef.current) {
+      const stopFn = webAudioStopRef.current;
+      webAudioStopRef.current = null;
+      stopFn();
     }
   }
 
@@ -3037,44 +3102,9 @@ export function NonLaVoiceLab({
 
       <div className="voice-lab-recorder-bar">
         <div className="voice-lab-recorder-actions">
-          {!isRecording ? (
-            <button
-              ref={recordBtnRef}
-              type="button"
-              className="voice-lab-record-btn"
-              disabled={isTranscribing || !adultVoiceConsent}
-              onClick={() => void handleStartRecording()}
-              data-testid="voice-lab.record-btn"
-            >
-              <PopIcon name="mic" size={20} />
-              <span>{isTranscribing ? 'Đang nhận diện giọng nói…' : 'Bấm thu giọng thật của bạn'}</span>
-            </button>
-          ) : (
-            <button
-              ref={stopBtnRef}
-              type="button"
-              className="voice-lab-stop-btn"
-              onClick={handleStopRecording}
-              data-testid="voice-lab.stop-btn"
-            >
-              <PopIcon name="stop" size={20} />
-              <span>Dừng &amp; Nhận diện ngay</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="secondary voice-lab-demo-wav-btn"
-            disabled={isRecording || isTranscribing}
-            onClick={() => void handleTestWithCuratedSample()}
-            data-testid="voice-lab.test-sample-asr"
-          >
-            <PopIcon name="sparkles" size={17} />
-            <span>Thử tệp mẫu đọc đúng (không mở micro)</span>
-          </button>
-
           <label className="voice-lab-consent-row">
             <input
+              ref={consentCheckboxRef}
               type="checkbox"
               checked={adultVoiceConsent}
               onChange={e => {
@@ -3111,6 +3141,43 @@ export function NonLaVoiceLab({
               Tích ô Người lớn thử giọng để bật micro
             </span>
           )}
+
+          {!isRecording ? (
+            <button
+              ref={recordBtnRef}
+              type="button"
+              className="voice-lab-record-btn"
+              disabled={isTranscribing}
+              aria-disabled={isTranscribing || !adultVoiceConsent || undefined}
+              onClick={() => void handleStartRecording()}
+              data-testid="voice-lab.record-btn"
+            >
+              <PopIcon name="mic" size={20} />
+              <span>{isTranscribing ? 'Đang nhận diện giọng nói…' : 'Bấm thu giọng thật của bạn'}</span>
+            </button>
+          ) : (
+            <button
+              ref={stopBtnRef}
+              type="button"
+              className="voice-lab-stop-btn"
+              onClick={handleStopRecording}
+              data-testid="voice-lab.stop-btn"
+            >
+              <PopIcon name="stop" size={20} />
+              <span>Dừng &amp; Nhận diện ngay</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="secondary voice-lab-demo-wav-btn"
+            disabled={isRecording || isTranscribing}
+            onClick={() => void handleTestWithCuratedSample()}
+            data-testid="voice-lab.test-sample-asr"
+          >
+            <PopIcon name="sparkles" size={17} />
+            <span>Thử tệp mẫu đọc đúng (không mở micro)</span>
+          </button>
         </div>
 
         <div className="voice-lab-spectrum-wrap">
@@ -3123,6 +3190,24 @@ export function NonLaVoiceLab({
           />
         </div>
       </div>
+
+      {labError && (
+        <p role="alert" className="error mt-10" data-testid="voice-lab.error">
+          <span>{labError}</span>
+          {labAuthRequired && (
+            <>
+              {' '}
+              <Link
+                href="/workspace"
+                className="secondary button-link"
+                data-testid="voice-lab.login-link"
+              >
+                <span>Đăng nhập tại Không gian Quản lý</span>
+              </Link>
+            </>
+          )}
+        </p>
+      )}
 
       {activeGroup.key === 'l/n' && (
         <details className="voice-lab-mispronounced-bar" data-testid="voice-lab.mispronounced-bar">
@@ -3220,24 +3305,6 @@ export function NonLaVoiceLab({
             />
           </div>
         </div>
-      )}
-
-      {labError && (
-        <p role="alert" className="error mt-10" data-testid="voice-lab.error">
-          <span>{labError}</span>
-          {labAuthRequired && (
-            <>
-              {' '}
-              <Link
-                href="/workspace"
-                className="secondary button-link"
-                data-testid="voice-lab.login-link"
-              >
-                <span>Đăng nhập tại Không gian Quản lý</span>
-              </Link>
-            </>
-          )}
-        </p>
       )}
 
       {result && (

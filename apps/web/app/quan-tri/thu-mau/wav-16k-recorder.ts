@@ -1,6 +1,20 @@
 'use client';
 
 import {
+  acquireIosSafeMicStream,
+  canBrowserCaptureMicrophoneAudio,
+  createIosSafeMediaRecorder,
+  createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning,
+  requestAndStopMediaRecorder,
+  resolveRecordedBlobMimeType,
+  safeCloseAudioContext,
+  startMediaRecorderWithTimeslice,
+  stopMediaStreamTracks,
+  tryDecodeMediaBlobTo16kWav,
+} from '../../_ui/ios-safe-audio';
+import { resumeSharedMediaAudioContext } from '../../_ui/voice-visualizer';
+import {
   attachWebAudioLosslessWavTap,
   encodeFloat32ChunksToWavBlob,
 } from '../../components/speech-games/voice-turn-recorder';
@@ -277,40 +291,56 @@ export async function startStudioWav16kCapture(): Promise<ActiveStudioCaptureSes
     };
   }
 
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+  resumeSharedMediaAudioContext();
+  const gestureCtx = createUnlockedAudioContextInGesture();
+  if (!canBrowserCaptureMicrophoneAudio()) {
+    safeCloseAudioContext(gestureCtx);
     throw new Error('Trình duyệt hiện tại không hỗ trợ thu âm Web Audio.');
   }
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      channelCount: 1,
-      echoCancellation: false,
-      noiseSuppression: false,
-      autoGainControl: false,
-    },
-  });
-  const tap = attachWebAudioLosslessWavTap(stream);
-  if (!tap) {
-    stream.getTracks().forEach(t => t.stop());
-    throw new Error('Không khởi tạo được bộ thu PCM 16 kHz.');
+  let stream: MediaStream;
+  try {
+    stream = await acquireIosSafeMicStream({ channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  } catch (err) {
+    safeCloseAudioContext(gestureCtx);
+    throw err;
   }
-
-  const stopTracks = () => {
-    stream.getTracks().forEach(t => t.stop());
-  };
-
+  await ensureAudioContextRunning(gestureCtx);
+  const createdRec = createIosSafeMediaRecorder(stream, 96000);
+  const recorder = createdRec?.recorder ?? null;
+  const negotiatedMime = createdRec?.negotiatedMimeType ?? '';
+  const recChunks: Blob[] = [];
+  if (recorder) {
+    recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+    startMediaRecorderWithTimeslice(recorder, 200);
+  }
+  const tap = attachWebAudioLosslessWavTap(stream, { unlockedAudioContext: gestureCtx, enableAnalyserFallback: true });
+  if (!tap && !recorder) { safeCloseAudioContext(gestureCtx); stopMediaStreamTracks(stream); throw new Error('Không khởi tạo được bộ thu PCM 16 kHz.'); }
+  const stopTracks = () => { stopMediaStreamTracks(stream); };
   return {
     stop: async () => {
-      const wavBlob = tap.stopAndEncodeWav();
-      stopTracks();
-      if (!wavBlob) {
-        throw new Error('Bản thu quá ngắn hoặc chưa có tiếng nói. Vui lòng đọc to và rõ hơn.');
+      let wavBlob = tap?.stopAndEncodeWav({ allowQuietOrShort: !recorder }) ?? null;
+      if (recorder && recorder.state !== 'inactive') {
+        await new Promise<void>(resolve => {
+          const timer = setTimeout(resolve, 350);
+          recorder.onstop = () => { clearTimeout(timer); resolve(); };
+          requestAndStopMediaRecorder(recorder);
+        });
       }
-      const ab = await wavBlob.arrayBuffer();
-      return { blob: wavBlob, header: inspectRiffWav16kHeader(ab) };
+      stopTracks();
+      if (!wavBlob && recChunks.length > 0) {
+        const mime = resolveRecordedBlobMimeType(recorder, recChunks, negotiatedMime);
+        wavBlob = await tryDecodeMediaBlobTo16kWav(new Blob(recChunks, { type: mime }), encodeFloat32ChunksToWavBlob);
+      }
+      if (!wavBlob) throw new Error('Bản thu quá ngắn hoặc chưa có tiếng nói. Vui lòng đọc to và rõ hơn.');
+      return { blob: wavBlob, header: inspectRiffWav16kHeader(await wavBlob.arrayBuffer()) };
     },
     cancel: () => {
-      tap.dispose();
+      tap?.dispose();
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.ondataavailable = null; recorder.onstop = null;
+        try { recorder.stop(); } catch { /* ignore */ }
+      }
       stopTracks();
     },
   };

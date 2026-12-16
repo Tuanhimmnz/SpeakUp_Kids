@@ -18,6 +18,7 @@ export interface ActiveChildRecord {
   readonly nickname: string;
   readonly ageBand: WordRainAgeBand;
   readonly consentActive: boolean;
+  readonly assentGrantedAt?: string | null;
   readonly learnerProfile: MuaChuLearnerProfile;
   readonly focusPhonemePairs?: readonly string[] | null;
 }
@@ -109,14 +110,8 @@ export function MuaChuScreen({
   autoFetch = true,
   fetchImpl,
 }: MuaChuScreenProps) {
-  const { session, childrenList, activeChild, loadingChildren, isAuthenticated, selectChild } =
-    useActiveChildProfile({
-      apiUrl: API_BASE,
-      initialChildren,
-      initialSelectedChildId,
-      autoFetch,
-      fetchImpl,
-    });
+  const { session, childrenList, activeChild, loadingChildren, isAuthenticated, selectChild, grantActiveChildAssent } =
+    useActiveChildProfile({ apiUrl: API_BASE, initialChildren, initialSelectedChildId, autoFetch, fetchImpl });
   const [dueReviewItems, setDueReviewItems] = useState<readonly DueReviewSeed[]>([]);
   const isChildAccountUser =
     isAuthenticated && !NON_CHILD_ROLES.has(session.user?.role ?? '');
@@ -190,11 +185,22 @@ export function MuaChuScreen({
           </div>
         )}
 
+        {activeChild && activeChild.consentActive && activeChild.ageBand === '7-8' && !activeChild.assentGrantedAt && (
+          <div className="wr-consent-banner" role="status" data-testid="mua-chu.assent-banner">
+            <span>{activeChild.nickname} (7–8 tuổi) bấm đồng ý chơi Mưa chữ bằng giọng nói cùng Chim Chích nhé.</span>
+            <button type="button" className="wr-btn wr-btn-active" onClick={() => void grantActiveChildAssent()} data-testid="mua-chu.grant-assent-btn">
+              <span>Bé đồng ý dùng micro</span>
+            </button>
+          </div>
+        )}
+
         <WordRainCanvas
           apiUrl={API_BASE} authToken={session.token || undefined} childId={activeChild?.id}
           childNickname={activeChild?.nickname} ageBand={activeChild?.ageBand ?? '4-6'}
           learnerProfile={activeChild?.learnerProfile ?? 'NORTH_STANDARD'}
           consentActive={session.token ? Boolean(activeChild?.consentActive) : true}
+          assentGrantedAt={activeChild ? activeChild.assentGrantedAt ?? null : undefined}
+          onEnsureChildAssent={activeChild ? grantActiveChildAssent : undefined}
           focusPhonemeGroups={focusGroups} dueReviewEntries={dueReviewEntries}
           allowAgeBandSwitch={!activeChild} showTopBackLinks
         />

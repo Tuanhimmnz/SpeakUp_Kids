@@ -9,8 +9,10 @@ import {
   type VoiceSampleExportManifestResponseType,
   type VoiceSampleListResponseType,
 } from '@speakup/contracts';
+import { configureCrossOriginSampleAudio } from '../../_ui/kinetic-primitives';
 import { resolveMediaHref } from '../../_ui/media-url';
 import type { SessionUser } from '../../_ui/session-store';
+import { resumeSharedMediaAudioContext } from '../../_ui/voice-visualizer';
 import type { StudioWordPairItem } from './word-pairs-catalog';
 
 export function isVoiceSampleStudioAuthorizedRole(role?: string | null): boolean {
@@ -241,8 +243,13 @@ export function resolveStudioPairReferenceAudio(
 export function useStudioReferenceAudioPlayer(resetKey: string) {
   const [isPlayingReference, setIsPlayingReference] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stopReferenceAudio = useCallback(() => {
+    if (watchdogRef.current !== null) {
+      clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
     if (audioRef.current) {
       audioRef.current.onended = null;
       audioRef.current.onerror = null;
@@ -269,21 +276,24 @@ export function useStudioReferenceAudioPlayer(resetKey: string) {
       if (typeof Audio === 'undefined') return;
       const resolved = resolveMediaHref('', refAudio.audioPath);
       if (!resolved) return;
-      const el = new Audio(resolved);
-      el.onended = () => {
+      resumeSharedMediaAudioContext();
+      const el = new Audio();
+      configureCrossOriginSampleAudio(el, resolved);
+      el.src = resolved;
+      const settle = () => {
+        if (watchdogRef.current !== null) {
+          clearTimeout(watchdogRef.current);
+          watchdogRef.current = null;
+        }
         audioRef.current = null;
         setIsPlayingReference(false);
       };
-      el.onerror = () => {
-        audioRef.current = null;
-        setIsPlayingReference(false);
-      };
+      watchdogRef.current = setTimeout(settle, 6500);
+      el.onended = settle;
+      el.onerror = settle;
       audioRef.current = el;
       setIsPlayingReference(true);
-      void el.play().catch(() => {
-        audioRef.current = null;
-        setIsPlayingReference(false);
-      });
+      void el.play().catch(settle);
     },
     [stopReferenceAudio],
   );

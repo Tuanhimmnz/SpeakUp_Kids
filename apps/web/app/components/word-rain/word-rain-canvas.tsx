@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { preloadAudioUrls } from '../../_ui/audio-preloader';
+import { ensureChild7To8Assent } from '../../_ui/ios-safe-audio';
 import { configureCrossOriginSampleAudio } from '../../_ui/kinetic-primitives';
 import { resolveMediaHref } from '../../_ui/media-url';
 import {
@@ -10,6 +11,7 @@ import {
   setWordRainMuted,
   subscribeMemorySession,
 } from '../../_ui/session-store';
+import { resumeSharedMediaAudioContext } from '../../_ui/voice-visualizer';
 import {
   WORD_RAIN_DEFAULT_ROUND_MS,
   WORD_RAIN_DIFFICULTY_SPECS,
@@ -190,6 +192,8 @@ export interface WordRainCanvasProps {
   readonly ageBand?: WordRainAgeBand;
   readonly learnerProfile?: 'NORTH_STANDARD' | 'ETHNIC_MINORITY';
   readonly consentActive?: boolean;
+  readonly assentGrantedAt?: string | null;
+  readonly onEnsureChildAssent?: () => Promise<string | null> | void;
   readonly focusPhonemeGroups?: readonly string[] | null;
   readonly dueReviewEntries?: readonly WordRainLexiconEntry[];
   readonly initialMissedForReview?: readonly WordRainReviewItem[];
@@ -831,6 +835,8 @@ export function WordRainCanvas({
   ageBand = '4-6',
   learnerProfile = 'NORTH_STANDARD',
   consentActive = true,
+  assentGrantedAt,
+  onEnsureChildAssent,
   focusPhonemeGroups = null,
   dueReviewEntries = [],
   initialMissedForReview = [],
@@ -840,6 +846,16 @@ export function WordRainCanvas({
 }: WordRainCanvasProps) {
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => getWordRainMuted());
   const [warmupPlaying, setWarmupPlaying] = useState(false);
+  const [guestAdultMicConfirmed, setGuestAdultMicConfirmed] = useState(false);
+  const guestAdultMicConfirmedRef = useRef(false);
+  guestAdultMicConfirmedRef.current = guestAdultMicConfirmed;
+  const localAssentGrantedRef = useRef<boolean>(
+    ageBand !== '7-8' || assentGrantedAt === undefined || Boolean(assentGrantedAt),
+  );
+  useEffect(() => {
+    localAssentGrantedRef.current =
+      ageBand !== '7-8' || assentGrantedAt === undefined || Boolean(assentGrantedAt);
+  }, [ageBand, assentGrantedAt, childId]);
   const warmupHandleRef = useRef<WarmupPreviewHandle | null>(null);
   const stopWarmupPreview = useCallback(() => {
     warmupHandleRef.current?.stop();
@@ -897,8 +913,8 @@ export function WordRainCanvas({
   const timerTextRef = useRef<HTMLSpanElement | null>(null);
   const xpTextRef = useRef<HTMLSpanElement | null>(null);
   const vadRef = useRef<WordRainVadStreamer | null>(null);
-  const propsRef = useRef({ apiUrl, authToken, childId, consentActive });
-  propsRef.current = { apiUrl, authToken, childId, consentActive };
+  const propsRef = useRef({ apiUrl, authToken, childId, ageBand, consentActive, onEnsureChildAssent });
+  propsRef.current = { apiUrl, authToken, childId, ageBand, consentActive, onEnsureChildAssent };
 
   const syncUiFromEngine = useCallback(() => {
     setUi(
@@ -968,6 +984,25 @@ export function WordRainCanvas({
         vadRef.current?.setScoringInFlight(false);
         vadRef.current?.setListeningEnabled(false);
         return;
+      }
+      if (
+        propsRef.current.authToken &&
+        propsRef.current.childId &&
+        propsRef.current.consentActive &&
+        propsRef.current.ageBand === '7-8' &&
+        !localAssentGrantedRef.current
+      ) {
+        const synced = await ensureChild7To8Assent({
+          apiUrl: propsRef.current.apiUrl,
+          authToken: propsRef.current.authToken,
+          childId: propsRef.current.childId,
+          ageBand: '7-8',
+          consentActive: true,
+        });
+        if (synced) {
+          localAssentGrantedRef.current = true;
+          void propsRef.current.onEnsureChildAssent?.();
+        }
       }
       const preState = engineRef.current;
       if (
@@ -1050,9 +1085,15 @@ export function WordRainCanvas({
 
   useEffect(() => {
     if (!authToken) {
-      micUnavailableRef.current = true;
-      micNoticeRef.current =
-        'Chế độ khách xem thử: Vui lòng đăng nhập để chấm giọng trực tiếp qua micro, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu';
+      if (guestAdultMicConfirmed) {
+        micUnavailableRef.current = false;
+        micNoticeRef.current = null;
+      } else {
+        micUnavailableRef.current = true;
+        micNoticeRef.current =
+          'Chế độ khách xem thử: Người lớn có thể bấm đồng ý dùng micro thử nhanh phía trên, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu';
+        vadRef.current?.setListeningEnabled(false);
+      }
     } else if (!consentActive || !childId) {
       micUnavailableRef.current = true;
       micNoticeRef.current =
@@ -1063,7 +1104,7 @@ export function WordRainCanvas({
       micNoticeRef.current = null;
     }
     syncUiFromEngine();
-  }, [authToken, childId, consentActive, syncUiFromEngine]);
+  }, [authToken, childId, consentActive, guestAdultMicConfirmed, syncUiFromEngine]);
 
   // Sync external child profile changes (ageBand / focusPhonemeGroups / learnerProfile) cleanly
   useEffect(() => {
@@ -1250,13 +1291,15 @@ export function WordRainCanvas({
       typeof window !== 'undefined' &&
       Boolean(window.__SPEAKUP_TEST_WORD_RAIN__?.mockPronunciationResult);
     if (!propsRef.current.authToken) {
-      micUnavailableRef.current = true;
-      micNoticeRef.current =
-        'Chế độ khách xem thử: Vui lòng đăng nhập để chấm giọng trực tiếp qua micro, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu';
-      if (hasTestMock) {
+      if (guestAdultMicConfirmedRef.current || hasTestMock) {
+        micUnavailableRef.current = false;
+        micNoticeRef.current = null;
         vadRef.current?.setListeningEnabled(true);
         void vadRef.current?.ensureOpen();
       } else {
+        micUnavailableRef.current = true;
+        micNoticeRef.current =
+          'Chế độ khách xem thử: Người lớn có thể bấm đồng ý dùng micro thử nhanh phía trên, hoặc chạm thẻ nghe mẫu rồi bấm Bé đã đọc theo mẫu';
         vadRef.current?.setListeningEnabled(false);
       }
     } else if (!propsRef.current.consentActive || !propsRef.current.childId) {
@@ -1270,13 +1313,57 @@ export function WordRainCanvas({
         vadRef.current?.setListeningEnabled(false);
       }
     } else {
+      if (propsRef.current.ageBand === '7-8' && !localAssentGrantedRef.current) {
+        void ensureChild7To8Assent({
+          apiUrl: propsRef.current.apiUrl,
+          authToken: propsRef.current.authToken,
+          childId: propsRef.current.childId,
+          ageBand: '7-8',
+          consentActive: true,
+        }).then(granted => {
+          if (granted) {
+            localAssentGrantedRef.current = true;
+            void propsRef.current.onEnsureChildAssent?.();
+          }
+        });
+      }
       vadRef.current?.setListeningEnabled(true);
       void vadRef.current?.ensureOpen();
     }
     syncUiFromEngine();
   }, [syncUiFromEngine]);
 
+  const handleToggleGuestAdultMicConsent = useCallback(() => {
+    resumeSharedMediaAudioContext();
+    const next = !guestAdultMicConfirmedRef.current;
+    guestAdultMicConfirmedRef.current = next;
+    setGuestAdultMicConfirmed(next);
+    if (next) {
+      vadRef.current?.unlockInUserGesture();
+      micUnavailableRef.current = false;
+      micNoticeRef.current = null;
+      if (
+        engineRef.current.phase === 'Falling' ||
+        engineRef.current.phase === 'Listening'
+      ) {
+        vadRef.current?.setListeningEnabled(true);
+        void vadRef.current?.ensureOpen();
+      }
+    } else {
+      micUnavailableRef.current = true;
+      vadRef.current?.setListeningEnabled(false);
+    }
+    syncUiFromEngine();
+  }, [syncUiFromEngine]);
+
   const handleStartOrRestart = useCallback(() => {
+    resumeSharedMediaAudioContext();
+    if (
+      (!propsRef.current.authToken && guestAdultMicConfirmedRef.current) ||
+      (propsRef.current.authToken && propsRef.current.consentActive && propsRef.current.childId)
+    ) {
+      vadRef.current?.unlockInUserGesture();
+    }
     stopWarmupPreview();
     stopActiveWordRainModelAudio();
     micNoticeRef.current = null;
@@ -1288,6 +1375,13 @@ export function WordRainCanvas({
   }, [activateRoundStreaming, stopWarmupPreview]);
 
   const handleReplayBasketOnly = useCallback(() => {
+    resumeSharedMediaAudioContext();
+    if (
+      (!propsRef.current.authToken && guestAdultMicConfirmedRef.current) ||
+      (propsRef.current.authToken && propsRef.current.consentActive && propsRef.current.childId)
+    ) {
+      vadRef.current?.unlockInUserGesture();
+    }
     stopWarmupPreview();
     stopActiveWordRainModelAudio();
     micNoticeRef.current = null;
@@ -1664,8 +1758,24 @@ export function WordRainCanvas({
           data-testid="word-rain.guest-login-banner"
         >
           <span>
-            Chế độ xem thử: Chạm thẻ để nghe mẫu Bắc Bộ hoặc đăng nhập để chấm giọng qua micro.
+            {guestAdultMicConfirmed
+              ? 'Người lớn đã bật micro chơi thử Mưa chữ — bấm Bắt đầu để cất tiếng hoặc đăng nhập lưu tiến độ.'
+              : 'Chế độ xem thử: Chạm thẻ để nghe mẫu Bắc Bộ hoặc đăng nhập để chấm giọng qua micro.'}
           </span>
+          <button
+            type="button"
+            className={guestAdultMicConfirmed ? 'wr-btn wr-btn-active' : 'wr-btn'}
+            aria-pressed={guestAdultMicConfirmed}
+            onClick={handleToggleGuestAdultMicConsent}
+            data-testid="word-rain.guest-mic-consent-btn"
+          >
+            <MicVectorIcon />
+            <span>
+              {guestAdultMicConfirmed
+                ? 'Micro thử nhanh: Đang bật'
+                : 'Người lớn đồng ý bật micro thử nhanh'}
+            </span>
+          </button>
           <Link
             href="/phu-huynh"
             className="wr-btn"

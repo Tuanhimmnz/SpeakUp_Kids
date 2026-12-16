@@ -6,6 +6,20 @@ import {
   type GameVoiceTurnResponseType,
 } from '@speakup/contracts';
 import {
+  acquireIosSafeMicStream,
+  attachIosInterruptionAutoResume,
+  createIosSafeMediaRecorder,
+  createUnlockedAudioContextInGesture,
+  ensureAudioContextRunning,
+  isAudioContextPausedOrInterrupted,
+  pickIosSafeRecorderMimeType,
+  resolveRecordedBlobMimeType,
+  safeCloseAudioContext,
+  startMediaRecorderWithTimeslice,
+  stopMediaStreamTracks,
+  tryDecodeMediaBlobTo16kWav,
+} from '../../_ui/ios-safe-audio';
+import {
   computeLiveSpokenMatch,
   type LiveSpeechMatchAction,
 } from './live-speech-matcher';
@@ -533,8 +547,17 @@ function buildHannWindowedSincKernel(fcNorm: number, fractionalDelay: number): F
   return kernel;
 }
 
+export interface LosslessWavTapStopOptions {
+  readonly allowQuietOrShort?: boolean;
+}
+
+export interface LosslessWavTapOptions {
+  readonly unlockedAudioContext?: AudioContext | null;
+  readonly enableAnalyserFallback?: boolean;
+}
+
 export interface WebAudioLosslessWavTap {
-  stopAndEncodeWav: () => Blob | null;
+  stopAndEncodeWav: (options?: LosslessWavTapStopOptions) => Blob | null;
   dispose: () => void;
 }
 
@@ -544,9 +567,13 @@ export interface WebAudioLosslessWavTap {
  * On `stopAndEncodeWav()`, returns a 16 kHz 16-bit mono RIFF WAV `Blob` (anti-aliased via
  * 17-tap Hann-windowed sinc FIR at `fc = 7,600 Hz`) when >= 100 ms (>= 1,600 samples @ 16 kHz)
  * of non-silent audio (`peak > 1e-4`) was captured; otherwise returns `null` for seamless
- * `MediaRecorder` fallback.
+ * `MediaRecorder` fallback (unless `allowQuietOrShort: true` is passed for WebKit runtimes
+ * without `MediaRecorder`).
  */
-export function attachWebAudioLosslessWavTap(stream: MediaStream): WebAudioLosslessWavTap | null {
+export function attachWebAudioLosslessWavTap(
+  stream: MediaStream,
+  options?: LosslessWavTapOptions,
+): WebAudioLosslessWavTap | null {
   if (!stream || typeof window === 'undefined') {
     return null;
   }
@@ -554,14 +581,19 @@ export function attachWebAudioLosslessWavTap(stream: MediaStream): WebAudioLossl
     AudioContext?: typeof AudioContext;
     webkitAudioContext?: typeof AudioContext;
   };
+  const preUnlocked =
+    options?.unlockedAudioContext && options.unlockedAudioContext.state !== 'closed'
+      ? options.unlockedAudioContext
+      : null;
   const AudioCtx = win.AudioContext ?? win.webkitAudioContext;
-  if (typeof AudioCtx !== 'function') {
+  if (!preUnlocked && typeof AudioCtx !== 'function') {
     return null;
   }
 
   let ctx: AudioContext | null = null;
+  let detachAutoResume: (() => void) | null = null;
   try {
-    ctx = new AudioCtx();
+    ctx = preUnlocked ?? new AudioCtx!();
     if (
       typeof ctx.createMediaStreamSource !== 'function' ||
       typeof ctx.createScriptProcessor !== 'function' ||
@@ -571,9 +603,10 @@ export function attachWebAudioLosslessWavTap(stream: MediaStream): WebAudioLossl
       void Promise.resolve(ctx.close?.()).catch(() => {});
       return null;
     }
-    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+    if (isAudioContextPausedOrInterrupted(ctx) && typeof ctx.resume === 'function') {
       void Promise.resolve(ctx.resume()).catch(() => {});
     }
+    detachAutoResume = attachIosInterruptionAutoResume(ctx);
 
     const sampleRate =
       Number.isFinite(ctx.sampleRate) && ctx.sampleRate >= 8000 ? ctx.sampleRate : 48000;
@@ -582,6 +615,17 @@ export function attachWebAudioLosslessWavTap(stream: MediaStream): WebAudioLossl
     const scriptProcessor = ctx.createScriptProcessor(2048, 1, 1);
     const zeroGain = ctx.createGain();
     zeroGain.gain.value = 0;
+
+    let analyserFallback: AnalyserNode | null = null;
+    if (options?.enableAnalyserFallback && typeof ctx.createAnalyser === 'function') {
+      try {
+        analyserFallback = ctx.createAnalyser();
+        analyserFallback.fftSize = 2048;
+        sourceNode.connect(analyserFallback);
+      } catch {
+        analyserFallback = null;
+      }
+    }
 
     const chunks: Float32Array[] = [];
     let capturedSamples = 0;
@@ -633,7 +677,17 @@ export function attachWebAudioLosslessWavTap(stream: MediaStream): WebAudioLossl
         return;
       }
       closed = true;
+      detachAutoResume?.();
+      detachAutoResume = null;
       scriptProcessor.onaudioprocess = null;
+      if (analyserFallback) {
+        try {
+          analyserFallback.disconnect();
+        } catch {
+          // Ignore already-disconnected fallback analyser.
+        }
+        analyserFallback = null;
+      }
       try {
         sourceNode.disconnect();
       } catch {
@@ -659,18 +713,32 @@ export function attachWebAudioLosslessWavTap(stream: MediaStream): WebAudioLossl
     };
 
     return {
-      stopAndEncodeWav: () => {
+      stopAndEncodeWav: (stopOpts?: LosslessWavTapStopOptions) => {
         if (closed) {
           return null;
+        }
+        if (stopOpts?.allowQuietOrShort && chunks.length === 0 && analyserFallback) {
+          try {
+            const snap = new Float32Array(analyserFallback.fftSize);
+            if (typeof analyserFallback.getFloatTimeDomainData === 'function') {
+              analyserFallback.getFloatTimeDomainData(snap);
+              chunks.push(snap);
+            }
+          } catch {
+            // Ignore analyser read errors.
+          }
         }
         const capturedChunks = chunks.splice(0, chunks.length);
         const active16kSamples = Math.floor((activeNativeSamples * 16000) / sampleRate);
         const peak = globalPeak;
         teardownGraph();
+        if (capturedChunks.length === 0) {
+          return null;
+        }
         if (
-          capturedChunks.length === 0 ||
-          peak <= LOSSLESS_TAP_SILENCE_PEAK_FLOOR ||
-          active16kSamples < LOSSLESS_TAP_MIN_ACTIVE_16K_SAMPLES
+          !stopOpts?.allowQuietOrShort &&
+          (peak <= LOSSLESS_TAP_SILENCE_PEAK_FLOOR ||
+            active16kSamples < LOSSLESS_TAP_MIN_ACTIVE_16K_SAMPLES)
         ) {
           return null;
         }
@@ -682,6 +750,7 @@ export function attachWebAudioLosslessWavTap(stream: MediaStream): WebAudioLossl
       },
     };
   } catch {
+    detachAutoResume?.();
     if (ctx && typeof ctx.close === 'function') {
       try {
         void Promise.resolve(ctx.close()).catch(() => {});
@@ -808,6 +877,8 @@ export class VoiceTurnRecorder {
 
   private stream: MediaStream | null = null;
   private audioCtx: AudioContext | null = null;
+  private gestureUnlockedCtx: AudioContext | null = null;
+  private detachAutoResume: (() => void) | null = null;
   private analyser: AnalyserNode | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private timeBuffer: Float32Array<ArrayBuffer> | null = null;
@@ -878,6 +949,25 @@ export class VoiceTurnRecorder {
     return this.lastRecordedBlobUrl;
   }
 
+  /**
+   * Unlocks WebKit AudioContext synchronously during a direct user click/tap BEFORE any
+   * `await fetch(...)` or `await getUserMedia(...)`.
+   */
+  unlockInUserGesture(): void {
+    if (this.disposed) return;
+    if (this.audioCtx && this.audioCtx.state !== 'closed') {
+      if (isAudioContextPausedOrInterrupted(this.audioCtx)) {
+        void ensureAudioContextRunning(this.audioCtx);
+      }
+      return;
+    }
+    if (!this.gestureUnlockedCtx || this.gestureUnlockedCtx.state === 'closed') {
+      this.gestureUnlockedCtx = createUnlockedAudioContextInGesture();
+    } else if (isAudioContextPausedOrInterrupted(this.gestureUnlockedCtx)) {
+      void ensureAudioContextRunning(this.gestureUnlockedCtx);
+    }
+  }
+
   async ensureOpen(): Promise<boolean> {
     if (this.disposed) return false;
     if (typeof window !== 'undefined' && window.__SPEAKUP_TEST_VOICE_AI_STREAM__) {
@@ -885,8 +975,8 @@ export class VoiceTurnRecorder {
       return true;
     }
     if (this.stream && this.audioCtx && this.analyser) {
-      if (this.audioCtx.state === 'suspended') {
-        await this.audioCtx.resume().catch(() => {});
+      if (isAudioContextPausedOrInterrupted(this.audioCtx)) {
+        await ensureAudioContextRunning(this.audioCtx);
       }
       if (this.disposed) {
         return false;
@@ -898,32 +988,39 @@ export class VoiceTurnRecorder {
       return this.startPromise;
     }
 
+    if (!this.gestureUnlockedCtx || this.gestureUnlockedCtx.state === 'closed') {
+      this.gestureUnlockedCtx = createUnlockedAudioContextInGesture();
+    }
+
     this.startPromise = (async () => {
       try {
         if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
           throw new Error('MIC_UNAVAILABLE');
         }
-        const mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
+        const mediaStream = await acquireIosSafeMicStream({
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
         });
         if (this.disposed) {
-          mediaStream.getTracks().forEach(t => t.stop());
+          stopMediaStreamTracks(mediaStream);
           return false;
         }
+        const preCtx =
+          this.gestureUnlockedCtx && this.gestureUnlockedCtx.state !== 'closed'
+            ? this.gestureUnlockedCtx
+            : null;
+        this.gestureUnlockedCtx = null;
         const AudioCtx =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        const ctx = new AudioCtx();
-        if (ctx.state === 'suspended') {
-          await ctx.resume().catch(() => {});
+        const ctx = preCtx ?? new AudioCtx();
+        if (isAudioContextPausedOrInterrupted(ctx)) {
+          await ensureAudioContextRunning(ctx);
         }
         if (this.disposed) {
-          mediaStream.getTracks().forEach(t => t.stop());
-          void ctx.close().catch(() => {});
+          stopMediaStreamTracks(mediaStream);
+          safeCloseAudioContext(ctx);
           return false;
         }
         const source = ctx.createMediaStreamSource(mediaStream);
@@ -971,6 +1068,8 @@ export class VoiceTurnRecorder {
 
         this.stream = mediaStream;
         this.audioCtx = ctx;
+        this.detachAutoResume?.();
+        this.detachAutoResume = attachIosInterruptionAutoResume(ctx);
         this.sourceNode = source;
         this.analyser = analyser;
         this.scriptProcessor = scriptProc;
@@ -979,15 +1078,12 @@ export class VoiceTurnRecorder {
         this.freqBuffer = new Uint8Array(analyser.frequencyBinCount);
         this.preRollRing = new PcmPreRollRingBuffer(ctx.sampleRate, PRE_ROLL_MS);
         this.lastPcmAudioTimeSec = ctx.currentTime;
-        this.preferredMimeType =
-          typeof MediaRecorder !== 'undefined' &&
-          typeof MediaRecorder.isTypeSupported === 'function' &&
-          MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-            ? 'audio/webm;codecs=opus'
-            : '';
+        this.preferredMimeType = pickIosSafeRecorderMimeType();
         this.startTelemetryLoop();
         return true;
       } catch (err) {
+        safeCloseAudioContext(this.gestureUnlockedCtx);
+        this.gestureUnlockedCtx = null;
         const msg = err instanceof Error ? err.message : 'MIC_UNAVAILABLE';
         this.callbacks.onMicUnavailable(msg);
         return false;
@@ -1335,12 +1431,18 @@ export class VoiceTurnRecorder {
     this.timeBuffer = null;
     this.freqBuffer = null;
 
+    this.detachAutoResume?.();
+    this.detachAutoResume = null;
+    if (this.gestureUnlockedCtx) {
+      safeCloseAudioContext(this.gestureUnlockedCtx);
+      this.gestureUnlockedCtx = null;
+    }
     if (this.stream) {
-      this.stream.getTracks().forEach(t => t.stop());
+      stopMediaStreamTracks(this.stream);
       this.stream = null;
     }
     if (this.audioCtx) {
-      void this.audioCtx.close().catch(() => {});
+      safeCloseAudioContext(this.audioCtx);
       this.audioCtx = null;
     }
     if (this.lastRecordedBlobUrl) {
@@ -1379,17 +1481,19 @@ export class VoiceTurnRecorder {
     this.recordedChunks = [];
     this.recorderStartedAtMs = now;
 
-    if (typeof MediaRecorder !== 'undefined') {
+    const created = createIosSafeMediaRecorder(this.stream, 96000);
+    if (created) {
       try {
-        const rec = this.preferredMimeType
-          ? new MediaRecorder(this.stream, { mimeType: this.preferredMimeType })
-          : new MediaRecorder(this.stream);
+        const rec = created.recorder;
+        if (!this.preferredMimeType && created.negotiatedMimeType) {
+          this.preferredMimeType = created.negotiatedMimeType;
+        }
         rec.ondataavailable = ev => {
           if (ev.data && ev.data.size > 0) {
             this.recordedChunks.push(ev.data);
           }
         };
-        rec.start(100);
+        startMediaRecorderWithTimeslice(rec, 150);
         this.mediaRecorder = rec;
       } catch {
         this.mediaRecorder = null;
@@ -1453,8 +1557,8 @@ export class VoiceTurnRecorder {
       const rawSynthLip = synth.lipSpread ?? (rms > PITCH_RMS_GATE ? 0.36 : 0);
       rawLipSpread = Number.isFinite(rawSynthLip) ? Math.max(0, Math.min(1, rawSynthLip)) : 0;
     } else if (this.analyser && this.timeBuffer && this.audioCtx) {
-      if (this.audioCtx.state === 'suspended') {
-        void this.audioCtx.resume().catch(() => {});
+      if (isAudioContextPausedOrInterrupted(this.audioCtx)) {
+        void ensureAudioContextRunning(this.audioCtx);
       }
       this.analyser.getFloatTimeDomainData(this.timeBuffer);
       const est = estimatePitchMpmFromTimeDomain(this.timeBuffer, this.audioCtx.sampleRate);
@@ -1795,24 +1899,53 @@ export class VoiceTurnRecorder {
     if (pcmChunks.length > 0 && this.audioCtx) {
       blob = encodeFloat32ChunksToWavBlob(pcmChunks, this.audioCtx.sampleRate);
     } else if (rec && rec.state !== 'inactive') {
-      blob = await new Promise<Blob>(resolve => {
-        const mime = rec.mimeType || this.preferredMimeType || 'audio/webm';
-        const safetyTimer = setTimeout(() => {
-          resolve(new Blob(collectedChunks, { type: mime }));
-        }, 450);
-        rec.onstop = () => {
-          clearTimeout(safetyTimer);
+      const rawRecBlob = await new Promise<Blob>(resolve => {
+        const resolveWithChunks = () => {
+          const mime = resolveRecordedBlobMimeType(rec, collectedChunks, this.preferredMimeType);
           resolve(new Blob(collectedChunks, { type: mime }));
         };
+        const safetyTimer = setTimeout(resolveWithChunks, 450);
+        rec.onstop = () => {
+          clearTimeout(safetyTimer);
+          resolveWithChunks();
+        };
+        try {
+          if (rec.state === 'recording' && typeof rec.requestData === 'function') {
+            rec.requestData();
+          }
+        } catch {
+          // Ignore requestData errors before stop.
+        }
         try {
           rec.stop();
         } catch {
           clearTimeout(safetyTimer);
-          resolve(new Blob(collectedChunks, { type: mime }));
+          resolveWithChunks();
         }
       });
+      if (this.audioCtx && /(?:mp4|m4a|aac)/i.test(rawRecBlob.type)) {
+        const convertedWav = await tryDecodeMediaBlobTo16kWav(
+          rawRecBlob,
+          encodeFloat32ChunksToWavBlob,
+          this.audioCtx,
+        );
+        blob = convertedWav ?? rawRecBlob;
+      } else {
+        blob = rawRecBlob;
+      }
     } else if (collectedChunks.length > 0) {
-      blob = new Blob(collectedChunks, { type: this.preferredMimeType || 'audio/webm' });
+      const mime = resolveRecordedBlobMimeType(null, collectedChunks, this.preferredMimeType);
+      const rawRecBlob = new Blob(collectedChunks, { type: mime });
+      if (this.audioCtx && /(?:mp4|m4a|aac)/i.test(mime)) {
+        const convertedWav = await tryDecodeMediaBlobTo16kWav(
+          rawRecBlob,
+          encodeFloat32ChunksToWavBlob,
+          this.audioCtx,
+        );
+        blob = convertedWav ?? rawRecBlob;
+      } else {
+        blob = rawRecBlob;
+      }
     }
 
     if (isStaleSubmit()) {

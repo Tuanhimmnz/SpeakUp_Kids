@@ -6,6 +6,7 @@ import {
   type DailyPathResponseType,
   type LearnerProfileType,
 } from '@speakup/contracts';
+import { ensureChild7To8Assent } from '../_ui/ios-safe-audio';
 import {
   getActiveChildId,
   getAppSession,
@@ -23,6 +24,7 @@ export interface HocChildSummary {
   readonly nickname: string;
   readonly ageBand: '4-6' | '7-8';
   readonly consentActive: boolean;
+  readonly assentGrantedAt?: string | null;
   readonly learnerProfile: LearnerProfileType;
 }
 
@@ -117,6 +119,10 @@ export function useHocDailyPath({
           },
         );
         if (signal?.aborted) return;
+        if (res.status === 409) {
+          setPathError('');
+          return;
+        }
         if (!res.ok) {
           setPathError(PATH_LOAD_ERROR_VI);
           return;
@@ -168,16 +174,22 @@ export function useHocDailyPath({
         if (ctrl.signal.aborted) return;
         const parsedChildren: HocChildSummary[] = Array.isArray(raw)
           ? raw
-              .map(item => {
+              .map((item): HocChildSummary | null => {
                 if (!item || typeof item !== 'object') return null;
                 const rec = item as Record<string, unknown>;
                 const id = typeof rec.id === 'string' ? rec.id : '';
                 const nickname = typeof rec.nickname === 'string' ? rec.nickname : 'Bé';
                 const ageBand: '4-6' | '7-8' = rec.ageBand === '7-8' ? '7-8' : '4-6';
                 const consentActive = Boolean(rec.consentActive);
+                const assentGrantedAt =
+                  typeof rec.assentGrantedAt === 'string' && rec.assentGrantedAt.trim()
+                    ? rec.assentGrantedAt.trim()
+                    : null;
                 const lp: LearnerProfileType =
                   rec.learnerProfile === 'ETHNIC_MINORITY' ? 'ETHNIC_MINORITY' : 'NORTH_STANDARD';
-                return id ? { id, nickname, ageBand, consentActive, learnerProfile: lp } : null;
+                return id
+                  ? { id, nickname, ageBand, consentActive, assentGrantedAt, learnerProfile: lp }
+                  : null;
               })
               .filter((c): c is HocChildSummary => c !== null)
           : [];
@@ -219,18 +231,36 @@ export function useHocDailyPath({
     return base;
   }, [liveDailyPath, previewProfile, queryFocus.exerciseId, queryFocus.target, selectedUnitId]);
 
+  const handleGrantChildAssent = useCallback(async (): Promise<string | null> => {
+    const token = session.token.trim();
+    if (!activeChild?.id || !token) return null;
+    const grantedAt = await ensureChild7To8Assent({
+      apiUrl: apiBase, authToken: token, childId: activeChild.id, ageBand: activeChild.ageBand,
+      consentActive: activeChild.consentActive, assentGrantedAt: activeChild.assentGrantedAt, fetchImpl,
+    });
+    if (grantedAt) {
+      setChildrenList(prev => prev.map(c => (c.id === activeChild.id ? { ...c, assentGrantedAt: grantedAt } : c)));
+      void loadChildDailyPath(activeChild.id, token, undefined, selectedUnitId || undefined);
+    }
+    return grantedAt;
+  }, [activeChild, apiBase, fetchImpl, loadChildDailyPath, selectedUnitId, session.token]);
+
   const handleStartLesson = useCallback(
     (unitId?: string) => {
       const cleanUnitId = (unitId ?? '').trim();
       setQueryFocus({ exerciseId: '', target: '' });
       setSelectedUnitId(cleanUnitId);
       const token = session.token.trim();
-      if (activeChild?.id && token && cleanUnitId) {
-        void loadChildDailyPath(activeChild.id, token, undefined, cleanUnitId);
+      if (activeChild?.id && token) {
+        if (activeChild.ageBand === '7-8' && activeChild.consentActive && !activeChild.assentGrantedAt) {
+          void handleGrantChildAssent();
+        } else if (cleanUnitId) {
+          void loadChildDailyPath(activeChild.id, token, undefined, cleanUnitId);
+        }
       }
       setViewMode('lesson');
     },
-    [activeChild?.id, loadChildDailyPath, session.token],
+    [activeChild, handleGrantChildAssent, loadChildDailyPath, session.token],
   );
 
   const handleSelectChild = useCallback(
@@ -301,25 +331,10 @@ export function useHocDailyPath({
     childrenList.length === 0;
 
   return {
-    session,
-    childrenList,
-    selectedChildId,
-    activeChild,
-    previewProfile,
-    liveDailyPath,
-    viewMode,
-    queryFocus,
-    loadingPath,
-    pathError,
-    isChildAccountUser,
-    isAwaitingLivePath,
-    hasNoChildProfile,
-    effectivePath,
-    handleStartLesson,
-    handleSelectChild,
-    handleRetryDailyPath,
-    handleSwitchPreviewProfile,
-    handleExitToMap,
-    handleLessonFinished,
+    session, childrenList, selectedChildId, activeChild, previewProfile, liveDailyPath,
+    viewMode, queryFocus, loadingPath, pathError, isChildAccountUser, isAwaitingLivePath,
+    hasNoChildProfile, effectivePath, handleStartLesson, handleSelectChild,
+    handleRetryDailyPath, handleSwitchPreviewProfile, handleExitToMap,
+    handleLessonFinished, handleGrantChildAssent,
   };
 }
