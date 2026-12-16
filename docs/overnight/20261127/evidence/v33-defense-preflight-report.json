@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "version": "v2.8.0",
-  "generatedAt": "2026-12-15T23:45:44.456Z",
+  "version": "v2.9.0",
+  "generatedAt": "2026-12-16T00:22:17.455Z",
   "mode": "offline-static",
   "calibrated": false,
   "childDataUsed": false,
@@ -57,7 +57,7 @@
       "id": "PF-08",
       "title": "Chốt chặn Bảo mật Gói Mã Nguồn Nộp Bài (prepush-check)",
       "passed": true,
-      "detail": "Checked 2034 candidate files; 0 finding(s). Content of matches is never printed."
+      "detail": "Checked 2039 candidate files; 0 finding(s). Content of matches is never printed."
     },
     {
       "id": "PF-09",
@@ -69,7 +69,7 @@
       "id": "PF-10",
       "title": "Cuốn Thuyết minh Đồ án 6 Chương + Báo cáo Tiến độ (7 tệp MD & Bản đóng quyển Word .docx)",
       "passed": true,
-      "detail": "Chapters=7/7 (357 KB MD), DOCX=13781 KB, sha256=8e0fe127ab38…"
+      "detail": "Chapters=7/7 (365 KB MD), DOCX=13816 KB, sha256=856d0e4261b9…"
     },
     {
       "id": "PF-11",
@@ -81,7 +81,7 @@
       "id": "PF-17",
       "title": "Bộ 15 Slides Bảo vệ Đồ án Widescreen 16:9 (.pptx OpenXML + Khớp SHA-256)",
       "passed": true,
-      "detail": "Slides=15/15, PPTX=7156 KB, sha256=292d24347c43…"
+      "detail": "Slides=15/15, PPTX=7156 KB, sha256=b24fdebb0243…"
     },
     {
       "id": "PF-18",
@@ -91,7 +91,7 @@
     },
     {
       "id": "PF-19",
-      "title": "Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb, Contour & Telemetry v2.8.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)",
+      "title": "Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb, Contour, Telemetry & G2P LRU v2.9.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)",
       "passed": true,
       "detail": "F1=0.8986, finalCodaF1=0.9231, falsePraise=1.59%, McNemar=35:2, scoreP50=29.87ms, quickP50=46.43ms · int8=3f24844230c5…, tone=8190cd7ad825…, calib=30e483c236ff…"
     }

@@ -460,7 +460,7 @@ def build_15_slides() -> list[SlideBuilder]:
         7.35,
         2.50,
         [
-            ("SPEAKUP KIDS v2.8.0", 30, "FACC15", True, "l"),
+            ("SPEAKUP KIDS v2.9.0", 30, "FACC15", True, "l"),
             ("Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ", 16.5, "F8FAFC", True, "l"),
             ("SV: Dương Trọng Tuấn (MSV 1771020715 · Lớp CNTT 17-08) · GVHD: ThS. Lê Tuấn Anh · 98 OpenAPI Ops · 27 Prisma Models", 11.2, "94A3B8", False, "l"),
         ],
@@ -506,13 +506,13 @@ def build_15_slides() -> list[SlideBuilder]:
         4.55,
         2.30,
         1.92,
-        badge_text="CHỈ SỐ v2.8.0",
+        badge_text="CHỈ SỐ v2.9.0",
         title="Quy mô Hệ thống",
         bullets=[
             "2.606 bài 5 Bậc · 320 Bắc–Nam",
             "ONNX Pron F1=0.8986 (+19.05pp)",
             "CPU P50: 29.87ms · Lô CTC 3.4–3.9×",
-            "98 Ops · 398+132+158 Tests · 19/19",
+            "98 Ops · 407+142+161 Tests · 19/19",
         ],
         accent_hex="0EA5E9",
         fill_hex="1E293B",
@@ -553,10 +553,10 @@ def build_15_slides() -> list[SlideBuilder]:
         1.12,
         4.00,
         5.48,
-        badge_text="GIẢI PHÁP SPEAKUP KIDS v2.8.0",
+        badge_text="GIẢI PHÁP SPEAKUP KIDS v2.9.0",
         title="Lộ trình /hoc & Tách biệt Bề mặt Trẻ – Cha mẹ",
         bullets=[
-            "/, /hoc & /library: nghe chậm 0.8× dùng thử, đoàn tàu khớp thời lượng, khởi tạo 10 nhóm âm, nhịp 3 phách & URL lọc.",
+            "/, /hoc & /library: nghe chậm 0.8× bền preservesPitch, bảng kế hoạch 10 nhóm âm, đoàn tàu khớp thời lượng & URL lọc.",
             "10/10 mặt cắt thanh đạo (gồm c/k/q) + gợi ý đồng hành 10 nhóm/âm cuối/phương ngữ & huấn luyện nhịp câu/truyện Bậc 4–5.",
             "Huấn luyện viên tô màu 3 phần (Âm đầu · Vần & Âm cuối · Thanh điệu) + gióng hàng câu Needleman–Wunsch.",
             "/phu-huynh (0 %): nhịp 7 ngày & giỏ thẻ, Thẻ 5 phút tối nay (nghe mẫu Bắc 16kHz + 0.8×) & phiếu tuần A4 0 PII.",
@@ -626,9 +626,9 @@ def build_15_slides() -> list[SlideBuilder]:
     # SLIDE 4: Overall 4-Tier Architecture, 98 OpenAPI Operations & 27 Prisma Models
     s4 = SlideBuilder(4)
     s4.add_header_and_footer(
-        "Phần 3 · Kiến trúc Hệ thống Sản xuất v2.8.0",
+        "Phần 3 · Kiến trúc Hệ thống Sản xuất v2.9.0",
         "Kiến trúc 4 Tầng Zero-Demo · 98 Thao tác OpenAPI & 27 Mô hình Prisma PostgreSQL",
-        "Tách biệt hoàn toàn NestJS (:4000, 98 OpenAPI ops, thu hồi hạn mức qua nửa đêm VN, làm sạch tiêu đề SMTP, gợi ý O(E+S)) với Python Speech (:8001, pronTelemetry).",
+        "Tách biệt NestJS (:4000, 98 OpenAPI ops, WAVE_FORMAT_EXTENSIBLE, LRU tài nguyên 512, che Cookie log) với Python Speech (:8001, pronTelemetry & G2P LRU).",
         accent_hex="2563EB",
     )
     s4.add_card(
@@ -799,11 +799,11 @@ def build_15_slides() -> list[SlideBuilder]:
         4.82,
         6.58,
         1.78,
-        badge_text="CỔNG A/B TẬP MÙ · GIẢI MÃ WAV 5.1×, TELEMETRY & HÌNH DẠNG F0 V2.8.0",
+        badge_text="CỔNG A/B TẬP MÙ · GIẢI MÃ WAV 5.1×, TELEMETRY & G2P LRU V2.9.0",
         title="Khóa calibration.json 30e483c2… · 0/94 Lệch Mẫu Sạch",
         bullets=[
-            "pronTelemetry P50/P95 trên GET /ready + WAV 24-bit/float32/32–48kHz FIR 5.1× + khử vang RT60>=240ms + hình dạng F0 6 thanh.",
-            "Vùng nháp F0 luồng giảm -78.9% cấp phát đỉnh NumPy (0.0000 Hz lệch); khóa calibration.json & chống ký tự ẩn từ cấm.",
+            "pronTelemetry P50/P95 + G2P LRU 2048 & nhãn học đường Python + WAV 24-bit/float32/32–48kHz FIR 5.1× + khử vang RT60>=240ms.",
+            "Vùng nháp F0 luồng giảm -78.9% cấp phát đỉnh NumPy (0.0000 Hz lệch); khóa calibration.json & hợp đồng nhịp điệu Prosody.",
         ],
         accent_hex="4F46E5",
         bullet_pt=9.8,
@@ -815,7 +815,7 @@ def build_15_slides() -> list[SlideBuilder]:
     s7.add_header_and_footer(
         "Phần 4 · Tối ưu Độ trễ CPU ONNX & Nhánh Dự phòng PhoWhisper",
         f"ONNX CPU 29.87 ms / 46.43 ms · Zero-PyAV 0.341 ms & PhoWhisper ({asr['pinned_count']} Mô hình)",
-        "Chạy thuần onnxruntime CPU int8 phi khóa 1.59× (0 PyTorch, 158/158 speech tests + 47/47 script tests) đạt P50 = 29.87 ms (/score) & 46.43 ms (/quick).",
+        "Chạy thuần onnxruntime CPU int8 phi khóa 1.59× (0 PyTorch, 161/161 speech tests + 47/47 script tests) đạt P50 = 29.87 ms (/score) & 46.43 ms (/quick).",
         accent_hex="D97706",
     )
     s7.add_card(
@@ -1035,7 +1035,7 @@ def build_15_slides() -> list[SlideBuilder]:
     s11.add_header_and_footer(
         "Phần 8 · Đa nền tảng Thiết bị Di động",
         "Ứng dụng Di động Expo / React Native Đồng bộ Đầy đủ (TS 6.0) & Quy trình iOS CI",
-        "Đồng bộ trọn vẹn 5 Game sang Mobile (>= 48dp, đếm ngược OTP 60s & dán sạch, khóa ParentGatePrompt, nhãn dán mở trước — 132/132 test PASS).",
+        "Đồng bộ trọn vẹn 5 Game sang Mobile (>= 48dp, phân loại lỗi proxy, thông báo OTP tiếng Việt, ghi chú phương ngữ tối nay — 142/142 test PASS).",
         accent_hex="0284C7",
     )
     s11.add_card(
@@ -1043,14 +1043,14 @@ def build_15_slides() -> list[SlideBuilder]:
         1.12,
         4.30,
         5.48,
-        badge_text="BẢO MẬT THIẾT BỊ & ĐỒNG BỘ 132/132 TEST",
+        badge_text="BẢO MẬT THIẾT BỊ & ĐỒNG BỘ 142/142 TEST",
         title="Kiến trúc Mobile Privacy-First",
         bullets=[
-            "Đếm ngược gửi lại OTP 60s + làm sạch mã dán; ParentGatePrompt 3s trợ năng (0 %) & tự khóa khi xuống nền.",
-            "Sổ nhãn dán xếp huy hiệu đã mở lên trước; gợi ý 10 nhóm âm/phương ngữ, G3 storyBranches & khích lệ nhịp câu.",
+            "Phân loại lỗi HTTP proxy ngược + thông báo OTP tiếng Việt; đếm ngược OTP 60s + dán sạch; ParentGatePrompt 3s (0 %).",
+            "Ghi chú phương ngữ tối nay; sổ nhãn dán xếp huy hiệu đã mở lên trước; G3 storyBranches & khích lệ nhịp câu.",
             "MobileDailyPathPanel đủ LESSON, WORD_RAIN & NON_LA_JUMP; khay Phụ huynh nghe chậm 0.8× lượt UNCLEAR trên RAM.",
             "Nút Phụ huynh 1 chạm mobile-toggle-ai-grade ẩn mặc định khi bé luyện, đồng nhất thang 10/10 · 5/5 Sao.",
-            "APK Android 0.4.0 chạy thật trên AOSP API 36; 132/132 bài kiểm thử Mobile PASS (TS 5.9 & 6.0), 0 cảnh báo expo lint.",
+            "APK Android 0.4.0 chạy thật trên AOSP API 36; 142/142 bài kiểm thử Mobile PASS (TS 5.9 & 6.0), 0 cảnh báo expo lint.",
         ],
         accent_hex="0284C7",
         bullet_pt=10.4,
@@ -1155,9 +1155,9 @@ def build_15_slides() -> list[SlideBuilder]:
         7.55,
         1.84,
         badge_text="TỔNG HỢP CỔNG CHẤT LƯỢNG & TRIỂN KHAI HTTPS SẢN XUẤT",
-        title="19/19 Preflight · 398+132+158 Tests · 18/18 E2E Viewports",
+        title="19/19 Preflight · 407+142+161 Tests · 18/18 E2E Viewports",
         bullets=[
-            "19/19 defense-preflight.ts (PF-19 ONNX SHA-256) · 398/398 Monorepo · 132/132 Mobile · 158/158 Python (+47) · 2.606/2.606 bài.",
+            "19/19 defense-preflight.ts (PF-19 ONNX SHA-256) · 407/407 Monorepo · 142/142 Mobile · 161/161 Python (+47) · 2.606/2.606 bài.",
             "18/18 E2E viewports (9 tuyến, LCP 32.6–528 ms, 0 lỗi console) · Live HTTPS: speakup.160-250-133-168.sslip.io.",
         ],
         accent_hex="2563EB",
@@ -1220,8 +1220,8 @@ def build_15_slides() -> list[SlideBuilder]:
     s15 = SlideBuilder(15, dark_mode=True)
     s15.add_header_and_footer(
         "Phần 12 · Kết luận Đóng góp & Hướng Phát triển",
-        "Tổng kết Đóng góp v2.8.0, Giới hạn Trung thực & Lộ trình Thử nghiệm IRB",
-        "Hoàn thành nền tảng sản xuất v2.8.0 (98 OpenAPI / 27 Models, ONNX F1 = 0.8986, MPM 4.0× & pronTelemetry v2.8.0, 398+132+158 tests), sẵn sàng IRB.",
+        "Tổng kết Đóng góp v2.9.0, Giới hạn Trung thực & Lộ trình Thử nghiệm IRB",
+        "Hoàn thành nền tảng sản xuất v2.9.0 (98 OpenAPI / 27 Models, ONNX F1 = 0.8986, G2P LRU & WAVE_EXTENSIBLE v2.9.0, 407+142+161 tests), sẵn sàng IRB.",
         accent_hex="F59E0B",
     )
     s15.add_card(
@@ -1326,7 +1326,7 @@ def write_pptx(slides: list[SlideBuilder], out_path: Path) -> dict[str, object]:
         'xmlns:dcterms="http://purl.org/dc/terms/" '
         'xmlns:dcmitype="http://purl.org/dc/dcmitype/" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-        '<dc:title>Slide Bảo vệ Đồ án Tốt nghiệp — SpeakUp Kids v2.8.0 (15 Slides · Dương Trọng Tuấn 1771020715)</dc:title>'
+        '<dc:title>Slide Bảo vệ Đồ án Tốt nghiệp — SpeakUp Kids v2.9.0 (15 Slides · Dương Trọng Tuấn 1771020715)</dc:title>'
         '<dc:creator>SpeakUp Kids Engineering</dc:creator>'
         '<cp:lastModifiedBy>SpeakUp Kids Engineering</cp:lastModifiedBy>'
         f'<dcterms:created xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:created>'
@@ -1542,7 +1542,7 @@ def write_pptx(slides: list[SlideBuilder], out_path: Path) -> dict[str, object]:
     sha256_hex = hashlib.sha256(raw_pptx).hexdigest()
     return {
         "schemaVersion": 1,
-        "version": "v2.8.0",
+        "version": "v2.9.0",
         "generatedAt": now_iso,
         "outputPath": str(out_path.relative_to(ROOT)).replace("\\", "/"),
         "slideCount": len(slides),

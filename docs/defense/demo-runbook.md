@@ -1,6 +1,6 @@
-# Kịch bản Demo Trực tiếp 5–7 Phút và Phương án Dự phòng (`G6-02` · `v2.8.0`)
+# Kịch bản Demo Trực tiếp 5–7 Phút và Phương án Dự phòng (`G6-02` · `v2.9.0`)
 
-Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**Live Demo 5–7 phút** trên kiến trúc sản xuất thực tế **`v2.8.0`** — `0` chế độ demo/sandbox, tài khoản `ADMIN` tạo qua `npm run admin:create` và tài khoản Phụ huynh xác minh Email OTP thật) trước Hội đồng Bảo vệ Đồ án, bám sát Mục 12 của [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Thiết kế hệ thống](../architecture/system-design.md) và [Hợp đồng tích hợp](../contracts/integration.md).
+Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**Live Demo 5–7 phút** trên kiến trúc sản xuất thực tế **`v2.9.0`** — `0` chế độ demo/sandbox, tài khoản `ADMIN` tạo qua `npm run admin:create` và tài khoản Phụ huynh xác minh Email OTP thật) trước Hội đồng Bảo vệ Đồ án, bám sát Mục 12 của [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Thiết kế hệ thống](../architecture/system-design.md) và [Hợp đồng tích hợp](../contracts/integration.md).
 
 ---
 
