@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { dirname, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Prisma } from '@prisma/client';
@@ -85,6 +85,50 @@ export function ensureModelCatWavSync(): string {
   return target;
 }
 
+const WAV_FORMAT_EXTENSIBLE = 0xfffe;
+const KSDATAFORMAT_GUID_TAIL = Buffer.from([
+  0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
+]);
+const UNSAFE_SVG_PATTERN =
+  /<(?:script|foreignObject|iframe|object|embed)\b|\bon[a-z]+\s*=|javascript\s*:|data:\s*text\/html/i;
+
+export const PUBLIC_ASSET_CACHE_MAX_ENTRIES = 512;
+
+interface CachedPublicAssetInspection {
+  size: number;
+  mtimeMs: number;
+  mime: string | null;
+  svgHasTextLabel: boolean;
+}
+
+const publicAssetInspectionCache = new Map<string, CachedPublicAssetInspection>();
+let publicAssetCacheHits = 0;
+let publicAssetCacheMisses = 0;
+let publicAssetDiskReads = 0;
+
+export function clearPublicAssetInspectionCache(): void {
+  publicAssetInspectionCache.clear();
+  publicAssetCacheHits = 0;
+  publicAssetCacheMisses = 0;
+  publicAssetDiskReads = 0;
+}
+
+export function getPublicAssetInspectionCacheStats(): {
+  size: number;
+  maxEntries: number;
+  hits: number;
+  misses: number;
+  diskReads: number;
+} {
+  return {
+    size: publicAssetInspectionCache.size,
+    maxEntries: PUBLIC_ASSET_CACHE_MAX_ENTRIES,
+    hits: publicAssetCacheHits,
+    misses: publicAssetCacheMisses,
+    diskReads: publicAssetDiskReads,
+  };
+}
+
 export function isStructurallyValidWav(bytes: Buffer): boolean {
   if (!Buffer.isBuffer(bytes) || bytes.length < 44) return false;
   if (
@@ -128,13 +172,28 @@ export function isStructurallyValidWav(bytes: Buffer): boolean {
       const byteRate = bytes.readUInt32LE(bodyStart + 8);
       const fmtBlockAlign = bytes.readUInt16LE(bodyStart + 12);
       const bitsPerSample = bytes.readUInt16LE(bodyStart + 14);
+      let resolvedFormat = audioFormat;
+      if (audioFormat === WAV_FORMAT_EXTENSIBLE) {
+        if (chunkSize !== 40) return false;
+        const cbSize = bytes.readUInt16LE(bodyStart + 16);
+        const validBitsPerSample = bytes.readUInt16LE(bodyStart + 18);
+        const subFormatCode = bytes.readUInt16LE(bodyStart + 24);
+        const subFormatReservedHi = bytes.readUInt16LE(bodyStart + 26);
+        if (cbSize !== 22 && cbSize !== 0) return false;
+        if (validBitsPerSample > bitsPerSample) return false;
+        if (subFormatReservedHi !== 0) return false;
+        if (!bytes.subarray(bodyStart + 28, bodyStart + 40).equals(KSDATAFORMAT_GUID_TAIL)) {
+          return false;
+        }
+        resolvedFormat = subFormatCode;
+      }
       const validFormat =
-        (audioFormat === 1 &&
+        (resolvedFormat === 1 &&
           (bitsPerSample === 8 ||
             bitsPerSample === 16 ||
             bitsPerSample === 24 ||
             bitsPerSample === 32)) ||
-        (audioFormat === 3 && (bitsPerSample === 32 || bitsPerSample === 64));
+        (resolvedFormat === 3 && (bitsPerSample === 32 || bitsPerSample === 64));
       if (!validFormat) return false;
       if (channels < 1 || channels > 8) return false;
       if (sampleRate <= 0 || sampleRate > 384000) return false;
@@ -184,13 +243,8 @@ export function sniffMediaMime(bytes: Buffer): string | null {
     const head = bytes.subarray(0, Math.min(bytes.length, 4096)).toString('utf8').replace(/^\uFEFF/, '').trimStart();
     if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) {
       const fullSvg = bytes.toString('utf8').replace(/^\uFEFF/, '').trim();
-      if (fullSvg.includes('</svg>')) {
-        if (
-          /<script\b/i.test(fullSvg) ||
-          /<foreignObject\b/i.test(fullSvg) ||
-          /\bon[a-z]+\s*=/i.test(fullSvg) ||
-          /javascript:/i.test(fullSvg)
-        ) {
+      if (/<\/svg\s*>/i.test(fullSvg)) {
+        if (UNSAFE_SVG_PATTERN.test(fullSvg)) {
           return null;
         }
         return 'image/svg+xml';
@@ -218,24 +272,79 @@ export function resolveSafePublicAssetPath(assetPath: string, publicRoot = PUBLI
   return fullPath;
 }
 
-async function svgContainsTextLabel(assetPath: string, publicRoot = PUBLIC_ROOT): Promise<boolean> {
-  const fullPath = resolveSafePublicAssetPath(assetPath, publicRoot);
-  const rawSvg = await readFile(fullPath, 'utf8');
-  const withoutComments = rawSvg.replace(/<!--[\s\S]*?-->/g, '');
+function detectSvgTextLabel(bytes: Buffer): boolean {
+  const withoutComments = bytes.toString('utf8').replace(/<!--[\s\S]*?-->/g, '');
   return /<text\b|<tspan\b/i.test(withoutComments);
 }
 
-async function sniffPublicAsset(assetPath: string, publicRoot = PUBLIC_ROOT): Promise<string> {
+async function inspectPublicAssetCached(
+  assetPath: string,
+  publicRoot = PUBLIC_ROOT,
+): Promise<CachedPublicAssetInspection> {
   const fullPath = resolveSafePublicAssetPath(assetPath, publicRoot);
+  let fileStat: Awaited<ReturnType<typeof stat>>;
+  try {
+    fileStat = await stat(fullPath);
+  } catch {
+    publicAssetInspectionCache.delete(fullPath);
+    throw new ApiError('INVALID_MEDIA_ASSET', 400);
+  }
+  if (!fileStat.isFile()) {
+    publicAssetInspectionCache.delete(fullPath);
+    throw new ApiError('INVALID_MEDIA_ASSET', 400);
+  }
+
+  const cached = publicAssetInspectionCache.get(fullPath);
+  if (cached && cached.size === fileStat.size && cached.mtimeMs === fileStat.mtimeMs) {
+    publicAssetCacheHits += 1;
+    publicAssetInspectionCache.delete(fullPath);
+    publicAssetInspectionCache.set(fullPath, cached);
+    return cached;
+  }
+
+  publicAssetCacheMisses += 1;
   let bytes: Buffer;
   try {
     bytes = await readFile(fullPath);
+    publicAssetDiskReads += 1;
   } catch {
+    publicAssetInspectionCache.delete(fullPath);
     throw new ApiError('INVALID_MEDIA_ASSET', 400);
   }
+
   const mime = sniffMediaMime(bytes);
-  if (!mime) throw new ApiError('UNSUPPORTED_MEDIA', 415);
-  return mime;
+  const svgHasTextLabel =
+    mime === 'image/svg+xml' || fullPath.toLowerCase().endsWith('.svg')
+      ? detectSvgTextLabel(bytes)
+      : false;
+  const entry: CachedPublicAssetInspection = {
+    size: fileStat.size,
+    mtimeMs: fileStat.mtimeMs,
+    mime,
+    svgHasTextLabel,
+  };
+
+  if (cached) {
+    publicAssetInspectionCache.delete(fullPath);
+  } else if (publicAssetInspectionCache.size >= PUBLIC_ASSET_CACHE_MAX_ENTRIES) {
+    const oldestKey = publicAssetInspectionCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      publicAssetInspectionCache.delete(oldestKey);
+    }
+  }
+  publicAssetInspectionCache.set(fullPath, entry);
+  return entry;
+}
+
+async function svgContainsTextLabel(assetPath: string, publicRoot = PUBLIC_ROOT): Promise<boolean> {
+  const inspected = await inspectPublicAssetCached(assetPath, publicRoot);
+  return inspected.svgHasTextLabel;
+}
+
+async function sniffPublicAsset(assetPath: string, publicRoot = PUBLIC_ROOT): Promise<string> {
+  const inspected = await inspectPublicAssetCached(assetPath, publicRoot);
+  if (!inspected.mime) throw new ApiError('UNSUPPORTED_MEDIA', 415);
+  return inspected.mime;
 }
 
 export async function validateExerciseMedia(

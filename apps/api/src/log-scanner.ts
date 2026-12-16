@@ -23,6 +23,25 @@ function hasUnmaskedRealEmail(text: string): boolean {
   return false;
 }
 
+const RAW_COOKIE_HEADER_LEAK_RE =
+  /(?<![A-Za-z0-9_"-])(?:Set-Cookie|Cookie)[ \t]*:(?![ \t]*(?:\[REDACTED_|\\?"|\[))[ \t]*[^\s\r\n][^\r\n]{3,}/i;
+const JSON_COOKIE_HEADER_LEAK_RE =
+  /(?:\\?")(?:set-cookie|cookie)(?:\\?")[ \t]*:[ \t]*(?:\\?"(?!\[REDACTED_)[^"\r\n]{4,}|\[(?!\s*\])(?!\s*\\?"\[REDACTED_)[^\]]{4,}\])/i;
+const SECRET_ASSIGNMENT_KEYS =
+  'refreshToken|refresh_token|mfaPendingToken|mfa_pending_token|accessToken|access_token|password|newPassword|currentPassword|passwordHash|totpSecret|totpSecretEnc|totpEncryptionKey|totp_encryption_key|smtp_pass|smtpPass|smtp_password|smtpPassword|s3_secret_key|s3SecretKey|s3_secret_access_key|s3SecretAccessKey|aws_secret_access_key|awsSecretAccessKey|jwt_secret|jwtSecret|jwt_refresh_secret|jwtRefreshSecret|db_password|postgres_password|redis_password|minio_root_password|client_secret|secret_key';
+const SECRET_ENV_AND_PASSWORD_LEAK_RE = new RegExp(
+  `(?:\\\\?"|(?<![A-Za-z0-9_]))(?:password|newPassword|currentPassword|passwordHash|totpEncryptionKey|totp_encryption_key|smtp_pass|smtpPass|smtp_password|smtpPassword|s3_secret_key|s3SecretKey|s3_secret_access_key|s3SecretAccessKey|aws_secret_access_key|awsSecretAccessKey|jwt_secret|jwtSecret|jwt_refresh_secret|jwtRefreshSecret|db_password|postgres_password|redis_password|minio_root_password|client_secret|secret_key)(?![A-Za-z0-9_])(?:\\\\?")?\\s*[:=](?!\\s*(?:\\\\?"|')?\\[REDACTED_)(?!\\s*(?:null|undefined|true|false)\\b)\\s*(?:\\\\?"[^"\\r\\n]{4,}\\\\?"|'[^'\\r\\n]{4,}'|[^\\s,;}"']{4,})`,
+  'i',
+);
+const ESCAPED_JSON_SECRET_REDACT_RE = new RegExp(
+  `(\\\\"(?:${SECRET_ASSIGNMENT_KEYS}|secret)\\\\"\\s*:\\s*)\\\\"(?:[^"\\\\]|\\\\(?!"))*\\\\"`,
+  'gi',
+);
+const SECRET_ASSIGNMENT_REDACT_RE = new RegExp(
+  `((?:"|(?<![A-Za-z0-9_\\\\]))(?:${SECRET_ASSIGNMENT_KEYS}|secret)(?![A-Za-z0-9_])"?\\s*[:=]\\s*)(?!null\\b|undefined\\b|true\\b|false\\b)(?:"[^"\\\\]*(?:\\\\.[^"\\\\]*)*"|'[^'\\\\]*(?:\\\\.[^'\\\\]*)*'|[^\\s,;}"']+)`,
+  'gi',
+);
+
 export function scanLogTextForSensitiveData(text: string, canaries: string[] = []): string[] {
   const findings = new Set<string>();
   const normalizedText = text.normalize('NFC');
@@ -36,13 +55,13 @@ export function scanLogTextForSensitiveData(text: string, canaries: string[] = [
   if (
     /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/.test(text) ||
     /\bAuthorization\s*:\s*Bearer\s+(?!\[REDACTED_)[A-Za-z0-9._-]{16,}/i.test(text) ||
+    RAW_COOKIE_HEADER_LEAK_RE.test(text) ||
+    JSON_COOKIE_HEADER_LEAK_RE.test(text) ||
     /otpauth:\/\/totp\/(?!\[REDACTED_)[^\s]+secret=/i.test(text) ||
-    /(?:\\?"|\b)(?:refreshToken|refresh_token|mfaPendingToken|mfa_pending_token|accessToken|access_token|totpSecret|totpSecretEnc)(?:\\?")?\s*[:=]\s*\\?"?(?!\[REDACTED_)[A-Za-z0-9._+/=-]{16,}/i.test(
+    /(?:\\?"|\b)(?:refreshToken|refresh_token|mfaPendingToken|mfa_pending_token|accessToken|access_token|totpSecret|totpSecretEnc)(?:\\?")?\s*[:=](?!\s*(?:\\?"|')?\[REDACTED_)\s*\\?"?[A-Za-z0-9._+/=-]{16,}/i.test(
       text,
     ) ||
-    /(?:\\?"|\b)(?:password|newPassword|currentPassword|passwordHash)(?:\\?")?\s*[:=]\s*\\?"?(?!\[REDACTED_)[^\s,;}"']{6,}/i.test(
-      text,
-    ) ||
+    SECRET_ENV_AND_PASSWORD_LEAK_RE.test(text) ||
     /\b[a-z][a-z0-9+.-]*:\/\/[^:/@\s]+:(?!\[REDACTED_)[^@\s]{4,}@/i.test(text)
   ) {
     findings.add('JWT_TOKEN_LEAK');
@@ -86,6 +105,22 @@ export function scanLogTextForSensitiveData(text: string, canaries: string[] = [
 
 export function redactSensitiveLogText(text: string): string {
   return text
+    .replace(/("(?:set-cookie|cookie)"\s*:\s*)"(?:[^"\\]|\\.)*"/gi, '$1"[REDACTED_COOKIE]"')
+    .replace(
+      /(\\"(?:set-cookie|cookie)\\"\s*:\s*)\\"(?:[^"\\]|\\(?!"))*\\"/gi,
+      '$1\\"[REDACTED_COOKIE]\\"',
+    )
+    .replace(
+      /((?:\\?")(?:set-cookie|cookie)(?:\\?")\s*:\s*)\[(?!\s*\])[^\]]*\]/gi,
+      (_match, prefix: string) =>
+        prefix.startsWith('\\"')
+          ? `${prefix}[\\"[REDACTED_COOKIE]\\"]`
+          : `${prefix}["[REDACTED_COOKIE]"]`,
+    )
+    .replace(
+      /((?<![A-Za-z0-9_"-])(?:Set-Cookie|Cookie)[ \t]*:(?![ \t]*(?:\[REDACTED_COOKIE\]|\\?"|\[))[ \t]*)[^\r\n]+/gi,
+      '$1[REDACTED_COOKIE]',
+    )
     .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_API_KEY]')
     .replace(/\bAQ\.[0-9A-Za-z._-]{20,}\b/g, '[REDACTED_API_KEY]')
     .replace(/\bya29\.[0-9A-Za-z._-]{20,}\b/g, '[REDACTED_TOKEN]')
@@ -94,10 +129,8 @@ export function redactSensitiveLogText(text: string): string {
     .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^:/@\s]+:)[^@\s]+(@)/gi, '$1[REDACTED_SECRET]$2')
     .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[REDACTED_JWT]')
     .replace(/(\bAuthorization\s*:\s*Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED_TOKEN]')
-    .replace(
-      /((?:\\?"|\b)(?:refreshToken|refresh_token|mfaPendingToken|mfa_pending_token|accessToken|access_token|password|newPassword|currentPassword|passwordHash|totpSecret|totpSecretEnc|secret)(?:\\?")?\s*[:=]\s*)(?:\\?"[^"\\]*\\?"|[^\s,;}"']+)/gi,
-      '$1"[REDACTED_SECRET]"',
-    )
+    .replace(ESCAPED_JSON_SECRET_REDACT_RE, '$1\\"[REDACTED_SECRET]\\"')
+    .replace(SECRET_ASSIGNMENT_REDACT_RE, '$1"[REDACTED_SECRET]"')
     .replace(
       /((?:\\?"|\b)(?:otpCode|otp_code|totpCode|totp_code|code)(?:\\?")?\s*[:=]\s*\\?"?)(?:\d{6}|[A-Z0-9]{5}-[A-Z0-9]{5})(\\?"?)(?![\dA-Z])/gi,
       '$1[REDACTED_OTP]$2',
