@@ -1316,10 +1316,13 @@ export async function proxyPronunciationQuick(params: {
   timeoutMs: number;
   maxDurationSeconds?: number;
 }): Promise<PronunciationScoreResponseType> {
-  const maxAllowedDur =
-    typeof params.maxDurationSeconds === 'number' && Number.isFinite(params.maxDurationSeconds)
-      ? params.maxDurationSeconds + 0.05
-      : 1.55;
+  const effectiveMaxDurationSeconds =
+    typeof params.maxDurationSeconds === 'number' &&
+    Number.isFinite(params.maxDurationSeconds) &&
+    params.maxDurationSeconds > 0
+      ? params.maxDurationSeconds
+      : 3.0;
+  const maxAllowedDur = effectiveMaxDurationSeconds + 0.05;
   const wavDur = tryInspectWavDurationSeconds(params.audioBytes);
   if (isRiffAudioPayload(params.audioBytes) && wavDur === null) {
     throw new ApiError('INVALID_AUDIO', 422, 'INVALID_AUDIO', 'INVALID_AUDIO');
@@ -1355,13 +1358,7 @@ export async function proxyPronunciationQuick(params: {
     form.append('target_text', explicitTargetNorm);
   }
   form.append('learner_profile', params.learnerProfile);
-  if (
-    typeof params.maxDurationSeconds === 'number' &&
-    Number.isFinite(params.maxDurationSeconds) &&
-    params.maxDurationSeconds > 0
-  ) {
-    form.append('max_duration_seconds', String(params.maxDurationSeconds));
-  }
+  form.append('max_duration_seconds', String(effectiveMaxDurationSeconds));
 
   let upstreamStatus = 0;
   let busyReason: string | null = null;

@@ -4107,6 +4107,11 @@ export async function seedCuratedVietnameseCatalogWithReport(
       preverifiedSeedIds.add(item.id);
     }
   }
+  if (preverifiedSeedIds.size === 0 && !process.env.NODE_TEST_CONTEXT && !options.publicRoot) {
+    console.warn(
+      '[seed] Chưa tìm thấy tệp âm thanh mẫu đã xác minh trong apps/web/public/audio — hãy chạy "npm run audio:sync" trước "npm run db:seed" để mở khóa trọn kho bài tập.',
+    );
+  }
   return runInSeedTransaction(db as SeedDbLike, async (tx) => {
     const report = await seedCuratedVietnameseCatalogInternal(tx, options, preverifiedSeedIds);
     await emitSeedReconcileAuditIfNeeded(tx, options, report);

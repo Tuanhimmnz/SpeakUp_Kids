@@ -150,11 +150,13 @@ import {
   normalizeDailyGoalMinutes,
   normalizeLearnerProfile,
   parseUtcDayDate,
+  precomputeExerciseTraits,
   recordChildDailyTurn,
   setDailyTurnIdempotencyEntry,
   type CatalogExerciseCandidate,
   type DailyProgressDbDelegate,
   type DailyProgressRowLike,
+  type PrecomputedExerciseTraits,
 } from './daily-path.js';
 import {
   buildChildReviewQueue,
@@ -495,10 +497,12 @@ interface ProjectedEligibleCatalogRow {
   readonly minimalPairImage?: string | null;
   readonly tones?: string[] | null;
   readonly articulatoryCue?: unknown;
+  readonly precomputed: PrecomputedExerciseTraits;
 }
 
 interface ProjectedEligibleCatalogSnapshot {
   readonly rows: ReadonlyArray<ProjectedEligibleCatalogRow>;
+  readonly eligibleByAgeBand: Readonly<Record<'4-6' | '7-8', ReadonlyArray<CatalogExerciseCandidate>>>;
   readonly wordToExerciseId: ReadonlyMap<string, string>;
   readonly expiresAtMs: number;
 }
@@ -606,22 +610,31 @@ export class Platform {
   async init() {
     if (this.jwtSecret.length < 32) throw new Error('JWT_SECRET must have at least 32 characters');
     await this.db.$connect();
-    try {
-      await this.storage.send(
-        new HeadBucketCommand({ Bucket: this.bucket }),
-        { abortSignal: AbortSignal.timeout(10_000) },
-      );
-    } catch (error) {
-      if (error instanceof Error && 'name' in error && ['NotFound', 'NoSuchBucket'].includes(error.name)) {
+    const headBackoffMs = [300, 500, 800, 1200];
+    for (let attempt = 0; attempt <= headBackoffMs.length; attempt++) {
+      try {
         await this.storage.send(
-          new CreateBucketCommand({ Bucket: this.bucket }),
+          new HeadBucketCommand({ Bucket: this.bucket }),
           { abortSignal: AbortSignal.timeout(10_000) },
         );
-      } else {
+        break;
+      } catch (error) {
+        if (error instanceof Error && 'name' in error && ['NotFound', 'NoSuchBucket'].includes(error.name)) {
+          await this.storage.send(
+            new CreateBucketCommand({ Bucket: this.bucket }),
+            { abortSignal: AbortSignal.timeout(10_000) },
+          );
+          break;
+        }
+        if (attempt < headBackoffMs.length) {
+          await new Promise(resolveDelay => setTimeout(resolveDelay, headBackoffMs[attempt]));
+          continue;
+        }
         throw error;
       }
     }
     await this.queue.waitUntilReady();
+    await this.getProjectedEligibleCatalogSnapshot().catch(() => null);
   }
 
   async close() {
@@ -700,14 +713,45 @@ export class Platform {
     return (this.activeGameVoiceTurns ?? 0) >= 4;
   }
 
-  async requireViewer(transaction: Transaction, childId: string, userId: string) {
+  private async runReadOnlyTx<T>(fn: (transaction: Transaction) => Promise<T>): Promise<T> {
+    const runOnce = () =>
+      (
+        this.db.$transaction as unknown as (
+          cb: (tx: Transaction) => Promise<T>,
+          opts?: { maxWait?: number; timeout?: number },
+        ) => Promise<T>
+      )(fn, { maxWait: 10_000, timeout: 15_000 });
+    try {
+      return await runOnce();
+    } catch (error) {
+      const prismaCode =
+        error && typeof error === 'object' && 'code' in error && typeof (error as { code?: unknown }).code === 'string'
+          ? (error as { code: string }).code
+          : '';
+      if (prismaCode === 'P2028' || prismaCode === 'P2034') {
+        await new Promise(resolveDelay => setTimeout(resolveDelay, 40));
+        return runOnce();
+      }
+      throw error;
+    }
+  }
+
+  async requireViewer(
+    transaction: Transaction,
+    childId: string,
+    userId: string,
+    options?: { lockForUpdate?: boolean },
+  ) {
     const actor = await transaction.user.findUnique({ where: { id: userId }, select: { id: true, role: true, status: true } });
     if (actor && actor.status === 'LOCKED') throw new ApiError('ACCOUNT_LOCKED', 423);
     if (actor && actor.status === 'PENDING_VERIFICATION') throw new ApiError('EMAIL_VERIFICATION_REQUIRED', 403);
     if (actor && !canRolePerform(actor.role, 'CHILD_READ_OWNED') && !canRolePerform(actor.role, 'CHILD_READ_ASSIGNED')) {
       throw new ApiError('NOT_FOUND', 404);
     }
-    const child = await this.lockChild(transaction, childId);
+    const child = options?.lockForUpdate
+      ? await this.lockChild(transaction, childId)
+      : await transaction.childProfile.findUnique({ where: { id: childId } });
+    if (!child || child.deletedAt) throw new ApiError('NOT_FOUND', 404);
     const canOwnChild = !actor || canRolePerform(actor.role, 'CHILD_READ_OWNED');
     if (child.guardianId !== userId || !canOwnChild) {
       const assignment = await transaction.specialistAssignment.findFirst({
@@ -1090,14 +1134,58 @@ export class Platform {
   }
 
   async adminExercises(userId: string) {
-    return this.db.$transaction(async transaction => {
+    return this.runReadOnlyTx(async transaction => {
       await this.requireContentEditorOrAdmin(transaction, userId);
-      const rows = await transaction.exercise.findMany({
-        where: { NOT: { title: { startsWith: 'Synthetic plan fixture' } } },
-        orderBy: [{ curriculumStage: 'asc' }, { slug: { sort: 'asc', nulls: 'first' } }, { createdAt: 'desc' }, { id: 'asc' }],
-        take: 200,
-      });
-      return rows.map(row => this.formatAdminExercise(row));
+      const baseNotSynthetic = { NOT: { title: { startsWith: 'Synthetic plan fixture' } } };
+      const [priorityRows, ...stageBuckets] = await Promise.all([
+        transaction.exercise.findMany({
+          where: {
+            ...baseNotSynthetic,
+            OR: [
+              { slug: null },
+              { status: { not: 'APPROVED' } },
+              { approvalTier: 'REVIEWED' },
+            ],
+          },
+          orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+          take: 80,
+        }),
+        ...CURRICULUM_STAGES.map(stage =>
+          transaction.exercise.findMany({
+            where: {
+              ...baseNotSynthetic,
+              curriculumStage: stage,
+            },
+            orderBy: [
+              { slug: { sort: 'asc', nulls: 'first' } },
+              { updatedAt: 'desc' },
+              { createdAt: 'desc' },
+              { id: 'asc' },
+            ],
+            take: 36,
+          }),
+        ),
+      ]);
+      const seenIds = new Set<string>();
+      const merged: typeof priorityRows = [];
+      const pushUnique = (row: (typeof priorityRows)[number]) => {
+        if (!row || seenIds.has(row.id) || merged.length >= 220) return;
+        if (typeof row.title === 'string' && row.title.startsWith('Synthetic plan fixture')) return;
+        seenIds.add(row.id);
+        merged.push(row);
+      };
+      for (const row of priorityRows) {
+        pushUnique(row);
+      }
+      const maxBucketLen = stageBuckets.reduce((acc, b) => Math.max(acc, b.length), 0);
+      for (let i = 0; i < maxBucketLen && merged.length < 220; i++) {
+        for (const bucket of stageBuckets) {
+          if (i < bucket.length) {
+            pushUnique(bucket[i]!);
+          }
+        }
+      }
+      return merged.map(row => this.formatAdminExercise(row));
     });
   }
 
@@ -1994,7 +2082,7 @@ export class Platform {
   async getAttempt(attemptId: string, userId: string, view?: 'child' | 'adult') {
     const initial = await this.db.practiceAttempt.findUnique({ where: { id: attemptId }, select: { childId: true } });
     if (!initial) throw new ApiError('NOT_FOUND', 404);
-    return this.db.$transaction(async transaction => {
+    return this.runReadOnlyTx(async transaction => {
       const child = await this.requireViewer(transaction, initial.childId, userId);
       const attempt = await transaction.practiceAttempt.findUniqueOrThrow({ where: { id: attemptId } });
       if (child.dataEpoch !== attempt.dataEpoch) throw new ApiError('CONSENT_REQUIRED', 409);
@@ -2066,7 +2154,7 @@ export class Platform {
     const initial = await this.db.practiceAttempt.findUnique({ where: { id: attemptId }, select: { childId: true } });
     if (!initial) throw new ApiError('NOT_FOUND', 404);
     const meta = await this.db.$transaction(async transaction => {
-      const child = await this.requireViewer(transaction, initial.childId, userId);
+      const child = await this.requireViewer(transaction, initial.childId, userId, { lockForUpdate: true });
       const attempt = await transaction.practiceAttempt.findUniqueOrThrow({ where: { id: attemptId } });
       if (child.dataEpoch !== attempt.dataEpoch) throw new ApiError('CONSENT_REQUIRED', 409);
       if (!['QUEUED', 'PROCESSING', 'COMPLETED', 'REJECTED'].includes(attempt.status)) {
@@ -2124,7 +2212,7 @@ export class Platform {
   }
 
   async legacyProgress(childId: string, userId: string, view?: 'child' | 'adult') {
-    return this.db.$transaction(async transaction => {
+    return this.runReadOnlyTx(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
       const attempts = await transaction.practiceAttempt.findMany({ where: { childId, dataEpoch: child.dataEpoch }, orderBy: { createdAt: 'desc' }, take: 100 });
@@ -2158,7 +2246,7 @@ export class Platform {
   }
 
   async progressReport(childId: string, userId: string, query: z.infer<typeof ReportQuery>) {
-    return this.db.$transaction(async transaction => {
+    return this.runReadOnlyTx(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
       const timeZone = new Intl.DateTimeFormat('en', { timeZone: query.timeZone }).resolvedOptions().timeZone;
@@ -2290,7 +2378,7 @@ export class Platform {
     const initial = await this.db.practiceAttempt.findUnique({ where: { id: attemptId }, select: { childId: true } });
     if (!initial) throw new ApiError('NOT_FOUND', 404);
     return this.db.$transaction(async transaction => {
-      const child = await this.requireViewer(transaction, initial.childId, userId);
+      const child = await this.requireViewer(transaction, initial.childId, userId, { lockForUpdate: Boolean(change) });
       const attempt = await transaction.practiceAttempt.findUniqueOrThrow({ where: { id: attemptId }, include: { reviews: { orderBy: { revision: 'asc' } } } });
       if (child.dataEpoch !== attempt.dataEpoch) throw new ApiError('CONSENT_REQUIRED', 409);
       const effective = effectiveObservation(attempt);
@@ -2424,8 +2512,11 @@ export class Platform {
   }
 
   async practicePlan(childId: string, userId: string, change?: z.infer<typeof PracticePlanInput> & { revision: number }) {
-    return this.db.$transaction(async transaction => {
-      const child = await this.requireViewer(transaction, childId, userId);
+    const txRunner = change
+      ? (fn: (tx: Transaction) => Promise<z.infer<typeof PracticePlanResponse>>) => this.db.$transaction(fn)
+      : (fn: (tx: Transaction) => Promise<z.infer<typeof PracticePlanResponse>>) => this.runReadOnlyTx(fn);
+    return txRunner(async transaction => {
+      const child = await this.requireViewer(transaction, childId, userId, { lockForUpdate: Boolean(change) });
       this.assertChildAssentIfRequired(child);
       const revisions = await transaction.practicePlanRevision.findMany({ where: { childId, dataEpoch: child.dataEpoch }, orderBy: { revision: 'asc' } });
       if (change) {
@@ -2452,7 +2543,7 @@ export class Platform {
   }
 
   async recommendations(childId: string, userId: string, query: z.infer<typeof RecommendationQuery>) {
-    return this.db.$transaction(async transaction => {
+    return this.runReadOnlyTx(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
       const generatedAt = new Date();
@@ -2842,7 +2933,10 @@ export class Platform {
   }
 
   async childSchedule(childId: string, userId: string, rawInput?: unknown) {
-    return this.db.$transaction(async transaction => {
+    const txRunner = rawInput !== undefined
+      ? (fn: (tx: Transaction) => Promise<z.infer<typeof PracticeScheduleResponse>>) => this.db.$transaction(fn)
+      : (fn: (tx: Transaction) => Promise<z.infer<typeof PracticeScheduleResponse>>) => this.runReadOnlyTx(fn);
+    return txRunner(async transaction => {
       const child = rawInput !== undefined
         ? await this.requireGuardian(transaction, childId, userId)
         : await this.requireViewer(transaction, childId, userId);
@@ -2975,7 +3069,7 @@ export class Platform {
   }
 
   async childStickers(childId: string, userId: string) {
-    return this.db.$transaction(async transaction => {
+    return this.runReadOnlyTx(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
       const unlocked = await transaction.stickerUnlock.findMany({
@@ -3035,7 +3129,7 @@ export class Platform {
   async issueTokenPair(
     email: string,
     password: string,
-    deviceLabel = 'Browser/Device',
+    deviceLabel = 'Trình duyệt web',
     totpCode?: string,
     ip = '127.0.0.1',
   ) {
@@ -3189,7 +3283,7 @@ export class Platform {
       await transaction.$queryRaw`SELECT id FROM "RefreshSession" WHERE "tokenHash" = ${tokenHash} FOR UPDATE`;
       const existing = await transaction.refreshSession.findUnique({ where: { tokenHash }, include: { user: true } });
       if (!existing) throw new ApiError('UNAUTHENTICATED', 401);
-      const now = new Date();
+      const now = this.now();
       if (existing.revokedAt) {
         // Reuse detected! Revoke the entire family
         await transaction.refreshSession.updateMany({
@@ -3237,6 +3331,19 @@ export class Platform {
     });
     if (result === 'REFRESH_REUSED') throw new ApiError('REFRESH_REUSED', 401);
     return result;
+  }
+
+  async revokeRefreshCookieSession(rawRefreshToken: string): Promise<void> {
+    if (typeof rawRefreshToken !== 'string' || rawRefreshToken.length < 16) return;
+    const tokenHash = hashOpaqueToken(rawRefreshToken);
+    if (typeof (this.db.refreshSession as { updateMany?: unknown } | undefined)?.updateMany === 'function') {
+      await this.db.refreshSession
+        .updateMany({
+          where: { tokenHash, revokedAt: null },
+          data: { revokedAt: this.now() },
+        })
+        .catch(() => undefined);
+    }
   }
 
   async listDevices(userId: string) {
@@ -4182,24 +4289,39 @@ export class Platform {
     return result;
   }
 
+  private trimOtpEmailInputs(rawInput: unknown): unknown {
+    if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
+      return rawInput;
+    }
+    const rec = rawInput as Record<string, unknown>;
+    const hasEmail = typeof rec.email === 'string';
+    const hasNewEmail = typeof rec.newEmail === 'string';
+    if (!hasEmail && !hasNewEmail) return rawInput;
+    return {
+      ...rec,
+      ...(hasEmail ? { email: (rec.email as string).trim() } : {}),
+      ...(hasNewEmail ? { newEmail: (rec.newEmail as string).trim() } : {}),
+    };
+  }
+
   async otpRegister(rawInput: unknown, ip = '127.0.0.1') {
-    const input = OtpRegisterInput.parse(rawInput);
+    const input = OtpRegisterInput.parse(this.trimOtpEmailInputs(rawInput));
     return this.otpAuth.registerWithOtp(input.email, input.password, ip);
   }
 
   async otpVerifyRegister(rawInput: unknown, ip?: string) {
-    const input = OtpVerifyInput.parse(rawInput);
+    const input = OtpVerifyInput.parse(this.trimOtpEmailInputs(rawInput));
     return this.otpAuth.verifyRegisterOtp(
       input.email,
       input.code,
-      input.deviceLabel ?? 'Browser/Device',
+      input.deviceLabel ?? 'Trình duyệt web',
       ip,
     );
   }
 
   async otpLogin(rawInput: unknown, ip = '127.0.0.1') {
-    const input = OtpLoginInput.parse(rawInput);
-    return this.otpAuth.loginWithOtpPolicy(input.email, input.password, ip, input.deviceLabel ?? 'Browser/Device');
+    const input = OtpLoginInput.parse(this.trimOtpEmailInputs(rawInput));
+    return this.otpAuth.loginWithOtpPolicy(input.email, input.password, ip, input.deviceLabel ?? 'Trình duyệt web');
   }
 
   async otpVerifyLogin(rawInput: unknown, ip?: string) {
@@ -4208,17 +4330,17 @@ export class Platform {
   }
 
   async otpRequestPasswordReset(rawInput: unknown, ip = '127.0.0.1') {
-    const input = OtpPasswordResetRequestInput.parse(rawInput);
+    const input = OtpPasswordResetRequestInput.parse(this.trimOtpEmailInputs(rawInput));
     return this.otpAuth.requestPasswordResetOtp(input.email, ip);
   }
 
   async otpConfirmPasswordReset(rawInput: unknown, ip?: string) {
-    const input = OtpPasswordResetConfirmInput.parse(rawInput);
+    const input = OtpPasswordResetConfirmInput.parse(this.trimOtpEmailInputs(rawInput));
     return this.otpAuth.confirmPasswordResetOtp(input.email, input.code, input.newPassword, ip);
   }
 
   async otpRequestEmailChange(userId: string, rawInput: unknown, ip = '127.0.0.1') {
-    const input = OtpEmailChangeRequestInput.parse(rawInput);
+    const input = OtpEmailChangeRequestInput.parse(this.trimOtpEmailInputs(rawInput));
     return this.otpAuth.requestEmailChangeOtp(userId, input.newEmail, ip, input.currentPassword, {
       requireCurrentPassword: true,
     });
@@ -4230,7 +4352,7 @@ export class Platform {
   }
 
   async otpResend(rawInput: unknown, ip = '127.0.0.1') {
-    const input = OtpResendInput.parse(rawInput);
+    const input = OtpResendInput.parse(this.trimOtpEmailInputs(rawInput));
     return this.otpAuth.resendOtp(input.email, input.purpose, ip);
   }
 
@@ -4240,7 +4362,7 @@ export class Platform {
       mfaPendingToken: z.string().min(16).optional(),
     })
       .strict()
-      .parse(rawInput);
+      .parse(this.trimOtpEmailInputs(rawInput));
     return this.otpAuth.cancelOtpFromHttp(
       {
         email: input.email,
@@ -4485,7 +4607,10 @@ export class Platform {
         return {
           id: b.id,
           batchKey: b.batchKey,
-          topic: typeof sr.topic === 'string' ? sr.topic : 'multi-topic-stratified',
+          topic:
+            typeof sr.topic === 'string' && sr.topic !== 'multi-topic-stratified'
+              ? sr.topic
+              : 'Đa chủ đề phân tầng',
           totalCount: b.totalInBatch,
           sampleSize: b.sampleSize,
           passCount,
@@ -4577,7 +4702,7 @@ export class Platform {
                   reviewedById: userId,
                   reviewedAt: now,
                   mediaMimeType: readiness.mediaMimeType ?? null,
-                  reviewNotes: input.note ?? `Batch ${batchKey} human sample passed (${input.passCount}/${totalGraded})`,
+                  reviewNotes: input.note ?? `Lô ${batchKey} đạt kiểm định mẫu thủ công (${input.passCount}/${totalGraded})`,
                   updatedAt: now,
                 },
               });
@@ -4637,9 +4762,9 @@ export class Platform {
 
         const effectiveNote =
           passedThreshold && approvedItemsCount === 0
-            ? `${input.note ?? `Batch ${batchKey} sample passed`} (chưa mở khóa bài nào do toàn bộ ${skippedInvalidCount} bài thiếu media/nguồn hợp lệ)`
+            ? `${input.note ?? `Lô ${batchKey} đạt kiểm định mẫu`} (chưa mở khóa bài nào do toàn bộ ${skippedInvalidCount} bài thiếu media/nguồn hợp lệ)`
             : passedThreshold && skippedInvalidCount > 0
-              ? `${input.note ?? `Batch ${batchKey} passed`} (mở khóa ${approvedItemsCount} bài hợp lệ; bỏ qua ${skippedInvalidCount} bài thiếu media/nguồn)`
+              ? `${input.note ?? `Lô ${batchKey} đạt kiểm định mẫu`} (mở khóa ${approvedItemsCount} bài hợp lệ; bỏ qua ${skippedInvalidCount} bài thiếu media/nguồn)`
               : input.note ?? null;
 
         const updatedBatch = await transaction.contentSampleBatch.update({
@@ -4650,7 +4775,7 @@ export class Platform {
             reviewerId: userId,
             reviewedAt: now,
             sampleResults: {
-              topic: 'multi-topic-stratified',
+              topic: 'Đa chủ đề phân tầng',
               passCount: input.passCount,
               failCount: input.failCount,
               approvedItemsCount,
@@ -5169,7 +5294,7 @@ export class Platform {
       ? new Map(preloadedEligibleRows.map(r => [r.id, r]))
       : null;
 
-    const txState = await this.db.$transaction(async transaction => {
+    const txState = await this.runReadOnlyTx(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
 
@@ -6219,7 +6344,7 @@ export class Platform {
       throw new ApiError('INVALID_INPUT', 400);
     }
     const query = parsed.data;
-    return this.db.$transaction(async transaction => {
+    return this.runReadOnlyTx(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
       const now = nowOverride ?? new Date();
@@ -7515,6 +7640,8 @@ export class Platform {
           orderBy: [{ approvalTier: 'asc' }, { difficulty: 'asc' }, { id: 'asc' }],
         });
         const projected: ProjectedEligibleCatalogRow[] = [];
+        const eligible46: CatalogExerciseCandidate[] = [];
+        const eligible78: CatalogExerciseCandidate[] = [];
         for (const row of rawRows) {
           if (row.status && row.status !== 'APPROVED') continue;
           if (row.mediaSource === 'SYNTHETIC_TTS') continue;
@@ -7522,7 +7649,12 @@ export class Platform {
           if (row.promptImage) this.hasPublicAsset(row.promptImage);
           if (row.minimalPairAudio) this.hasPublicAsset(row.minimalPairAudio);
           if (row.minimalPairImage) this.hasPublicAsset(row.minimalPairImage);
-          projected.push({
+          const precomputed = precomputeExerciseTraits({
+            targetText: row.targetText,
+            phonologicalPair: row.phonologicalPair,
+            minimalPairText: row.minimalPairText,
+          });
+          const projectedRow: ProjectedEligibleCatalogRow = {
             id: row.id,
             slug: row.slug,
             title: row.title,
@@ -7544,10 +7676,40 @@ export class Platform {
             minimalPairImage: row.minimalPairImage,
             tones: row.tones,
             articulatoryCue: row.articulatoryCue,
-          });
+            precomputed,
+          };
+          projected.push(projectedRow);
+          const candidate: CatalogExerciseCandidate = {
+            id: projectedRow.id,
+            slug: projectedRow.slug,
+            title: projectedRow.title,
+            targetText: projectedRow.targetText,
+            acceptedAnswers: projectedRow.acceptedAnswers,
+            contentUnit: projectedRow.contentUnit,
+            interactionMode: projectedRow.interactionMode,
+            modelAudio: projectedRow.modelAudio,
+            promptImage: projectedRow.promptImage,
+            phonologicalPair: projectedRow.phonologicalPair,
+            minimalPairText: projectedRow.minimalPairText,
+            minimalPairAudio: projectedRow.minimalPairAudio,
+            minimalPairImage: projectedRow.minimalPairImage,
+            tones: projectedRow.tones,
+            articulatoryCue: projectedRow.articulatoryCue,
+            precomputed,
+          };
+          if (this.isChildEligibleExercise(projectedRow, '4-6')) {
+            eligible46.push(candidate);
+          }
+          if (this.isChildEligibleExercise(projectedRow, '7-8')) {
+            eligible78.push(candidate);
+          }
         }
         const snapshot: ProjectedEligibleCatalogSnapshot = {
           rows: projected,
+          eligibleByAgeBand: {
+            '4-6': eligible46,
+            '7-8': eligible78,
+          },
           wordToExerciseId: buildCanonicalExerciseWordIndex(projected),
           expiresAtMs: this.now().getTime() + DAILY_ELIGIBLE_CATALOG_TTL_MS,
         };
@@ -7653,7 +7815,7 @@ export class Platform {
     const cachedSnapshot = await this.getProjectedEligibleCatalogSnapshot();
     const preloadedRows = cachedSnapshot?.rows ?? null;
 
-    const txSnapshot = await this.db.$transaction(async transaction => {
+    const txSnapshot = await this.runReadOnlyTx(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
 
@@ -7719,25 +7881,36 @@ export class Platform {
 
     const { child, candidateRows, reviewRows, progressRows, todayProgress, recentAttempts } =
       txSnapshot;
-    const eligibleCatalog: CatalogExerciseCandidate[] = candidateRows
-      .filter(row => this.isChildEligibleExercise(row, child.ageBand))
-      .map(row => ({
-        id: row.id,
-        slug: row.slug,
-        title: row.title,
-        targetText: row.targetText,
-        acceptedAnswers: row.acceptedAnswers,
-        contentUnit: row.contentUnit,
-        interactionMode: row.interactionMode,
-        modelAudio: row.modelAudio,
-        promptImage: row.promptImage,
-        phonologicalPair: row.phonologicalPair,
-        minimalPairText: row.minimalPairText,
-        minimalPairAudio: row.minimalPairAudio,
-        minimalPairImage: row.minimalPairImage,
-        tones: row.tones,
-        articulatoryCue: row.articulatoryCue,
-      }));
+    const ageKey: '4-6' | '7-8' = child.ageBand === '7-8' ? '7-8' : '4-6';
+    const eligibleCatalog: CatalogExerciseCandidate[] = cachedSnapshot
+      ? [...cachedSnapshot.eligibleByAgeBand[ageKey]]
+      : candidateRows
+          .filter(row => this.isChildEligibleExercise(row, child.ageBand))
+          .map(row => ({
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            targetText: row.targetText,
+            acceptedAnswers: row.acceptedAnswers,
+            contentUnit: row.contentUnit,
+            interactionMode: row.interactionMode,
+            modelAudio: row.modelAudio,
+            promptImage: row.promptImage,
+            phonologicalPair: row.phonologicalPair,
+            minimalPairText: row.minimalPairText,
+            minimalPairAudio: row.minimalPairAudio,
+            minimalPairImage: row.minimalPairImage,
+            tones: row.tones,
+            articulatoryCue: row.articulatoryCue,
+            precomputed:
+              'precomputed' in row && row.precomputed
+                ? row.precomputed
+                : precomputeExerciseTraits({
+                    targetText: row.targetText,
+                    phonologicalPair: row.phonologicalPair,
+                    minimalPairText: row.minimalPairText,
+                  }),
+          }));
 
     const recentGoalDays = progressRows
       .filter(p => p.goalMet)
@@ -8069,7 +8242,7 @@ export class Platform {
 
   async reviewQueue(childId: string, userId: string, nowOverride?: Date) {
     const now = nowOverride ?? new Date();
-    return this.db.$transaction(async transaction => {
+    return this.runReadOnlyTx(async transaction => {
       const child = await this.requireViewer(transaction, childId, userId);
       this.assertChildAssentIfRequired(child);
       const reviewDelegate = (transaction as unknown as { reviewItem?: ReviewItemDbDelegate }).reviewItem;

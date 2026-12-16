@@ -241,7 +241,8 @@ class PronunciationScorerUnitTests(unittest.TestCase):
         prev_scorer = getattr(service.app.state, "pron_scorer", None)
         prev_engine = getattr(service.app.state, "engine", None)
         wav_payload = make_wav16k_bytes(make_harmonic_speech_like(0.85))
-        long_payload = make_wav16k_bytes(make_harmonic_speech_like(2.10))
+        two_syl_payload = make_wav16k_bytes(make_harmonic_speech_like(2.10))
+        long_payload = make_wav16k_bytes(make_harmonic_speech_like(3.30))
 
         try:
             # 1. When no scorer is loaded -> 503 MODEL_UNAVAILABLE
@@ -285,8 +286,16 @@ class PronunciationScorerUnitTests(unittest.TestCase):
             self.assertEqual(b_quick["matchedIndex"], 1)
             self.assertEqual(b_quick["syllableScore"]["verdict"], "CORRECT")
 
-            # 4. /pronunciation/quick rejects > 1.5s audio with 422 AUDIO_TOO_LONG by default,
-            #    accepts it when max_duration_seconds=4.5, clamps [0.4, 15.0], and rejects NaN/Inf with 400
+            # 4. /pronunciation/quick accepts 2.1s two-syllable clip under 3.0s default cap,
+            #    rejects > 3.0s audio with 422 AUDIO_TOO_LONG by default, accepts it when
+            #    max_duration_seconds=4.5, clamps [0.4, 15.0], and rejects NaN/Inf with 400
+            r_two_syl = client.post(
+                "/pronunciation/quick",
+                data={"target_text": "xôi"},
+                files={"file": ("two-syl.wav", two_syl_payload, "audio/wav")},
+            )
+            self.assertEqual(r_two_syl.status_code, 200)
+
             r_long = client.post(
                 "/pronunciation/quick",
                 data={"target_text": "xôi"},
@@ -304,7 +313,7 @@ class PronunciationScorerUnitTests(unittest.TestCase):
             b_flex = r_flex_ok.json()
             self.assertEqual(b_flex["verdict"], "CORRECT")
             self.assertIn("audioQuality", b_flex)
-            self.assertAlmostEqual(b_flex["audioQuality"]["durationSeconds"], 2.1, delta=0.05)
+            self.assertAlmostEqual(b_flex["audioQuality"]["durationSeconds"], 3.3, delta=0.05)
             self.assertGreater(b_flex["audioQuality"]["rms"], 0.05)
             self.assertIn("clippingRatio", b_flex["audioQuality"])
             self.assertIn("audioQuality", b_conf)

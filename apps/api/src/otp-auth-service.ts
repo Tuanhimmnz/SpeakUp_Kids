@@ -25,8 +25,43 @@ const OTP_TTL_SECONDS = 300;
 const OTP_COOLDOWN_SECONDS = 60;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_HOURLY_LIMIT = 5;
+const OTP_DEFAULT_IP_HOURLY_LIMIT = 300;
 const ACCOUNT_LOCK_MAX_FAILURES = 5;
 const ACCOUNT_LOCK_DURATION_MS = 15 * 60_000;
+export const DEFAULT_DEVICE_LABEL = 'Trình duyệt web';
+export const PLACEHOLDER_OTP_HMAC_SECRET = 'GENERATE_A_RANDOM_SECRET_AT_LEAST_32_BYTES';
+
+function isDefaultGenericDeviceLabel(label: string): boolean {
+  return label === DEFAULT_DEVICE_LABEL || label === 'Browser/Device';
+}
+
+export function resolveOtpHmacSecret(params: {
+  explicitSecret?: string;
+  envSecret?: string;
+  jwtSecret: string;
+  appEnv?: string;
+}): string {
+  if (typeof params.explicitSecret === 'string' && params.explicitSecret.length > 0) {
+    return params.explicitSecret;
+  }
+  const trimmedEnv = params.envSecret?.trim() ?? '';
+  const envLower = (params.appEnv ?? '').trim().toLowerCase();
+  const isStrictProd = envLower === 'production' || envLower === 'demo';
+  const isWeakOrPlaceholder =
+    !trimmedEnv || trimmedEnv === PLACEHOLDER_OTP_HMAC_SECRET || trimmedEnv.length < 32;
+  if (isStrictProd) {
+    if (isWeakOrPlaceholder) {
+      throw new Error(
+        'OTP_HMAC_SECRET phải có độ dài tối thiểu 32 ký tự và khác giá trị mẫu trên môi trường production/demo.',
+      );
+    }
+    return trimmedEnv;
+  }
+  if (isWeakOrPlaceholder) {
+    return createHmac('sha256', params.jwtSecret).update('speakup-otp-hmac-v1').digest('hex');
+  }
+  return trimmedEnv;
+}
 
 const COMMON_WEAK_PASSWORDS = new Set([
   '12345678',
@@ -249,15 +284,22 @@ export class OtpAuthService {
       options.jwtSecret ??
       process.env.JWT_SECRET ??
       'speakup-default-jwt-secret-key-at-least-32-bytes';
-    this.otpHmacSecret =
-      options.otpHmacSecret ??
-      process.env.OTP_HMAC_SECRET ??
-      this.jwtSecret;
+    this.otpHmacSecret = resolveOtpHmacSecret({
+      explicitSecret: options.otpHmacSecret,
+      envSecret: process.env.OTP_HMAC_SECRET,
+      jwtSecret: this.jwtSecret,
+      appEnv: process.env.APP_ENV,
+    });
     this.otpTtlSeconds = Math.max(30, Number(options.otpTtlSeconds ?? process.env.OTP_TTL_SECONDS ?? OTP_TTL_SECONDS));
     this.cooldownSeconds = Math.max(1, options.cooldownSeconds ?? OTP_COOLDOWN_SECONDS);
     this.maxAttempts = Math.max(1, options.maxAttempts ?? OTP_MAX_ATTEMPTS);
     this.hourlyLimit = Math.max(1, options.hourlyLimit ?? OTP_HOURLY_LIMIT);
-    this.ipHourlyLimit = Math.max(1, options.ipHourlyLimit ?? 25);
+    const rawEnvIpLimit = Number(process.env.OTP_IP_HOURLY_LIMIT);
+    const defaultIpLimit =
+      Number.isFinite(rawEnvIpLimit) && rawEnvIpLimit >= 1
+        ? Math.trunc(rawEnvIpLimit)
+        : OTP_DEFAULT_IP_HOURLY_LIMIT;
+    this.ipHourlyLimit = Math.max(1, options.ipHourlyLimit ?? defaultIpLimit);
     this.maxConsumedMfaTokens = Math.max(
       1,
       Math.trunc(options.maxConsumedMfaTokens ?? MAX_CONSUMED_MFA_TOKENS),
@@ -965,7 +1007,7 @@ export class OtpAuthService {
           lockedUntil: null,
         },
       });
-      const { accessToken, refreshToken } = await this.createSessionTokens(activeUser, 'Browser/Device');
+      const { accessToken, refreshToken } = await this.createSessionTokens(activeUser, DEFAULT_DEVICE_LABEL);
       await this.db.systemAuditEvent.create({
         data: {
           actorId: activeUser.id,
@@ -1016,7 +1058,7 @@ export class OtpAuthService {
   async verifyRegisterOtp(
     email: string,
     code: string,
-    deviceLabel = 'Browser/Device',
+    deviceLabel = DEFAULT_DEVICE_LABEL,
     ip?: string,
   ) {
     if (ip) {
@@ -1077,7 +1119,7 @@ export class OtpAuthService {
     email: string,
     password: string,
     ip = '127.0.0.1',
-    deviceLabel = 'Browser/Device',
+    deviceLabel = DEFAULT_DEVICE_LABEL,
   ) {
     const normalizedEmail = email.trim().toLowerCase();
     const now = this.nowFn();
@@ -1169,20 +1211,45 @@ export class OtpAuthService {
       let expiresAt = new Date(now.getTime() + this.otpTtlSeconds * 1000);
       let recipientMasked = maskEmail(user.email);
       if (requiresEmailOtp) {
-        const issued = await this.issueOtpChallenge({
-          email: user.email,
-          purpose: 'LOGIN_2FA',
-          userId: user.id,
-          ip,
-          deviceLabel,
-        });
-        challengeId = issued.challenge!.id;
-        expiresAt = issued.expiresAt;
-        recipientMasked = issued.recipientMasked;
+        try {
+          const issued = await this.issueOtpChallenge({
+            email: user.email,
+            purpose: 'LOGIN_2FA',
+            userId: user.id,
+            ip,
+            deviceLabel,
+          });
+          challengeId = issued.challenge!.id;
+          expiresAt = issued.expiresAt;
+          recipientMasked = issued.recipientMasked;
+        } catch (err) {
+          if (err instanceof ApiError && err.code === 'OTP_COOLDOWN') {
+            const emailHash = hashEmail(normalizedEmail);
+            const activeChallenge = await this.db.otpChallenge.findFirst({
+              where: {
+                emailHash,
+                purpose: 'LOGIN_2FA',
+                consumedAt: null,
+                supersededAt: null,
+                expiresAt: { gt: now },
+              },
+              orderBy: { createdAt: 'desc' },
+            });
+            if (activeChallenge && activeChallenge.attempts < activeChallenge.maxAttempts) {
+              challengeId = activeChallenge.id;
+              expiresAt = activeChallenge.expiresAt;
+              recipientMasked = activeChallenge.recipientMasked || maskEmail(user.email);
+            } else {
+              throw err;
+            }
+          } else {
+            throw err;
+          }
+        }
       }
 
       const iatSec = Math.floor(now.getTime() / 1000);
-      const expSec = iatSec + this.otpTtlSeconds;
+      const expSec = Math.max(iatSec + 30, Math.floor(expiresAt.getTime() / 1000));
       const mfaPendingToken = jwt.sign(
         {
           sub: user.id,
@@ -1219,7 +1286,7 @@ export class OtpAuthService {
     const priorSessionsCount = await this.db.refreshSession.count({
       where: { userId: user.id },
     });
-    const isNewDevice = !seenDevice && (priorSessionsCount > 0 || deviceLabel !== 'Browser/Device');
+    const isNewDevice = !seenDevice && (priorSessionsCount > 0 || !isDefaultGenericDeviceLabel(deviceLabel));
 
     await this.db.user.update({
       where: { id: user.id },
@@ -1285,7 +1352,7 @@ export class OtpAuthService {
     const tokenExpSec = typeof decoded.exp === 'number' ? decoded.exp : nowSec + this.otpTtlSeconds;
     const effectiveDevice =
       deviceLabel?.trim() ||
-      (typeof decoded.deviceLabel === 'string' ? decoded.deviceLabel : 'Browser/Device');
+      (typeof decoded.deviceLabel === 'string' ? decoded.deviceLabel : DEFAULT_DEVICE_LABEL);
     const targetUserId = decoded.sub!;
 
     if (decoded.mfaMethod === 'TOTP') {
@@ -1357,7 +1424,7 @@ export class OtpAuthService {
           const priorSessionsCount = await tx.refreshSession.count({
             where: { userId: user.id },
           });
-          const isNewDevice = !seenDevice && (priorSessionsCount > 0 || effectiveDevice !== 'Browser/Device');
+          const isNewDevice = !seenDevice && (priorSessionsCount > 0 || !isDefaultGenericDeviceLabel(effectiveDevice));
 
           await tx.user.update({
             where: { id: user.id },
@@ -2683,7 +2750,7 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
           userId: String(data.userId),
           tokenHash: String(data.tokenHash),
           familyId: String(data.familyId ?? randomUUID()),
-          deviceLabel: String(data.deviceLabel ?? 'Browser/Device'),
+          deviceLabel: String(data.deviceLabel ?? DEFAULT_DEVICE_LABEL),
           lastUsedAt: (data.lastUsedAt as Date) ?? new Date(),
           revokedAt: (data.revokedAt as Date | null) ?? null,
           expiresAt: data.expiresAt as Date,
@@ -2692,11 +2759,49 @@ export function createInMemoryOtpAuthDb(): PrismaClient {
         refreshSessions.set(record.id, record);
         return { ...record };
       },
+      findUnique: async ({
+        where,
+        include,
+      }: {
+        where: { id?: string; tokenHash?: string };
+        include?: { user?: boolean };
+        select?: unknown;
+      }) => {
+        for (const s of refreshSessions.values()) {
+          if (
+            (where.id && s.id === where.id) ||
+            (where.tokenHash && s.tokenHash === where.tokenHash)
+          ) {
+            if (include?.user) {
+              const owner = users.get(s.userId);
+              if (!owner) return null;
+              return { ...s, user: { ...owner } };
+            }
+            return { ...s };
+          }
+        }
+        return null;
+      },
       findFirst: async ({ where }: { where?: Record<string, unknown> }) => {
         for (const s of refreshSessions.values()) {
           if (matchRefreshWhere(s, where)) return { ...s };
         }
         return null;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Record<string, unknown>;
+      }) => {
+        const existing = refreshSessions.get(where.id);
+        if (!existing) {
+          throw Object.assign(new Error('Record to update not found'), { code: 'P2025' });
+        }
+        const updated = { ...existing, ...data } as RefreshSessionRecord;
+        refreshSessions.set(where.id, updated);
+        return { ...updated };
       },
       findMany: async ({
         where,

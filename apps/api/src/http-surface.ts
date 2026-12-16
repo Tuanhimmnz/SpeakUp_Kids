@@ -331,6 +331,7 @@ export function configureHttpSurface(
   const corsOrigin = baseOrigins.length === 1 ? baseOrigins[0]! : baseOrigins;
   app.enableCors({
     origin: corsOrigin,
+    credentials: true,
     allowedHeaders: [
       'Content-Type',
       'Authorization',
@@ -1311,7 +1312,62 @@ export function configureHttpSurface(
 
   const authenticatedRateLimitKey = (req: Request) =>
     resolveAuthenticatedRateLimitKey(req, resolvedPlatform?.jwtSecret);
-  app.use('/v1/auth', rateLimit({ windowMs: 60_000, limit: 15, standardHeaders: 'draft-8', legacyHeaders: false, handler }));
+  const rawAuthRateLimit = Number(process.env.AUTH_RATE_LIMIT_PER_MIN);
+  const baseAuthRateLimit =
+    Number.isFinite(rawAuthRateLimit) && rawAuthRateLimit >= 1 ? Math.trunc(rawAuthRateLimit) : 15;
+  app.use(
+    '/v1/auth/refresh',
+    rateLimit({
+      windowMs: 60_000,
+      limit: 180,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      handler,
+    }),
+  );
+  app.use(
+    '/v1/auth/otp',
+    rateLimit({
+      windowMs: 60_000,
+      limit: 90,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      handler,
+    }),
+  );
+  app.use(
+    '/v1/auth/devices',
+    rateLimit({
+      windowMs: 60_000,
+      limit: 60,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      keyGenerator: authenticatedRateLimitKey,
+      handler,
+    }),
+  );
+  app.use(
+    '/v1/auth/password',
+    rateLimit({
+      windowMs: 60_000,
+      limit: 30,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      keyGenerator: authenticatedRateLimitKey,
+      handler,
+    }),
+  );
+  app.use(
+    '/v1/auth',
+    rateLimit({
+      windowMs: 60_000,
+      limit: baseAuthRateLimit,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      skip: req => /^\/(?:refresh|otp|devices|password)(?:\/|\?|$)/.test(req.url),
+      handler,
+    }),
+  );
   app.use('/v1/ai', rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: authenticatedRateLimitKey, handler }));
   app.use('/v1', rateLimit({ windowMs: 60_000, limit: 360, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: authenticatedRateLimitKey, handler }));
   const gameVoiceTurnLimiter = rateLimit({
@@ -1330,6 +1386,38 @@ export function configureHttpSurface(
     keyGenerator: authenticatedRateLimitKey,
     handler,
   });
+  const rejectUnauthenticatedBinaryUpload = (req: Request, res: Response): void => {
+    const correlationId = (req as ApiRequest).correlationId ?? randomUUID();
+    const clNum = Number(req.headers['content-length']);
+    const sendUnauthenticated401 = () => {
+      if (res.headersSent) return;
+      res.status(401).json(
+        ErrorResponse.parse({
+          code: 'UNAUTHENTICATED',
+          message: 'UNAUTHENTICATED',
+          correlationId,
+        }),
+      );
+    };
+    if (Number.isFinite(clNum) && clNum > 0 && clNum <= 65_536 && !req.readableEnded) {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        sendUnauthenticated401();
+      };
+      req.once('end', finish);
+      req.once('error', finish);
+      req.once('close', finish);
+      req.resume();
+      return;
+    }
+    if (!req.readableEnded && (!Number.isFinite(clNum) || clNum > 65_536)) {
+      res.setHeader('Connection', 'close');
+      req.resume();
+    }
+    sendUnauthenticated401();
+  };
   const rawAudioParser = raw({ type: () => true, limit: '4mb' });
   app.use('/v1/children', (req: Request, res: Response, next: (e?: unknown) => void) => {
     if (req.method === 'POST' && /\/daily-turn(?:\?|$)/.test(req.url)) {
@@ -1338,15 +1426,24 @@ export function configureHttpSurface(
     }
     if (
       req.method === 'POST' &&
-      /\/(?:game-voice-turn|pronunciation-score|pronunciation-quick)(?:\?|$)/.test(req.url) &&
-      typeof req.headers.authorization === 'string' &&
-      req.headers.authorization.startsWith('Bearer ')
+      /\/(?:game-voice-turn|pronunciation-score|pronunciation-quick)(?:\?|$)/.test(req.url)
     ) {
+      if (
+        typeof req.headers.authorization !== 'string' ||
+        !req.headers.authorization.startsWith('Bearer ')
+      ) {
+        if (resolvedPlatform?.jwtSecret) {
+          rejectUnauthenticatedBinaryUpload(req, res);
+          return;
+        }
+        next();
+        return;
+      }
       if (resolvedPlatform?.jwtSecret) {
         try {
           authenticateClaims(req.headers.authorization, resolvedPlatform.jwtSecret);
         } catch {
-          next();
+          rejectUnauthenticatedBinaryUpload(req, res);
           return;
         }
       }
@@ -1412,16 +1509,23 @@ export function configureHttpSurface(
   });
   const attemptAudioParser = raw({ type: 'audio/*', limit: '4mb' });
   app.use('/v1/attempts', (req: Request, res: Response, next: (e?: unknown) => void) => {
-    if (
-      req.method === 'PUT' &&
-      typeof req.headers.authorization === 'string' &&
-      req.headers.authorization.startsWith('Bearer ')
-    ) {
+    if (req.method === 'PUT' && /\/audio(?:\?|$)/.test(req.url)) {
+      if (
+        typeof req.headers.authorization !== 'string' ||
+        !req.headers.authorization.startsWith('Bearer ')
+      ) {
+        if (resolvedPlatform?.jwtSecret) {
+          rejectUnauthenticatedBinaryUpload(req, res);
+          return;
+        }
+        next();
+        return;
+      }
       if (resolvedPlatform?.jwtSecret) {
         try {
           authenticateClaims(req.headers.authorization, resolvedPlatform.jwtSecret);
         } catch {
-          next();
+          rejectUnauthenticatedBinaryUpload(req, res);
           return;
         }
       }
@@ -1437,17 +1541,23 @@ export function configureHttpSurface(
     next();
   });
   app.use('/v1/admin/voice-samples', (req: Request, res: Response, next: (e?: unknown) => void) => {
-    if (
-      req.method === 'PUT' &&
-      /\/audio(?:\?|$)/.test(req.url) &&
-      typeof req.headers.authorization === 'string' &&
-      req.headers.authorization.startsWith('Bearer ')
-    ) {
+    if (req.method === 'PUT' && /\/audio(?:\?|$)/.test(req.url)) {
+      if (
+        typeof req.headers.authorization !== 'string' ||
+        !req.headers.authorization.startsWith('Bearer ')
+      ) {
+        if (resolvedPlatform?.jwtSecret) {
+          rejectUnauthenticatedBinaryUpload(req, res);
+          return;
+        }
+        next();
+        return;
+      }
       if (resolvedPlatform?.jwtSecret) {
         try {
           authenticateClaims(req.headers.authorization, resolvedPlatform.jwtSecret);
         } catch {
-          next();
+          rejectUnauthenticatedBinaryUpload(req, res);
           return;
         }
       }

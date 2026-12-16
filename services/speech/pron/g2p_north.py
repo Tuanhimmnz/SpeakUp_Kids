@@ -912,7 +912,7 @@ def _get_confusion_competitors_cached(
                 competitor="ch",
                 syllable=build_modified_syllable(syllable, initial="ch", ortho_initial="ch"),
                 prior_weight=0.9,
-                hint="Âm 'tr': uốn cong đầu lưỡi chạm vòm cứng rồi bật hơi rõ, phân biệt với âm 'ch' thẳng lưỡi nhé!",
+                hint="Âm 'tr': uốn cong nhẹ đầu lưỡi lên trên rồi bật hơi rõ, phân biệt với âm 'ch' thẳng lưỡi nhé!",
             )
         )
     elif ini == "ch":
@@ -924,7 +924,7 @@ def _get_confusion_competitors_cached(
                 competitor="tr",
                 syllable=build_modified_syllable(syllable, initial="tr", ortho_initial="tr"),
                 prior_weight=0.9,
-                hint="Âm 'ch': nâng mặt lưỡi chạm nhẹ vòm trước, giữ đầu lưỡi thẳng không uốn cong như 'tr' nhé!",
+                hint="Âm 'ch': giữ đầu lưỡi thẳng và chạm nhẹ mặt lưỡi lên trên, không uốn cong như 'tr' nhé!",
             )
         )
     elif ini == "r":
@@ -936,7 +936,7 @@ def _get_confusion_competitors_cached(
                 competitor="z",
                 syllable=build_modified_syllable(syllable, initial="z", ortho_initial="d"),
                 prior_weight=0.75,
-                hint="Âm 'r': nâng và rung nhẹ đầu lưỡi ở vòm lợi trên, tránh đọc bẹt thành 'd/gi' nhé!",
+                hint="Âm 'r': nâng nhẹ đầu lưỡi lên sau răng cửa trên và rung nhẹ, tránh đọc bẹt thành 'd/gi' nhé!",
             )
         )
     elif ini == "z":
@@ -960,7 +960,7 @@ def _get_confusion_competitors_cached(
                 competitor="h",
                 syllable=build_modified_syllable(syllable, initial="h", ortho_initial="h"),
                 prior_weight=0.85,
-                hint="Âm 'kh': nâng gốc lưỡi sát vòm mềm tạo luồng hơi xát rõ, đừng thả lỏng cổ họng thành âm 'h' nhé!",
+                hint="Âm 'kh': nâng nhẹ phần sau lưỡi để thổi luồng hơi rõ ra ngoài, đừng thả lỏng thành âm 'h' nhé!",
             )
         )
     elif ini == "h" and comp_kh_h_ng_g_p_b:
@@ -972,7 +972,7 @@ def _get_confusion_competitors_cached(
                 competitor="kh",
                 syllable=build_modified_syllable(syllable, initial="kh", ortho_initial="kh"),
                 prior_weight=0.85,
-                hint="Âm 'h': mở thoáng thanh hầu để đẩy hơi nhẹ nhàng, đừng siết gốc lưỡi mạnh thành âm 'kh' nhé!",
+                hint="Âm 'h': mở thoáng cổ họng để thở hơi nhẹ nhàng ra ngoài, đừng siết mạnh thành âm 'kh' nhé!",
             )
         )
     elif ini == "ng" and comp_kh_h_ng_g_p_b:
@@ -985,7 +985,7 @@ def _get_confusion_competitors_cached(
                 competitor="g",
                 syllable=build_modified_syllable(syllable, initial="g", ortho_initial=g_ortho),
                 prior_weight=0.86,
-                hint="Âm 'ng/ngh': nâng gốc lưỡi khép vòm mềm để tiếng ngân qua mũi, đừng mở khe xát thành âm 'g/gh' nhé!",
+                hint="Âm 'ng/ngh': khép nhẹ phần sau lưỡi để tiếng ngân êm qua mũi, đừng mở hơi thành âm 'g/gh' nhé!",
             )
         )
     elif ini == "g" and comp_kh_h_ng_g_p_b:
@@ -998,7 +998,7 @@ def _get_confusion_competitors_cached(
                 competitor="ng",
                 syllable=build_modified_syllable(syllable, initial="ng", ortho_initial=ng_ortho),
                 prior_weight=0.86,
-                hint="Âm 'g/gh': mở khe hẹp ở gốc lưỡi để phát âm xát hữu thanh, đừng đẩy hơi lên mũi thành âm 'ng/ngh' nhé!",
+                hint="Âm 'g/gh': mở nhẹ phần sau lưỡi để phát tiếng êm ở cổ, đừng đẩy tiếng ngân lên mũi thành âm 'ng/ngh' nhé!",
             )
         )
     elif ini == "p" and comp_kh_h_ng_g_p_b:
@@ -1010,19 +1010,19 @@ def _get_confusion_competitors_cached(
                 competitor="b",
                 syllable=build_modified_syllable(syllable, initial="b", ortho_initial="b"),
                 prior_weight=0.88,
-                hint="Âm 'p': mím gọn hai môi rồi bật hơi vô thanh dứt khoát, đừng rung dây thanh sớm thành âm 'b' nhé!",
+                hint="Âm 'p': mím gọn hai môi rồi bật hơi nhẹ dứt khoát ra ngoài, đừng ngân tiếng sớm thành âm 'b' nhé!",
             )
         )
 
     if is_ethnic:
         _ethnic_ini_map: dict[str, tuple[str, str, str]] = {
-            "b": ("p", "p", "Âm 'b': mím nhẹ hai môi rồi rung dây thanh tạo tiếng vang hữu thanh, đừng đọc vô thanh cứng thành 'p' nhé!"),
-            "nh": ("n", "n", "Âm 'nh': nâng mặt lưỡi chạm sát vòm cứng để tiếng ngân mềm, đừng đưa đầu lưỡi ra lợi trên thành 'n' nhé!"),
-            "n": ("nh", "nh", "Âm 'n': đặt đầu lưỡi chạm nhẹ lợi trên, đừng nâng mặt lưỡi sát vòm cứng thành âm 'nh' nhé!"),
+            "b": ("p", "p", "Âm 'b': mím nhẹ hai môi rồi mở môi phát tiếng vang êm, đừng bật hơi khô thành 'p' nhé!"),
+            "nh": ("n", "n", "Âm 'nh': nâng mặt lưỡi lên trên để tiếng ngân mềm, đừng đưa đầu lưỡi ra sau răng trên thành 'n' nhé!"),
+            "n": ("nh", "nh", "Âm 'n': đặt đầu lưỡi chạm nhẹ sau răng cửa trên, đừng nâng mặt lưỡi thành âm 'nh' nhé!"),
             "th": ("t", "t", "Âm 'th': bật hơi mạnh ra ngoài đầu lưỡi rõ hơn âm 't' nhé!"),
-            "d_": ("t", "t", "Âm 'đ': rung dây thanh tạo tiếng vang hữu thanh, đừng đọc vô thanh thành 't' nhé!"),
+            "d_": ("t", "t", "Âm 'đ': chạm đầu lưỡi sau răng trên và phát tiếng vang rõ, đừng bật hơi nhẹ thành 't' nhé!"),
             "f": ("b", "b", "Âm 'ph': răng trên chạm nhẹ môi dưới rồi thổi hơi êm ra ngoài nhé!"),
-            "kh": ("k", "c", "Âm 'kh': mở khe hẹp ở gốc lưỡi để luồng hơi xát nhẹ, đừng tắc cứng thành 'c/k' nhé!"),
+            "kh": ("k", "c", "Âm 'kh': mở nhẹ phần sau lưỡi để luồng hơi đi ra êm, đừng ngắt cứng thành 'c/k' nhé!"),
             "v": ("b", "b", "Âm 'v': răng trên chạm nhẹ môi dưới và ngân tiếng, không mím chặt hai môi như 'b' nhé!"),
         }
         if not comp_ethnic_n_nh:
@@ -1127,9 +1127,9 @@ def _get_confusion_competitors_cached(
                 (6, 0.88, "Thanh hỏi: hạ giọng mềm rồi nâng nhẹ cuối âm, đừng dứt nặng đột ngột thành thanh nặng nhé!"),
             ],
             5: [
-                (4, 0.98, "Thanh ngã: nhấn nghẹn nhẹ ở giữa rồi vút cao giọng lên cuối tiếng, đừng đọc đều xuống như thanh hỏi nhé!"),
-                (6, 0.88, "Thanh ngã: nhớ vút cao giọng ở nửa sau âm tiết, đừng hạ thấp hẳn thành thanh nặng nhé!"),
-                (3, 0.85, "Thanh ngã: hạ nhẹ giọng và nhấn nghẹn thanh hầu ở giữa âm trước khi vút lên, đừng vút thẳng một mạch như thanh sắc nhé!"),
+                (4, 0.98, "Thanh ngã: nhấn nhẹ ở giữa rồi nâng cao giọng lên cuối tiếng, đừng đọc đều xuống như thanh hỏi nhé!"),
+                (6, 0.88, "Thanh ngã: nhớ nâng cao giọng ở nửa sau tiếng, đừng hạ thấp hẳn thành thanh nặng nhé!"),
+                (3, 0.85, "Thanh ngã: hạ nhẹ giọng và nhấn nhẹ ở giữa tiếng trước khi nâng cao lên, đừng vút thẳng một mạch như thanh sắc nhé!"),
             ],
             6: [
                 (4, 0.88, "Thanh nặng: hạ giọng thấp và dứt gọn, không kéo ngân uốn lên như thanh hỏi nhé!"),

@@ -783,6 +783,7 @@ test('G9-04 B08, B09, B11, B12, B14, B15: In-memory fake-DB HTTP surface test fo
     assert.equal(deletedRes.status, 404);
 
     // Revoke consent on childId -> wipes gameSessions and increments dataEpoch
+    const locksBeforeRevoke = ctx.getForUpdateLockCalls();
     const revokeRes = await fetch(`${baseUrl}/children/${childId}/consent`, {
       method: 'PUT',
       headers: {
@@ -794,8 +795,10 @@ test('G9-04 B08, B09, B11, B12, B14, B15: In-memory fake-DB HTTP surface test fo
     assert.equal(revokeRes.status, 200);
     assert.equal(ctx.gameSessions.size, 0);
 
-    // Confirm FOR UPDATE lock was called on child operations
-    assert.ok(ctx.getForUpdateLockCalls() >= 10);
+    // Confirm FOR UPDATE lock was called on mutating child operations (POST /game-sessions, PUT /consent)
+    // while read-only GETs skip FOR UPDATE (B-01)
+    assert.ok(ctx.getForUpdateLockCalls() > locksBeforeRevoke);
+    assert.ok(ctx.getForUpdateLockCalls() >= 5);
   } finally {
     await app.close();
     rmSync(tempPublicDir, { recursive: true, force: true });

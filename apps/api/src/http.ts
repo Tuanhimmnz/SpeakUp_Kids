@@ -10,6 +10,72 @@ import { authenticateClaims } from './security.js';
 
 export type ApiRequest = Request & { correlationId: string };
 
+export const REFRESH_COOKIE_NAME = 'speakup_rt';
+export const COOKIE_REFRESH_RESTORE_SENTINEL = 'cookie-session-restore-token';
+export const COOKIE_REFRESH_LOGOUT_SENTINEL = 'cookie-session-logout-token';
+const REFRESH_COOKIE_MAX_AGE_SECONDS = 7 * 86_400;
+
+export function parseCookieValue(cookieHeader: string | undefined, name: string): string | null {
+  if (!cookieHeader || typeof cookieHeader !== 'string') return null;
+  for (const part of cookieHeader.split(';')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    if (key !== name) continue;
+    const rawVal = trimmed.slice(eqIdx + 1).trim();
+    if (!rawVal) return null;
+    try {
+      return decodeURIComponent(rawVal);
+    } catch {
+      return rawVal;
+    }
+  }
+  return null;
+}
+
+function isSecureCookieRequest(request?: ApiRequest): boolean {
+  if (request?.secure === true) return true;
+  const xfProto = request?.headers?.['x-forwarded-proto'];
+  const firstProto = (Array.isArray(xfProto) ? xfProto[0] : xfProto)?.split(',')[0]?.trim().toLowerCase();
+  if (firstProto === 'https') return true;
+  const appEnv = (process.env.APP_ENV ?? '').trim().toLowerCase();
+  if (appEnv === 'production') return true;
+  if (appEnv === 'demo' && (process.env.WEB_ORIGIN ?? '').trim().toLowerCase().startsWith('https://')) {
+    return true;
+  }
+  return false;
+}
+
+function resolveExpressResponse(request?: ApiRequest, explicitResponse?: Response): Response | undefined {
+  return explicitResponse ?? (request as (ApiRequest & { res?: Response }) | undefined)?.res;
+}
+
+function setRefreshCookie(
+  request: ApiRequest | undefined,
+  explicitResponse: Response | undefined,
+  refreshToken: string,
+): void {
+  const res = resolveExpressResponse(request, explicitResponse);
+  if (!res || typeof res.setHeader !== 'function') return;
+  const secureAttr = isSecureCookieRequest(request) ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${REFRESH_COOKIE_NAME}=${encodeURIComponent(refreshToken)}; HttpOnly; Path=/v1/auth; Max-Age=${REFRESH_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax${secureAttr}`,
+  );
+}
+
+function clearRefreshCookie(request: ApiRequest | undefined, explicitResponse: Response | undefined): void {
+  const res = resolveExpressResponse(request, explicitResponse);
+  if (!res || typeof res.setHeader !== 'function') return;
+  const secureAttr = isSecureCookieRequest(request) ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${REFRESH_COOKIE_NAME}=; HttpOnly; Path=/v1/auth; Max-Age=0; SameSite=Lax${secureAttr}`,
+  );
+}
+
 /** Trên VPS demo đặt LEGACY_PASSWORD_AUTH=false: đăng ký/đăng nhập bắt buộc qua /auth/otp/* (D-21…D-23). */
 export function assertLegacyPasswordAuthEnabled(env: NodeJS.ProcessEnv = process.env) {
   if (env.LEGACY_PASSWORD_AUTH === 'false') throw new ApiError('OTP_REQUIRED', 403);
@@ -22,8 +88,19 @@ export class SafeErrorFilter implements ExceptionFilter {
     const request = http.getRequest<ApiRequest>();
     const response = http.getResponse<Response>();
     if (response.headersSent) return;
-    const errObj = error && typeof error === 'object' ? (error as { type?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }) : null;
+    const errObj =
+      error && typeof error === 'object'
+        ? (error as {
+            type?: unknown;
+            status?: unknown;
+            statusCode?: unknown;
+            name?: unknown;
+            code?: unknown;
+          })
+        : null;
     const errType = typeof errObj?.type === 'string' ? errObj.type : '';
+    const rawPrismaCode =
+      typeof errObj?.code === 'string' && /^P\d{4}$/.test(errObj.code) ? errObj.code : null;
     const rawParserStatus =
       typeof errObj?.status === 'number'
         ? errObj.status
@@ -33,6 +110,14 @@ export class SafeErrorFilter implements ExceptionFilter {
     const tooLarge = errType === 'entity.too.large' || rawParserStatus === 413;
     const badCharsetOrEncoding = errType === 'charset.unsupported' || errType === 'encoding.unsupported' || rawParserStatus === 415;
     const badJsonBody = errType === 'entity.parse.failed' || rawParserStatus === 400;
+    const prismaMappedStatus =
+      rawPrismaCode === 'P2025'
+        ? 404
+        : rawPrismaCode === 'P2002' || rawPrismaCode === 'P2003'
+          ? 409
+          : rawPrismaCode === 'P2028' || rawPrismaCode === 'P2034'
+            ? 503
+            : null;
     const status =
       error instanceof ApiError
         ? error.status
@@ -44,7 +129,7 @@ export class SafeErrorFilter implements ExceptionFilter {
               ? error.getStatus()
               : tooLarge
                 ? 413
-                : 500;
+                : (prismaMappedStatus ?? 500);
     const code =
       error instanceof ApiError
         ? error.code
@@ -58,17 +143,33 @@ export class SafeErrorFilter implements ExceptionFilter {
                 ? status === 404
                   ? 'NOT_FOUND'
                   : 'HTTP_ERROR'
-                : 'INTERNAL_ERROR';
+                : rawPrismaCode === 'P2025'
+                  ? 'NOT_FOUND'
+                  : rawPrismaCode === 'P2002' || rawPrismaCode === 'P2003'
+                    ? 'CONFLICT'
+                    : rawPrismaCode === 'P2028' || rawPrismaCode === 'P2034'
+                      ? 'QUEUE_BUSY'
+                      : 'INTERNAL_ERROR';
     const correlationId = request.correlationId ?? randomUUID();
     if (status === 500) {
       const safeName = typeof errObj?.name === 'string' ? errObj.name : 'UnhandledError';
       console.error(
         redactSensitiveLogText(
-          JSON.stringify({ event: 'api.unhandled_500', errorName: safeName, correlationId }),
+          JSON.stringify({
+            event: 'api.unhandled_500',
+            errorName: safeName,
+            ...(rawPrismaCode ? { prismaCode: rawPrismaCode } : {}),
+            correlationId,
+          }),
         ),
       );
     }
-    const reasonCode = error instanceof ApiError ? (error.reasonCode ?? undefined) : undefined;
+    const reasonCode =
+      error instanceof ApiError
+        ? (error.reasonCode ?? undefined)
+        : rawPrismaCode === 'P2028' || rawPrismaCode === 'P2034'
+          ? 'DATABASE_BUSY'
+          : undefined;
     response.status(status).json(
       ErrorResponse.parse({
         code,
@@ -113,15 +214,93 @@ export class ApiController {
   }
 
   @Post('auth/token')
-  tokenPair(@Req() request: ApiRequest, @Body() body: unknown) {
+  async tokenPair(
+    @Req() request: ApiRequest,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
     assertLegacyPasswordAuthEnabled();
     const parsed = TokenPairInput.parse(body);
-    return this.platform.issueTokenPair(parsed.email, parsed.password, parsed.deviceLabel, parsed.totpCode, request.ip ?? '127.0.0.1');
+    const result = await this.platform.issueTokenPair(
+      parsed.email,
+      parsed.password,
+      parsed.deviceLabel,
+      parsed.totpCode,
+      request.ip ?? '127.0.0.1',
+    );
+    setRefreshCookie(request, response, result.refreshToken);
+    return result;
   }
 
   @Post('auth/refresh')
-  refreshToken(@Body() body: unknown) {
-    return this.platform.rotateRefreshToken(body);
+  async refreshToken(
+    @Body() body: unknown,
+    @Req() request?: ApiRequest,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const res = resolveExpressResponse(request, response);
+    const bodyObj =
+      body && typeof body === 'object' && !Array.isArray(body)
+        ? (body as Record<string, unknown>)
+        : null;
+    const rawRefreshToken =
+      typeof bodyObj?.refreshToken === 'string' ? bodyObj.refreshToken : null;
+    const cookieRefreshToken = parseCookieValue(request?.headers?.cookie, REFRESH_COOKIE_NAME);
+
+    if (rawRefreshToken === COOKIE_REFRESH_LOGOUT_SENTINEL) {
+      if (cookieRefreshToken) {
+        await this.platform.revokeRefreshCookieSession(cookieRefreshToken);
+      }
+      clearRefreshCookie(request, response);
+      if (res && typeof res.status === 'function') {
+        res.status(204);
+      }
+      return undefined;
+    }
+
+    if (rawRefreshToken === COOKIE_REFRESH_RESTORE_SENTINEL) {
+      if (!cookieRefreshToken) {
+        if (res && typeof res.status === 'function') {
+          res.status(204);
+        }
+        return undefined;
+      }
+      try {
+        const rotated = await this.platform.rotateRefreshToken({
+          ...bodyObj,
+          refreshToken: cookieRefreshToken,
+        });
+        setRefreshCookie(request, response, rotated.refreshToken);
+        return rotated;
+      } catch (err) {
+        if (
+          (err instanceof ApiError && [401, 403, 423].includes(err.status)) ||
+          err instanceof ZodError
+        ) {
+          clearRefreshCookie(request, response);
+          if (res && typeof res.status === 'function') {
+            res.status(204);
+            return undefined;
+          }
+        }
+        throw err;
+      }
+    }
+
+    try {
+      const effectivePayload =
+        !rawRefreshToken && cookieRefreshToken
+          ? { ...(bodyObj ?? {}), refreshToken: cookieRefreshToken }
+          : body;
+      const rotated = await this.platform.rotateRefreshToken(effectivePayload);
+      setRefreshCookie(request, response, rotated.refreshToken);
+      return rotated;
+    } catch (err) {
+      if (err instanceof ApiError && [401, 403, 423].includes(err.status)) {
+        clearRefreshCookie(request, response);
+      }
+      throw err;
+    }
   }
 
   @Get('auth/devices')
@@ -130,13 +309,24 @@ export class ApiController {
   }
 
   @Delete('auth/devices')
-  async revokeAllDevices(@Req() request: ApiRequest) {
-    return this.platform.revokeDevices(await this.user(request));
+  async revokeAllDevices(
+    @Req() request: ApiRequest,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const result = await this.platform.revokeDevices(await this.user(request));
+    clearRefreshCookie(request, response);
+    return result;
   }
 
   @Delete('auth/devices/:id')
-  async revokeDevice(@Req() request: ApiRequest, @Param('id') id: string) {
-    return this.platform.revokeDevices(await this.user(request), this.id(id));
+  async revokeDevice(
+    @Req() request: ApiRequest,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const result = await this.platform.revokeDevices(await this.user(request), this.id(id));
+    clearRefreshCookie(request, response);
+    return result;
   }
 
   @Put('auth/password')
@@ -180,23 +370,55 @@ export class ApiController {
   }
 
   @Post('auth/otp/register')
-  otpRegister(@Req() request: ApiRequest, @Body() body: unknown) {
-    return this.platform.otpRegister(body, request.ip ?? '127.0.0.1');
+  async otpRegister(
+    @Req() request: ApiRequest,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const result = await this.platform.otpRegister(body, request.ip ?? '127.0.0.1');
+    if ('refreshToken' in result && typeof result.refreshToken === 'string') {
+      setRefreshCookie(request, response, result.refreshToken);
+    }
+    return result;
   }
 
   @Post('auth/otp/register/verify')
-  otpVerifyRegister(@Req() request: ApiRequest, @Body() body: unknown) {
-    return this.platform.otpVerifyRegister(body, request?.ip ?? '127.0.0.1');
+  async otpVerifyRegister(
+    @Req() request: ApiRequest,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const result = await this.platform.otpVerifyRegister(body, request?.ip ?? '127.0.0.1');
+    if ('refreshToken' in result && typeof result.refreshToken === 'string') {
+      setRefreshCookie(request, response, result.refreshToken);
+    }
+    return result;
   }
 
   @Post('auth/otp/login')
-  otpLogin(@Req() request: ApiRequest, @Body() body: unknown) {
-    return this.platform.otpLogin(body, request.ip ?? '127.0.0.1');
+  async otpLogin(
+    @Req() request: ApiRequest,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const result = await this.platform.otpLogin(body, request.ip ?? '127.0.0.1');
+    if ('refreshToken' in result && typeof result.refreshToken === 'string') {
+      setRefreshCookie(request, response, result.refreshToken);
+    }
+    return result;
   }
 
   @Post('auth/otp/login/verify')
-  otpVerifyLogin(@Req() request: ApiRequest, @Body() body: unknown) {
-    return this.platform.otpVerifyLogin(body, request?.ip ?? '127.0.0.1');
+  async otpVerifyLogin(
+    @Req() request: ApiRequest,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const result = await this.platform.otpVerifyLogin(body, request?.ip ?? '127.0.0.1');
+    if ('refreshToken' in result && typeof result.refreshToken === 'string') {
+      setRefreshCookie(request, response, result.refreshToken);
+    }
+    return result;
   }
 
   @Post('auth/otp/password-reset/request')
@@ -270,8 +492,13 @@ export class ApiController {
   }
 
   @Delete('me')
-  async deleteAccount(@Req() request: ApiRequest) {
-    return this.platform.deleteAccount(await this.user(request));
+  async deleteAccount(
+    @Req() request: ApiRequest,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const result = await this.platform.deleteAccount(await this.user(request));
+    clearRefreshCookie(request, response);
+    return result;
   }
 
   @Get('children/:id/plan')

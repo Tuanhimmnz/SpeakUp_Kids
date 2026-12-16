@@ -489,7 +489,7 @@ test('Toàn bộ luồng (a)–(f), chính sách mật khẩu, bootstrap ADMIN, 
   );
 
   // Kiểm tra rate limit theo IP (429 RATE_LIMITED)
-  for (let i = 0; i < 25; i++) {
+  for (let i = 0; i < authService.ipHourlyLimit; i++) {
     await authService.requestPasswordResetOtp(`nonexistent.${i}@gmail.com`, '10.0.0.99');
   }
   await assert.rejects(

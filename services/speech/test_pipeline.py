@@ -2296,7 +2296,7 @@ class ContrastScoringTests(unittest.TestCase):
             )
             self.assertEqual(ok_quick.status_code, 200)
             self.assertEqual(observed_inflight_during_score[-1], 1)
-            self.assertAlmostEqual(observed_quick_max_durs[-1], 1.5, places=3)
+            self.assertAlmostEqual(observed_quick_max_durs[-1], 3.0, places=3)
             self.assertIn("audioQuality", ok_quick.json())
             self.assertIn("audioQuality", ok_score.json())
             self.assertEqual(service.app.state.in_flight_pronunciations, 0)

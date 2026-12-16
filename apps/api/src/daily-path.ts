@@ -252,7 +252,16 @@ export function resolveDisplayedStreakState(params: {
 // Skill Tree Units (NORTH_STANDARD vs ETHNIC_MINORITY)
 // ============================================================================
 
-type SkillUnitKind = 'ln' | 'sx' | 'trch' | 'final_coda' | 'tone_hoinga' | 'tone_all6';
+export type SkillUnitKind = 'ln' | 'sx' | 'trch' | 'final_coda' | 'tone_hoinga' | 'tone_all6';
+
+export const ALL_SKILL_UNIT_KINDS: readonly SkillUnitKind[] = [
+  'ln',
+  'sx',
+  'trch',
+  'final_coda',
+  'tone_hoinga',
+  'tone_all6',
+];
 
 interface SkillUnitSpec {
   readonly unitId: string;
@@ -268,7 +277,7 @@ export const NORTH_STANDARD_UNIT_SPECS: readonly SkillUnitSpec[] = [
     unitId: 'unit-north-1-ln',
     pairGroup: 'l/n',
     title: 'Đầu lưỡi L & N',
-    subtitle: 'Phân biệt âm bên L và âm mũi N qua cặp từ gần gũi',
+    subtitle: 'Bật nhẹ đầu lưỡi cho tiếng L và ngân êm qua mũi cho tiếng N',
     kind: 'ln',
     lessonsTotal: 5,
   },
@@ -311,7 +320,7 @@ export const ETHNIC_MINORITY_UNIT_SPECS: readonly SkillUnitSpec[] = [
     unitId: 'unit-ethnic-1-tones',
     pairGroup: 'tone',
     title: '6 Thanh điệu tiếng Việt',
-    subtitle: 'Nghe chọn và giữ vững đường nét 6 thanh điệu Bắc Bộ ở tốc độ 0.8×',
+    subtitle: 'Nghe chọn chậm rãi và giữ rõ đường nét 6 dấu thanh tiếng Việt',
     kind: 'tone_all6',
     lessonsTotal: 5,
   },
@@ -349,6 +358,16 @@ export const ETHNIC_MINORITY_UNIT_SPECS: readonly SkillUnitSpec[] = [
   },
 ];
 
+export interface PrecomputedExerciseTraits {
+  readonly unitKinds: ReadonlySet<SkillUnitKind>;
+  readonly phonemeGroups10: ReadonlySet<PhonemeContrastGroup10Type>;
+  readonly isToneFocused: boolean;
+  readonly isFinalCodaFocused: boolean;
+  readonly hasMarkedTone: boolean;
+  readonly normTargetLower: string;
+  readonly canonicalTargetLower: string;
+}
+
 export interface CatalogExerciseCandidate {
   id: string;
   slug?: string | null;
@@ -365,6 +384,7 @@ export interface CatalogExerciseCandidate {
   minimalPairImage?: string | null;
   tones?: string[] | null;
   articulatoryCue?: unknown;
+  precomputed?: PrecomputedExerciseTraits;
 }
 
 const CONSONANT_CODA_RHYME_RE = /^([aăâeêioôơuưy]{1,3})(ch|ng|nh|c|m|n|p|t)$/u;
@@ -434,6 +454,9 @@ export function isFinalConsonantFocusedExercise(ex: {
 }
 
 function matchesUnitKind(ex: CatalogExerciseCandidate, kind: SkillUnitKind): boolean {
+  if (ex.precomputed) {
+    return ex.precomputed.unitKinds.has(kind);
+  }
   switch (kind) {
     case 'ln':
       return matchesExercisePhonemeGroup10(ex, 'l/n');
@@ -448,6 +471,48 @@ function matchesUnitKind(ex: CatalogExerciseCandidate, kind: SkillUnitKind): boo
     case 'tone_all6':
       return isToneFocusedExercise(ex) || hasMarkedToneInPhrase(ex.targetText);
   }
+}
+
+export function precomputeExerciseTraits(
+  ex: Pick<CatalogExerciseCandidate, 'targetText' | 'phonologicalPair' | 'minimalPairText'>,
+): PrecomputedExerciseTraits {
+  const phonemeGroups10 = new Set<PhonemeContrastGroup10Type>();
+  for (const grp of CANONICAL_PHONEME_GROUPS_10) {
+    if (matchesExercisePhonemeGroup10(ex, grp)) {
+      phonemeGroups10.add(grp);
+    }
+  }
+  const toneFocused = isToneFocusedExercise(ex);
+  const markedTone = hasMarkedToneInPhrase(ex.targetText);
+  const finalCodaFocused =
+    phonemeGroups10.has('n/ng') ||
+    phonemeGroups10.has('t/c') ||
+    phonemeGroups10.has('m/p') ||
+    (ex.phonologicalPair ?? '').trim().toLowerCase() === 'final_coda' ||
+    hasConsonantCodaInPhrase(ex.targetText);
+
+  const unitKinds = new Set<SkillUnitKind>();
+  if (phonemeGroups10.has('l/n')) unitKinds.add('ln');
+  if (phonemeGroups10.has('s/x')) unitKinds.add('sx');
+  if (phonemeGroups10.has('tr/ch')) unitKinds.add('trch');
+  if (finalCodaFocused) unitKinds.add('final_coda');
+  if (toneFocused) unitKinds.add('tone_hoinga');
+  if (toneFocused || markedTone) unitKinds.add('tone_all6');
+
+  const normTargetLower = normalizeVietnameseText(ex.targetText).toLocaleLowerCase('vi-VN');
+  const canonicalTargetLower = normTargetLower
+    ? canonicalizeVietnameseTextOrthography(normTargetLower)
+    : '';
+
+  return {
+    unitKinds,
+    phonemeGroups10,
+    isToneFocused: toneFocused,
+    isFinalCodaFocused: finalCodaFocused,
+    hasMarkedTone: markedTone,
+    normTargetLower,
+    canonicalTargetLower,
+  };
 }
 
 function computeDomainMastery(stats: {
@@ -509,8 +574,16 @@ export function buildEthnicMinorityBreakdown(params: {
 
     const countsAsTone =
       explicitTone ||
-      (!explicitCoda && (isToneFocusedExercise(ex) || hasMarkedToneInPhrase(ex.targetText)));
-    const countsAsCoda = explicitCoda || (!explicitTone && isFinalConsonantFocusedExercise(ex));
+      (!explicitCoda &&
+        (ex.precomputed
+          ? ex.precomputed.isToneFocused || ex.precomputed.hasMarkedTone
+          : isToneFocusedExercise(ex) || hasMarkedToneInPhrase(ex.targetText)));
+    const countsAsCoda =
+      explicitCoda ||
+      (!explicitTone &&
+        (ex.precomputed
+          ? ex.precomputed.isFinalCodaFocused
+          : isFinalConsonantFocusedExercise(ex)));
 
     const box = clampLeitnerBox(item.box);
     const isSteady = box >= 3 && item.lastVerdict !== 'CONFUSED';
@@ -744,13 +817,27 @@ function deterministicOrderKey(seed: string, id: string): string {
 function matchesConfusedGroupKey(ex: CatalogExerciseCandidate, rawGroup: string): boolean {
   const g = rawGroup.trim().toLowerCase();
   if (!g) return false;
-  if (g === 'final_coda' || g === 'âm cuối') return isFinalConsonantFocusedExercise(ex);
-  if (g === 'tone' || g === 'thanh điệu' || g === 'tones-6') return isToneFocusedExercise(ex) || hasMarkedToneInPhrase(ex.targetText);
-  if (g === 'l_n') return matchesExercisePhonemeGroup10(ex, 'l/n');
-  if (g === 's_x') return matchesExercisePhonemeGroup10(ex, 's/x');
-  if (g === 'tr_ch') return matchesExercisePhonemeGroup10(ex, 'tr/ch');
+  const pre = ex.precomputed;
+  if (g === 'final_coda' || g === 'âm cuối') {
+    return pre ? pre.isFinalCodaFocused : isFinalConsonantFocusedExercise(ex);
+  }
+  if (g === 'tone' || g === 'thanh điệu' || g === 'tones-6') {
+    return pre
+      ? pre.isToneFocused || pre.hasMarkedTone
+      : isToneFocusedExercise(ex) || hasMarkedToneInPhrase(ex.targetText);
+  }
+  if (g === 'l_n') {
+    return pre ? pre.phonemeGroups10.has('l/n') : matchesExercisePhonemeGroup10(ex, 'l/n');
+  }
+  if (g === 's_x') {
+    return pre ? pre.phonemeGroups10.has('s/x') : matchesExercisePhonemeGroup10(ex, 's/x');
+  }
+  if (g === 'tr_ch') {
+    return pre ? pre.phonemeGroups10.has('tr/ch') : matchesExercisePhonemeGroup10(ex, 'tr/ch');
+  }
   if ((CANONICAL_PHONEME_GROUPS_10 as readonly string[]).includes(g)) {
-    return matchesExercisePhonemeGroup10(ex, g as PhonemeContrastGroup10Type);
+    const canonGrp = g as PhonemeContrastGroup10Type;
+    return pre ? pre.phonemeGroups10.has(canonGrp) : matchesExercisePhonemeGroup10(ex, canonGrp);
   }
   return (ex.phonologicalPair ?? '').trim().toLowerCase() === g;
 }
@@ -974,34 +1061,63 @@ export function buildDailyLessonTurns(params: {
   const partnerByNormText = new Map<string, CatalogExerciseCandidate>();
   for (const ex of params.catalog) {
     catalogById.set(ex.id, ex);
-    const norm = normalizeVietnameseText(ex.targetText).toLocaleLowerCase('vi-VN');
+    const norm = ex.precomputed
+      ? ex.precomputed.normTargetLower
+      : normalizeVietnameseText(ex.targetText).toLocaleLowerCase('vi-VN');
     if (norm && !partnerByNormText.has(norm)) {
       partnerByNormText.set(norm, ex);
     }
-    const canon = norm ? canonicalizeVietnameseTextOrthography(norm) : '';
+    const canon = ex.precomputed
+      ? ex.precomputed.canonicalTargetLower
+      : norm
+        ? canonicalizeVietnameseTextOrthography(norm)
+        : '';
     if (canon && !partnerByNormText.has(canon)) {
       partnerByNormText.set(canon, ex);
     }
   }
 
-  const activeUnitUnseen = params.catalog
-    .filter(ex => !params.reviewItems.some(r => r.exerciseId === ex.id) && matchesUnitKind(ex, params.activeSpec.kind))
-    .sort((a, b) => {
-      const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
-      if (rankDiff !== 0) return rankDiff;
-      return deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id));
+  const seenExerciseIds = new Set(params.reviewItems.map(r => r.exerciseId));
+  const rankCache = new Map<string, number>();
+  const getRank = (ex: CatalogExerciseCandidate): number => {
+    let r = rankCache.get(ex.id);
+    if (r === undefined) {
+      r = pinnedFocusRank(ex);
+      rankCache.set(ex.id, r);
+    }
+    return r;
+  };
+  const sortPoolDeterministically = (
+    pool: readonly CatalogExerciseCandidate[],
+    poolSeed: string,
+  ): CatalogExerciseCandidate[] => {
+    if (pool.length <= 1) return [...pool];
+    const decorated = pool.map(ex => ({
+      ex,
+      rank: getRank(ex),
+      key: deterministicOrderKey(poolSeed, ex.id),
+    }));
+    decorated.sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     });
-  const activeUnitSeen = params.catalog
-    .filter(ex => params.reviewItems.some(r => r.exerciseId === ex.id) && matchesUnitKind(ex, params.activeSpec.kind))
-    .sort((a, b) => {
-      const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
-      if (rankDiff !== 0) return rankDiff;
-      return deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id));
-    });
+    return decorated.map(d => d.ex);
+  };
+
+  const activeUnitUnseen = sortPoolDeterministically(
+    params.catalog.filter(
+      ex => !seenExerciseIds.has(ex.id) && matchesUnitKind(ex, params.activeSpec.kind),
+    ),
+    seed,
+  );
+  const activeUnitSeen = sortPoolDeterministically(
+    params.catalog.filter(
+      ex => seenExerciseIds.has(ex.id) && matchesUnitKind(ex, params.activeSpec.kind),
+    ),
+    seed,
+  );
   const activeUnitPool = [...activeUnitUnseen, ...activeUnitSeen];
   const strictUnitFocus = Boolean(params.focusActiveUnit && activeUnitPool.length > 0);
-
-  const seenExerciseIds = new Set(params.reviewItems.map(r => r.exerciseId));
   const dueReviews = params.reviewItems
     .filter(r => {
       const dueMs = (r.dueAt instanceof Date ? r.dueAt : new Date(r.dueAt)).getTime();
@@ -1016,20 +1132,16 @@ export function buildDailyLessonTurns(params: {
       return clampLeitnerBox(a.box) - clampLeitnerBox(b.box) || da - db;
     });
 
-  const otherUnseen = params.catalog
-    .filter(ex => !seenExerciseIds.has(ex.id) && !matchesUnitKind(ex, params.activeSpec.kind))
-    .sort((a, b) => {
-      const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
-      if (rankDiff !== 0) return rankDiff;
-      return deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id));
-    });
-  const fallbackSeenPool = params.catalog
-    .filter(ex => seenExerciseIds.has(ex.id))
-    .sort((a, b) => {
-      const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
-      if (rankDiff !== 0) return rankDiff;
-      return deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id));
-    });
+  const otherUnseen = sortPoolDeterministically(
+    params.catalog.filter(
+      ex => !seenExerciseIds.has(ex.id) && !matchesUnitKind(ex, params.activeSpec.kind),
+    ),
+    seed,
+  );
+  const fallbackSeenPool = sortPoolDeterministically(
+    params.catalog.filter(ex => seenExerciseIds.has(ex.id)),
+    seed,
+  );
 
   // When parent explicitly pinned focus pairs (including pairs without a dedicated unit like r/d/gi),
   // ensure unseen exercises matching the pinned focus pairs lead `newCandidatesPool` (unless strictUnitFocus).
@@ -1037,10 +1149,10 @@ export function buildDailyLessonTurns(params: {
     cleanFocusPairs.length > 0 && !isUntouchedDefaultFocusPairs(cleanFocusPairs);
   const prioritizedNewUnseen = hasExplicitCustomFocus
     ? [
-        ...activeUnitUnseen.filter(ex => pinnedFocusRank(ex) < 999),
-        ...otherUnseen.filter(ex => pinnedFocusRank(ex) < 999),
-        ...activeUnitUnseen.filter(ex => pinnedFocusRank(ex) >= 999),
-        ...otherUnseen.filter(ex => pinnedFocusRank(ex) >= 999),
+        ...activeUnitUnseen.filter(ex => getRank(ex) < 999),
+        ...otherUnseen.filter(ex => getRank(ex) < 999),
+        ...activeUnitUnseen.filter(ex => getRank(ex) >= 999),
+        ...otherUnseen.filter(ex => getRank(ex) >= 999),
       ]
     : [...activeUnitUnseen, ...otherUnseen];
 
@@ -1050,11 +1162,7 @@ export function buildDailyLessonTurns(params: {
   const fallbackPaddingPool = strictUnitFocus
     ? activeUnitPool
     : hasExplicitCustomFocus
-      ? [...params.catalog].sort(
-          (a, b) =>
-            pinnedFocusRank(a) - pinnedFocusRank(b) ||
-            deterministicOrderKey(seed, a.id).localeCompare(deterministicOrderKey(seed, b.id)),
-        )
+      ? sortPoolDeterministically(params.catalog, seed)
       : params.catalog;
 
   const secondaryPinnedGroup =
@@ -1069,30 +1177,20 @@ export function buildDailyLessonTurns(params: {
       : null);
 
   let confusedPool = effectiveConfusedTarget
-    ? params.catalog
-        .filter(
+    ? sortPoolDeterministically(
+        params.catalog.filter(
           ex =>
             matchesConfusedGroupKey(ex, effectiveConfusedTarget) &&
             (!strictUnitFocus || matchesUnitKind(ex, params.activeSpec.kind)),
-        )
-        .sort((a, b) => {
-          const rankDiff = pinnedFocusRank(a) - pinnedFocusRank(b);
-          if (rankDiff !== 0) return rankDiff;
-          return deterministicOrderKey(`${seed}:confused`, a.id).localeCompare(
-            deterministicOrderKey(`${seed}:confused`, b.id),
-          );
-        })
+        ),
+        `${seed}:confused`,
+      )
     : [];
   if (confusedPool.length === 0 && !strictUnitFocus && cleanFocusPairs.length > 0) {
-    confusedPool = params.catalog
-      .filter(ex => pinnedFocusRank(ex) < 999)
-      .sort(
-        (a, b) =>
-          pinnedFocusRank(a) - pinnedFocusRank(b) ||
-          deterministicOrderKey(`${seed}:confused`, a.id).localeCompare(
-            deterministicOrderKey(`${seed}:confused`, b.id),
-          ),
-      );
+    confusedPool = sortPoolDeterministically(
+      params.catalog.filter(ex => getRank(ex) < 999),
+      `${seed}:confused`,
+    );
   }
 
   const toItem = (row: CatalogExerciseCandidate) =>

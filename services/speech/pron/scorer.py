@@ -50,6 +50,7 @@ from .g2p_north import (
     ConfusionCompetitor,
     SyllablePhones,
     canonicalize_vietnamese_orthography,
+    format_vietnamese_g2p_unit_display,
     g2p_phrase,
     get_confusion_competitors,
     normalize_vietnamese_text,
@@ -3229,10 +3230,11 @@ class PronunciationScorer:
                 else:
                     rime_ok = False
                     rime_heard = worst_r_comp.competitor if worst_r_comp is not None else syl.rime
+                    rime_disp = format_vietnamese_g2p_unit_display("rime", syl.rime, syl.text) or syl.rime
                     rime_hint = (
                         worst_r_comp.hint
                         if worst_r_comp is not None
-                        else f"Con chú ý phát âm rõ vần '{syl.rime}' nhé!"
+                        else f"Con chú ý phát âm rõ vần '{rime_disp}' nhé!"
                     )
             else:
                 tail_lp = ctc_log_probs[max(0, e_frame - 4) : min(T, max(e_frame, r_end) + (1 if is_reverb else 2))]
@@ -3242,10 +3244,12 @@ class PronunciationScorer:
                     spurious_tok = PHONEME_VOCAB[
                         int(_CONSONANT_CODA_IDS[int(np.argmax(np.max(tail_lp[:, _CONSONANT_CODA_IDS], axis=0)))])
                     ]
+                    spurious_disp = "-c" if spurious_tok == "-k" else spurious_tok
+                    rime_disp = format_vietnamese_g2p_unit_display("rime", syl.rime, syl.text) or syl.rime
                     rime_margin = float(spurious_thr - spurious_coda_lp)
                     rime_ok = False
                     rime_heard = f"{syl.rime}{spurious_tok.lstrip('-')}"
-                    rime_hint = f"Tiếng '{syl.text}' là vần mở '{syl.rime}', con không đóng âm cuối '{spurious_tok}' nhé!"
+                    rime_hint = f"Tiếng '{syl.text}' là vần mở '{rime_disp}', con không đóng âm cuối '{spurious_disp}' nhé!"
                 else:
                     rime_margin = float(max(0.5, 2.0 + rime_gop))
                     rime_ok = rime_gop >= thr.rime_gop_min
@@ -3337,10 +3341,11 @@ class PronunciationScorer:
                         )
                     )
                 if not rime_score.ok:
+                    rime_disp_fallback = format_vietnamese_g2p_unit_display("rime", syl.rime, syl.text) or syl.rime
                     failed_units.append(
                         (
                             rime_score.margin - thr.rime_margin_min,
-                            rime_hint or f"Con chú ý vần '{syl.rime}' của tiếng '{syl.text}' nhé!",
+                            rime_hint or f"Con chú ý vần '{rime_disp_fallback}' của tiếng '{syl.text}' nhé!",
                             thr.rime_confused_max,
                         )
                     )

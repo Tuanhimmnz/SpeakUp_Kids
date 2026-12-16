@@ -99,7 +99,8 @@ export function issueToken(userId: string, secret: string, claims?: { role?: str
 export function issueAccessToken(userId: string, secret: string, claims?: { role?: string; tokenVersion?: number }): string {
   const payload: Record<string, unknown> = { tv: claims?.tokenVersion ?? 0 };
   if (claims?.role) payload.role = claims.role;
-  return jwt.sign(payload, secret, { algorithm: 'HS256', subject: userId, issuer: 'speakup-local', audience: 'speakup', expiresIn: '15m' });
+  const ttl = (process.env.ACCESS_TOKEN_TTL?.trim() || '2h') as jwt.SignOptions['expiresIn'];
+  return jwt.sign(payload, secret, { algorithm: 'HS256', subject: userId, issuer: 'speakup-local', audience: 'speakup', expiresIn: ttl });
 }
 
 export function authenticate(header: string | undefined, secret: string): string {

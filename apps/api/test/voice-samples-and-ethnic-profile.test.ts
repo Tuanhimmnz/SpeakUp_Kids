@@ -410,7 +410,7 @@ test('M6-2: Admin Voice Sample Studio HTTP surface enforces RBAC, RIFF 16kHz mon
   }
 });
 
-test('M6-3: Pronunciation Scorer Proxy (/pronunciation-score & /pronunciation-quick) forwards learnerProfile, detects minimal-pair confusion in WordRain, enforces <=1.5s quick limit, and falls back to /v1/contrast-scores', async () => {
+test('M6-3: Pronunciation Scorer Proxy (/pronunciation-score & /pronunciation-quick) forwards learnerProfile, detects minimal-pair confusion in WordRain, enforces <=3.0s quick limit (accepting 1.9s two-syllable clips), and falls back to /v1/contrast-scores', async () => {
   let mockMode: 'PRON_V2' | 'CONTRAST_FALLBACK' = 'PRON_V2';
   let lastUpstreamBodyStr = '';
   let lastUpstreamPath = '';
@@ -683,7 +683,7 @@ test('M6-3: Pronunciation Scorer Proxy (/pronunciation-score & /pronunciation-qu
       durationSeconds: 1.9,
       amplitude: 0.25,
     });
-    const tooLongRes = await fetch(
+    const twoSylQuickRes = await fetch(
       `${base}/children/${childId}/pronunciation-quick?candidates=${encodeURIComponent('nón,cá')}`,
       {
         method: 'POST',
@@ -692,6 +692,26 @@ test('M6-3: Pronunciation Scorer Proxy (/pronunciation-score & /pronunciation-qu
           'Content-Type': 'audio/wav',
         },
         body: new Uint8Array(tooLongWav),
+      },
+    );
+    assert.equal(twoSylQuickRes.status, 201);
+
+    const over3sWav = buildCustomWavBuffer({
+      sampleRate: 16000,
+      channels: 1,
+      bitsPerSample: 16,
+      durationSeconds: 3.2,
+      amplitude: 0.25,
+    });
+    const tooLongRes = await fetch(
+      `${base}/children/${childId}/pronunciation-quick?candidates=${encodeURIComponent('nón,cá')}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'audio/wav',
+        },
+        body: new Uint8Array(over3sWav),
       },
     );
     assert.equal(tooLongRes.status, 422);

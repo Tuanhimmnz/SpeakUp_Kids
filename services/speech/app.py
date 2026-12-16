@@ -851,7 +851,7 @@ async def pronunciation_quick(
     candidates: Optional[str] = Form(None),
     target_text: Optional[str] = Form(None),
     learner_profile: str = Form("NORTH_STANDARD"),
-    max_duration_seconds: float = Form(1.5),
+    max_duration_seconds: float = Form(3.0),
 ):
     payload = await _read_bounded_audio_upload(request, file)
     profile = (learner_profile or "NORTH_STANDARD").strip().upper()
