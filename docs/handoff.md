@@ -66,7 +66,7 @@ node scripts/prepush-check.mjs --all
 Các cổng kiểm chứng mở rộng:
 - **Kiểm thử kịch bản xuất hồ sơ & thống kê Python**: `.\.venv\Scripts\python.exe -m unittest discover -s scripts -p "test_*.py"` (`46` bài đạt, `1` bài bỏ qua có chủ đích do môi trường chạy không nạp `torch`).
 - **Đóng gói bundle di động Hermes (`ios` & `android`)**: `npx --prefix apps/mobile expo export --output-dir ../../.local/mobile-export --clear`.
-- **Kiểm thử trình duyệt đầu-cuối Playwright (`13` tuyến × 3 khung hình)**: `npm run test:e2e` (khi cụm `:3100/:4000/:8001/:8025` đang chạy).
+- **Kiểm thử trình duyệt đầu-cuối Playwright (`e2e/run-e2e.ts`)**: `npm run test:e2e` đạt **`85/85` mặt cắt** (`13/13` tuyến × 3 khung hình, **`28/28` phóng chữ `200%`**, **`19/19` `Tab`**, **`6/6` luồng chính**, `0` lỗi), xác nhận dựng máy một lệnh từ bản sao chép sạch (`G4`: `2.606` bài & `3` tài khoản `@speakup.local`) và **`2/2` vòng bắt lỗi ca biên liên tiếp `P0=0, P1=0`**.
 
 ---
 

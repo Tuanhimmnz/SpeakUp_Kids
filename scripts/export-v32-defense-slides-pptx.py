@@ -512,7 +512,7 @@ def build_15_slides() -> list[SlideBuilder]:
             "2.606 bài 5 Bậc · 3.227 WAV",
             "ONNX F1 = 89,86% (+19,05 pp)",
             "CPU P50: 29,87 / 46,43 ms",
-            "424+147+165 Tests · 19/19",
+            "431+147+165 Tests · 19/19",
         ],
         accent_hex="0EA5E9",
         fill_hex="1E293B",
@@ -1130,7 +1130,7 @@ def build_15_slides() -> list[SlideBuilder]:
     s13.add_header_and_footer(
         "Trang 13 · Hệ thống 10 Cổng Kiểm định Tự động & Triển khai Thực tế",
         "10 Cổng Kiểm định Tự động · Dựng Máy Một Lệnh & Triển khai HTTPS VPS (13 Tuyến)",
-        "Đạt 10/10 cổng tự động (424 Monorepo, 147 Mobile, 165 Speech Python, 19/19 preflight, E2E 79 mặt cắt 0 lỗi) & 8 container healthy trên VPS HTTPS.",
+        "Đạt 10/10 cổng tự động (431 Monorepo, 147 Mobile, 165 Speech Python, 19/19 preflight, E2E 85 mặt cắt 0 lỗi) & 8 container healthy trên VPS HTTPS.",
         accent_hex="2563EB",
     )
     s13.add_table(
@@ -1143,7 +1143,7 @@ def build_15_slides() -> list[SlideBuilder]:
         rows=[
             ["E-1", "Kiểm thử bộ giả lập", "Máy trạng thái 10 bước, hạn mức lỗi 20 lượt, xung đột 409", "Không chứng minh độ chính xác mô hình tiếng nói"],
             ["E-2", "Mô hình thật ONNX & ASR", "wav2vec2-pron-v2 ONNX (F1=89,86%) & 14 PhoWhisper int8", "Ngữ liệu bất giao người đọc; không thay trẻ thực địa"],
-            ["E-3", "Playwright 13 tuyến & Hermes", "79 mặt cắt E2E (3 khung hình) + gói Hermes ios/android", "Chưa kiểm chứng cuộc gọi phần cứng điện thoại vật lý"],
+            ["E-3", "Playwright 13 tuyến & Hermes", "85 mặt cắt E2E (3 khung hình) + gói Hermes ios/android", "Chưa kiểm chứng cuộc gọi phần cứng điện thoại vật lý"],
             ["E-4", "Ngữ liệu trẻ em thực địa", "Kiểm định thực địa giọng trẻ 4–8 tuổi có phê duyệt IRB", "Công bố trung thực: NOT_VERIFIED (G5-01, G5-03)"],
         ],
         header_fill="1E3A8A",
@@ -1155,7 +1155,7 @@ def build_15_slides() -> list[SlideBuilder]:
         7.55,
         1.84,
         badge_text="TỔNG HỢP 10 CỔNG KIỂM ĐỊNH & HẠ TẦNG DỰNG MỘT LỆNH",
-        title="19/19 Preflight · 424+147+165+46/47 Tests · E2E 79/79 Mặt cắt",
+        title="19/19 Preflight · 431+147+165+46/47 Tests · E2E 85/85 Mặt cắt",
         bullets=[
             "Một lệnh npx tsx scripts/local-stack.ts dựng trọn cụm :3100/:4000/:8001/:8025/:55432 + 3 tài khoản mẫu @speakup.local.",
             "E2E 13/13 tuyến × 3 khung hình (0 lỗi 404/500/console) · VPS HTTPS 8 container healthy: speakup.160-250-133-168.sslip.io.",
@@ -1220,7 +1220,7 @@ def build_15_slides() -> list[SlideBuilder]:
     s15.add_header_and_footer(
         "Trang 15 · Kết luận Đóng góp, Giới hạn Trung thực & Hướng Phát triển",
         "Tổng kết Đóng góp v3.0.0, Ma trận Giới hạn Trung thực & Lộ trình Nghiên cứu IRB",
-        "Hoàn thiện đồng bộ hệ thống v3.0.0 (13 tuyến :3100, 98 OpenAPI / 27 Models, ONNX F1 = 89,86%, 424+147+165 tests) & công bố trung thực giới hạn.",
+        "Hoàn thiện đồng bộ hệ thống v3.0.0 (13 tuyến :3100, 98 OpenAPI / 27 Models, ONNX F1 = 89,86%, 431+147+165 tests) & công bố trung thực giới hạn.",
         accent_hex="F59E0B",
     )
     s15.add_card(

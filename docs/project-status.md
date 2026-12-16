@@ -32,14 +32,14 @@ Toàn bộ kho mã được kiểm soát chặt chẽ qua 10 cổng kiểm đị
 
 1. **Kiểm kiểu tĩnh Monorepo (`npm run typecheck`)**: **ĐẠT** (`0` lỗi trên `contracts`, `api`, `web`, `scripts`).
 2. **Kiểm kiểu tĩnh Di động (`npm run typecheck:mobile`)**: **ĐẠT** (`0` lỗi trên cả TypeScript `5.9.3` và `6.0.3`).
-3. **Kiểm thử đơn vị & tích hợp Monorepo (`npm test`)**: **`424/424` bài đạt** (`73` contracts + `178` API + `173` Web).
+3. **Kiểm thử đơn vị & tích hợp Monorepo (`npm test`)**: **`431/431` bài đạt** (`73` contracts + `178` API + `180` Web).
 4. **Kiểm thử ứng dụng Di động (`npm run test:mobile`)**: **`147/147` bài đạt** (+ đóng gói sạch `npx expo export` cho `ios` & `android`).
 5. **Kiểm thử dịch vụ Tiếng nói & Kịch bản Python**: **`165/165` bài giọng nói đạt** (`services/speech`) và **`46/47` bài kịch bản đạt** (`scripts/test_*.py`, `1` bài bỏ qua có chủ đích do runtime sản xuất chỉ nạp `onnxruntime`, không nạp `torch`).
 6. **Kiểm toán tuân thủ pháp lý Việt Nam (`npm run check:vnlaw`)**: **`10` `GREEN_PASS`, `1` `GRAY_NA`, `0` `RED_FIX_NOW`** trên 6 văn bản pháp luật (`91/2025/QH15`, `356/2025/NĐ-CP`, `102/2016/QH13`, `24/2018/QH14`, `116/2025/QH15`, `134/2025/QH15`).
 7. **Kiểm toán học liệu nghiêm ngặt (`npx tsx scripts/audit-content.ts --strict`)**: **`2.606 / 2.606` bài `APPROVED` hợp lệ** (`invalidCount = 0`).
 8. **Kiểm định cấu trúc tài liệu & hợp đồng (`npm run validate:docs`)**: **ĐẠT** (bảo toàn mã băm đề cương nguồn, `15` yêu cầu, `46` hạng mục backlog, `10` giai đoạn, `>= 5` biểu đồ tuần tự, `98` thao tác OpenAPI và `100%` liên kết nội bộ hợp lệ).
 9. **Kiểm tra sẵn sàng bảo vệ (`npx tsx scripts/defense-preflight.ts`)**: **`14/14` cổng ngoại tuyến đạt** (`--offline`) và **`19/19` cổng trực tuyến đạt** khi cụm dịch vụ đang chạy.
-10. **Chốt chặn bảo mật gói mã nguồn (`node scripts/prepush-check.mjs --all`)**: **`0` phát hiện** (chặn tuyệt đối khóa bí mật, `.env`, tệp âm thanh và nhị phân cá nhân), đi kèm cổng kiểm thử trình duyệt đầu-cuối Playwright `e2e/run-e2e.ts` phủ trọn **`13/13` tuyến trang × 3 khung hình** (`1440×900`, `390×844`, `360×740`).
+10. **Chốt chặn bảo mật gói mã nguồn (`node scripts/prepush-check.mjs --all`)**: **`0` phát hiện** (chặn tuyệt đối khóa bí mật, `.env`, tệp âm thanh và nhị phân cá nhân), đi kèm cổng kiểm thử trình duyệt đầu-cuối Playwright `e2e/run-e2e.ts` đạt **`85/85` mặt cắt** (`13/13` tuyến × 3 khung hình, **`28/28` phóng chữ `200%`**, **`19/19` điều hướng `Tab`**, **`6/6` luồng nghiệp vụ**, `0` lỗi), nghiệm thu dựng máy một lệnh từ bản sao chép sạch (`G4`: `2.606` bài `APPROVED` & `3` tài khoản `@speakup.local`) và **`2/2` vòng bắt lỗi ca biên liên tiếp sạch `P0=0, P1=0`**.
 
 ---
 

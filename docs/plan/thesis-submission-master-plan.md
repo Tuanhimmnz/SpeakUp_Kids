@@ -51,7 +51,7 @@ flowchart TB
 3. **Kiến trúc bảo vệ dữ liệu trẻ em theo thiết kế tuân thủ 6 văn bản pháp luật Việt Nam**:
    - Khóa dòng `SELECT ... FOR UPDATE` trên mọi đường ghi/thay đổi đồng thuận kết hợp hàng rào `dataEpoch` hủy tức thời kết quả worker trả muộn; khôi phục phiên qua `F5` bằng cookie `HttpOnly` (`0` khóa `localStorage`/`sessionStorage`); lưu trữ âm thanh hạn định 30 ngày kèm hàng rào chặn đọc quá hạn ngay lúc truy vấn; đối chiếu sổ cái xóa JSONL (`reconcileTombstoneLedgerEntries`) sau `pg_restore`; đạt `10/10` tiêu chí áp dụng trên 6 văn bản pháp luật Việt Nam (`91/2025/QH15`..`134/2025/QH15`).
 4. **Hệ thống kiểm chứng 10 cổng tự động, dựng máy một lệnh & triển khai sản xuất HTTPS**:
-   - Dựng trọn cụm cục bộ bằng một lệnh `npx tsx scripts/local-stack.ts` (khởi tạo sẵn 3 tài khoản mẫu `@speakup.local`); vận hành trực tuyến HTTPS tại **https://speakup.160-250-133-168.sslip.io**; đạt **`424/424` bài kiểm thử Monorepo**, **`147/147` bài Mobile**, **`165/165` bài giọng nói Python**, **`46/47` bài kịch bản Python**, **`14/14` cổng `defense-preflight --offline` (`19/19` trực tuyến)** và E2E Playwright `13/13` tuyến × 3 khung hình.
+   - Dựng trọn cụm cục bộ bằng một lệnh `npx tsx scripts/local-stack.ts` (khởi tạo sẵn 3 tài khoản mẫu `@speakup.local`); vận hành trực tuyến HTTPS tại **https://speakup.160-250-133-168.sslip.io**; đạt **`431/431` bài kiểm thử Monorepo**, **`147/147` bài Mobile**, **`165/165` bài giọng nói Python**, **`46/47` bài kịch bản Python**, **`14/14` cổng `defense-preflight --offline` (`19/19` trực tuyến)** và E2E Playwright `13/13` tuyến × 3 khung hình.
 
 ---
 

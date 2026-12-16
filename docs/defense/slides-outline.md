@@ -27,7 +27,7 @@ Mọi con số kỹ thuật và khẳng định học thuật trên trang chiế
 | **Trang 10** | Bảng quản trị `/workspace/admin`, bàn biên tập học liệu & phòng thu mẫu `/quan-tri/thu-mau` | 1:00 | Truy vấn gộp `O(1)` theo `dataEpoch`, phát âm thanh `no-store` ghi `AuditEvent`, kiểm chất lượng `VoiceSample` & xuất `60/20/20` |
 | **Trang 11** | Ứng dụng di động đa nền tảng (`apps/mobile` · `147/147` kiểm thử) & quy trình iOS từ Windows | 0:55 | Expo SDK 57, kiểu tĩnh TS 5.9 & 6.0, vùng chạm `>= 48dp` (nút thu `64dp`), trần thu `14s`, xóa tệp tạm `finally`, bundle Hermes |
 | **Trang 12** | Lưu trữ hạn định 30 ngày (`HEAD 404`) & sổ cái xóa JSONL chống hồi sinh sau `pg_restore` | 0:50 | Khóa tư vấn `4902`, hàng rào chặn đọc quá hạn 30 ngày ngay lúc truy vấn, `reconcileTombstoneLedgerEntries` trên tệp JSONL |
-| **Trang 13** | Hệ thống 10 cổng kiểm định tự động, một lệnh dựng máy & triển khai HTTPS VPS | 0:55 | `424` test Monorepo, `147` Mobile, `165` Speech Python, `46/47` Script Python, `14/14` (`19/19`) preflight, E2E `13/13` tuyến |
+| **Trang 13** | Hệ thống 10 cổng kiểm định tự động, một lệnh dựng máy & triển khai HTTPS VPS | 0:55 | `431` test Monorepo, `147` Mobile, `165` Speech Python, `46/47` Script Python, `14/14` (`19/19`) preflight, E2E `13/13` tuyến |
 | **Trang 14** | Trình diễn trực tiếp 5 chặng khép kín (6 phút 45 giây) trên hệ thống thật `:3100` | 6:45 | Thực thi trực tiếp 5 luồng nghiệp vụ với bộ tài khoản mẫu `@speakup.local` và hộp thư OTP Mailpit `:8025` |
 | **Trang 15** | Kết luận đóng góp, ma trận giới hạn trung thực (`NOT_VERIFIED`) & hướng phát triển IRB | 0:55 | Công bố rõ `G5-01`, `G5-03 = NOT_VERIFIED`, `childConsentFieldDataUsed = false` và lộ trình nghiên cứu thực địa có IRB |
 
@@ -172,7 +172,7 @@ Mọi con số kỹ thuật và khẳng định học thuật trên trang chiế
   - **Phân tách minh bạch 4 cấp độ bằng chứng**: `E-1` (kiểm thử máy trạng thái với bộ cung cấp giả lập), `E-2` (thực nghiệm mô hình thật trên tập bất giao người đọc), `E-3` (kiểm thử đầu-cuối trình duyệt Playwright & đóng gói di động Hermes), `E-4` (kiểm định giọng trẻ thực địa = `NOT_VERIFIED`).
   - **Kết quả thực thi thực tế toàn bộ các cổng chất lượng**:
     - Kiểm kiểu tĩnh `typecheck` & `typecheck:mobile`: **`0` lỗi**.
-    - Kiểm thử tự động: **`424/424` bài Monorepo** (`73` contracts + `178` API + `173` Web), **`147/147` bài Mobile**, **`165/165` bài giọng nói Python**, **`46/47` bài kịch bản Python** (`1` bài bỏ qua có chủ đích vì môi trường chạy không nạp `torch`).
+    - Kiểm thử tự động: **`431/431` bài Monorepo** (`73` contracts + `178` API + `180` Web), **`147/147` bài Mobile**, **`165/165` bài giọng nói Python**, **`46/47` bài kịch bản Python** (`1` bài bỏ qua có chủ đích vì môi trường chạy không nạp `torch`).
     - Kiểm toán học liệu, tài liệu, pháp lý & bảo mật: **`2.606/2.606` bài hợp lệ**, `validate:docs` (`0` liên kết gãy, `98` thao tác OpenAPI), `check:vnlaw` (`10` `GREEN_PASS`), `defense-preflight` (**`14/14` ngoại tuyến, `19/19` trực tuyến**), `prepush-check.mjs --all` (`0` phát hiện), cùng E2E Playwright phủ đủ **`13/13` tuyến Web × 3 khung hình**.
   - **Triển khai thực tế**: Dựng trọn cụm cục bộ bằng một lệnh `npx tsx scripts/local-stack.ts` và vận hành trực tuyến HTTPS 8 container `healthy` tại **https://speakup.160-250-133-168.sslip.io**.
 - **Minh họa trên trang chiếu**: Bảng tổng hợp kết quả 10 cổng kiểm định tự động và trạng thái VPS HTTPS.
