@@ -803,7 +803,7 @@ def build_15_slides() -> list[SlideBuilder]:
         title="Khóa calibration.json 30e483c2… · 0/94 Lệch Mẫu Sạch val_eval",
         bullets=[
             "Tiền xử lý khử xung < 8 ms, lọc hài nguồn 50/60 Hz, cổng Wiener < 4,2 kHz & khử vang lớp học có điều kiện RT60 >= 240 ms.",
-            "Việt hóa nhãn gợi ý quốc ngữ ('oai', 'eo', 'oa') giữ nguyên 0/94 phán quyết trên val_eval và bảo toàn tập test mù.",
+            "Chuẩn hóa formant 2D & MAX_F0_HZ=620 Hz giữ 0/94 lệch val_eval gốc; độ bền MÔ PHỎNG (N=94): l/n F1=96,30%, freq_axis_x1.20 +1,94 pp.",
         ],
         accent_hex="4F46E5",
         bullet_pt=9.8,
@@ -949,7 +949,7 @@ def build_15_slides() -> list[SlideBuilder]:
         bullets=[
             "Nhịp đồng hành 7 ngày & báo cáo 14 ngày (/report) duyệt một lượt O(N) theo múi giờ Asia/Ho_Chi_Minh, biểu đồ SVG có <title>/<desc>.",
             "Thẻ 'Gợi ý 5 phút tối nay cùng con' phát mẫu miền Bắc 16 kHz một chạm kèm công tắc chậm 0,8× và ghim 1–3 nhóm âm trọng tâm.",
-            "Phiếu tóm tắt tuần khổ A4 gấp đôi không chứa thông tin định danh cá nhân (0 biệt danh trẻ, 0 ký hiệu %, 0 nhãn nhạy cảm).",
+            "Phiếu tóm tắt tuần khổ A4 không chứa PII; lời dẫn cặp L/N theo khung PCC-S/PCC-D (Ben Phạm & McLeod: rèn chuẩn chính tả, phi bệnh lý).",
             "Khay nghe chậm 0,8× và xác nhận lũy đẳng (idempotent) các lượt thu UNCLEAR mà không hạ hộp Leitner của trẻ.",
             "Hợp nhất qua effectiveObservation() chống cộng trùng; tuyệt đối không dùng văn bản sinh tự do để đánh giá trẻ.",
         ],
@@ -1251,7 +1251,7 @@ def build_15_slides() -> list[SlideBuilder]:
         badge_text="HƯỚNG PHÁT TRIỂN TIẾP THEO & LỜI CẢM ƠN",
         title="Lộ trình Nghiên cứu Thực địa Có Phê duyệt IRB",
         bullets=[
-            "Phối hợp cơ sở giáo dục mầm non/tiểu học (gồm vùng đa ngữ) & chuyên gia âm ngữ thu mẫu giọng trẻ có IRB theo Luật 91/2025/QH15.",
+            "Đối sánh 13 nguồn (VLSP 2023 VMD SoICT–HUST, LingWav2Vec2, VietSLP); gửi thư xin ngữ liệu trẻ & thu mẫu IRB theo Luật 91/2025/QH15.",
             "Sử dụng trực tiếp gói 60/20/20 từ /quan-tri/thu-mau tái hiệu chuẩn calibration.json theo nhóm tuổi 4–6 / 7–8 và mở rộng G2P Trung – Nam.",
             "Triển khai thử nghiệm đồng hành thực địa qua TestFlight iOS và APK Android ký nội bộ trên đa dạng phần cứng thiết bị.",
             "Em (Dương Trọng Tuấn — MSV 1771020715) xin trân trọng cảm ơn Quý Thầy Cô Hội đồng và GVHD ThS. Lê Tuấn Anh đã lắng nghe!",
