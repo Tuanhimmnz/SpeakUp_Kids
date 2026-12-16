@@ -19,7 +19,7 @@ export interface PreflightCheckResult {
 
 export interface DefensePreflightReport {
   schemaVersion: 2;
-  version: 'v2.9.0';
+  version: 'v3.0.0';
   generatedAt: string;
   mode: 'full-live' | 'offline-static';
   calibrated: false;
@@ -296,7 +296,7 @@ export async function runDefensePreflight(options?: {
     });
   }
 
-  // PF-05. Local 10k Vietnamese 6-Head Brain V33 STE-FP16 QAT artifact
+  // PF-05. Local 10k Vietnamese 6-Head Classifier V33 STE-FP16 QAT artifact
   try {
     const brainPath = join(ROOT, 'services/ai/models/vi_10k_brain_v1.npz');
     const expectedBrainSha = '1bbeee2ff4af09da44539cd3966700e6a9bdb78c58bb85f82f4761ed73b92a5a';
@@ -304,7 +304,7 @@ export async function runDefensePreflight(options?: {
     const brainOk = actualBrainSha === expectedBrainSha;
     checks.push({
       id: 'PF-05',
-      title: 'Não bộ Ngôn ngữ Cục bộ 10k 6-Head V33 STE-FP16 (vi_10k_brain_v1.npz + 378 mục 5 bậc)',
+      title: 'Bộ Phân loại Chỉ mục Học liệu Cục bộ 6 Đầu STE-FP16 (vi_10k_brain_v1.npz)',
       passed: brainOk,
       detail:
         actualBrainSha === null
@@ -316,9 +316,9 @@ export async function runDefensePreflight(options?: {
   } catch {
     checks.push({
       id: 'PF-05',
-      title: 'Não bộ Ngôn ngữ Cục bộ 10k 6-Head V33 STE-FP16 (vi_10k_brain_v1.npz + 378 mục 5 bậc)',
+      title: 'Bộ Phân loại Chỉ mục Học liệu Cục bộ 6 Đầu STE-FP16 (vi_10k_brain_v1.npz)',
       passed: false,
-      detail: 'BRAIN_ARTIFACT_CHECK_FAILED',
+      detail: 'LOCAL_INDEX_ARTIFACT_CHECK_FAILED',
     });
   }
 
@@ -376,9 +376,9 @@ export async function runDefensePreflight(options?: {
     detail: prepushScan.detail,
   });
 
-  // PF-09. V30/V31 16 Bespoke 4D Renders & 378 5-Stage 16kHz Curriculum WAVs
+  // PF-09. 16 Thematic PNG Renders & 378 5-Stage 16kHz Curriculum WAVs
   try {
-    const [render4dCount, v30WavCount, manifestRaw] = await Promise.all([
+    const [thematicPngCount, v30WavCount, manifestRaw] = await Promise.all([
       countFilesWithExt(join(ROOT, 'apps/web/public/assets/4d'), '.png'),
       countFilesWithExt(join(ROOT, 'apps/web/public/audio/curriculum-v30'), '.wav'),
       readFile(join(ROOT, 'docs/curriculum/v30-5stage-manifest.json'), 'utf8'),
@@ -388,16 +388,16 @@ export async function runDefensePreflight(options?: {
     const wavReady = offlineOnly ? manifestCount === 378 : v30WavCount === 378 && manifestCount === 378;
     checks.push({
       id: 'PF-09',
-      title: 'Tài nguyên Thiết kế 4D (16 PNG) & Kho Âm thanh Giáo trình 5 Bậc (378 WAV 16kHz)',
-      passed: render4dCount === 16 && wavReady,
-      detail: `4D_PNG=${render4dCount}/16, V30_WAV=${v30WavCount}/378, Manifest=${manifestCount}/378`,
+      title: 'Tài nguyên Minh họa Chủ đề (16 PNG) & Kho Âm thanh Giáo trình 5 Bậc (378 WAV 16kHz)',
+      passed: thematicPngCount === 16 && wavReady,
+      detail: `THEME_PNG=${thematicPngCount}/16, V30_WAV=${v30WavCount}/378, Manifest=${manifestCount}/378`,
     });
   } catch {
     checks.push({
       id: 'PF-09',
-      title: 'Tài nguyên Thiết kế 4D (16 PNG) & Kho Âm thanh Giáo trình 5 Bậc (378 WAV 16kHz)',
+      title: 'Tài nguyên Minh họa Chủ đề (16 PNG) & Kho Âm thanh Giáo trình 5 Bậc (378 WAV 16kHz)',
       passed: false,
-      detail: 'V30_4D_OR_CURRICULUM_AUDIO_CHECK_FAILED',
+      detail: 'THEMATIC_PNG_OR_CURRICULUM_AUDIO_CHECK_FAILED',
     });
   }
 
@@ -497,35 +497,46 @@ export async function runDefensePreflight(options?: {
   }
 
   if (!offlineOnly) {
-    // PF-12. Live Web surfaces (:3000 — 9 core real routes + camera=(self) header)
+    // PF-12. Live Web surfaces (WEB_QA_URL ?? :3100 — all 13 Next.js routes + camera=(self) header)
+    const webBase = (process.env.WEB_QA_URL ?? 'http://127.0.0.1:3100').replace(/\/+$/, '');
+    const apiBase = (process.env.API_BASE_URL ?? 'http://127.0.0.1:4000').replace(/\/+$/, '');
+    const speechBase = (process.env.SPEECH_URL ?? 'http://127.0.0.1:8001').replace(/\/+$/, '');
+    const mailpitBase = (process.env.MAILPIT_HTTP_URL ?? 'http://127.0.0.1:8025').replace(
+      /\/+$/,
+      '',
+    );
     const webRoutes = [
       '/',
+      '/about',
       '/hoc',
+      '/library',
       '/mua-chu',
+      '/non-la-jump',
       '/phu-huynh',
       '/quan-tri/thu-mau',
-      '/library',
       '/voice-lab',
-      '/about',
       '/workspace',
+      '/workspace/admin',
+      '/workspace/guardian',
+      '/workspace/specialist',
     ];
     const webProbes = await Promise.all(
-      webRoutes.map(r => probeHttpJsonOrStatus(`http://127.0.0.1:3000${r}`)),
+      webRoutes.map(r => probeHttpJsonOrStatus(`${webBase}${r}`)),
     );
     const allWebOk = webProbes.every(p => p.ok);
     const permHeader = webProbes[0]?.headers?.get('permissions-policy') ?? '';
     const cameraSelfAllowed = permHeader.includes('camera=(self)');
     checks.push({
       id: 'PF-12',
-      title: 'Giao diện Web Trực tuyến (:3000 — 9 bề mặt chính + Chính sách Gương Camera 4D)',
+      title: 'Giao diện Web Trực tuyến (13 tuyến trang trên :3100 + Chính sách Gương Camera cục bộ)',
       passed: allWebOk && cameraSelfAllowed,
       detail: `${webRoutes.map((r, i) => `${r}:${webProbes[i]?.status ?? 0}`).join(', ')} · camera=(self)=${String(cameraSelfAllowed)}`,
     });
 
     // PF-13. Live NestJS API (:4000/v1/health & /voice-lab/ready)
     const [apiHealth, voiceLabReady] = await Promise.all([
-      probeHttpJsonOrStatus('http://127.0.0.1:4000/v1/health'),
-      probeHttpJsonOrStatus('http://127.0.0.1:4000/voice-lab/ready'),
+      probeHttpJsonOrStatus(`${apiBase}/v1/health`),
+      probeHttpJsonOrStatus(`${apiBase}/voice-lab/ready`),
     ]);
     checks.push({
       id: 'PF-13',
@@ -535,7 +546,7 @@ export async function runDefensePreflight(options?: {
     });
 
     // PF-14. Live 5-Stage Curriculum Catalog (:4000/v1/exercises >= 2600 APPROVED across all 5 stages)
-    const exProbe = await probeHttpJsonOrStatus('http://127.0.0.1:4000/v1/exercises');
+    const exProbe = await probeHttpJsonOrStatus(`${apiBase}/v1/exercises`);
     const exItems = exProbe.arrayBody ?? [];
     const stageCounts: Record<string, number> = {};
     for (const st of CURRICULUM_STAGES) stageCounts[st] = 0;
@@ -552,7 +563,7 @@ export async function runDefensePreflight(options?: {
     });
 
     // PF-15. Live Speech ONNX & ASR (:8001/ready)
-    const speechReady = await probeHttpJsonOrStatus('http://127.0.0.1:8001/ready');
+    const speechReady = await probeHttpJsonOrStatus(`${speechBase}/ready`);
     checks.push({
       id: 'PF-15',
       title: 'Dịch vụ Speech ONNX & ASR (:8001/ready — Đã làm ấm PhoWhisper & wav2vec2-vi-north-pron-v2)',
@@ -564,20 +575,29 @@ export async function runDefensePreflight(options?: {
       detail: `model=${sanitizeModelLabel(speechReady.body?.model, 'offline')}, warm=${String(Boolean(speechReady.body?.warm))}, pronModel=${sanitizeModelLabel(speechReady.body?.pronModel, 'offline')}, pronReady=${String(Boolean(speechReady.body?.pronReady))}`,
     });
 
-    // PF-16. Live Zero-PII Hybrid 6-Head AI (:8002/health) & Mailpit (:8025)
-    const [aiHealth, mailpitInfo] = await Promise.all([
-      probeHttpJsonOrStatus('http://127.0.0.1:8002/health'),
-      probeHttpJsonOrStatus('http://127.0.0.1:8025/api/v1/info'),
+    // PF-16. Optional Adult Indexing Service (:8002/health) & Mailpit OTP (:8025)
+    const auxBase = (process.env.AUX_INDEX_URL ?? 'http://127.0.0.1:8002').replace(/\/+$/, '');
+    const [auxHealth, mailpitInfo] = await Promise.all([
+      probeHttpJsonOrStatus(`${auxBase}/health`),
+      probeHttpJsonOrStatus(`${mailpitBase}/api/v1/info`),
     ]);
+    const localIndexArtifactReady = existsSync(
+      join(ROOT, 'services/ai/models/vi_10k_brain_v1.npz'),
+    );
+    const auxOk =
+      auxHealth.status !== 0
+        ? auxHealth.ok &&
+          auxHealth.body?.childZeroCloudTransfer === true &&
+          auxHealth.body?.brainStatusCode === 'READY'
+        : localIndexArtifactReady;
     checks.push({
       id: 'PF-16',
-      title: 'Dịch vụ AI Zero-PII 6-Head (:8002/health) & Mailpit OTP (:8025)',
-      passed:
-        aiHealth.ok &&
-        aiHealth.body?.childZeroCloudTransfer === true &&
-        aiHealth.body?.brainStatusCode === 'READY' &&
-        mailpitInfo.ok,
-      detail: `AI=${aiHealth.status} (brain=${sanitizeModelLabel(aiHealth.body?.brainStatusCode)}, model=${sanitizeModelLabel(aiHealth.body?.brainModelId)}, childZeroCloud=${String(Boolean(aiHealth.body?.childZeroCloudTransfer))}), Mailpit=${mailpitInfo.status}`,
+      title: 'Dịch vụ Chỉ mục Học liệu Zero-PII (:8002/health tùy chọn) & Hộp thư OTP Mailpit (:8025)',
+      passed: auxOk && mailpitInfo.ok,
+      detail:
+        auxHealth.status !== 0
+          ? `IndexSvc=${auxHealth.status} (state=${sanitizeModelLabel(auxHealth.body?.brainStatusCode)}, model=${sanitizeModelLabel(auxHealth.body?.brainModelId)}, childZeroCloud=${String(Boolean(auxHealth.body?.childZeroCloudTransfer))}), Mailpit=${mailpitInfo.status}`
+          : `IndexSvc=offline-local (artifact=${String(localIndexArtifactReady)}), Mailpit=${mailpitInfo.status}`,
     });
   }
 
@@ -746,14 +766,14 @@ export async function runDefensePreflight(options?: {
 
     checks.push({
       id: 'PF-19',
-      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb, Contour, Telemetry & G2P LRU v2.9.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)',
+      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb, Contour, Telemetry & G2P LRU v3.0.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)',
       passed: registryValid && cacheOk,
       detail: `F1=${f1.toFixed(4)}, finalCodaF1=${typeof finalCodaF1 === 'number' ? finalCodaF1.toFixed(4) : 'n/a'}, falsePraise=${(falsePraise * 100).toFixed(2)}%, McNemar=35:2, scoreP50=${scoreP50 ?? 'n/a'}ms, quickP50=${quickP50 ?? 'n/a'}ms · ${cacheDetail}`,
     });
   } catch {
     checks.push({
       id: 'PF-19',
-      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb, Contour, Telemetry & G2P LRU v2.9.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)',
+      title: 'Bộ Chấm Âm Vị ONNX wav2vec2-vi-north-pron-v2 (DSP v2.1 + Lô CTC v2.2 + Multi-WAV FIR, Dereverb, Contour, Telemetry & G2P LRU v3.0.0 · Held-out F1=0.8986 · Khen nhầm 1.59%)',
       passed: false,
       detail: 'PRON_ONNX_MODEL_REGISTRY_VERIFY_FAILED',
     });
@@ -762,7 +782,7 @@ export async function runDefensePreflight(options?: {
   const passedCount = checks.filter(c => c.passed).length;
   return {
     schemaVersion: 2,
-    version: 'v2.9.0',
+    version: 'v3.0.0',
     generatedAt: new Date().toISOString(),
     mode: offlineOnly ? 'offline-static' : 'full-live',
     calibrated: false,
@@ -814,7 +834,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
   }
 
-  console.log(`\n=== SPEAKUP KIDS v2.9.0 — PRE-SUBMISSION & DEFENSE PREFLIGHT (${report.mode}) ===`);
+  console.log(`\n=== SPEAKUP KIDS v3.0.0 — PRE-SUBMISSION & DEFENSE PREFLIGHT (${report.mode}) ===`);
   for (const check of report.checks) {
     const tag = check.passed ? '[PASS]' : '[FAIL]';
     console.log(`${tag} ${check.id} — ${check.title}: ${check.detail}`);

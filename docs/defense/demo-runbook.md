@@ -1,129 +1,96 @@
-# Kịch bản Demo Trực tiếp 5–7 Phút và Phương án Dự phòng (`G6-02` · `v2.9.0`)
+# Kịch Bản Trình Diễn Trực Tiếp 5–7 Phút và Phương Án Dự Phòng (`v3.0.0`)
 
-Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**Live Demo 5–7 phút** trên kiến trúc sản xuất thực tế **`v2.9.0`** — `0` chế độ demo/sandbox, tài khoản `ADMIN` tạo qua `npm run admin:create` và tài khoản Phụ huynh xác minh Email OTP thật) trước Hội đồng Bảo vệ Đồ án, bám sát Mục 12 của [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Thiết kế hệ thống](../architecture/system-design.md) và [Hợp đồng tích hợp](../contracts/integration.md).
-
----
-
-## 1. Nguyên tắc Vàng trong Buổi Demo
-
-1. **Tuyệt đối không dùng AI giả lập (No Fake AI in Demo)**:
-   - Dịch vụ Speech Python (`127.0.0.1:8001`) chạy engine thật `faster-whisper` trên CPU local, không nhận `targetText` hay prompt gợi ý (`promptUsed: false`).
-   - Không bật chế độ fake provider trong buổi demo trực tiếp (fake provider chỉ dùng trong các bộ test tiêm lỗi tự động và được gắn nhãn rõ ràng).
-2. **Nói rõ nguồn âm thanh ngay trên bục bảo vệ**:
-   - Người thuyết trình tuyên bố rõ với Hội đồng: *"Để tuân thủ đạo đức nghiên cứu và bảo vệ dữ liệu trẻ em, phiên demo hôm nay sử dụng hồ sơ kiểm thử tổng hợp và thu âm trực tiếp bằng giọng người lớn của em (hoặc tệp âm thanh người lớn có bản quyền)."*
+Tài liệu này hướng dẫn từng bước thực hiện phần trình diễn trực tiếp (**5–7 phút**) trước Hội đồng Chấm Đồ án Tốt nghiệp trên hệ thống **SpeakUp Kids** đang vận hành thật tại địa chỉ cục bộ **`http://localhost:3100`** (hoặc máy chủ trực tuyến dự phòng **`https://speakup.160-250-133-168.sslip.io`**), bao phủ trọn vẹn 5 luồng nghiệp vụ cốt lõi và đối chiếu khớp 100% với giao diện hiện hành.
 
 ---
 
-## 2. Phân bổ Thời gian Tổng thể (Tổng: 6 phút 45 giây — 8 Bước Khép Kín)
+## 1. Nguyên Tắc Trình Diễn Trước Hội Đồng
+
+1. **Vận hành mô hình thật, không dùng kết quả chấm giả lập**:
+   - Toàn bộ lượt thu âm đi qua đường ống thật: trình duyệt thu `16 kHz PCM WAV` qua bộ lọc `17-tap Sinc FIR` → dịch vụ máy chủ NestJS (`:4000`) kiểm tra đồng thuận và hạn mức → dịch vụ xử lý tiếng nói Python (`127.0.0.1:8001`) suy luận trực tiếp trên mô hình âm vị miền Bắc **`wav2vec2-vi-north-pron-v2` (`int8` ONNX)** (và nhánh dự phòng `PhoWhisper` với `promptUsed: false`).
+   - Hệ thống không có bất kỳ đường dẫn bỏ qua xác thực nào trong `openapi.json` (`98` thao tác chuẩn); việc đăng nhập nhanh trên máy cục bộ sử dụng 3 tài khoản mẫu `@speakup.local` được tạo qua quy trình băm mật khẩu `scrypt` và xác thực OTP thật bởi `scripts/seed-demo-accounts.ts` (thông tin đăng nhập cục bộ in tại `.local/demo-accounts.md`).
+2. **Tuyên bố rõ nguồn âm thanh để đảm bảo đạo đức nghiên cứu**:
+   - Ngay đầu phần trình diễn, sinh viên trình bày ngắn gọn với Hội đồng: *"Để tuân thủ đạo đức nghiên cứu và Điều 24 Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 đối với trẻ em, phần trình diễn hôm nay sử dụng hồ sơ mẫu tổng hợp và thu âm trực tiếp bằng giọng người lớn của em trên microphone tại hội trường."*
+
+---
+
+## 2. Phân Bổ Thời Gian Tổng Thể (6 Phút 45 Giây — 5 Chặng Khép Kín)
 
 ```mermaid
 flowchart LR
-    S1["Bước 1 (0:00–0:45): Định vị & Cấp Consent"] --> S2["Bước 2 (0:45–1:30): Gán Chuyên viên & Ghim bài"]
-    S2 --> S3["Bước 3 (1:30–2:35): Ghi âm thật & Điểm khích lệ AI"]
-    S3 --> S4["Bước 4 (2:35–3:15): Biên chất lượng (Im lặng/Quá ngắn)"]
-    S4 --> S5["Bước 5 (3:15–4:10): Báo cáo 14 ngày & Gợi ý có lý do"]
-    S5 --> S6["Bước 6 (4:10–5:05): Chuyên viên nghe Audio & ReviewRevision"]
-    S6 --> S7["Bước 7 (5:05–6:00): Thu hồi Consent khi Job đang chạy"]
-    S7 --> S8["Bước 8 (6:00–6:45): Phòng Thử Giọng Nón Lá & Game G1"]
+    S1["Chặng 1 (0:00–1:15): Trang chủ, /voice-lab & Đăng nhập + Khôi phục phiên F5"] --> S2["Chặng 2 (1:15–2:25): Tạo hồ sơ bé & Hàng rào đồng thuận hai tầng dataEpoch"]
+    S2 --> S3["Chặng 3 (2:25–4:15): Lộ trình /hoc (Gương RAM, Chấm 3 phần, Leitner) & /mua-chu"]
+    S3 --> S4["Chặng 4 (4:15–5:30): Góc /phu-huynh (0%, Thẻ 5 phút, Phiếu A4) & Chuyên viên"]
+    S4 --> S5["Chặng 5 (5:30–6:45): Quản trị OTP 2 lớp duyệt học liệu -> /library & /quan-tri/thu-mau"]
 ```
 
 ---
 
-## 3. Kịch bản Chi tiết 8 Bước (Step-by-Step Live Script)
+## 3. Kịch Bản Thao Tác Chi Tiết Từng Chặng
 
-### Bước 1 (0:00 – 0:45): Định vị sản phẩm, Tạo hồ sơ & Cấp đồng ý (`AUDIO_PRACTICE`)
-- **Màn hình hiển thị**: Cửa sổ Phụ huynh (`http://localhost:3000`).
-- **Thao tác**:
-  1. Đăng nhập tài khoản Phụ huynh đã xác minh Email OTP thật trên `/workspace` (`0` tài khoản demo giả lập), tạo hồ sơ mới với biệt danh tổng hợp `"Bé Minh"`, nhóm tuổi `"4-6"`.
-  2. Thử nhấn tạo phiên luyện khi `consentActive = false` để Hội đồng thấy hệ thống chặn ngay (`CONSENT_REQUIRED` `409`).
-  3. Nhấn nút **Cấp đồng ý thu âm (`audio-practice-v1`)** -> chỉ ra `dataEpoch` tăng từ `0` lên `1`.
-- **Điểm nhấn với Hội đồng**:
-  - Trẻ không tự tạo tài khoản và không tự cấp consent. Mọi thao tác đọc/ghi dữ liệu trẻ đều kiểm tra quyền sở hữu của người giám hộ dưới khóa dòng `ChildProfile FOR UPDATE`.
+### Chặng 1 (`0:00 – 1:15`): Trải nghiệm thử nhanh, Phòng thử giọng `/voice-lab` và Xác thực khôi phục phiên `F5`
 
-### Bước 2 (0:45 – 1:30): Gán Chuyên viên (`SpecialistAssignment`) & Ghim bài luyện ưu tiên
-- **Màn hình hiển thị**: Chuyển sang tab `/workspace` của Phụ huynh và cửa sổ `/workspace` của Chuyên viên.
-- **Thao tác**:
-  1. Ở cửa sổ Chuyên viên, ban đầu danh sách hồ sơ trống (hoặc không thấy `"Bé Minh"`).
-  2. Ở cửa sổ Phụ huynh (`/workspace`), nhập mã tài khoản của Chuyên viên và nhấn **Cấp quyền chuyên viên (`ACTIVE`)**.
-  3. Tải lại cửa sổ Chuyên viên: hồ sơ `"Bé Minh"` xuất hiện. Chuyên viên mở mục **Chỉnh kế hoạch và ghim bài**, chọn bài luyện `"Con mèo"`, bật **Ghim bài ưu tiên (`pinnedExerciseId`)**, nhập lý do `"Ưu tiên luyện gọi tên con vật quen thuộc tuần này"` và lưu `revision 1`.
-- **Điểm nhấn với Hội đồng**:
-  - Kế hoạch luyện tập lưu theo số thứ tự `revision` nối tiếp kèm `dataEpoch` và chống ghi đè đồng thời (`PLAN_CONFLICT` `409`).
+- **Màn hình hiển thị**: Mở trình duyệt tại `http://localhost:3100` và `http://localhost:3100/voice-lab`.
+- **Thao tác trực tiếp**:
+  1. Trên trang chủ (`/`), bấm công tắc nghe chậm **`0,8× / 1,0×`** ở khung dùng thử nhanh để Hội đồng nghe rõ sự bảo toàn cao độ giọng mẫu miền Bắc (`preservesPitch = true`).
+  2. Chuyển sang **`/voice-lab`**: chọn cặp đối lập `l / n` (*"nón lá"*), quan sát mô hình mặt cắt dọc thanh đạo 10 nhóm âm vị (`SagittalVocalTractCoach`), bấm thu âm trực tiếp và xem huy hiệu kết quả 3 thành phần âm tiết hiển thị nhãn chính tả học đường thân thiện (`âm mở`, `đ`, `ph`, `ai` — không lộ mã kỹ thuật thô).
+  3. Mở **`/workspace`** (hoặc `/workspace/guardian`), đăng nhập tài khoản phụ huynh mẫu `phuhuynh@speakup.local` (hoặc bấm đăng ký nhanh tài khoản mới và mở hộp thư cục bộ `http://127.0.0.1:8025` để lấy mã OTP 6 chữ số).
+  4. Ngay sau khi đăng nhập thành công, **nhấn phím `F5` tải lại trang** và mở thẻ Application trong DevTools trình duyệt.
+- **Điểm nhấn chỉ rõ cho Hội đồng**:
+  - Phiên đăng nhập được giữ nguyên liền mạch qua `F5` nhờ cookie `HttpOnly` làm mới phiên vào bộ nhớ RAM, trong khi `localStorage` và `sessionStorage` có **`0` khóa lưu trữ** để chống đánh cắp khóa phiên.
 
-### Bước 3 (1:30 – 2:35): Ghi âm giọng người lớn trực tiếp & Kiểm tra Provenance thật
-- **Màn hình hiển thị**: Trang luyện tập Web (`http://localhost:3000`) hoặc ứng dụng Android (`0.4.0`), kèm tab Network/JSON response.
-- **Thao tác**:
-  1. Nhấn **Tải gợi ý bài**: bài `"Con mèo"` đứng hạng `1` với `reasonCode: "PINNED"`.
-  2. Chọn bài, bắt đầu phiên luyện (`PracticeSession` chụp `snapshot` bất biến của bài tập) và nhấn **Ghi âm**, đọc rõ vào microphone.
-  3. Khi trạng thái chuyển từ `PENDING_UPLOAD` -> `QUEUED` -> `PROCESSING` -> `COMPLETED`, mở chi tiết kết quả lượt luyện (`AttemptResponse`).
-- **Điểm nhấn với Hội đồng**:
-  - Trong lúc bé đang luyện trên màn hình chính (`/`), **bảng kết quả được ẩn hoàn toàn theo mặc định** để bé tập trung; khi Phụ huynh bấm 1 chạm vào nút `"Phụ huynh bấm xem AI chấm mấy điểm & Nghe lại"`, giao diện mở ngay **dải 5 sao vàng + điểm khích lệ `10/10 điểm · 5/5 Sao`** kèm bản ghi âm `<audio controls>` nghe lại trực tiếp.
-  - Chỉ trực tiếp vào khối `speech.provenance`:
-    - `engine`: `"faster-whisper"`, `model`: `"phowhisper-base-vi-5stage-v4"` (1 trong `14` mô hình ghim `SHA-256` trong `services/speech/engine.py`), `language`: `"vi"`, `promptUsed`: **`false`** (dịch vụ Python hoàn toàn không biết đáp án mục tiêu để tránh hallucination).
-    - `recognitionConfidence`: **`null`** trên hợp đồng đánh giá thận trọng (không bịa phần trăm độ tự tin khi chưa hiệu chuẩn).
-  - Chỉ vào khối `evaluation`: `ruleVersion: "transcript-exact-v1"`, `calibrated: false`, chuẩn hóa Unicode `NFC` giữ nguyên dấu tiếng Việt (không bỏ dấu biến `"con meo"` thành `"con mèo"`).
+### Chặng 2 (`1:15 – 2:25`): Hồ sơ trẻ em, Cổng khóa phụ huynh và Hàng rào đồng thuận `dataEpoch`
 
-### Bước 4 (2:35 – 3:15): Thử biên chất lượng âm thanh (`NO_SPEECH` / `TOO_SHORT`) — Không phạt trẻ
-- **Màn hình hiển thị**: Trang luyện tập Web.
-- **Thao tác**:
-  1. Nhấn **Ghi âm** nhưng giữ im lặng hoàn toàn (hoặc dừng ngay dưới `0.4s`).
-  2. Quan sát kết quả trả về: `jobStatus: "REJECTED"`, `errorCode: "NO_SPEECH"` (hoặc `"TOO_SHORT"`), `feedbackCode: "RECORD_AGAIN"`, `evaluation: null`.
-- **Điểm nhấn với Hội đồng**:
-  - Phản hồi trên giao diện là *"Mình ghi âm lại nhé"*, **tuyệt đối không báo là trẻ nói sai** (`NOT_MATCHED`) và **không làm giảm số lượt luyện hợp lệ (`maxAttempts = 3`)** của trẻ trong phiên; đồng thời bị loại trừ khỏi mẫu số báo cáo tiến bộ (`technicalExcluded`).
+- **Màn hình hiển thị**: Trang chủ khi đã đăng nhập (`/`) và Góc Phụ huynh (`http://localhost:3100/phu-huynh`).
+- **Thao tác trực tiếp**:
+  1. Trên màn hình luyện tập của trẻ tại `/`, chỉ cho Hội đồng thấy giao diện của bé chỉ có một nhiệm vụ tập trung, **không có ký hiệu `%` và không lộ điểm số/văn bản chép lời** khi chưa mở khóa cổng phụ huynh (`ParentGateModal`).
+  2. Chuyển sang **`/phu-huynh`**: tạo nhanh một hồ sơ thử nghiệm mới (hoặc tắt công tắc đồng ý thu âm trên hồ sơ thử) với hộp kiểm đồng ý mặc định bỏ trống (`false`). Thử gửi yêu cầu thu âm khi `consentActive = false` để thấy hệ thống chặn ngay với mã `409 CONSENT_REQUIRED`.
+  3. Tích chọn chủ động hộp kiểm đồng ý của người giám hộ để kích hoạt thu âm (với hồ sơ nhóm tuổi `7-8`, chỉ ra thêm thẻ hỏi ý kiến đồng thuận riêng của trẻ theo Luật Trẻ em `102/2016/QH13`), sau đó chọn lại hồ sơ có sẵn lịch sử **`Bé Minh An`**.
+- **Điểm nhấn chỉ rõ cho Hội đồng**:
+  - Mọi thao tác cấp hoặc thu hồi đồng ý đều khóa dòng `SELECT ... FOR UPDATE` trên bảng `ChildProfile` và nâng đơn điệu `dataEpoch`, đảm bảo nếu có tiến trình nền trả kết quả về muộn sau khi phụ huynh đã rút đồng ý thì kết quả đó bị hủy bỏ hoàn toàn trong RAM.
 
-### Bước 5 (3:15 – 4:10): Xem Báo cáo 14 ngày (`/report`) & Gợi ý có lý do (`/recommendations`)
-- **Màn hình hiển thị**: Cổng `/workspace` (và màn hình Nhật ký trên ứng dụng Android `0.4.0`).
-- **Thao tác**:
-  1. Mở **Báo cáo 14 ngày** (`Asia/Ho_Chi_Minh`): chỉ rõ từng chỉ số (`targetMatch`, `firstAttemptMatch`, `retryRate`, `completedPracticedSessions`) đều hiển thị cả **tử số và mẫu số (`numerator / denominator`)**.
-  2. Chỉ vào `totals.technicalExcluded` (đã tăng thêm `1` từ lượt im lặng ở Bước 4, nhưng không làm bẩn `eligibleObservations`).
-  3. Chỉ vào trạng thái `practiceCriteria: "INSUFFICIENT_DATA"` (vì chưa đủ tối thiểu 5 quan sát hợp lệ qua 3 phiên trong 14 ngày) và đối tượng `adherence: { value: null, reason: "NO_SCHEDULE_IMPLEMENTED" }` (hoặc `reason: "SCHEDULED_PLAN_SESSIONS"` nếu đã bật mục tiêu số buổi/tuần ở Bước 2).
-- **Điểm nhấn với Hội đồng**:
-  - Hệ thống không vẽ biểu đồ phần trăm tiến bộ ảo khi mẫu số nhỏ, không dùng LLM tự bịa nhận xét tiến bộ.
+### Chặng 3 (`2:25 – 4:15`): Lộ trình học hằng ngày `/hoc` (Chấm âm vị 3 phần, Leitner 5 hộp) và Trò chơi `/mua-chu`
 
-### Bước 6 (4:10 – 5:05): Chuyên viên nghe lại Audio qua Proxy bảo vệ & Gửi `ReviewRevision`
-- **Màn hình hiển thị**: Cửa sổ Chuyên viên tại `http://localhost:3000/workspace`.
-- **Thao tác**:
-  1. Chọn lượt luyện `COMPLETED` của `"Bé Minh"`, nhấn nút nghe lại bản ghi âm (stream qua proxy xác thực với `Cache-Control: no-store`, kiểm tra quyền `ACTIVE` và `dataEpoch` ngay tại thời điểm đọc).
-  2. Chuyên viên chọn quyết định nhận xét (ví dụ chuyển từ `NEEDS_REVIEW` sang `TARGET_MATCHED` hoặc `NOT_MATCHED`), nhập lý do `"Nghe rõ âm đầu và thanh điệu phù hợp mục tiêu bài luyện"` và nhấn **Lưu nhận xét (`revision 1`)**.
-- **Điểm nhấn với Hội đồng**:
-  - Mở lịch sử `reviews`: bản ghi `automaticEvaluation` ban đầu **vẫn được giữ nguyên vẹn**, trong khi `effectiveDecision` và báo cáo `/report` tự động cập nhật theo `ReviewRevision` mới nhất mà không cộng trùng (`double-count`) số lượt luyện.
+- **Màn hình hiển thị**: `http://localhost:3100/hoc` và `http://localhost:3100/mua-chu`.
+- **Thao tác trực tiếp**:
+  1. Mở **`/hoc`**: quan sát 3 nhiệm vụ nhỏ hằng ngày, vòng mục tiêu phút học, chuỗi ngày luyện tập có bảo lưu và *Giỏ thẻ nhớ lâu* 5 hộp Leitner.
+  2. Bấm vào bài học hôm nay: mở ngăn **Gương khẩu hình tại máy** (luồng camera chỉ hiển thị cục bộ trong RAM, tắt ngay khi đóng) đặt cạnh mặt cắt thanh đạo phân biệt âm cuối tắc miệng `-p/-t/-c` với âm cuối mũi `-m/-n/-ng`.
+  3. Lượt 1: đọc chuẩn từ mục tiêu (ví dụ *"nón lá"*) vào microphone → sau khoảng `30 ms` suy luận ONNX, cả ba phần **Âm đầu · Vần/Âm cuối · Thanh điệu** sáng màu xanh khích lệ và thẻ từ được nâng hộp Leitner.
+  4. Lượt 2: cố ý phát âm lẫn phụ âm đầu (*"lón lá"*) → phần **Âm đầu** chuyển màu cam ấm chỉ rõ sự nhầm lẫn `n → l` kèm gợi ý đặt lưỡi; bấm nút **So sánh chậm `0,8×` (`Mẫu → Con`)** để nghe nối tiếp giọng mẫu chuẩn và giọng vừa thu, đồng thời quan sát từ này được đưa vào vòng củng cố *Ôn lại từ chưa tròn* cuối buổi.
+  5. Chuyển sang trò chơi **`/mua-chu`** (*Mưa Chữ* trên Canvas 2D 60 khung hình/giây): bấm nghe khởi động `0,8×`, bắt đầu ván chơi và đọc nhanh từ đang rơi để bắt thẻ qua `/pronunciation-quick` (`P50 = 46,43 ms`).
+- **Điểm nhấn chỉ rõ cho Hội đồng**:
+  - Mô hình `wav2vec2-vi-north-pron-v2` (`int8` ONNX, `F1 = 89,86%`, tỷ lệ khen nhầm `1,59%`) đánh giá trực tiếp ở tầng âm học – âm vị nên bắt chính xác lỗi nói ngọng *"lón lá"* mà các mô hình chép lời mức từ thường tự sửa hộ thành *"nón lá"*.
 
-### Bước 7 (5:05 – 6:00): Thu hồi đồng ý (`Revoke Consent`) ngay khi Job đang chạy — Hàng rào `dataEpoch`
-- **Màn hình hiển thị**: Chia đôi màn hình: Cửa sổ Phụ huynh (bên trái) và Cửa sổ Chuyên viên + Terminal Worker (bên phải).
-- **Thao tác**:
-  1. Ở cửa sổ Phụ huynh, gửi một bản ghi âm mới (trạng thái `QUEUED` / `PROCESSING` trên worker).
-  2. Ngay khi worker đang xử lý, Phụ huynh nhấn **Thu hồi đồng ý (`Revoke Consent`)**.
-  3. Quan sát kết quả tức thì:
-     - `dataEpoch` tăng lên `2`, `consentActive = false`, trạng thái `cleanup: "PENDING_VERIFICATION"`.
-     - Worker hoàn tất inference muộn nhưng khi gọi `finalize()` dưới khóa `ChildProfile FOR UPDATE`, giao dịch phát hiện `child.dataEpoch !== attempt.dataEpoch` nên **hủy bỏ kết quả (`discarded`)**, không ghi transcript/evaluation vào DB.
-     - Ở cửa sổ Chuyên viên, nhấn tải lại báo cáo/review -> bị từ chối ngay lập tức và giao diện xóa sạch dữ liệu trên màn hình.
-     - Dispatcher chạy `CleanupTask`: xóa object trên S3Proxy và xác nhận `HEAD 404`.
+### Chặng 4 (`4:15 – 5:30`): Góc Phụ huynh `/phu-huynh` (`0` `%`, Phiếu tuần A4) và Không gian Chuyên viên
 
-### Bước 8 (6:00 – 6:45): Lộ trình `/hoc`, 5 Game Giọng Nói Hợp Nhất ONNX (`G1..G5`), `/phu-huynh` & Phòng Thu Mẫu `/quan-tri/thu-mau`
-- **Màn hình hiển thị**: Chuyển sang `/hoc`, `/mua-chu`, `/phu-huynh`, `/quan-tri/thu-mau`, không gian Quản trị viên Tổng `/workspace/admin` và `/voice-lab`.
-- **Thao tác**:
-  1. Mở **`/hoc` & 5 Game Giọng nói Hợp nhất ONNX (`wav2vec2-vi-north-pron-v2` `int8`, `P50 = 29,87 ms` / `46,43 ms`)**: thử nhanh `/mua-chu` (Adaptive `WordRain 2.0`), **`G1` Phi Đội Nón Lá 4D**, **`G2` Vườn Pha Lê 6 Thanh** (`MPM/NSDF 85–520 Hz`), **`G3` Truyện Kể Tương Tác 4D** và bấm **So sánh chậm `0,8×` (`Mẫu → Con`)**.
-  2. Trên **`/phu-huynh`** (`0` `%`): xem thẻ tổng kết *Nhịp đồng hành 7 ngày & Giỏ thẻ nhớ lâu*, bấm **nghe giọng mẫu miền Bắc `16 kHz` 1 chạm + chuyển công tắc chậm `0,8×`** ngay trên thẻ *Gợi ý 5 phút tối nay cùng con*, ghim `1–3` nhóm âm và mở Phiếu in tuần A4 gấp đôi không PII.
-  3. Chuyển nhanh sang **`/quan-tri/thu-mau` & Master Admin CMS Tổng 360° (`/workspace/admin`, tinh gọn 3 vai trò `PARENT`, `CONTENT_EDITOR`, `ADMIN`)**: bật tự chuyển cặp / lọc người đọc + lọc cặp từ chưa thu + nghe giọng mẫu miền Bắc + xem Auto-QC `16 kHz` PCM & xuất gói `60/20/20`, mở hồ sơ 360° của bé (truy vấn gộp `O(1)` bảo toàn `dataEpoch` & hàng rào đọc 30 ngày) và kiểm tra `/voice-lab` (`8` nhóm âm vị).
+- **Màn hình hiển thị**: `http://localhost:3100/phu-huynh` và `http://localhost:3100/workspace/specialist`.
+- **Thao tác trực tiếp**:
+  1. Trên **`/phu-huynh`**: xem thẻ *Nhịp đồng hành 7 ngày & Giỏ thẻ nhớ lâu*, biểu đồ hoạt động tuần và lưới 10 nhóm âm vị biểu diễn theo 4 bậc thành thạo định tính (`0` ký hiệu `%`, `0` từ phán xét).
+  2. Trên thẻ **Gợi ý 5 phút tối nay cùng con**, bấm phát giọng mẫu miền Bắc `16 kHz` 1 chạm (`1,0× / 0,8×`), bấm ghim nhóm âm trọng tâm, nghe chậm `0,8×` một lượt thu ở trạng thái `UNCLEAR` và mở chế độ xem in **Phiếu theo dõi tuần (A4)** (chỉ ra phiếu in hoàn toàn không chứa tên riêng hay mã định danh của trẻ).
+  3. Mở cửa sổ trình duyệt ẩn danh tại **`/workspace/specialist`**, đăng nhập tài khoản `chuyengia@speakup.local` (đã được phân công theo dõi `Bé Minh An`): xem báo cáo 14 ngày hiển thị rõ tử số/mẫu số theo múi giờ `Asia/Ho_Chi_Minh`, mở bảng kế hoạch 10 nhóm âm vị và ghi một nhận xét chuyên môn `ReviewRevision` (giữ nguyên kết quả tự động ban đầu và không cộng trùng lượt luyện).
+
+### Chặng 5 (`5:30 – 6:45`): Quản trị viên duyệt học liệu đầu-cuối và Phòng thu mẫu `/quan-tri/thu-mau`
+
+- **Màn hình hiển thị**: `http://localhost:3100/workspace/admin`, `http://localhost:3100/library` và `http://localhost:3100/quan-tri/thu-mau`.
+- **Thao tác trực tiếp**:
+  1. Đăng nhập tài khoản quản trị cục bộ `quantri@speakup.local` tại **`/workspace/admin`**, lấy mã OTP xác thực 2 lớp 6 chữ số từ hộp thư `http://127.0.0.1:8025` để mở bảng quản trị.
+  2. Mở phân mục kiểm duyệt học liệu (thử phím tắt `J / K / Space`), tạo hoặc chọn một bài nháp `DRAFT` đã có đủ tệp WAV/SVG hợp lệ và bấm **Phê duyệt** → chuyển sang **`/library`** xác nhận bài học vừa duyệt xuất hiện tức thì và bấm nút **Nghe đối âm** (`Mẫu – Đối`).
+  3. Mở **`/quan-tri/thu-mau`**: lọc cặp từ, nghe giọng mẫu Bắc chuẩn, tích xác nhận đồng thuận người đọc ẩn danh, thu thử 1 mẫu `16 kHz PCM WAV` để xem chỉ số kiểm định chất lượng tức thời (`snrDb`, `clippingRatio`, `activeSpeechMs`), bấm kiểm chứng nhất quán ONNX 1 chạm và chỉ ra nút xuất gói dữ liệu bất giao người đọc **`60/20/20`** sẵn sàng cho nghiên cứu hậu tốt nghiệp.
 
 ---
 
-## 4. Phương án Dự phòng Kỹ thuật (Contingency Plans B1 & B2)
+## 4. Phương Án Dự Phòng Kỹ Thuật (B1 & B2)
 
-Trong trường hợp môi trường âm thanh tại phòng bảo vệ gặp sự cố khách quan, áp dụng theo thứ tự ưu tiên sau (cam kết **không bao giờ dùng fake transcript**):
+### Phương án B1 — Sự cố Microphone phần cứng hoặc tạp âm hội trường quá lớn
 
-### Phương án B1 — Lỗi Microphone phần cứng hoặc phòng bảo vệ quá ồn (Hardware Mic Failure)
-- **Khi nào kích hoạt**: Microphone của máy tính/điện thoại bị lỗi driver tại chỗ hoặc tiếng ồn hội trường làm mọi bản thu trực tiếp rơi vào `CLIPPED` / `NO_SPEECH`.
-- **Cách thực hiện**:
-  1. Thông báo rõ với Hội đồng chuyển sang dùng tệp âm thanh giọng người lớn có bản quyền đã chuẩn bị sẵn.
-  2. Chạy luồng trình duyệt với cờ virtual media stream của Chromium (tương tự `npm run test:web:audio`) hoặc đẩy trực tiếp tệp WAV/WebM người lớn đó qua đúng giao diện `PUT /v1/attempts/:id/audio`.
-  3. Toàn bộ pipeline phía sau (**S3Proxy -> Redis BullMQ -> Node Worker -> FastAPI `faster-whisper` -> PostgreSQL -> UI**) vẫn chạy trực tiếp 100% trước mặt Hội đồng.
+- **Tình huống kích hoạt**: Microphone máy tính gặp trục trặc trình điều khiển tại phòng bảo vệ hoặc tiếng ồn hội trường lớn làm bản thu trực tiếp bị cổng chất lượng gắn nhãn `CLIPPED` / `NO_SPEECH`.
+- **Cách xử lý trung thực**:
+  1. Thông báo rõ với Hội đồng việc chuyển sang phát luồng âm thanh đầu vào từ tệp WAV giọng người lớn bản quyền mở đã chuẩn bị sẵn (ví dụ qua cờ luồng thiết bị âm thanh của Chromium tương tự `e2e/run-e2e.ts` hoặc tải tệp WAV thật vào giao diện kiểm thử).
+  2. Toàn bộ đường ống xử lý phía sau (**NestJS `:4000` → S3Proxy / BullMQ → dịch vụ ONNX `wav2vec2-vi-north-pron-v2` `:8001` → PostgreSQL 17 → Giao diện Web `:3100`**) vẫn tính toán trực tiếp 100% trước sự chứng kiến của Hội đồng.
 
-### Phương án B2 — Sự cố máy chiếu, mất nguồn hoặc xung đột cổng cục bộ (Full Video + Evidence Inspection)
-- **Khi nào kích hoạt**: Máy tính gặp sự cố hệ điều hành đột xuất hoặc thời gian hỏi đáp bị rút ngắn theo yêu cầu của Chủ tịch Hội đồng.
-- **Cách thực hiện**:
-  1. Phát video ghi màn hình phiên chạy thật (không cắt ghép) của đủ 8 bước trên, đối chiếu trực tiếp với các tệp bằng chứng JSON có đóng dấu thời gian và mã băm trong kho:
-     - Luồng ASR thật từ đầu đến cuối: [live-integration.json](../evidence/live-integration.json), [web-audio.json](../evidence/web-audio.json), [speech-http.json](../evidence/speech-http.json).
-     - Hàng rào thu hồi đồng ý và đua đồng thời: [privacy-races.json](../evidence/privacy-races.json).
-     - Vòng đời phiên và hạn mức lỗi kỹ thuật: [session-lifecycle.json](../evidence/session-lifecycle.json).
-     - Chuyên viên nhận xét và báo cáo 14 ngày: [specialist-review.json](../evidence/specialist-review.json), [workspace-web.json](../evidence/workspace-web.json).
-     - Gợi ý bài luyện có lý do và ứng dụng Android `0.4.0`: [recommendations.json](../evidence/recommendations.json), [android-smoke.json](../evidence/android-smoke.json).
+### Phương án B2 — Sự cố phần cứng máy tính cá nhân tại bục bảo vệ
+
+- **Tình huống kích hoạt**: Máy tính cá nhân hết pin/sự cố hệ điều hành đột xuất hoặc thời lượng trình bày được Hội đồng yêu cầu rút gọn.
+- **Cách xử lý**:
+  1. Mở ngay bản triển khai sản xuất trực tuyến HTTPS cô lập tài nguyên tại **`https://speakup.160-250-133-168.sslip.io`** trên bất kỳ máy tính nào có trình duyệt tại phòng bảo vệ.
+  2. Đối chiếu trực tiếp các tệp bằng chứng kiểm định định lượng có dấu thời gian và mã băm trong kho mã nguồn: [eval-final.md](../ai/eval-final.md), [content-audit.json](../data/content-audit.json), [live-integration.json](../evidence/live-integration.json), [privacy-races.json](../evidence/privacy-races.json) và [v33-defense-preflight-report.json](../overnight/20261127/evidence/v33-defense-preflight-report.json).

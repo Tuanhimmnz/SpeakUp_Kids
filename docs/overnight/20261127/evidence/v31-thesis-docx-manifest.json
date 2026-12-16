@@ -10,44 +10,44 @@
   "chapters": [
     {
       "file": "docs/thesis-report/CHUONG-1-TONG-QUAN-DE-TAI.md",
-      "sha256": "4c0f4c45c95c5227f944ac4e80f9b1f6204077879ea12213389cd1f5802a3d59",
-      "bytes": 52248,
+      "sha256": "6483c602534bad96b1f10a4fefb0c8022e56c561bbfabcac78aaf06cf20036da",
+      "bytes": 30288,
       "blocks": 76
     },
     {
       "file": "docs/thesis-report/CHUONG-2-CO-SO-LY-THUYET-NGU-AM-VA-PHOWHISPER.md",
-      "sha256": "d6e86b1aa3bee9caabf120bcfa1f596d48ac88545cd100b7b3e3d5590935db43",
-      "bytes": 60207,
+      "sha256": "010fcc216a0556dda682619121a9003ef8dc27885e053f44892a0eda5550d0b5",
+      "bytes": 40740,
       "blocks": 111
     },
     {
       "file": "docs/thesis-report/CHUONG-3-PHAN-TICH-THIET-KE-HE-THONG-VA-GAME-4D.md",
-      "sha256": "3ddd862c0a73290624bff5798ea5aed0db2b2b789907656807069ccb26359fd5",
-      "bytes": 54150,
+      "sha256": "3423f50e21475a0b95c1038d83d7d2c6c835e78598de2dc2ae6751987c508a73",
+      "bytes": 38379,
       "blocks": 78
     },
     {
       "file": "docs/thesis-report/CHUONG-4-HIEN-THUC-HOA-SAN-PHAM-VA-ADMIN-CMS.md",
-      "sha256": "529b5facc289c1805ba316ee3094f5c5f1cc3043be2b82458a73c416eaa4cfa3",
-      "bytes": 49850,
+      "sha256": "99a4a246c8ba68c581a3b5e88cfcead439d9fbc4874c7c2893fc35821c8d8998",
+      "bytes": 28488,
       "blocks": 64
     },
     {
       "file": "docs/thesis-report/CHUONG-5-THUC-NGHIEM-KIEM-THU-VA-DANH-GIA.md",
-      "sha256": "340a3c74a9bbd2c6db153881e16ae2e574edf16bb99fa615302ce0497a9b9251",
-      "bytes": 61065,
+      "sha256": "4c85cd9b33c5550c23beb3563c47573bb9635627174e8a2caf1f05799e68ce37",
+      "bytes": 26107,
       "blocks": 70
     },
     {
       "file": "docs/thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md",
-      "sha256": "452b003d6e57a32db618e77f2a3dda05e72e5260eea1c2eedbac78c27af1d7f4",
-      "bytes": 46540,
+      "sha256": "120afd709166d8d128848211cedbbdc1f3b695e1a39439bf8f293e72ae6eebd6",
+      "bytes": 18867,
       "blocks": 58
     },
     {
       "file": "docs/thesis-report/00-TIEN-DO-THUC-HIEN-DU-AN.md",
-      "sha256": "7aad1840b0947568e15287ad656eb1181918d38751f25c4634bab49e443e1a55",
-      "bytes": 49767,
+      "sha256": "c87616214024085864543fedaff414d87632d3c2546dca76e395c1ab2804690b",
+      "bytes": 34952,
       "blocks": 81
     }
   ],

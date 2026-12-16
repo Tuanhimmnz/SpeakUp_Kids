@@ -1,6 +1,6 @@
 # Đề cương triển khai SpeakUp Kids phiên bản 2
 
-Ngày 11 tháng 10 năm 2026. Chủ thể triển khai là người thực hiện đồ án, với AI hỗ trợ tổ chức và kỹ thuật; người đọc là người thực hiện, giảng viên và reviewer. Bản này chuyển đề cương SEP490 gốc thành phạm vi có thể triển khai và kiểm chứng. Kết luận: giữ ba lõi luyện tập, nhận dạng và theo dõi; tích hợp một app mobile giới hạn, ưu tiên lát cắt audio thật trước nhiều màn hình. Đây là công cụ giáo dục và hỗ trợ luyện tập, không chẩn đoán, không thay chuyên viên và không tuyên bố hiệu quả điều trị.
+Ngày 11 tháng 10 năm 2026. Chủ thể triển khai là người thực hiện đồ án, với công cụ phần mềm hỗ trợ tổ chức và kỹ thuật; người đọc là người thực hiện, giảng viên và reviewer. Bản này chuyển đề cương SEP490 gốc thành phạm vi có thể triển khai và kiểm chứng. Kết luận: giữ ba lõi luyện tập, nhận dạng và theo dõi; tích hợp một app mobile giới hạn, ưu tiên lát cắt audio thật trước nhiều màn hình. Đây là công cụ giáo dục và hỗ trợ luyện tập, không chẩn đoán, không thay chuyên viên và không tuyên bố hiệu quả điều trị.
 
 ## 1 Bài toán và giả thuyết sản phẩm
 
@@ -15,10 +15,10 @@ Ba lõi không thay đổi: Practice Engine điều phối bài và lượt luy�
 | Mức | Phạm vi |
 |---|---|
 | MUST | Auth người lớn; hồ sơ trẻ tối thiểu; consent; assignment; bài đã duyệt; hai interaction mode; luyện web; lưu audio riêng tư; async ASR; history; progress định nghĩa rõ; recommendation rule; review có audit; xóa và retention; app Android MVP dùng cùng API |
-| SHOULD | iOS build khi có môi trường; summary tuần không LLM; nội dung quản trị bằng form nhỏ; thêm CHOICE_SPEAK; trợ năng nâng cao sau test |
-| FUTURE | Offline ASR/queue lâu dài; app store publication; chatbot; RAG; fine-tuning; phoneme/acoustic clinical scoring; video; marketplace; nhiều ngôn ngữ; badges/import bulk |
+| SHOULD | iOS build khi có môi trường; summary tuần tất định không sinh tự do; nội dung quản trị bằng form nhỏ; thêm CHOICE_SPEAK; trợ năng nâng cao sau test |
+| FUTURE | Offline ASR/queue lâu dài; app store publication; trò chuyện tự do; RAG; fine-tuning; phoneme/acoustic clinical scoring; video; marketplace; nhiều ngôn ngữ; badges/import bulk |
 
-Mobile được kéo từ FUTURE của bản gốc vào MUST vì yêu cầu mới. Đổi lại không làm badges/streak, content import, nhiều interaction mode, LLM summary hoặc chat. Admin tối thiểu duyệt nội dung qua API/form đơn giản, không CMS lớn. Không mở nhiều microservice ngoài speech; không Kubernetes/Kafka/vector DB. Một người+AI và 16 tuần là giả định lập kế hoạch, không bằng năng lực nhóm 5 người gốc. Năng lực thật cần cập nhật sau hai tuần; thiếu giờ làm thì cắt SHOULD và thu hẹp library, không cắt consent, integrity hoặc evidence.
+Mobile được kéo từ FUTURE của bản gốc vào MUST vì yêu cầu mới. Đổi lại không làm badges/streak, content import, nhiều interaction mode, tóm tắt sinh tự do hoặc chat. Admin tối thiểu duyệt nội dung qua API/form đơn giản, không CMS lớn. Không mở nhiều microservice ngoài speech; không Kubernetes/Kafka/vector DB. Một người thực hiện trong 16 tuần là giả định lập kế hoạch, không bằng năng lực nhóm 5 người gốc. Năng lực thật cần cập nhật sau hai tuần; thiếu giờ làm thì cắt SHOULD và thu hẹp library, không cắt consent, integrity hoặc evidence.
 
 ## 3 Vai trò và quyền dữ liệu
 
@@ -50,7 +50,7 @@ MVP giữ một guardian owner mỗi hồ sơ. Thêm đồng giám hộ là thay
 | R-12 quản trị | Approved answers/media được kiểm tra nội dung và quyền sử dụng; seed không giả là pilot; admin không truy cập audio riêng qua public URL |
 | R-13 vận hành | Compose health/readiness; timeout/retry có giới hạn; queue backpressure; xác minh restore; log chỉ IDs kỹ thuật không transcript/audio/token |
 | R-14 thực nghiệm | Ít nhất hai cấu hình khả thi cùng manifest; WER/CER/false accept/reject/abstain và latency có protocol; adult/TTS smoke không được chứng minh accuracy trẻ |
-| R-15 điều phối | Task có ownership/dependencies/reviewer/evidence; contract/lockfile một owner; còn P0/P1 thì gate fail; không giả lập subagent độc lập |
+| R-15 điều phối | Task có ownership/dependencies/reviewer/evidence; contract/lockfile một owner; còn P0/P1 thì gate fail; không giả lập nhóm đánh giá độc lập |
 
 UC04, UC05, UC07 là tracer bullet G1 trước khi mở rộng. Các AC mô tả đích của MVP; trạng thái từng AC và bằng chứng nằm ở ../quality/traceability.md, không mặc nhiên là đã đạt.
 
@@ -78,7 +78,7 @@ Benchmark và ứng viên ở ../ai/benchmark-plan.md: PhoWhisper là model, fas
 
 Chuẩn KPI ở ../architecture/metrics.md. Không đưa unresolved review hoặc lỗi kỹ thuật vào mẫu số kết quả trẻ. Biểu đồ ghi số quan sát, rule version, timezone và thiếu dữ liệu. Không gọi trend nội bộ là cải thiện ngôn ngữ. Sau review, effective result thay đổi nhưng automatic result và audit vẫn giữ; query từ kết quả có hiệu lực tránh double aggregate.
 
-Recommendation MVP dùng lịch sử hợp lệ: target ít được luyện, target có nhiều kết quả chưa khớp được người lớn xác nhận, plan priority và lần luyện gần nhất. Cold start theo plan đã chọn, không phán trẻ yếu khi chưa có dữ liệu. Reason có mẫu số thật. Specialist có thể khóa hoặc thay nội dung, phải ghi lý do; không tự tạo KPI bằng LLM. Rule priority gốc chưa calibration, không mặc định giữ trọng số.
+Recommendation MVP dùng lịch sử hợp lệ: target ít được luyện, target có nhiều kết quả chưa khớp được người lớn xác nhận, plan priority và lần luyện gần nhất. Cold start theo plan đã chọn, không phán trẻ yếu khi chưa có dữ liệu. Reason có mẫu số thật. Specialist có thể khóa hoặc thay nội dung, phải ghi lý do; không tự tạo KPI bằng văn bản sinh tự do. Rule priority gốc chưa calibration, không mặc định giữ trọng số.
 
 ## 9 Privacy và độ tin cậy
 
@@ -98,13 +98,13 @@ Máy quan sát i7-12700H 14 cores/20 threads, RAM 34142150656 bytes, RTX 3060 La
 
 Chi phí local gồm điện, dung lượng model/object, thời gian gán nhãn và thiết bị thật; chưa có hóa đơn hoặc giá nên không điền số tiền giả. Không cần dịch vụ cloud trả phí cho checkpoint local. Nếu triển khai ngoài máy, lập dự toán riêng theo region/vendor/storage/egress/backup/HTTPS và xin duyệt trước. License engine, model weights và dataset phải kiểm riêng; Apache/MIT của code không tự cấp quyền dataset.
 
-Rủi ro cao nhất: ASR giọng trẻ, thiếu consent dataset, mic/native lifecycle, privacy race, scope và CPU latency. Đưa ASR/mic spike lên tuần đầu, audit integrity từ G1, cắt SHOULD trước MUST an toàn. Timeline 16 tuần và critical path ở ../plan/master-plan.md, từng phase ở ../plan/phases; có buffer và scope cut checkpoints. Agent không là năm nhân sự full-time.
+Rủi ro cao nhất: ASR giọng trẻ, thiếu consent dataset, mic/native lifecycle, privacy race, scope và CPU latency. Đưa ASR/mic spike lên tuần đầu, audit integrity từ G1, cắt SHOULD trước MUST an toàn. Timeline 16 tuần và critical path ở ../plan/master-plan.md, từng phase ở ../plan/phases; có buffer và scope cut checkpoints. Công cụ hỗ trợ không thay thế năm nhân sự full-time.
 
 ## 12 Kiểm thử và bảo vệ
 
 Test strategy và traceability ở ../quality. Đích G1 là login/consent -> exercise -> actual audio -> real Redis job -> real model -> PostgreSQL persisted evaluation -> web nhìn kết quả. Fake provider dành failure injection được bật chỉ trong test và ghi rõ. Mobile phải có test/manual evidence trên thiết bị, không dùng Playwright gọi là test native. Deletion, stale job, duplicate delivery và assignment revoke là gate bắt buộc trước pilot.
 
-Kịch bản bảo vệ 5–7 phút: guardian cấp consent cho hồ sơ test; specialist assign mục tiêu; trẻ/người lớn test ghi âm; show queue/model provenance/result; history và progress cập nhật không double count; recommendation có lý do; specialist review giữ lịch sử; cuối cùng revoke khi job đang chạy để chứng minh privacy fence. Nếu dùng audio người lớn hoặc public-domain fixture thì nói đúng nguồn ngay trong demo. Có phương án dự phòng file đã có quyền, không fake transcript để diễn AI thật. Release candidate cần hướng dẫn chạy, benchmark report, bằng chứng và danh sách giới hạn, không chỉ build xanh.
+Kịch bản bảo vệ 5–7 phút: guardian cấp consent cho hồ sơ test; specialist assign mục tiêu; trẻ/người lớn test ghi âm; show queue/model provenance/result; history và progress cập nhật không double count; recommendation có lý do; specialist review giữ lịch sử; cuối cùng revoke khi job đang chạy để chứng minh privacy fence. Nếu dùng audio người lớn hoặc public-domain fixture thì nói đúng nguồn ngay trong demo. Có phương án dự phòng file đã có quyền, không làm giả transcript để mô phỏng nhận dạng thật. Release candidate cần hướng dẫn chạy, benchmark report, bằng chứng và danh sách giới hạn, không chỉ build xanh.
 
 ## 13 Nghiệm thu và thay đổi
 

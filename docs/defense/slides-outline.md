@@ -1,180 +1,201 @@
-# Đề cương Chi tiết 15 Slides Bảo vệ Đồ án Tốt nghiệp — SpeakUp Kids (`G6-02` · `v2.9.0`)
+# Đề Cương Chi Tiết 15 Trang Trình Chiếu Bảo Vệ Đồ Án Tốt Nghiệp — SpeakUp Kids (`v3.0.0`)
 
-- **Tên đề tài đăng ký chính thức**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống sản phẩm thực tế: **SpeakUp Kids `v2.9.0`**)
-- **Sinh viên thực hiện**: **Dương Trọng Tuấn** — MSV: `1771020715` — Lớp: `CNTT 17-08` — Khoa Công nghệ Thông tin, Trường Đại học Đại Nam
+- **Tên đề tài đăng ký chính thức**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống phần mềm: **SpeakUp Kids `v3.0.0`**)
+- **Sinh viên thực hiện**: **Dương Trọng Tuấn** — MSV: `1771020715` — Lớp: `CNTT 17-08` — Khoa Công nghệ thông tin, Trường Đại học Đại Nam
 - **Giảng viên hướng dẫn**: **ThS. Lê Tuấn Anh**
-- **Triển khai trực tuyến sản xuất (HTTPS)**: https://speakup.160-250-133-168.sslip.io (`0` chế độ demo/sandbox)
+- **Địa chỉ triển khai trực tuyến (HTTPS)**: https://speakup.160-250-133-168.sslip.io (cụm cục bộ một lệnh trên `http://localhost:3100`)
 
-Tài liệu này cung cấp cấu trúc **15 slides chuẩn hóa (tỷ lệ Widescreen `16:9`)** cho bài thuyết trình bảo vệ đồ án tốt nghiệp (thời lượng trình bày slide: **12–14 phút**, kết hợp **5–7 phút** trình diễn trực tiếp trên tài khoản xác thực thật theo [demo-runbook.md](demo-runbook.md)), đồng bộ 1:1 với tệp trình chiếu PowerPoint [Slide_Bao_Ve_Do_An_SpeakUp_Kids_V32_15_Slides.pptx](../thesis-report/Slide_Bao_Ve_Do_An_SpeakUp_Kids_V32_15_Slides.pptx) và cuốn Thuyết minh 6 Chương đóng quyển Word [Do_An_Tot_Nghiep_SpeakUp_Kids_V31_Full_6_Chuong.docx](../thesis-report/Do_An_Tot_Nghiep_SpeakUp_Kids_V31_Full_6_Chuong.docx) ([00-TIEN-DO-THUC-HIEN-DU-AN.md](../thesis-report/00-TIEN-DO-THUC-HIEN-DU-AN.md)).
+Tài liệu này quy định cấu trúc **15 trang trình chiếu chuẩn hóa (tỷ lệ màn hình rộng `16:9`)** cho buổi bảo vệ Đồ án Tốt nghiệp (thời lượng trình bày lý thuyết và thực nghiệm: **12–14 phút**, kết hợp **6–7 phút** trình diễn trực tiếp trên hệ thống thật theo [demo-runbook.md](demo-runbook.md)), đồng bộ trực tiếp với bộ 6 chương thuyết minh ([00-TIEN-DO-THUC-HIEN-DU-AN.md](../thesis-report/00-TIEN-DO-THUC-HIEN-DU-AN.md) đến [CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md](../thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md)) và tệp trình chiếu `docs/thesis-report/Slide_Bao_Ve_Do_An_SpeakUp_Kids_V32_15_Slides.pptx`.
 
-Mọi số liệu, sơ đồ và tuyên bố trên slide đều đối chiếu chính xác với [Đề cương triển khai v2](../proposal/SpeakUp_Kids_Proposal_v2.md), [ADR 0017](../adr/0017-v30-unified-cms-5stage-and-4d-voice-games.md), [Thiết kế hệ thống](../architecture/system-design.md), [Báo cáo Đánh giá ONNX `eval-final`](../ai/eval-final.md), [Danh bạ Mô hình `registry.json`](../../models/registry.json), [Báo cáo Benchmark ASR](../ai/benchmark-report.md) và [Ma trận giới hạn](limitations-matrix.md).
-
----
-
-## Tổng quan Cấu trúc 15 Slides Bài thuyết trình
-
-| Slide | Tiêu đề Slide | Thời lượng | Trọng tâm Cốt lõi |
-|---|---|---|---|
-| **Slide 1** | Trang bìa Khóa luận, Hệ sinh thái `v2.9.0` & Định vị Đạo đức | 0:45 | Đề tài SV Dương Trọng Tuấn (`1771020715`), phi lâm sàng, `0` `%`, `0` demo mode, ONNX `F1 = 0.8986` |
-| **Slide 2** | Bài toán Luyện nói tại Nhà, Lộ trình `/hoc` & Sư phạm Hai Bề mặt | 0:55 | `/hoc` Gương khẩu hình tại máy + SVG vòm mềm/thanh điệu + *Ôn lại từ chưa tròn* (`+5 XP`) + Leitner 5 hộp |
-| **Slide 3** | Giáo trình Tiếng Việt 5 Bậc (`2.606` Bài `APPROVED`) & Đa Phương Ngữ | 1:00 | `2.606/2.606` bài `16 kHz` hợp lệ qua 5 Bậc & 10 nhóm âm vị, `320` bài song giọng Bắc–Nam |
-| **Slide 4** | Kiến trúc Sản xuất 4 Tầng, `98` OpenAPI Ops & `27` Prisma Models | 1:00 | `/hoc · /mua-chu · /phu-huynh · /quan-tri/thu-mau` ↔ NestJS `:4000` ↔ ONNX/ASR `:8001` ↔ AI `:8002` |
-| **Slide 5** | Khóa Bi quan `FOR UPDATE`, Hàng rào `dataEpoch` & 6 Đạo luật VN | 1:00 | Thu hồi đồng ý tức thì chống race condition; `10 GREEN_PASS` Luật `91/2025/QH15`..`134/2025/QH15` |
-| **Slide 6** | Bộ Chấm Âm Vị `wav2vec2-vi-north-pron-v2` ONNX (`DSP v2.1` + A/B Gate) vs `PhoWhisper` | 1:10 | CTC `48` âm vị + GOP + DSP v2.1 + cổng A/B mù chống rò rỉ `test`: **`F1 = 0.8986`** (McNemar **`35 : 2`**) |
-| **Slide 7** | Độ trễ CPU ONNX `29.87 ms` / `46.43 ms` (`3.4×–3.9×` Lô CTC `v2.2` + G2P LRU `v2.9.0`) & `PhoWhisper` | 1:05 | ONNX phi khóa `1.59×` `0` PyTorch (`161/161` speech + `47/47` script tests), `/score` `29.87 ms`, `/quick` `46.43 ms` |
-| **Slide 8** | 5 Game Giọng nói Hợp nhất ONNX (`MPM` `4.0×` · `preservesPitch` · `G1..G5` · `/mua-chu` · `/non-la-jump`) & Chống Cày Điểm | 1:10 | `MPM` không cấp phát `4.0×`, giữ bền `0,78×`/`0,8×`, dải giai điệu `G2`, nạp trước nhánh & `PEER` `G3`, trần `<= 150 XP` & `<= 20m` |
-| **Slide 9** | Góc Phụ huynh `/phu-huynh` (`0` `%`), SVG A11y, Nhịp 7 Ngày, Thẻ 5 Phút (`16 kHz` + `0,8×`) & Phiếu A4 0 PII | 0:55 | SVG `<title>`/`<desc>`, nhịp 7 ngày & giỏ thẻ, gợi ý `O(E + S)` `~100×`, *Gợi ý 5 phút tối nay cùng con* (`16 kHz` + `0,8×`), phiếu A4 `0` PII |
-| **Slide 10** | Phòng Thu Mẫu Auto-QC `/quan-tri/thu-mau` (`5.000` Mẫu), Kế hoạch 10 Nhóm Âm & Master Admin CMS 360° | 1:00 | Auto-QC `snrDb` + kiểm lô ONNX 1 chạm (`60/20/20`) + kế hoạch 10 nhóm âm, phím tắt `J/K/Space/X` & xuất CSV an toàn `/workspace` |
-| **Slide 11** | Ứng dụng Di động Đa nền tảng (TS `6.0` · `>= 48dp` · `142/142` Tests & iOS CI `\$0`) | 0:55 | Phân loại lỗi proxy ngược, thông báo OTP tiếng Việt, ghi chú phương ngữ tối nay, `142/142` PASS |
-| **Slide 12** | Lưu trữ Hạn định 30 Ngày (`HEAD 404` + Hàng Rào Đọc) & Chống Hồi sinh Sau Restore | 0:55 | `pg_try_advisory_xact_lock(4902)`, hàng rào đọc 30 ngày toàn diện, `CleanupTask` & `Tombstone Ledger` |
-| **Slide 13** | Kiểm thử Định lượng (`19/19` Preflight · `407/407` Tests · `18/18` E2E Viewports) | 0:55 | `PF-01..PF-19`, `18/18` Desktop & Mobile E2E (`LCP 32.6–528 ms`, `0` console error), HTTPS VPS |
-| **Slide 14** | Trình diễn Hệ thống Trực tiếp — Live Demo 7 Phút (Zero Demo Mode) | 6:00 | Thực thi trực tiếp trên `/hoc`, `/mua-chu`, `/phu-huynh`, `/quan-tri/thu-mau` & `/workspace/admin` |
-| **Slide 15** | Kết luận Đóng góp, Ma trận Giới hạn (`NOT_VERIFIED`) & Lộ trình IRB | 0:55 | Công bố trung thực `G5-01`, `G5-03 = NOT_VERIFIED`, `childDataUsed = false` & lộ trình thu mẫu IRB |
+Mọi con số kỹ thuật và khẳng định học thuật trên trang chiếu đều đối chiếu với [Đề cương triển khai phiên bản 2](../proposal/SpeakUp_Kids_Proposal_v2.md), [Thiết kế hệ thống](../architecture/system-design.md), [Báo cáo đánh giá `eval-final`](../ai/eval-final.md), [Danh bạ mô hình `registry.json`](../../models/registry.json), [Báo cáo kiểm toán học liệu `content-audit.json`](../data/content-audit.json) và [Ma trận giới hạn](limitations-matrix.md).
 
 ---
 
-## Chi tiết Nội dung Từng Slide
+## 1. Tổng Quan Cấu Trúc 15 Trang Trình Chiếu
 
-### Slide 1: Trang bìa Khóa luận, Hệ sinh thái `v2.9.0` & Tuyên bố Định vị Đạo đức
-- **Nội dung chính**:
-  - Đề tài Đồ án Tốt nghiệp Đại học: **"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"** (Nền tảng **SpeakUp Kids `v2.9.0`**).
-  - Sinh viên thực hiện: **Dương Trọng Tuấn** (MSV `1771020715`, Lớp `CNTT 17-08`, Khoa CNTT — Trường Đại học Đại Nam) · GVHD: **ThS. Lê Tuấn Anh**.
-  - Khung tuyên bố đạo đức bất biến ngay trang đầu:
-    - **Không chẩn đoán y khoa / rối loạn ngôn ngữ**; **không tuyên bố hiệu quả điều trị lâm sàng**.
-    - **Không hiển thị phần trăm phát âm đúng (`%`)** trên bề mặt trẻ và trang `/phu-huynh`; kết quả AI ẩn mặc định khi bé đang luyện.
-    - Vận hành **100% kiến trúc sản xuất thật (`0` demo mode, `0` `/defense-demo`)**, hợp nhất bộ chấm âm vị chính **`wav2vec2-vi-north-pron-v2` (`int8` ONNX · `DSP v2.1`, `F1 = 0.8986`, `Accuracy = 88.89%`, `falsePraiseRate = 1.59%`, `P50 = 29.87 ms`)** cho toàn bộ 5 trò chơi giọng nói + `/hoc` + `/voice-lab` kèm `PhoWhisper` dự phòng (`calibrated = false`), phân tách minh bạch 4 lớp bằng chứng (`E-1` → `E-4`, `childConsentFieldDataUsed = false`).
-- **Hình/Bảng minh họa**: Ảnh chụp Trang chủ Thế giới Quần Đảo 4D (`v30_01_guest_home_4d.png`) và Mascot Chích Bông 4D.
-
----
-
-### Slide 2: Bài toán Luyện nói tại Nhà, Lộ trình `/hoc` & Kiến trúc Sư phạm Hai Bề mặt
-- **Nội dung chính**:
-  - **Hạn chế của các công cụ hiện có**: Dừng ở từ đơn rời rạc thiếu tháp ngữ âm; lạm dụng điểm `%` từ ASR subword người lớn gây hiểu lầm lâm sàng và tự sửa lỗi nói ngọng; thiếu công cụ ôn tập ngắt quãng và nghe đối chiếu Mẫu → Bé.
-  - **Giải pháp Thực tế của SpeakUp Kids `v2.9.0`**:
-    - **Hội tụ Chính tả Học đường, Bộ Khớp 10 Nhóm Âm, Bộ Lọc Tước Ký Tự Ẩn & Lộ trình `/hoc`**: Đồng bộ chuẩn hóa chính tả tiếng Việt dùng chung, hội tụ nguồn đơn định dạng nhãn âm vị học đường (`formatVietnameseG2pUnitDisplay` song hành 1-đối-1 cùng `format_vietnamese_g2p_unit_display` & bộ đệm `@lru_cache(2048)` CTC G2P), hợp đồng nhịp điệu có định kiểu `PronunciationProsodySummarySchema`, bộ khớp thuần 10 nhóm âm vị `matchesCanonicalPhonemeGroup10`, bộ lọc tước ký tự ẩn định dạng/điều hướng `stripInvisibleFormatChars` chặn lách từ cấm bề mặt trẻ, gợi ý đồng hành âm vị đủ 10 nhóm + âm cuối + phương ngữ/tiếng mẹ đẻ & huấn luyện nhịp đồng đọc câu/truyện Bậc `4–5` (`phonological-hints.ts`) xuyên suốt `/` (nghe chậm `0,8×` thử nhanh trang chủ giữ bền `preservesPitch`), `/hoc`, `/voice-lab`, `/library` (trình nghe đối âm `Mẫu ↔ Đối` 1 chạm & URL lọc chia sẻ), bảng kế hoạch `PracticePlanPanel` 10 nhóm âm, đoàn tàu tách tiếng `SyllableTrainDrill` đồng bộ thời lượng âm thanh, khởi tạo `OnboardingWizard` đủ 10 nhóm âm & Mobile; nhịp 3 phách cụm từ *Nhịp mở · Nhịp nối · Nhịp ngân*, nạp trước âm thanh dự đoán `preloadAudioUrls`, nút 1 chạm rèn tai `hoc.listen-select.compare-pair`, hàng đợi RAM `HocPendingDailyTurnQueue`, mặc định tiền đọc viết cho trẻ `4–6` tuổi, hỗ trợ `WAI-ARIA aria-live` & phím tắt bàn phím, **Gương khẩu hình tại máy RAM-only**, **mặt cắt dọc thanh đạo đủ `10/10` nhóm âm (gồm `c/k/q`)**, **`Mouth Gym` chuẩn hóa cao độ trượt**, vòng mini cuối bài ***Ôn lại từ chưa tròn* (`+5 XP`)**, **Gương phản chiếu thính giác giọng tự thân** (`Nghe lại giọng con` & `So sánh chậm 0,8× (Mẫu → Con)`), **3 nhiệm vụ nhỏ mỗi ngày**, *Giỏ thẻ nhớ lâu* **Leitner 5 Hộp (`1/2/4/7/14` ngày)**, **Chuỗi ngày Nhân văn (`Humane Streak`)**, hỗ trợ **`NORTH_STANDARD`** và **`ETHNIC_MINORITY`** kèm **Ghi chú hỗ trợ tiếng mẹ đẻ vùng cao Zero-PII**, cùng phản hồi tô màu **3 phần âm tiết (`Âm đầu · Vần & Âm cuối · Thanh điệu`)**.
-    - **Bề mặt Trẻ & Góc Phụ huynh `/phu-huynh` tách biệt**: Kho Bé 5 Thế Giới, Phòng Khẩu hình có Gương soi camera cục bộ và Sổ Nhãn Dán 12 Huy Hiệu Tuổi Thơ Việt hoàn toàn `0` `%` và `0` từ chê trách; phụ huynh đồng hành định tính trên `/phu-huynh`.
-- **Hình/Bảng minh họa**: Ảnh chụp Phòng Khẩu Hình 4D (`v30_03_practice_mouth_4d.png`).
+| Trang | Tiêu đề trang chiếu | Thời lượng | Trọng tâm cốt lõi |
+|---|---|---:|---|
+| **Trang 1** | Trang bìa đồ án, mục tiêu đề tài & định vị đạo đức phi lâm sàng | 0:45 | SV Dương Trọng Tuấn (`1771020715`), công cụ giáo dục phi lâm sàng, `0` ký hiệu `%`, `childConsentFieldDataUsed = false` |
+| **Trang 2** | Bài toán luyện nói tại gia đình & kiến trúc sư phạm hai bề mặt | 0:55 | Tách bạch giao diện trẻ (`/hoc`, gương khẩu hình cục bộ, 5 hộp Leitner) và không gian người lớn (`/phu-huynh`) |
+| **Trang 3** | Giáo trình Ngữ âm Tiếng Việt 5 Bậc (`2.606` bài `APPROVED`) & 10 nhóm âm vị | 1:00 | Phân bổ `297 / 598 / 841 / 568 / 302`, `3.227` tệp WAV `16 kHz`, `504` tranh SVG cơ sở (`588` tổng SVG), `320` bài Bắc – Nam |
+| **Trang 4** | Kiến trúc hệ thống 4 tầng, `13` tuyến Web, `98` thao tác OpenAPI & `27` mô hình Prisma | 1:00 | Next.js `:3100` + Expo RN ↔ NestJS `:4000` (`87` đường dẫn / `98` thao tác) ↔ PostgreSQL/Redis/S3 ↔ Speech `:8001` |
+| **Trang 5** | Phân quyền 7 vai trò RBAC, khóa bi quan `FOR UPDATE`, `dataEpoch` & 6 đạo luật Việt Nam | 1:00 | Thu hồi đồng ý tức thời, khôi phục phiên `F5` qua cookie `HttpOnly` (`0` khóa Web Storage), `10/10` tiêu chí pháp lý |
+| **Trang 6** | Mô hình chấm âm vị Bắc Bộ `wav2vec2-vi-north-pron-v2` ONNX đối sánh `PhoWhisper` | 1:10 | CTC `48` âm vị + `NorthernToneHead` + `1D-Viterbi F0` + `Child-VTLN` + `GOP/LLR`: `F1 = 89,86%` vs `70,81%`, McNemar `35 : 2` |
+| **Trang 7** | Tối ưu độ trễ suy luận CPU `int8` (`29,87 ms` / `46,43 ms`) & tiền xử lý micro thực tế | 1:05 | Suy luận phi khóa `0` phụ thuộc `torch`, lô CTC `3,4×–3,9×`, `Zero-PyAV` `0,341 ms`, `falsePraiseRate = 1,59%` |
+| **Trang 8** | Thu âm trình duyệt `16 kHz PCM FIR` & 5 trò chơi tương tác giọng nói trên Canvas 2D | 1:05 | Lọc `17-tap Sinc` (`+5,671 dB` dải cao), cao độ `MPM 85–520 Hz`, `/mua-chu` · `/non-la-jump` · `G1..G3`, trần `<= 20` phút/ngày |
+| **Trang 9** | Góc Phụ huynh `/phu-huynh` định tính (`0` `%`), gợi ý `O(E + S)` & phiếu in A4 không PII | 0:55 | Nhịp đồng hành 7 ngày `Asia/Ho_Chi_Minh`, thẻ 5 phút tối nay (`16 kHz` + `0,8×`), duyệt lượt `UNCLEAR`, phiếu tuần A4 |
+| **Trang 10** | Bảng quản trị `/workspace/admin`, bàn biên tập học liệu & phòng thu mẫu `/quan-tri/thu-mau` | 1:00 | Truy vấn gộp `O(1)` theo `dataEpoch`, phát âm thanh `no-store` ghi `AuditEvent`, kiểm chất lượng `VoiceSample` & xuất `60/20/20` |
+| **Trang 11** | Ứng dụng di động đa nền tảng (`apps/mobile` · `142/142` kiểm thử) & quy trình iOS từ Windows | 0:55 | Expo SDK 57, kiểu tĩnh TS 5.9 & 6.0, vùng chạm `>= 48dp` (nút thu `64dp`), trần thu `14s`, xóa tệp tạm `finally`, bundle Hermes |
+| **Trang 12** | Lưu trữ hạn định 30 ngày (`HEAD 404`) & sổ cái xóa JSONL chống hồi sinh sau `pg_restore` | 0:50 | Khóa tư vấn `4902`, hàng rào chặn đọc quá hạn 30 ngày ngay lúc truy vấn, `reconcileTombstoneLedgerEntries` trên tệp JSONL |
+| **Trang 13** | Hệ thống 10 cổng kiểm định tự động, một lệnh dựng máy & triển khai HTTPS VPS | 0:55 | `407` test Monorepo, `142` Mobile, `161` Speech Python, `46/47` Script Python, `14/14` (`19/19`) preflight, E2E `13/13` tuyến |
+| **Trang 14** | Trình diễn trực tiếp 5 chặng khép kín (6 phút 45 giây) trên hệ thống thật `:3100` | 6:45 | Thực thi trực tiếp 5 luồng nghiệp vụ với bộ tài khoản mẫu `@speakup.local` và hộp thư OTP Mailpit `:8025` |
+| **Trang 15** | Kết luận đóng góp, ma trận giới hạn trung thực (`NOT_VERIFIED`) & hướng phát triển IRB | 0:55 | Công bố rõ `G5-01`, `G5-03 = NOT_VERIFIED`, `childConsentFieldDataUsed = false` và lộ trình nghiên cứu thực địa có IRB |
 
 ---
 
-### Slide 3: Giáo trình Tiếng Việt 5 Bậc (`2.606` Bài `APPROVED` Hợp lệ `16 kHz`) & Đa Phương Ngữ
-- **Nội dung chính**:
-  - Phân tầng ngữ âm học tiếng Việt qua **5 Bậc khoa học** đạt kiểm toán nghiêm ngặt **`2.606 / 2.606` bài `APPROVED` hợp lệ** (`npx tsx scripts/audit-content.ts --strict`, [content-audit.json](../data/content-audit.json), `invalidCount = 0`) phủ **10 nhóm âm vị** (`l/n`, `tr/ch`, `s/x`, `r/d/gi`, `hỏi/ngã`, `ng/ngh`, `c/k/q`, `-n/-ng`, `-t/-c`, `-m/-p`):
-    1. `STAGE_1_ARTICULATION` (`297` bài): Khẩu hình, luồng hơi & âm tiết nền (+ Khởi động môi lưỡi `MouthGym 30s`).
-    2. `STAGE_2_SYLLABLE_TONE` (`598` bài): Từ đơn, thanh điệu & `350` cặp đối âm tối thiểu 2 chiều.
-    3. `STAGE_3_WORD_POSITION` (`841` bài): Từ ghép & từ láy 2–3 tiếng đa vị trí (+ **`320` bài song giọng Bắc – Nam** & Đoàn tàu tách tiếng `SyllableTrainMicroDrill`).
-    4. `STAGE_4_PHRASE_CARRIER` (`568` bài): Cụm từ & câu khung giao tiếp 3–8 tiếng.
-    5. `STAGE_5_DIALOGUE_STORY` (`302` bài): Hội thoại & `56` truyện kể làng quê phân nhánh tương tác bằng giọng nói.
-  - Kho đa phương tiện bản quyền sạch: **`159` tệp WAV `CC0-1.0`**, trọn bộ âm mẫu `16 kHz PCM WAV`, **`16` mô hình 4D PNG**, **`504` tranh SVG không chứa thẻ `<text>`**, **`474` PNG di động**, bộ `100` cặp tối thiểu miền Bắc và kho mở rộng **`10.000` mục `VALIDATED`**.
-- **Hình/Bảng minh họa**: Bảng phân bố 5 Bậc và ảnh Bản đồ Quần Đảo 5 Bậc 4D (`v30_04_5stage_map_4d.png`).
+## 2. Nội Dung Chi Tiết Từng Trang Trình Chiếu
+
+### Trang 1: Trang Bìa Đồ Án, Mục Tiêu Đề Tài & Định Vị Đạo Đức Phi Lâm Sàng
+- **Nội dung trình bày**:
+  - Tên đề tài Đồ án Tốt nghiệp: **"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"** (hệ thống **SpeakUp Kids `v3.0.0`**).
+  - Sinh viên thực hiện: **Dương Trọng Tuấn** (MSV `1771020715`, Lớp `CNTT 17-08`, Khoa CNTT — Trường Đại học Đại Nam) · Giảng viên hướng dẫn: **ThS. Lê Tuấn Anh**.
+  - Ba nguyên tắc đạo đức xuyên suốt kiến trúc phần mềm:
+    1. **Định vị giáo dục phi lâm sàng**: Hỗ trợ trẻ 4–8 tuổi thực hành phát âm tiếng Việt tại gia đình cùng người lớn; không chẩn đoán y khoa và không thay thế chuyên viên âm ngữ.
+    2. **Phản hồi sư phạm khích lệ**: Tuyệt đối **không hiển thị tỷ lệ phần trăm phát âm (`%`)** trên giao diện của trẻ và phụ huynh; kết quả chi tiết luôn ẩn dưới cổng xác nhận người lớn khi trẻ đang luyện.
+    3. **Liêm chính dữ liệu nghiên cứu**: Không thu thập hay dùng giọng trẻ em thực địa chưa có phê duyệt đạo đức (`childConsentFieldDataUsed = false`); vận hành 100% trên đường ống xử lý tín hiệu thật (`0` tuyến chấm giả lập).
+- **Minh họa trên trang chiếu**: Sơ đồ định vị sản phẩm và ảnh giao diện Trang chủ trên cổng `:3100`.
 
 ---
 
-### Slide 4: Kiến trúc Sản xuất 4 Tầng (`v2.9.0`), `98` Thao tác OpenAPI & `27` Mô hình Prisma
-- **Nội dung chính**:
-  - **Tầng 1 (Web Next.js `16.5.1` + Mobile Expo SDK 57 TS `6.0` · `>= 48dp`)**: Dùng chung hợp đồng `@speakup/contracts`; tách gói `5` điểm `next/dynamic` an toàn SSR; cung cấp các bề mặt sản xuất thật `/hoc`, `/mua-chu`, `/non-la-jump`, `/phu-huynh`, `/quan-tri/thu-mau`, `/library`, `/voice-lab`, `/about`, `/workspace` (`0` trang demo giả lập).
-  - **Tầng 2 (NestJS `:4000` + BullMQ Worker)**: Bao phủ **`98` thao tác OpenAPI 3.0.3** ([openapi.json](../contracts/generated/openapi.json), `0` route demo/sandbox) tự sinh từ Zod; bộ đệm danh mục bài học `O(1)` TTL `30s`, hỗ trợ tiêu đề `WAVE_FORMAT_EXTENSIBLE` (`0xFFFE`), rào chống chèn mã SVG & bộ đệm LRU `512` mục tài nguyên công khai, che giấu `Cookie`/`Set-Cookie` & khóa bí mật trong nhật ký `log-scanner.ts`, hạn mức công bằng theo tài khoản chống lỗi `429` mạng NAT dùng chung, truyền phát âm thanh phân mảnh `Range`/`ETag` giới hạn bộ nhớ, báo cáo tiến bộ một lượt `O(N)`, gợi ý bài học một lượt `O(E + S)` (`~50×–150×` nhanh hơn) & nhận diện truy vấn lọc âm cuối/cặp `hỏi–ngã`/từ vùng miền, thu gọn định kỳ có biên `pruneExpiredAuthArtifacts` (`take: 500`), quét thu hồi chủ động bộ đệm hạn mức qua nửa đêm `Asia/Ho_Chi_Minh` `sweepStaleVnDayDailyPathCaches`, lọc sạch ký tự xuống dòng tiêu đề thư SMTP `sanitizeMailHeaderField`, hạn ngạch `consumeQuota` thu hồi xô hết hạn `O(1)` (`maxKeys = 10.000`), trần `consumedMfaTokens <= 10.000`, bảng kế hoạch `PracticePlanPanel` đủ 10 nhóm âm, đếm ngược OTP `60s` `AdultAuthPanel`, phím tắt duyệt hàng đợi `J/K/Space/X` & xuất CSV chống chèn công thức trên `/workspace`, telemetry bộ nhớ Worker không PII, khởi tạo quản trị viên qua CLI `npm run admin:create`; khóa tạm tài khoản `423 ACCOUNT_LOCKED`, kiểm định biên subchunk `RIFF/WAV` chống fuzz, hàng rào đọc quá hạn `30` ngày toàn diện, trần đọc luồng Worker `512 KiB`, sở hữu 100% RBAC, `FOR UPDATE + dataEpoch`, Leitner 5 hộp & Needleman–Wunsch.
-  - **Tầng 3 (PostgreSQL 17 `27` Prisma Models + Redis 7 + S3Proxy)**: **`27` bảng/mô hình dữ liệu quan hệ** (+ migration `perf_composite_indexes`, gồm cả `DailyProgress`, `ReviewItem`, `VoiceSample`, `DatasetRelease`, `DeletionTombstone`); payload hàng đợi Redis `0` PII / `0` URL lưu trữ.
-  - **Tầng 4 (Python Speech `:8001` & Hybrid AI `:8002`)**: `:8001` chạy ngoại tuyến 100% bộ chấm âm vị chính **`wav2vec2-vi-north-pron-v2` (`int8` ONNX phi khóa `1.59×` · Bộ đệm `@lru_cache(2048)` CTC G2P · Vòng đệm đo lường `/ready` `maxlen = 128` · Giải mã WAV đa định dạng `5.1×` · `DSP v2.1` + Khử vang Lớp học, Nhịp điệu Câu nói & Hình dạng `F0` 6 Thanh `v2.9.0`, `503 MODEL_BUSY`, `0` PyTorch runtime)** hợp nhất cho cả 5 trò chơi giọng nói + `/hoc` + `/voice-lab` kèm `PhoWhisper` (`14` mô hình ghim SHA-256, `promptUsed: false`) dự phòng; `:8002` có tường lửa `ChildDataFirewall` (`childZeroCloudTransfer = true`).
+### Trang 2: Bài Toán Luyện Nói Tại Gia Đình & Kiến Trúc Sư Phạm Hai Bề Mặt
+- **Nội dung trình bày**:
+  - **Khoảng trống thực tiễn**: Việc rèn phát âm tại nhà thường thiếu lộ trình phân bậc từ âm đơn đến hội thoại; nhiều phần mềm dùng bộ nhận dạng chữ người lớn tự động sửa lỗi nói ngọng hoặc gắn điểm `%` gây áp lực tâm lý cho trẻ.
+  - **Thiết kế hai bề mặt độc lập của SpeakUp Kids**:
+    - **Bề mặt thực hành cho trẻ (`/hoc`, `/mua-chu`, `/non-la-jump`)**: Chữ lớn `>= 18px`, vùng chạm rộng, một hành động chính mỗi màn hình; tích hợp gương soi khẩu hình xử lý cục bộ trên RAM, **10 mặt cắt dọc thanh đạo** (môi – lưỡi – răng – vòm mềm), phản hồi tô màu **3 thành phần âm tiết (`Âm đầu · Vần & Âm cuối · Thanh điệu`)** theo nhãn chính tả học đường (`formatVietnameseG2pUnitDisplay`), gương thính giác nghe đối chiếu chậm `0,8× (Mẫu → Con)`, vòng cuối bài *Ôn lại từ chưa tròn*, **5 hộp ôn tập ngắt quãng Leitner (`1 / 2 / 4 / 7 / 14` ngày)**, chuỗi ngày nhân văn có khiên bảo lưu và chế độ *Tăng cường Tiếng Việt vùng đa ngữ*.
+    - **Không gian đồng hành cho người lớn (`/phu-huynh`, `/workspace/*`)**: Quản lý đồng thuận thu âm, ghim nhóm âm trọng tâm, nghe lại lượt thu chưa rõ và điều phối kế hoạch luyện tập giữa phụ huynh với chuyên viên.
+- **Minh họa trên trang chiếu**: Giao diện lộ trình `/hoc` và mô hình mặt cắt dọc thanh đạo tiếng Việt.
 
 ---
 
-### Slide 5: Khóa Bi quan `FOR UPDATE`, Hàng rào `dataEpoch` & 6 Đạo luật Việt Nam
-- **Nội dung chính**:
-  - Mọi giao dịch trên hồ sơ trẻ đều khóa dòng `SELECT id FROM "ChildProfile" WHERE id = $1::uuid FOR UPDATE`.
-  - Thu hồi đồng ý tăng `dataEpoch` đơn điệu (`+1`), chặn tức thì mọi upload đang bay hoặc worker trả kết quả muộn (`canFinalizeResult`), đồng thời kích hoạt `CleanupTask` ([privacy-races.json](../evidence/privacy-races.json)).
-  - Đối chiếu trực tiếp **6 văn bản pháp luật (`10 GREEN_PASS`, `0 RED_FIX_NOW`)**: Luật BVDLCN `91/2025/QH15` (Điều 24), Nghị định `356/2025/NĐ-CP`, Luật Trẻ em `102/2016/QH13` (đồng thuận riêng trẻ `7–8` tuổi), Luật An ninh mạng `24/2018/QH14` & `116/2025/QH15`, và Luật CNCNS/TTNT `134/2025/QH15`.
+### Trang 3: Giáo Trình Ngữ Âm Tiếng Việt 5 Bậc (`2.606` Bài `APPROVED`) & 10 Nhóm Âm Vị
+- **Nội dung trình bày**:
+  - Cấu trúc tháp ngữ âm 5 Bậc đạt kiểm toán nghiêm ngặt **`2.606 / 2.606` bài `APPROVED` hợp lệ** (`npx tsx scripts/audit-content.ts --strict`, `invalidCount = 0`, `2.605` bài xác thực âm thanh trực tiếp) bao phủ trọn **10 nhóm đối lập âm vị tiếng Việt** (`l/n`, `tr/ch`, `s/x`, `r/d/gi`, `hỏi/ngã`, `ng/ngh`, `c/k/q`, `-n/-ng`, `-t/-c`, `-m/-p`):
+    1. `STAGE_1_ARTICULATION` (**`297` bài**): Khởi động cơ miệng, luồng hơi và âm tiết nền tảng.
+    2. `STAGE_2_SYLLABLE_TONE` (**`598` bài**): Từ đơn, 6 thanh điệu và cặp đối lập tối thiểu hai chiều.
+    3. `STAGE_3_WORD_POSITION` (**`841` bài**): Từ ghép, từ láy 2–3 tiếng đa vị trí (gồm **`320` bài song giọng Bắc – Nam** và bài tập đoàn tàu tách tiếng).
+    4. `STAGE_4_PHRASE_CARRIER` (**`568` bài**): Cụm từ và câu khung giao tiếp 3–8 tiếng theo nhịp 3 phách.
+    5. `STAGE_5_DIALOGUE_STORY` (**`302` bài**): Hội thoại giao tiếp và **`56` truyện kể phân nhánh** tương tác bằng giọng nói.
+  - Kho học liệu đa phương tiện bản quyền sạch: **`3.227` tệp WAV `16 kHz`** (gồm `159` tệp `CC0-1.0` và `378` tệp giáo trình 5 Bậc chuẩn hóa), **`504` tranh SVG cơ sở không chứa thẻ `<text>`** (trên tổng số **`588` tệp SVG** trong kho tài nguyên), **`474` ảnh PNG `240×240`** cho di động, bộ `100` cặp tối thiểu thu mẫu và kho mở rộng `10.000` mục ở trạng thái `VALIDATED` (`approved = false`).
+- **Minh họa trên trang chiếu**: Biểu đồ phân bố `2.606` bài qua 5 Bậc và trang Thư viện `/library`.
 
 ---
 
-### Slide 6: Bộ Chấm Âm Vị `wav2vec2-vi-north-pron-v2` (`int8` ONNX · `DSP v2.1`) Đối sánh Trực tiếp `PhoWhisper`
-- **Nội dung chính**:
-  - **Kiến trúc Âm học – Âm vị Bắc Bộ ([eval-final.md](../ai/eval-final.md), [registry.json](../../models/registry.json))**: Khắc phục thiên kiến tự sửa lỗi của mô hình ngôn ngữ BPE bằng bộ phân tích G2P **`48` âm vị CTC miền Bắc**, đầu phân loại 6 thanh **`NorthernToneHead`** hợp nhất quỹ đạo **`1D-Viterbi F0` 5 chiều** (`mean, slope, curvature, min_pos, glottal_drop`), chuẩn hóa thanh đạo mù mục tiêu **`Child-VTLN`** (bách phân vị thứ `85` của $F_0$ hữu thanh) và chấm **`Forced-Alignment GOP + DSP-Fused Competitor LLR v2.1`** (cầu nối thanh hầu `[ʔ]` cho thanh `ngã`, `SBER 4.3–7.8 kHz` cho `s/x`, đảo dấu locus âm cuối trên nguyên âm tròn môi sau & `LPC-8 F3-F2 velar pinch` cho `-p/-t/-c/-m/-n/-ng`) cùng quy hoạch động `analyzeVietnameseUtteranceAlignment` (Needleman–Wunsch).
-  - **Kết quả kiểm thử giữ lại đóng băng mù (`804` câu `test.jsonl` / `20` người đọc độc lập & `126` ca `test_eval.jsonl` bất giao người nói & họ từ)**:
-    - Độ lỗi âm vị **`PER = 9.95%`** (`0.0995` trên `15.575` âm vị) và độ chính xác 6 thanh Bắc Bộ **`Tone Acc = 91.25%`** (`5.152` âm tiết).
-    - Phát hiện phát âm sai tổng thể **`overallMispronunciationF1 = 0.8986`** (**`+19.05 pp`** vượt `PhoWhisper` `0.7081`, **`overallAccuracy = 88.89%`** vs `62.70%`, kiểm định cặp **McNemar `35` thắng : `2` thua**).
-    - Chi tiết từng nhóm âm vị & miền giọng: **`l/n F1 = 1.0000`**, **`tr/ch F1 = 1.0000`**, **`final_coda F1 = 0.9231`** (`+24.22 pp` vs `0.6809` Whisper), **`s/x F1 = 0.8571`** (`+26.89 pp`), **`tone F1 = 0.8163`** (`+13.77 pp`), **`adult_clean F1 = 0.9067`** (`+17.25 pp`), **`child_vtln F1 = 0.8889`** (`+20.60 pp`).
-    - Kiểm soát an toàn sư phạm, Bộ đệm `@lru_cache(2048)` CTC G2P, Vòng đệm Đo lường `/ready` `maxlen = 128`, Giải mã WAV Đa Định Dạng `5.1×`, Khử vang Lớp học, Nhịp điệu Câu nói & Hình dạng Đường nét `F0` 6 Thanh `v2.9.0` & Cổng Phát hành Mù: giải mã nhanh WAV `24-bit` / `float32` / `32–48 kHz` FIR Blackman `31-tap` không qua PyAV (`5.1×`) cùng chuỗi `condition_browser_mic_16k` (khử xung `< 8 ms` + lọc hài nguồn SMPS `50/60 Hz` `1..5×` + cổng Wiener nhiễu quạt `< 4.2 kHz` + liftering khử đuôi vang lớp học có điều kiện `RT60_est >= 240 ms` + hồ đệm nháp `F0` luồng `-78.9%` RAM + đo nhịp điệu câu nói `< 0.15 ms` `compute_utterance_prosody` & nhãn hình dạng `F0` 6 thanh không đổi phán quyết `syllableContourShapes` + HPF `70 Hz` + AGC mềm + Limiter `1 dB`) giữ tuyệt đối `0/94` sai khác `0.000000` trên mẫu sạch `val` & `val_eval` đồng thời phục hồi giọng nhỏ + xung & nhiễu nguồn SMPS lên `F1 = 0.8687`, nhiễu quạt `18 dB` lên `F1 = 0.8317` và vang lớp học `350 ms` từ `0.7788 → 0.8491`; tỷ lệ khen nhầm **`falsePraiseRate = 1.59% <= 15%`** (`1/63` ca); cổng phát hành mù giữ nguyên `calibration.json` (`SHA-256 = 30e483c2...`) & `tone_classifier.onnx` (`SHA-256 = 8190cd7a...`).
+### Trang 4: Kiến Trúc Hệ Thống 4 Tầng, `13` Tuyến Web, `98` Thao Tác OpenAPI & `27` Mô Hình Prisma
+- **Nội dung trình bày**:
+  - **Tầng giao diện khách hàng**: Ứng dụng Web Next.js `16.5.1` phục vụ trên cổng **`:3100`** gồm đúng **`13` tuyến trang thực tế** (`/`, `/about`, `/hoc`, `/library`, `/mua-chu`, `/non-la-jump`, `/phu-huynh`, `/quan-tri/thu-mau`, `/voice-lab`, `/workspace`, `/workspace/admin`, `/workspace/guardian`, `/workspace/specialist`) và ứng dụng di động Expo SDK 57 / React Native 0.86 dùng chung gói hợp đồng `@speakup/contracts`.
+  - **Tầng điều phối nghiệp vụ (`apps/api` `:4000` + BullMQ Worker)**: Triển khai **`87` đường dẫn / `98` thao tác `OpenAPI 3.0.3`** xuất trực tiếp từ lược đồ Zod (`0` đường dẫn giả lập); kiểm định cấu trúc nhị phân `RIFF/WAV` (gồm `WAVE_FORMAT_EXTENSIBLE` `0xFFFE`), lọc thẻ nguy hiểm trong SVG kèm bộ đệm LRU `512` mục, truyền phát âm thanh phân mảnh `Range`/`ETag` và che giấu `Cookie`/khóa bí mật trong nhật ký.
+  - **Tầng lưu trữ bền vững**: PostgreSQL 17 với đúng **`27` mô hình dữ liệu quan hệ Prisma** (`User`, `ChildProfile`, `ConsentEvent`, `SpecialistAssignment`, `Exercise`, `PracticePlanRevision`, `PracticeSession`, `PracticeAttempt`, `AuditEvent`, `ReviewRevision`, `CleanupTask`, `RefreshSession`, `Invitation`, `PasswordResetCode`, `SystemAuditEvent`, `PracticeSchedule`, `Notification`, `StickerUnlock`, `AiGeneration`, `AiJob`, `OtpChallenge`, `EmailDeliveryLog`, `ContentSampleBatch`, `GameSession`, `DailyProgress`, `ReviewItem`, `VoiceSample`) + `1` kiểu liệt kê `JobStatus`, kết hợp Redis 7 và kho đối tượng S3Proxy riêng tư.
+  - **Tầng xử lý tín hiệu tiếng nói (`services/speech` `:8001` & chỉ mục học liệu `:8002`)**: Dịch vụ Python phi trạng thái chạy hoàn toàn trên RAM, không kết nối PostgreSQL, tích hợp bộ chấm âm vị ONNX `int8` và nhánh dự phòng `PhoWhisper` (`promptUsed: false`).
+- **Minh họa trên trang chiếu**: Sơ đồ kiến trúc vật lý 4 tầng của nền tảng SpeakUp Kids.
 
 ---
 
-### Slide 7: Tối ưu Độ trễ CPU ONNX (`29.87 ms` / `46.43 ms` · Tăng tốc Lô CTC `v2.2` `3.4×–3.9×` · ONNX Phi Khóa `1.59×`), `Zero-PyAV 0.341 ms` & `PhoWhisper`
-- **Nội dung chính**:
-  - **Suy luận ONNX Runtime CPU `int8` phi khóa & Vector hóa Lô CTC `v2.2` (`0` phụ thuộc PyTorch lúc chạy, `161/161` Python speech unit tests + `47/47` Python script tests)**:
-    - **`POST /pronunciation/score`** (phân tích đầy đủ 3 phần âm tiết + gợi ý khẩu hình): **`P50 = 29.87 ms`** (`P95 = 42.55 ms`).
-    - **`POST /pronunciation/quick`** (`<= 1.5s`, bắt 3 thẻ từ rơi `/mua-chu`): **`P50 = 46.43 ms`** (`P95 = 51.45 ms`), kết hợp hàm tiến CTC theo lô `ctc_forward_log_likelihood_batch` và cắt tỉa ứng viên Tầng 1 (`Levenshtein <= 2`) giúp **tăng tốc `3.4×–3.9×`** dưới tải đa ứng viên (`0.0000` sai lệch điểm số).
-  - **Giải mã âm thanh trên RAM & Nhánh Dự phòng Giải mã Tự do `PhoWhisper` (`14` mô hình ghim SHA-256)**:
-    - Luồng **`Zero-PyAV RIFF PCM 16 kHz`** giải mã trong **`P50 = 0.341 ms`** (`34.01×` nhanh hơn PyAV); cổng `Silero VAD` 1 lượt từ chối nhiễu trong `8.4 ms`.
-    - Duy trì `14` mô hình `PhoWhisper` WiSE-FT (`phowhisper-base-vi-5stage-v4` $\alpha^*=0.35$ đạt `77.59%` clean/Opus, `7/7` cặp âm, và `phowhisper-small-vi-5stage-v3` $\alpha^*=0.50$ đạt `83.62%` clean / `65.61%` 5 Bậc; thực nghiệm tách biến V42 `N = 420` đạt `58.57%`, [v42-latency-and-recognition-benchmark.json](../overnight/20261208/v42-latency-and-recognition-benchmark.json)) cho câu kể chuyện mở với `SPEECH_FALLBACK_WHISPER=1` và `calibrated = false`.
+### Trang 5: Phân Quyền 7 Vai Trò RBAC, Khóa Bi Quan `FOR UPDATE`, `dataEpoch` & 6 Đạo Luật Việt Nam
+- **Nội dung trình bày**:
+  - **Mô hình phân quyền và bảo mật phiên**: Hợp đồng bảo mật định nghĩa **7 mã vai trò RBAC** (`PARENT`, `GUARDIAN`, `SPECIALIST`, `TEACHER`, `CONTENT_EDITOR`, `CONTENT_ADMIN`, `ADMIN`) vận hành trên **3 không gian người lớn chính** (Phụ huynh, Chuyên viên được phân công `ACTIVE`, Quản trị & Biên tập); mật khẩu băm `scrypt`, xác thực 2 lớp Email OTP / TOTP cho quản trị viên, khóa tài khoản `423` sau 5 lần sai và khôi phục phiên qua `F5` bằng cookie `HttpOnly` `speakup_rt` (**`0` khóa lưu trong `localStorage` / `sessionStorage`**).
+  - **Kiểm soát tương tranh quyền riêng tư**: Các giao dịch ghi và thay đổi đồng thuận khóa dòng `SELECT id FROM "ChildProfile" WHERE id = $1::uuid FOR UPDATE` (trong khi các truy vấn đọc `GET` không giữ khóa dòng để đảm bảo độ trễ thấp `< 30 ms`). Khi thu hồi đồng ý, hệ thống nâng `dataEpoch + 1`, hủy ngay mọi kết quả worker trả về muộn (`canFinalizeResult`) và lập lịch `CleanupTask` xóa tệp âm thanh.
+  - **Kiểm toán tuân thủ 6 văn bản pháp luật Việt Nam (`10/10` tiêu chí áp dụng đạt `GREEN_PASS`)**: Luật Bảo vệ dữ liệu cá nhân `91/2025/QH15` (Điều 24), Nghị định `356/2025/NĐ-CP`, Luật Trẻ em `102/2016/QH13` (tham vấn riêng trẻ 7–8 tuổi), Luật An ninh mạng `24/2018/QH14` & `116/2025/QH15` và Luật Công nghiệp công nghệ số `134/2025/QH15`.
+- **Minh họa trên trang chiếu**: Biểu đồ tuần tự thu hồi đồng ý chống đua đồng thời (`privacy-races.json`).
 
 ---
 
-### Slide 8: 5 Trò chơi Giọng nói Hợp nhất ONNX (`/mua-chu` Adaptive WordRain 2.0, `/non-la-jump`, `G1..G3`) & DSP
-- **Nội dung chính**:
-  - **Sân chơi Phản xạ Giọng nói 60fps `/mua-chu` (Adaptive `WordRain 2.0`)**: Nạp động thẻ đến hạn ôn tập & nhóm âm được phụ huynh ghim từ PostgreSQL (`GET /v1/children/:id/review-queue`), bắt từ rơi `<= 1.5s` qua `/pronunciation/quick` (`P50 = 46.43 ms`), cập nhật trực tiếp hộp Leitner khi nổ sao, tích hợp công tắc tắt chuông, `prefers-reduced-motion` và vòng ôn giỏ thẻ trọng tâm.
-  - **Đường ống DSP Trình duyệt Zero-Lag**:
-    - **Mở thu Micro tức thì `0 ms`** sau `getUserMedia()`, **`0 Hz` React telemetry churn khi nghỉ/chấm**, và thu **`Lossless 16 kHz PCM WAV (17-tap Hann-Windowed Sinc FIR, +5.67 dB dải 4.0–7.6 kHz)`** bảo toàn phổ tần cao cho phụ âm xát & âm cuối ([v40-pcm16k-vs-opus32k-ablation.json](../overnight/20261208/v40-pcm16k-vs-opus32k-ablation.json)).
-    - **`PcmPreRollRingBuffer` `350 ms`** giữ trọn phụ âm đầu + **McLeod Pitch Method (`NSDF 85–520 Hz`)** chuẩn hóa bán âm thích nghi người nói + **Gương giọng nói 1 chạm (`Mẫu → nghỉ 280ms → Bé`)**.
-  - **Toàn bộ 5 Trò chơi Giọng nói (`G1..G5`) hợp nhất trên ONNX `wav2vec2-vi-north-pron-v2` & Chống Cày điểm**: `/mua-chu` *Mưa Chữ*, `/non-la-jump` *Nón Lá Vượt Đồng* (tích hợp cổng đồng ý thu âm + 5 bộ bài cặp tối thiểu đơn âm), `G1` **Phi Đội Nón Lá 4D**, `G2` **Vườn Pha Lê 6 Thanh** và `G3` **Truyện Kể Phân Nhánh 4D**, đi kèm **trần chống cày điểm phía máy chủ (`<= 150 XP` & `<= 20 phút`/ngày/nguồn + giới hạn `60 req/phút`)**.
+### Trang 6: Mô Hình Chấm Âm Vị Bắc Bộ `wav2vec2-vi-north-pron-v2` ONNX Đối Sánh `PhoWhisper`
+- **Nội dung trình bày**:
+  - **Khắc phục hiện tượng tự sửa lỗi nói ngọng của mô hình chép lời subword BPE**: Loại bỏ bộ giải mã ngôn ngữ mức từ; xây dựng bộ chuyển đổi chính tả – âm vị **`48` đơn vị CTC miền Bắc**, đầu phân loại 6 thanh **`NorthernToneHead`** kết hợp hai nửa âm tiết `512` chiều với **5 đặc trưng quỹ đạo `1D-Viterbi F0`**, chuẩn hóa thanh đạo mù mục tiêu **`Child-VTLN`** và chấm tỷ số hợp lý đối thủ **`Forced-Alignment GOP + DSP-Fused Competitor LLR v2.1`** (kèm gióng hàng câu nhiều tiếng Needleman–Wunsch).
+  - **Kết quả trên tập kiểm thử đóng băng mù ([eval-final.md](../ai/eval-final.md), [registry.json](../../models/registry.json))**:
+    - Trên `804` câu `test.jsonl` (`20` người đọc độc lập): tỷ lệ lỗi âm vị **`PER = 9,95%`** (`15.575` âm vị) và độ chính xác 6 thanh điệu **`Tone Acc = 91,25%`** (`5.152` âm tiết).
+    - Trên `126` ca `test_eval.jsonl` bất giao người đọc và bất giao họ từ: **`overallMispronunciationF1 = 89,86%`** (vượt `PhoWhisper` `70,81%` tới **`+19,05` điểm phần trăm**), **`overallAccuracy = 88,89%`** (so với `62,70%`), kiểm định cặp **McNemar thắng `35 : 2`**.
+    - Độ chính xác theo từng nhóm lỗi: **`l/n F1 = 100,00%`**, **`tr/ch F1 = 100,00%`**, **`âm cuối khép F1 = 92,31%`** (`+24,22` điểm phần trăm), **`s/x F1 = 85,71%`**, **`thanh điệu F1 = 81,63%`**, **`adult_clean F1 = 90,67%`**, **`child_vtln F1 = 88,89%`**, kiểm soát tỷ lệ khen nhầm **`falsePraiseRate = 1,59% <= 15%`** (`1/63` ca).
+- **Minh họa trên trang chiếu**: Bảng đối sánh trực tiếp `wav2vec2-vi-north-pron-v2` với `PhoWhisper` trên tập `test_eval`.
 
 ---
 
-### Slide 9: Góc Phụ huynh `/phu-huynh` (`0` `%`), Thẻ 5 Phút Tối Nay, Phiếu A4 Không PII & Não bộ Ngôn ngữ Cục bộ 10k
-- **Nội dung chính**:
-  - **Góc Phụ huynh Định tính `/phu-huynh` (`0` ký hiệu `%`)**: Biểu đồ **`DailyProgress` 7 ngày (`recentDays` neo theo `Asia/Ho_Chi_Minh`)**, thẻ tổng kết định tính ***Nhịp đồng hành 7 ngày & Giỏ thẻ nhớ lâu***, thẻ hướng dẫn thực hành gia đình ***Gợi ý 5 phút tối nay cùng con*** tích hợp **nghe giọng mẫu miền Bắc `16 kHz` 1 chạm + công tắc chậm `0,8×`**, hộp kiểm đồng ý thu âm chủ động, **ghim 1 chạm `1–3` nhóm âm vị trọng tâm** đồng bộ thẳng sang `/hoc` và `/mua-chu`, **4 bậc thành thạo tiếng Việt** trên lưới 10 nhóm âm vị, khay **nghe chậm `0,8×` & xác nhận bất biến (`idempotent`) các lượt thu `UNCLEAR`**, và bản in **Phiếu Tóm tắt Tuần chuẩn A4 gấp đôi hoàn toàn không chứa PII** (`0` biệt danh trẻ, `0` nhãn dân tộc nhạy cảm).
-  - **Báo cáo 14 Ngày (`/report`) & Gợi ý Bài học (`/recommendations`)**: Nhóm ngày chuẩn múi giờ `Asia/Ho_Chi_Minh` trực tiếp trong PostgreSQL, trả `{ numerator, denominator, value: null }` khi mẫu số bằng `0`, hợp nhất qua `effectiveObservation()` không cộng trùng, truy vấn gợi ý `P95 = 24.16 ms`.
-  - **Não bộ Ngôn ngữ Cục bộ `speakup-vi-10k-brain-v1` (`7.16 MiB < 8 MiB`, `10.493` mẫu, `0.64 ms/truy vấn`)**: 6 đầu phân loại `STE-FP16 QAT` đạt `100.0%` trên truy vấn/ý định (`queryTestAcc = 1.0000`), phục vụ tìm kiếm ngữ nghĩa & gợi ý biên tập bài học Zero-PII.
-- **Hình/Bảng minh họa**: Ảnh chụp Ma trận 10 nhóm âm vị & Phiếu tuần A4 trên Góc Phụ huynh (`v40_20_guardian_phoneme_matrix_10.png`).
+### Trang 7: Tối Ưu Độ Trễ Suy Luận CPU `int8` (`29,87 ms` / `46,43 ms`) & Tiền Xử Lý Micro Thực Tế
+- **Nội dung trình bày**:
+  - **Đồ thị lượng tử hóa `int8` chạy thuần trên CPU (`0` phụ thuộc `torch` lúc chạy)**:
+    - Đường chấm chi tiết `/pronunciation/score`: trung vị **`P50 = 29,87 ms`** (`P95 = 42,55 ms`).
+    - Đường chấm phản xạ nhanh `/pronunciation/quick`: trung vị **`P50 = 46,43 ms`** (`P95 = 51,45 ms`), kết hợp quy hoạch động tiến CTC theo lô `ctc_forward_log_likelihood_batch` và cắt tỉa ứng viên giúp **tăng tốc `3,4×–3,9×`**, suy luận song song phi khóa `1,59×` và bộ đệm `@lru_cache(2048)` cho bộ tách âm vị G2P.
+  - **Giải mã âm thanh nhanh & Tiền xử lý micro có cổng bảo vệ**:
+    - Giải mã trực tiếp `RIFF PCM 16 kHz` không qua PyAV trong **`P50 = 0,341 ms`** (hỗ trợ cả WAV `24-bit`, `float32`, `32–48 kHz` qua bộ lọc FIR Blackman `31-tap`).
+    - Chuỗi tiền xử lý `condition_browser_mic_16k` (khử xung nhấp nút `< 8 ms`, lọc hài nguồn `50/60 Hz`, cổng phổ Wiener nhiễu quạt `< 4,2 kHz` và khử đuôi vang lớp học có điều kiện `RT60 >= 240 ms`) giữ **`0/94` sai lệch điểm số trên mẫu sạch `val_eval`** đồng thời phục hồi `F1` trong môi trường vang `350 ms` từ `77,88%` lên `84,91%`.
+    - Duy trì **14 cấu hình `PhoWhisper` ghim `SHA-256`** (`phowhisper-base-vi-5stage-v4`, `phowhisper-small-vi-5stage-v3`) làm nhánh dự phòng giải mã tự do với `calibrated = false`.
+- **Minh họa trên trang chiếu**: Biểu đồ phân rã độ trễ từ lúc giải mã WAV tới khi trả kết quả âm vị.
 
 ---
 
-### Slide 10: Phòng Thu Mẫu Auto-QC `/quan-tri/thu-mau`, Tinh gọn 3 Vai trò & Master Admin CMS Tổng 360°
-- **Nội dung chính**:
-  - **Phòng Thu Mẫu Giọng Nghiên cứu `/quan-tri/thu-mau` (`VoiceSample` & `DatasetRelease`)**: Hỗ trợ Cộng tác viên & Quản trị viên thu mẫu `16 kHz mono PCM WAV` với tổng hợp thống kê trên **`5.000` bản ghi**, **Auto-QC phòng thu tức thời** (`snrDb`, `clippingRatio`, `activeSpeechMs`), **công tắc tự chuyển cặp kế tiếp**, **bộ lọc người đọc Bước 3 & lọc cặp từ chưa thu âm**, **nút nghe giọng mẫu miền Bắc chuẩn**, **kiểm chứng âm vị ONNX 1 chạm & kiểm tra nhất quán ONNX theo lô phiên thu 1 chạm** (`thu-mau.batch-verify-btn`), thanh theo dõi tiến độ **`X / 100 cặp từ đã thu`**, xác nhận đồng thuận bắt buộc và đóng gói xuất bản bộ dữ liệu chia tách **bất giao người đọc `60/20/20` (`train/val/test`)** sẵn sàng cho tái hiệu chuẩn IRB.
-  - **Tinh gọn 3 Vai trò Thực tế (`PARENT`, `CONTENT_EDITOR`, `ADMIN`)** & khởi tạo quản trị viên an toàn qua CLI `npm run admin:create` (kèm Email OTP / TOTP 2FA, `0` tài khoản demo cứng).
-  - **Master Admin CMS Tổng 360° (`/workspace/admin`)**: Quản lý tài khoản, kho `2.606` bài 5 Bậc, hồ sơ 360° từng bé bằng **3 truy vấn SQL gộp `$queryRaw` độ phức tạp `O(1)`** lọc chặt theo `dataEpoch`, phát lại âm thanh `no-store` có ghi vết `AuditEvent` bất biến và giao diện Sáng/Tối đạt WCAG 2.2 AA.
+### Trang 8: Thu Âm Trình Duyệt `16 kHz PCM FIR` & 5 Trò Chơi Tương Tác Giọng Nói Trên Canvas 2D
+- **Nội dung trình bày**:
+  - **Đường ống thu âm WebAudio bảo toàn phổ tần số cao**:
+    - Khắc phục suy hao `-6,78 dB` ở dải `4,0–7,6 kHz` của bộ nén `MediaRecorder WebM/Opus 32 kbps` bằng bộ trích mẫu trực tiếp **`16 kHz PCM WAV` qua lọc thông thấp chống răng cưa `17-tap Hann-Windowed Sinc FIR` (`+5,671 dB` năng lượng dải cao)**, kết hợp vòng đệm tiền ghi **`350 ms`** giữ trọn phụ âm đầu và thuật toán ước lượng cao độ **McLeod Pitch Method (`NSDF 85–520 Hz`)** hạ mẫu `2:1` không cấp phát bộ nhớ trên luồng chính.
+  - **Năm trò chơi tương tác giọng nói hợp nhất trên Canvas 2D (`60` khung hình/giây)**:
+    - **`/mua-chu` (*Mưa chữ thích ứng*)**: Tải động các thẻ đến hạn ôn tập từ `GET /v1/children/:id/review-queue`, bắt thẻ rơi qua `/pronunciation/quick` và cập nhật trực tiếp hộp Leitner.
+    - **`/non-la-jump` (*Nón lá vượt đồng*)** cùng 3 trò chơi luyện hơi thở, đường nét 6 thanh điệu và truyện kể phân nhánh (`G1`, `G2`, `G3`), tất cả đều tích hợp cổng kiểm tra `consentActive`, nghe mẫu chậm `0,78× / 0,8×` và **trần bảo vệ sức khỏe giọng nói phía máy chủ (`<= 150` điểm và `<= 20` phút/ngày/nguồn)**.
+- **Minh họa trên trang chiếu**: Giao diện trò chơi `/mua-chu` và phổ tần đối sánh `16 kHz PCM FIR` với `Opus 32 kbps`.
 
 ---
 
-### Slide 11: Ứng dụng Di động Đa nền tảng (Expo RN Parity & iOS CI `\$0`)
-- **Nội dung chính**:
-  - Xây dựng trên Expo SDK 57 / React Native 0.86 dùng chung `@speakup/contracts`, bảo vệ quyền riêng tư cấp hệ điều hành qua `withLocalPrivacy.cjs` (`allowBackup = false`, JWT chỉ giữ trong RAM).
-  - Đồng bộ chuẩn TypeScript `5.9` & `6.0`, mục tiêu chạm `>= 48dp` (`hitSlop: 4dp`), phân loại mã lỗi HTTP qua proxy ngược không trả JSON, thông báo tiếng Việt điềm tĩnh OTP/xác thực/tải tệp, ghi chú phương ngữ tối nay `dialectNoteVi`, đếm ngược `60s` gửi lại OTP & lọc dán mã `OtpCodeInput`, khóa chặt cổng phụ huynh `ParentGatePrompt` kèm tiến độ đọc màn hình `accessibilityValue` (`0` `%`) trong phiên trẻ & tự khóa khi xuống nền `AppState`, sắp xếp nhãn dán đã mở lên trước `StickerAlbumCard`, đồng bộ khích lệ nhịp truyện `G3`, đồng bộ đồng hành 10 nhóm âm/phương ngữ, viên chọn nhánh truyện tương tác `storyBranches` trên `G3` (`>= 52dp`), bộ đệm danh mục bài chơi & bộ bài luyện công khai không dữ liệu định danh `offline-catalog-cache.ts` (`TTL 24h`), khôi phục micro 1 chạm sau ngắt cuộc gọi/âm thanh (`recoverAfterAudioInterruption`), nhãn âm vị học đường `formatVietnameseG2pUnitDisplay`, thẻ **`Lộ trình hôm nay` (`MobileDailyPathPanel` đủ `LESSON | WORD_RAIN | NON_LA_JUMP`, tốc độ thật `0,78×`/`0,8×`, vòng *Ôn lại từ chưa tròn* `+5` hạt nắng & bắt chữ/vượt chướng ngại giọng nói)**, khay Phụ huynh duyệt lượt `UNCLEAR` chậm `0,8×` trực tuyến trên RAM, thẻ **`MobileTonightPlanCard` (phát 10 cặp mẫu Bắc `16 kHz` 1 chạm + `0,8×`)**, hàng đợi lượt học chỉ giữ trên RAM chống đua **`MobilePendingDailyTurnQueue`**, 10 nhóm âm vị, lộ trình 5 Bậc, song giọng Bắc – Nam, cả 3 Game `G1/G2/G3` ở chế độ `VOICE_AI_LIVE`, xóa sạch tệp ghi âm tạm trong khối `finally` bằng khóa tuần tự `voiceTurnSeqRef` (**`142/142` bài kiểm thử Mobile `PASS`**, `0` cảnh báo `expo lint`).
-  - Quy trình phát triển iOS trên máy Windows với chi phí `\$0` ([ADR 0007](../adr/0007-github-private-ios-ci.md)): `npm run check:prepush` → GitHub Actions macOS (`xcodebuild CODE_SIGNING_ALLOWED=NO`) → `.ipa` → ký cục bộ Sideloadly.
+### Trang 9: Góc Phụ Huynh `/phu-huynh` Định Tính (`0` `%`), Gợi Ý `O(E + S)` & Phiếu In A4 Không PII
+- **Nội dung trình bày**:
+  - **Theo dõi tiến bộ định tính không gây áp lực điểm số**:
+    - Biểu đồ nhịp đồng hành 7 ngày và báo cáo 14 ngày (`/report`) tính toán một lượt `O(N)` theo múi giờ **`Asia/Ho_Chi_Minh`**, hợp nhất qua `effectiveObservation()` không cộng trùng, trả `value: null` khi chưa đủ dữ liệu và tích hợp nhãn trợ năng SVG `<title>` / `<desc>`.
+    - Thẻ ***Gợi ý 5 phút tối nay cùng con*** phát giọng mẫu miền Bắc `16 kHz` một chạm kèm công tắc chậm `0,8×`; phụ huynh có thể **ghim `1–3` nhóm âm vị trọng tâm** đồng bộ sang `/hoc` và `/mua-chu`, nghe chậm `0,8×` và xác nhận lũy đẳng các lượt thu `UNCLEAR`.
+    - Bản in **Phiếu tóm tắt tuần khổ A4 gấp đôi** hoàn toàn không chứa thông tin định danh cá nhân của trẻ (`0` biệt danh, `0` ký hiệu `%`, `0` từ nhạy cảm về nguồn gốc vùng miền).
+  - **Thuật toán xếp hạng gợi ý một lượt `O(E + S)`**: Tiền lập chỉ mục phiên luyện bằng bảng băm giúp rút ngắn thời gian xếp hạng trên kho `10.000` bài xuống **`P95 = 24,16 ms`**, đồng thời tích hợp bộ phân loại chỉ mục cục bộ 6 đầu `vi_10k_brain_v1.npz` (`7,16 MiB`, `0,64 ms/truy vấn`) phục vụ tìm kiếm học liệu.
+- **Minh họa trên trang chiếu**: Giao diện Góc Phụ huynh `/phu-huynh` và bản xem trước Phiếu tóm tắt tuần A4.
 
 ---
 
-### Slide 12: Lưu trữ Hạn định 30 Ngày (`HEAD 404`) & Chống Hồi sinh Sau Restore
-- **Nội dung chính**:
-  - Bộ lập lịch retention dùng khóa tư vấn `pg_try_advisory_xact_lock(4902)` + `ChildProfile FOR UPDATE` tự động thu hồi âm thanh quá hạn `AUDIO_RETENTION_DAYS` (`30` ngày) và xác minh `HEAD 404` kèm kiểm tra lặp sau 60 giây, kết hợp **hàng rào chặn đọc quá hạn 30 ngày ngay lúc truy vấn** trên toàn bộ `getAttempt`, `streamAttemptAudio`, `reviews`, `legacyProgress`, `progressReport` và `adminChildDetail360`.
-  - Quy trình sao lưu bao gồm kho mẫu `speakup_voicesamples`; khi khôi phục cơ sở dữ liệu cô lập bắt buộc chạy bước **Post-Restore Reconciliation & Purge** đối chiếu với **Tombstone Ledger (`DeletionTombstone`)** trước khi mở lưu lượng HTTP/Worker ([backup-retention.md](../architecture/backup-retention.md)).
+### Trang 10: Bảng Quản Trị `/workspace/admin`, Bàn Biên Tập Học Liệu & Phòng Thu Mẫu `/quan-tri/thu-mau`
+- **Nội dung trình bày**:
+  - **Không gian quản trị và biên tập `/workspace/admin`**:
+    - Quản lý người dùng, phân tầng học liệu đủ 5 Bậc (ưu tiên các bài `DRAFT` và bài mới chỉnh sửa để kiểm duyệt nhanh bằng phím tắt `J/K/Space/X`), tiền kiểm 9 quy tắc âm vị Unicode `NFC` và kiểm tra đủ tư liệu tranh/âm thanh trước khi duyệt xuất bản `APPROVED`.
+    - Xem hồ sơ tổng hợp bằng truy vấn SQL gộp `O(1)` lọc chặt theo `c."consentActive" = true AND c."dataEpoch" = a."dataEpoch"`, phát lại bản thu qua luồng ủy quyền `Cache-Control: no-store` có ghi nhật ký `AuditEvent` bất biến và xuất báo cáo CSV chống chèn công thức.
+  - **Phòng thu mẫu nghiên cứu `/quan-tri/thu-mau` (`VoiceSample`)**:
+    - Hỗ trợ thu âm chuẩn `16 kHz mono PCM WAV` trên bộ `100` cặp đối lập tối thiểu với kiểm tra chất lượng tức thời (`snrDb`, `clippingRatio`, `activeSpeechMs`), đối chứng nhất quán âm vị ONNX theo lô phiên thu và xuất tệp kê khai chia tách **bất giao người đọc `60/20/20` (`train / val / test`)** sẵn sàng cho giai đoạn thu mẫu có phê duyệt IRB.
+- **Minh họa trên trang chiếu**: Giao diện bàn kiểm duyệt học liệu `/workspace/admin` và phòng thu `/quan-tri/thu-mau`.
 
 ---
 
-### Slide 13: Kiểm thử Định lượng (`19/19` Cổng `defense-preflight`), 4 Lớp Bằng chứng & HTTPS Sản xuất
-- **Nội dung chính**:
-  - Phân tách nghiêm ngặt **4 lớp bằng chứng (`E-1` `fake-provider`, `E-2` `real-model open/disjoint benchmark`, `E-3` `browser & Android APK 0.4.0 live E2E`, `E-4` `clinical child-speech field benchmark = NOT_VERIFIED`)**.
-  - Hệ thống cổng kiểm định tự động xanh 100%: **`19/19` cổng `scripts/defense-preflight.ts`** (bao gồm `PF-06` `98` OpenAPI / `46` tickets và **`PF-19`** xác thực SHA-256 trọn bộ đồ thị ONNX `wav2vec2-vi-north-pron-v2` & `F1 = 0.8986`), **`407/407` bài kiểm thử Monorepo**, **`142/142` bài kiểm thử Mobile**, **`161/161` bài kiểm thử đơn vị Python ONNX/DSP (+ `47/47` bài kiểm thử kịch bản Python)**, **`18/18` khung nhìn E2E Desktop & Mobile qua 9 tuyến (`LCP 32.6–528 ms`, `0` lỗi console)**, **`10/10` cổng Chrome Layout (`--strict`)** và kiểm toán `2.606/2.606` bài `audit-content.ts --strict`.
-  - Triển khai sản xuất HTTPS cô lập tài nguyên trực tuyến tại **https://speakup.160-250-133-168.sslip.io** ([vps-runbook.md](../ops/vps-runbook.md)).
+### Trang 11: Ứng Dụng Di Động Đa Nền Tảng (`apps/mobile` · `142/142` Kiểm Thử) & Quy Trình iOS Từ Windows
+- **Nội dung trình bày**:
+  - **Đồng bộ kiến trúc và bảo vệ quyền riêng tư cấp hệ điều hành**:
+    - Xây dựng trên Expo SDK 57 / React Native 0.86 dùng chung `@speakup/contracts`; plugin `withLocalPrivacy.cjs` tắt sao lưu đám mây tự động (`android:allowBackup="false"`), không thu âm nền và chỉ giữ khóa phiên trong RAM.
+    - Đạt kiểm kiểu tĩnh trên cả TypeScript `5.9.3` và `6.0.3`, **`142/142` bài kiểm thử đơn vị đạt**, xuất thành công bundle Hermes cho cả `ios` và `android`; mọi điểm chạm `>= 48dp` (nút thu âm chính `64dp`), phân loại chính xác lỗi HTTP qua proxy ngược, giới hạn thời lượng thu tự động `14s`, khóa chặt `<ParentGatePrompt>` tự đóng khi xuống nền `AppState`, lưu đệm bộ bài công khai không chứa định danh và xóa sạch tệp ghi âm tạm trong khối `finally` (`R-11`).
+  - **Quy trình biên dịch iOS không tốn phí từ máy trạm Windows ([ADR-0007](../adr/0007-github-private-ios-ci.md))**: Kiểm tra `prepush-check.mjs` → GitHub Actions macOS biên dịch `xcodebuild CODE_SIGNING_ALLOWED=NO` → đóng gói `.ipa` → ký cục bộ qua Sideloadly.
+- **Minh họa trên trang chiếu**: Sơ đồ quy trình biên dịch di động và giao diện thực hành trên `apps/mobile`.
 
 ---
 
-### Slide 14: Trình diễn Hệ thống Trực tiếp — Live Demo 7 Phút (Xác thực Thật · Zero Demo Mode)
-- **Nội dung chính**:
-  - Trình diễn trực tiếp khép kín trên cụm dịch vụ sản xuất thật (cục bộ hoặc trực tuyến tại https://speakup.160-250-133-168.sslip.io, tuyệt đối không dùng trang `/defense-demo` hay dữ liệu giả lập):
-    1. **Trang chủ `/` & `/voice-lab` (`0:00–1:00`)**: Thử nhanh 8 nhóm đối âm tiếng Việt + mặt cắt thanh đạo `SagittalVocalTractCoach`, đăng nhập tài khoản Phụ huynh xác thực thật tại `/workspace`.
-    2. **Lộ trình Học Hằng ngày `/hoc` (`1:00–2:45`)**: Xem 3 Micro-Quests, *Giỏ thẻ nhớ lâu* **Leitner 5 Hộp** & **Humane Streak**; thu âm thật *"nón lá"* vs *"lón lá"* xem tô màu **3 phần `Âm đầu · Vần & Âm cuối · Thanh điệu`** (`29.87 ms` ONNX) & bấm **`So sánh chậm 0,8× (Mẫu → Con)`**; mở ghi chú tiếng mẹ đẻ vùng cao Zero-PII (`ETHNIC_MINORITY`).
-    3. **Adaptive `WordRain 2.0` `/mua-chu` & 5 Game Giọng nói (`2:45–4:15`)**: Chơi trực tiếp *Mưa chữ* nạp thẻ đến hạn & nhóm âm ghim (`/pronunciation/quick` `46.43 ms`, vòng ôn giỏ thẻ), lướt `/non-la-jump` + `G1/G2/G3` và mở Sổ Nhãn Dán 12 Huy Hiệu.
-    4. **Góc Phụ huynh `/phu-huynh` (`4:15–5:30`)**: Bấm **ghim `1–3` nhóm âm trọng tâm**, nghe chậm `0,8×` & xác nhận bất biến lượt thu `UNCLEAR`, xem 4 bậc thành thạo, Phiếu Tóm tắt Tuần A4 (`0` `%`) và thử thu hồi đồng ý (`dataEpoch + 1`).
-    5. **Quản trị `ADMIN` (OTP 2FA), `/quan-tri/thu-mau` & CMS 360° (`5:30–7:00`)**: Thu mẫu `VoiceSample` `16 kHz WAV` xem **Auto-QC tức thời** (`snrDb`, `clippingRatio`, `activeSpeechMs`) + kiểm chứng ONNX 1 chạm + tiến độ **`X / 100 cặp từ đã thu`**, xuất gói `60/20/20` bất giao người đọc và kiểm tra `/workspace/admin`.
+### Trang 12: Lưu Trữ Hạn Định 30 Ngày (`HEAD 404`) & Sổ Cái Xóa JSONL Chống Hồi Sinh Sau `pg_restore`
+- **Nội dung trình bày**:
+  - **Thu hồi tự động và hàng rào chặn đọc quá hạn 30 ngày**:
+    - Bộ lập lịch sử dụng khóa tư vấn `pg_try_advisory_xact_lock(4902)` kết hợp khóa dòng `ChildProfile FOR UPDATE` để thu hồi các bản thu quá `AUDIO_RETENTION_DAYS` (`30` ngày) và kiểm tra `HEAD 404` lặp lại sau 60 giây.
+    - Song song đó, hệ thống cưỡng chế **hàng rào chặn đọc quá hạn 30 ngày ngay tại thời điểm truy vấn** trên toàn bộ các đường đọc lượt luyện, phát âm thanh, hiệu đính và báo cáo.
+  - **Chống hồi sinh dữ liệu đã xóa sau khi khôi phục bản sao lưu ([backup-retention.md](../architecture/backup-retention.md))**:
+    - Sau khi nạp bản sao lưu vào cơ sở dữ liệu cô lập, quản trị viên bắt buộc chạy bước đối chiếu với **sổ cái sự kiện xóa lưu trên tệp JSONL độc lập ngoài bản chụp CSDL** thông qua hàm `reconcileTombstoneLedgerEntries`: mọi hồ sơ có sự kiện thu hồi hoặc xóa mới hơn bản sao lưu đều được nâng `dataEpoch`, tẩy sạch dữ liệu dẫn xuất và kích hoạt `CleanupTask` xóa đối tượng S3 trước khi mở cổng HTTP.
+- **Minh họa trên trang chiếu**: Lưu đồ quy trình khôi phục cô lập và đối chiếu sổ cái xóa JSONL.
 
 ---
 
-### Slide 15: Kết luận Đóng góp, Ma trận Giới hạn Trung thực (`NOT_VERIFIED`) & Lộ trình IRB
-- **Nội dung chính**:
-  - Công bố chủ động 4 giới hạn trung thực ([limitations-matrix.md](limitations-matrix.md)):
-    1. **Biên dữ liệu trẻ em thực địa (`G5-01`, `G5-03 = NOT_VERIFIED`)**: Tuân thủ pháp luật & đạo đức nghiên cứu (`childConsentFieldDataUsed = false`); `wav2vec2-vi-north-pron-v2` được hiệu chuẩn trên tập giữ lại bất giao người đọc `val_eval`, còn nhánh `PhoWhisper` giữ `calibrated = false`.
-    2. **Docker WSL cục bộ (`BLOCKED`)**: Đã thay thế hoàn chỉnh bằng hạ tầng Windows Portable thật 100% và Docker Compose HTTPS trên máy chủ VPS sản xuất.
-    3. **Thiết bị vật lý iOS / Bluetooth thực địa (`PARTIAL`)**: Đã kiểm chứng APK Android `0.4.0` trên AOSP API 36 & CI `.ipa`.
-    4. **Giới hạn xóa vật lý ổ cứng (`PARTIAL`)**: S3 `HEAD 404` + `Tombstone Ledger` chứng minh xóa triệt để mức API/CSDL, không tuyên bố quá mức là xóa từ tính cấp pháp y trên SSD.
-  - **Hướng phát triển**: Phối hợp trường mầm non/tiểu học (bao gồm vùng dân tộc thiểu số) & chuyên gia âm ngữ triển khai thu mẫu giọng trẻ có phê duyệt Hội đồng Đạo đức (IRB) theo Điều 24 Luật `91/2025/QH15` ngay trên `/quan-tri/thu-mau`, tái hiệu chuẩn `calibration.json` theo lứa tuổi và mở rộng G2P phương ngữ Trung – Nam.
+### Trang 13: Hệ Thống 10 Cổng Kiểm Định Tự Động, Một Lệnh Dựng Máy & Triển Khai HTTPS VPS
+- **Nội dung trình bày**:
+  - **Phân tách minh bạch 4 cấp độ bằng chứng**: `E-1` (kiểm thử máy trạng thái với bộ cung cấp giả lập), `E-2` (thực nghiệm mô hình thật trên tập bất giao người đọc), `E-3` (kiểm thử đầu-cuối trình duyệt Playwright & đóng gói di động Hermes), `E-4` (kiểm định giọng trẻ thực địa = `NOT_VERIFIED`).
+  - **Kết quả thực thi thực tế toàn bộ các cổng chất lượng**:
+    - Kiểm kiểu tĩnh `typecheck` & `typecheck:mobile`: **`0` lỗi**.
+    - Kiểm thử tự động: **`407/407` bài Monorepo** (`73` contracts + `174` API + `160` Web), **`142/142` bài Mobile**, **`161/161` bài giọng nói Python**, **`46/47` bài kịch bản Python** (`1` bài bỏ qua có chủ đích vì môi trường chạy không nạp `torch`).
+    - Kiểm toán học liệu, tài liệu, pháp lý & bảo mật: **`2.606/2.606` bài hợp lệ**, `validate:docs` (`0` liên kết gãy, `98` thao tác OpenAPI), `check:vnlaw` (`10` `GREEN_PASS`), `defense-preflight` (**`14/14` ngoại tuyến, `19/19` trực tuyến**), `prepush-check.mjs --all` (`0` phát hiện), cùng E2E Playwright phủ đủ **`13/13` tuyến Web × 3 khung hình**.
+  - **Triển khai thực tế**: Dựng trọn cụm cục bộ bằng một lệnh `npx tsx scripts/local-stack.ts` và vận hành trực tuyến HTTPS 8 container `healthy` tại **https://speakup.160-250-133-168.sslip.io**.
+- **Minh họa trên trang chiếu**: Bảng tổng hợp kết quả 10 cổng kiểm định tự động và trạng thái VPS HTTPS.
+
+---
+
+### Trang 14: Trình Diễn Trực Tiếp 5 Chặng Khép Kín (6 Phút 45 Giây) Trên Hệ Thống Thật `:3100`
+- **Nội dung trình bày** *(thao tác trực tiếp theo [demo-runbook.md](demo-runbook.md) trên `http://localhost:3100` hoặc HTTPS VPS với bộ tài khoản mẫu `@speakup.local`)*:
+  1. **Chặng 1 (`0:00–1:00`) — Khám phá nhanh cho khách & Phòng thử giọng `/voice-lab`**: Nghe mẫu đối âm `1,0× / 0,8×` giữ nguyên cao độ trên `/` và `/library`, quan sát mặt cắt thanh đạo và thu thử 1 lượt trên `/voice-lab`.
+  2. **Chặng 2 (`1:00–2:30`) — Phụ huynh đăng nhập, kiểm tra hồ sơ & giữ phiên qua `F5`**: Đăng nhập `phuhuynh@speakup.local` trên `/phu-huynh`, xác nhận hồ sơ `Bé Minh An` đã cấp đồng thuận, ghim nhóm âm `l/n` & `s/x`, nhấn `F5` chứng minh giữ phiên qua cookie `HttpOnly` (`0` khóa Web Storage).
+  3. **Chặng 3 (`2:30–4:15`) — Luyện nói trực tiếp trên `/hoc` & trò chơi `/mua-chu`**: Thu âm trực tiếp từ mục tiêu, xem phản hồi 3 phần âm tiết (`~30 ms`), nghe đối chiếu chậm `0,8× (Mẫu → Con)`, kiểm tra giỏ thẻ Leitner và bắt thẻ từ rơi bằng giọng nói trên `/mua-chu`.
+  4. **Chặng 4 (`4:15–5:30`) — Theo dõi tiến bộ, chuyên viên đánh giá & hàng rào thu hồi đồng ý**: Xem nhịp 7 ngày và phiếu tuần A4 không PII trên `/phu-huynh`, kiểm tra ghi chú của `chuyengia@speakup.local` trên `/workspace/specialist` và thử tắt/bật đồng thuận (`dataEpoch + 1`).
+  5. **Chặng 5 (`5:30–6:45`) — Quản trị viên xác thực OTP 2 lớp, duyệt học liệu & phòng thu mẫu**: Đăng nhập `quantri@speakup.local` nhận mã 6 số từ Mailpit `http://127.0.0.1:8025`, duyệt bài tập 5 Bậc trên `/workspace/admin` và kiểm tra Auto-QC trên `/quan-tri/thu-mau`.
+- **Minh họa trên trang chiếu**: Sơ đồ 5 chặng trình diễn khép kín từ vai Khách đến Quản trị viên.
+
+---
+
+### Trang 15: Kết Luận Đóng Góp, Ma Trận Giới Hạn Trung Thực (`NOT_VERIFIED`) & Hướng Phát Triển IRB
+- **Nội dung trình bày**:
+  - **Bốn đóng góp kỹ thuật đã kiểm chứng**: (1) Bộ chấm âm vị & 6 thanh Bắc Bộ `wav2vec2-vi-north-pron-v2` ONNX `int8` (`F1 = 89,86%`, `falsePraiseRate = 1,59%`, `P50 = 29,87 ms`); (2) Giáo trình Ngữ âm 5 Bậc `2.606` bài `APPROVED` kết hợp lộ trình `/hoc` Leitner 5 hộp và 5 trò chơi tương tác giọng nói; (3) Kiến trúc bảo vệ dữ liệu trẻ em `FOR UPDATE` + `dataEpoch` + hàng rào đọc 30 ngày + sổ cái xóa JSONL tuân thủ 6 đạo luật Việt Nam; (4) Hệ sinh thái đa nền tảng Web `:3100` (`13` tuyến) + Mobile (`142` kiểm thử) + dựng máy một lệnh & VPS HTTPS.
+  - **Công bố trung thực 4 giới hạn hiện tại ([limitations-matrix.md](limitations-matrix.md))**:
+    1. Kiểm định thực địa trên giọng nói trẻ em 4–8 tuổi giữ **`G5-01`, `G5-03 = NOT_VERIFIED`** (`childConsentFieldDataUsed = false`).
+    2. Docker Desktop/WSL2 trên máy phát triển (`BLOCKED`) đã được thay bằng cụm Windows Portable thật và Docker Compose trên VPS Linux.
+    3. Kiểm thử phần cứng điện thoại vật lý/iPhone thực địa ở mức `PARTIAL` (đã xác nhận qua `142` test và xuất bundle Hermes `ios`/`android`).
+    4. Xóa đối tượng S3 `HEAD 404` là xóa ở tầng giao diện lưu trữ và CSDL, không tuyên bố quá mức là xóa từ tính phần cứng SSD.
+  - **Hướng phát triển**: Phối hợp cơ sở giáo dục và chuyên gia âm ngữ xin phê duyệt Hội đồng Đạo đức (IRB) để thu thập ngữ liệu trẻ em qua `/quan-tri/thu-mau`, tái hiệu chuẩn `calibration.json` theo nhóm tuổi và mở rộng bộ âm vị phương ngữ Trung – Nam.
