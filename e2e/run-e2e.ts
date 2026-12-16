@@ -4,6 +4,7 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import { createConnection, createServer, type Server as NetServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -45,6 +46,12 @@ declare global {
       durationSeconds?: number;
       frequencyHz?: number;
       amplitude?: number;
+    };
+    __SPEAKUP_IOS_MIC_AUDIT__?: {
+      gumCalls: number;
+      forced16kAudioCtxCount: number;
+      mp4RecorderUsedCount: number;
+      webmRejectedCount: number;
     };
   }
 }
@@ -1090,6 +1097,1209 @@ async function createCleanContext(
   // Prevent tsx/esbuild keepNames (__name) helper ReferenceError inside page.evaluate callbacks
   await ctx.addInitScript('window.__name = function(fn) { return fn; };');
   return ctx;
+}
+
+const IPHONE_15_SAFARI_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+
+async function synthesizeIosAudioContainersFromLaWav(laWavBytes: Buffer): Promise<{
+  fmp4AacBytes: Buffer;
+  adtsAacBytes: Buffer;
+  stereo48kWavBytes: Buffer;
+}> {
+  const pyScript = [
+    'import base64, io, json, wave, av, numpy as np',
+    "with wave.open('apps/web/public/audio/curated-vi/la.wav', 'rb') as wf:",
+    '    sr = wf.getframerate()',
+    '    pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16)',
+    'def enc(fmt, opts):',
+    '    buf = io.BytesIO()',
+    "    out = av.open(buf, mode='w', format=fmt, options=opts)",
+    "    st = out.add_stream('aac', rate=48000)",
+    "    st.layout = 'mono'",
+    "    rs = av.AudioResampler(format='fltp', layout='mono', rate=48000)",
+    "    fr = av.AudioFrame.from_ndarray(pcm.reshape(1, -1), format='s16', layout='mono')",
+    '    fr.sample_rate = sr',
+    '    for r in rs.resample(fr):',
+    '        for p in st.encode(r): out.mux(p)',
+    '    for p in st.encode(None): out.mux(p)',
+    '    out.close()',
+    '    return base64.b64encode(buf.getvalue()).decode("ascii")',
+    'print(json.dumps({',
+    '    "fmp4": enc("mp4", {"movflags": "frag_keyframe+empty_moov+default_base_moof"}),',
+    '    "adts": enc("adts", {}),',
+    '}))',
+  ].join('\n');
+
+  const { stdout } = await execFileAsync(PYTHON_EXE, ['-c', pyScript], {
+    cwd: REPO_ROOT,
+    windowsHide: true,
+    timeout: 20_000,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  const parsed = JSON.parse(stdout.trim()) as { fmp4: string; adts: string };
+  const fmp4AacBytes = Buffer.from(parsed.fmp4, 'base64');
+  const adtsAacBytes = Buffer.from(parsed.adts, 'base64');
+
+  assert.ok(
+    fmp4AacBytes.subarray(0, 64).includes(Buffer.from('ftyp', 'ascii')) &&
+      fmp4AacBytes.includes(Buffer.from('moof', 'ascii')),
+    'M-05: Expected synthesized iOS fMP4 AAC payload to include ftyp and moof boxes',
+  );
+  assert.ok(
+    adtsAacBytes.length > 64 && adtsAacBytes[0] === 0xff && (adtsAacBytes[1]! & 0xf0) === 0xf0,
+    'M-05: Expected synthesized iOS ADTS AAC payload to start with 0xFFFx syncword',
+  );
+
+  // Build 48 kHz 2-channel stereo 16-bit PCM RIFF/WAVE from 16 kHz mono la.wav
+  const srcSamples = Math.floor((laWavBytes.length - 44) / 2);
+  const dstFrames = srcSamples * 3;
+  const dstChannels = 2;
+  const dstBytesPerSample = 2;
+  const dstBlockAlign = dstChannels * dstBytesPerSample;
+  const dstDataBytes = dstFrames * dstBlockAlign;
+  const stereo48kWavBytes = Buffer.alloc(44 + dstDataBytes);
+  stereo48kWavBytes.write('RIFF', 0, 'ascii');
+  stereo48kWavBytes.writeUInt32LE(36 + dstDataBytes, 4);
+  stereo48kWavBytes.write('WAVE', 8, 'ascii');
+  stereo48kWavBytes.write('fmt ', 12, 'ascii');
+  stereo48kWavBytes.writeUInt32LE(16, 16);
+  stereo48kWavBytes.writeUInt16LE(1, 20); // PCM
+  stereo48kWavBytes.writeUInt16LE(dstChannels, 22); // Stereo (2ch)
+  stereo48kWavBytes.writeUInt32LE(48_000, 24); // 48 kHz
+  stereo48kWavBytes.writeUInt32LE(48_000 * dstBlockAlign, 28);
+  stereo48kWavBytes.writeUInt16LE(dstBlockAlign, 32);
+  stereo48kWavBytes.writeUInt16LE(16, 34); // 16-bit
+  stereo48kWavBytes.write('data', 36, 'ascii');
+  stereo48kWavBytes.writeUInt32LE(dstDataBytes, 40);
+
+  for (let i = 0; i < srcSamples; i += 1) {
+    const s0 = laWavBytes.readInt16LE(44 + i * 2);
+    const s1 = i + 1 < srcSamples ? laWavBytes.readInt16LE(44 + (i + 1) * 2) : s0;
+    for (let sub = 0; sub < 3; sub += 1) {
+      const interp = Math.max(-32768, Math.min(32767, Math.round(s0 + ((s1 - s0) * sub) / 3)));
+      const frameOffset = 44 + (i * 3 + sub) * dstBlockAlign;
+      stereo48kWavBytes.writeInt16LE(interp, frameOffset);
+      stereo48kWavBytes.writeInt16LE(interp, frameOffset + 2);
+    }
+  }
+
+  return { fmp4AacBytes, adtsAacBytes, stereo48kWavBytes };
+}
+
+async function sendRawHttpBinaryRequest(
+  urlStr: string,
+  method: 'POST' | 'PUT',
+  headers: Record<string, string>,
+  payload: Buffer,
+): Promise<{ status: number; bodyText: string }> {
+  const u = new URL(urlStr);
+  return new Promise((resolveReq, rejectReq) => {
+    const req = httpRequest(
+      {
+        protocol: u.protocol,
+        hostname: u.hostname,
+        port: Number(u.port || 80),
+        path: `${u.pathname}${u.search}`,
+        method,
+        headers: {
+          ...headers,
+          'Content-Length': String(payload.byteLength),
+        },
+        timeout: 20_000,
+      },
+      res => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => {
+          resolveReq({
+            status: res.statusCode ?? 0,
+            bodyText: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+      },
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error(`Timed out on ${method} ${urlStr}`));
+    });
+    req.on('error', rejectReq);
+    req.end(payload);
+  });
+}
+
+async function installIphoneSafariMediaEmulation(
+  ctx: BrowserContext,
+  mode: 'safari-mp4-only' | 'wkwebview-no-mediarecorder',
+  fmp4Base64: string,
+): Promise<void> {
+  await ctx.addInitScript(
+    (cfg: { mode: 'safari-mp4-only' | 'wkwebview-no-mediarecorder'; fmp4Base64: string }) => {
+      const audit = {
+        gumCalls: 0,
+        forced16kAudioCtxCount: 0,
+        mp4RecorderUsedCount: 0,
+        webmRejectedCount: 0,
+      };
+      window.__SPEAKUP_IOS_MIC_AUDIT__ = audit;
+
+      // Spy on AudioContext options: iOS WebKit rejects or glitches on forced { sampleRate: 16000 }
+      const OrigAudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (OrigAudioCtx) {
+        const WrappedAudioCtx = function (this: AudioContext, opts?: AudioContextOptions) {
+          if (opts && typeof opts.sampleRate === 'number' && opts.sampleRate === 16000) {
+            audit.forced16kAudioCtxCount += 1;
+          }
+          return opts ? new OrigAudioCtx(opts) : new OrigAudioCtx();
+        } as unknown as typeof AudioContext;
+        WrappedAudioCtx.prototype = OrigAudioCtx.prototype;
+        Object.setPrototypeOf(WrappedAudioCtx, OrigAudioCtx);
+        window.AudioContext = WrappedAudioCtx;
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext =
+          WrappedAudioCtx;
+      }
+
+      // Spy on navigator.mediaDevices.getUserMedia
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+        const origGum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = (constraints?: MediaStreamConstraints) => {
+          audit.gumCalls += 1;
+          return origGum(constraints);
+        };
+      }
+
+      if (cfg.mode === 'wkwebview-no-mediarecorder') {
+        try {
+          delete (window as unknown as Record<string, unknown>).MediaRecorder;
+        } catch {
+          // Ignore
+        }
+        Object.defineProperty(window, 'MediaRecorder', {
+          value: undefined,
+          configurable: true,
+          writable: true,
+        });
+        return;
+      }
+
+      // Mode 'safari-mp4-only': emulate iOS 17 Safari MediaRecorder (ONLY audio/mp4 & audio/aac, 0 audio/webm)
+      const OrigMR = window.MediaRecorder;
+      if (!OrigMR) return;
+      const binStr = atob(cfg.fmp4Base64);
+      const fmp4Bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i += 1) {
+        fmp4Bytes[i] = binStr.charCodeAt(i);
+      }
+
+      const isIosSupportedMime = (mime?: string): boolean => {
+        if (!mime) return true;
+        return /^(?:audio|video)\/(?:mp4|x-m4a|m4a|aac)(?:;.*)?$/i.test(mime.trim());
+      };
+
+      class SafariEmulatedMediaRecorder extends EventTarget {
+        static isTypeSupported(mime: string): boolean {
+          if (/webm|ogg/i.test(mime)) {
+            audit.webmRejectedCount += 1;
+            return false;
+          }
+          return isIosSupportedMime(mime);
+        }
+
+        readonly stream: MediaStream;
+        readonly mimeType: string;
+        state: RecordingState = 'inactive';
+        ondataavailable: ((ev: BlobEvent) => void) | null = null;
+        onstop: ((ev: Event) => void) | null = null;
+        onerror: ((ev: Event) => void) | null = null;
+        onstart: ((ev: Event) => void) | null = null;
+        private inner: MediaRecorder;
+        private emittedMp4Chunk = false;
+
+        constructor(stream: MediaStream, options?: MediaRecorderOptions) {
+          super();
+          if (options?.mimeType && !isIosSupportedMime(options.mimeType)) {
+            audit.webmRejectedCount += 1;
+            throw new DOMException(
+              `MimeType "${options.mimeType}" is not supported on iOS Safari`,
+              'NotSupportedError',
+            );
+          }
+          audit.mp4RecorderUsedCount += 1;
+          this.stream = stream;
+          this.mimeType = options?.mimeType?.trim() || 'audio/mp4';
+          this.inner = new OrigMR(stream);
+
+          this.inner.addEventListener('start', () => {
+            this.state = 'recording';
+            const ev = new Event('start');
+            this.onstart?.(ev);
+            this.dispatchEvent(ev);
+          });
+
+          this.inner.addEventListener('dataavailable', () => {
+            if (this.emittedMp4Chunk) return;
+            this.emittedMp4Chunk = true;
+            const mp4Blob = new Blob([fmp4Bytes], { type: 'audio/mp4' });
+            const bev = new BlobEvent('dataavailable', { data: mp4Blob });
+            this.ondataavailable?.(bev);
+            this.dispatchEvent(bev);
+          });
+
+          this.inner.addEventListener('stop', () => {
+            if (!this.emittedMp4Chunk) {
+              this.emittedMp4Chunk = true;
+              const mp4Blob = new Blob([fmp4Bytes], { type: 'audio/mp4' });
+              const bev = new BlobEvent('dataavailable', { data: mp4Blob });
+              this.ondataavailable?.(bev);
+              this.dispatchEvent(bev);
+            }
+            this.state = 'inactive';
+            const ev = new Event('stop');
+            this.onstop?.(ev);
+            this.dispatchEvent(ev);
+          });
+
+          this.inner.addEventListener('error', errEv => {
+            this.onerror?.(errEv);
+            this.dispatchEvent(new Event('error'));
+          });
+        }
+
+        start(timeslice?: number): void {
+          this.emittedMp4Chunk = false;
+          this.state = 'recording';
+          if (typeof timeslice === 'number') {
+            this.inner.start(timeslice);
+          } else {
+            this.inner.start();
+          }
+        }
+
+        stop(): void {
+          if (this.inner.state !== 'inactive') {
+            this.inner.stop();
+          }
+        }
+
+        pause(): void {
+          if (this.inner.state === 'recording') {
+            this.inner.pause();
+            this.state = 'paused';
+          }
+        }
+
+        resume(): void {
+          if (this.inner.state === 'paused') {
+            this.inner.resume();
+            this.state = 'recording';
+          }
+        }
+
+        requestData(): void {
+          if (this.inner.state !== 'inactive') {
+            this.inner.requestData();
+          }
+        }
+      }
+
+      window.MediaRecorder = SafariEmulatedMediaRecorder as unknown as typeof MediaRecorder;
+    },
+    { mode, fmp4Base64 },
+  );
+}
+
+async function grant78ChildAssentIfVisible(targetPage: Page): Promise<void> {
+  const candidates = [
+    '[data-testid="child.assent-grant"]',
+    '[data-testid="hoc.grant-assent-btn"]',
+    '[data-testid="hoc.lesson.grant-assent-btn"]',
+    '[data-testid="mua-chu.grant-assent-btn"]',
+    '[data-testid="non-la-jump.grant-assent-btn"]',
+    '[data-testid="child.games.grant-assent-now"]',
+  ];
+  for (const sel of candidates) {
+    const loc = targetPage.locator(sel).first();
+    if ((await loc.count()) > 0 && (await loc.isVisible())) {
+      await loc.click();
+      await sleep(300);
+    }
+  }
+}
+
+async function confirmGuestMicConsentIfVisible(targetPage: Page): Promise<void> {
+  const btnCandidates = [
+    '[data-testid="hoc.guest.mic-consent-btn"]',
+    '[data-testid="hoc.guest-mic-consent-btn"]',
+    '[data-testid="word-rain.guest-mic-consent-btn"]',
+    '[data-testid="mua-chu.guest-mic-consent-btn"]',
+    '[data-testid="nonla-runner.guest-mic-consent-btn"]',
+  ];
+  for (const sel of btnCandidates) {
+    const loc = targetPage.locator(sel).first();
+    if ((await loc.count()) > 0 && (await loc.isVisible())) {
+      const pressed = await loc.getAttribute('aria-pressed');
+      if (pressed !== 'true') {
+        await loc.click();
+        await sleep(200);
+      }
+    }
+  }
+  const cbCandidates = [
+    'input[type="checkbox"][data-testid*="guest-mic"]',
+    'input[type="checkbox"][data-testid*="adult-consent"]',
+  ];
+  for (const sel of cbCandidates) {
+    const loc = targetPage.locator(sel).first();
+    if ((await loc.count()) > 0 && (await loc.isVisible()) && !(await loc.isChecked())) {
+      await loc.check();
+      await sleep(150);
+    }
+  }
+}
+
+async function advanceHocPlayerToSpeakingTurn(targetPage: Page): Promise<void> {
+  for (let step = 0; step < 5; step += 1) {
+    await grant78ChildAssentIfVisible(targetPage);
+    await confirmGuestMicConsentIfVisible(targetPage);
+    const speakBtn = targetPage.getByTestId('hoc.speak.record-btn');
+    if ((await speakBtn.count()) > 0 && (await speakBtn.isVisible())) {
+      return;
+    }
+    const listenStage = targetPage.getByTestId('hoc.turn.listen-select');
+    if ((await listenStage.count()) > 0 && (await listenStage.isVisible())) {
+      await targetPage.getByTestId('hoc.listen-select.option-target').click();
+      await targetPage.getByTestId('hoc.lesson.next-turn-btn').waitFor({ state: 'visible', timeout: 8_000 });
+      await targetPage.getByTestId('hoc.lesson.next-turn-btn').click();
+      await sleep(200);
+      continue;
+    }
+    await sleep(250);
+  }
+  await targetPage.getByTestId('hoc.speak.record-btn').waitFor({ state: 'visible', timeout: 10_000 });
+}
+
+interface Flow6IosGateParams {
+  browser: Browser;
+  db: PrismaClient;
+  collectors: ErrorCollectorBundle;
+  laWavBytes: Buffer;
+  capturedAuthToken: string;
+  northChildId: string;
+  child78Id: string;
+  initialGuardianStorageState: Awaited<ReturnType<BrowserContext['storageState']>>;
+  initialAdminStorageState: Awaited<ReturnType<BrowserContext['storageState']>>;
+  createdVoiceSampleIds: string[];
+  createdVoiceSampleSpeakers: Set<string>;
+}
+
+async function runFlow6IosMicrophoneAndMultiContainerGate(
+  params: Flow6IosGateParams,
+): Promise<void> {
+  const {
+    browser,
+    db,
+    collectors,
+    laWavBytes,
+    capturedAuthToken,
+    northChildId,
+    child78Id,
+    createdVoiceSampleIds,
+    createdVoiceSampleSpeakers,
+  } = params;
+  let currentGuardianStorageState = params.initialGuardianStorageState;
+  let currentAdminStorageState = params.initialAdminStorageState;
+
+  console.log(
+    '[e2e:flow6] Running M-05 iOS multi-container binary API checks + iPhone Safari (audio/mp4-only) & WKWebView (MediaRecorder=undefined) microphone gates...',
+  );
+
+  // M-05.0: Verify HTML document Permissions-Policy allows microphone=(self) on Web routes
+  for (const webCheckRoute of ['/', '/hoc', '/voice-lab', '/mua-chu', '/non-la-jump'] as const) {
+    const htmlHeadRes = await fetch(`${WEB_BASE}${webCheckRoute}`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(htmlHeadRes.status, 200, `M-05: Expected HTTP 200 on ${webCheckRoute}`);
+    const ppHeader = htmlHeadRes.headers.get('permissions-policy') ?? '';
+    assert.ok(
+      ppHeader.includes('microphone=(self)') && !ppHeader.includes('microphone=()'),
+      `M-05: Expected HTML Permissions-Policy on ${webCheckRoute} to allow microphone=(self), got "${ppHeader}"`,
+    );
+    await htmlHeadRes.arrayBuffer();
+  }
+
+  // M-05A: Direct binary iOS multi-format uploads (fMP4 AAC audio/mp4, video/mp4, empty Content-Type "",
+  //        ADTS audio/aac, and 48 kHz Stereo PCM16 WAV) through live NestJS API -> Python ONNX scorer
+  const { fmp4AacBytes, adtsAacBytes, stereo48kWavBytes } =
+    await synthesizeIosAudioContainersFromLaWav(laWavBytes);
+  const fmp4Base64 = fmp4AacBytes.toString('base64');
+  const apiOriginForVoiceLab = API_BASE.replace(/\/v1$/, '');
+
+  for (const mimeCase of [
+    { label: 'fMP4 audio/mp4', mime: 'audio/mp4', bytes: fmp4AacBytes },
+    { label: 'fMP4 audio/mp4;codecs=mp4a.40.2', mime: 'audio/mp4;codecs=mp4a.40.2', bytes: fmp4AacBytes },
+    { label: 'fMP4 video/mp4', mime: 'video/mp4', bytes: fmp4AacBytes },
+    { label: 'ADTS audio/aac', mime: 'audio/aac', bytes: adtsAacBytes },
+    { label: 'WAV 48kHz stereo audio/wav', mime: 'audio/wav', bytes: stereo48kWavBytes },
+    { label: 'WAV 48kHz stereo audio/wave', mime: 'audio/wave', bytes: stereo48kWavBytes },
+  ] as const) {
+    const scoreRes = await fetch(
+      `${API_BASE}/children/${northChildId}/pronunciation-score?targetText=${encodeURIComponent('lá')}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${capturedAuthToken}`,
+          'Content-Type': mimeCase.mime,
+        },
+        body: new Uint8Array(mimeCase.bytes),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    assert.ok(
+      scoreRes.status === 200 || scoreRes.status === 201,
+      `M-05A: Expected 200/201 on POST /pronunciation-score for ${mimeCase.label}, got ${scoreRes.status}`,
+    );
+    const parsedScore = PronunciationScoreResponse.parse(await scoreRes.json());
+    assert.equal(parsedScore.modelId, 'wav2vec2-vi-north-pron-v2');
+  }
+
+  // Empty Content-Type "" on POST /pronunciation-score and PUT /v1/attempts/:id/audio + video/mp4 on PUT /v1/attempts/:id/audio
+  {
+    const emptyCtScore = await sendRawHttpBinaryRequest(
+      `${API_BASE}/children/${northChildId}/pronunciation-score?targetText=${encodeURIComponent('lá')}`,
+      'POST',
+      {
+        Authorization: `Bearer ${capturedAuthToken}`,
+        'Content-Type': '',
+      },
+      fmp4AacBytes,
+    );
+    assert.ok(
+      emptyCtScore.status === 200 || emptyCtScore.status === 201,
+      `M-05A: Expected 200/201 on POST /pronunciation-score with empty Content-Type "", got ${emptyCtScore.status}: ${emptyCtScore.bodyText}`,
+    );
+    const parsedEmptyCt = PronunciationScoreResponse.parse(JSON.parse(emptyCtScore.bodyText));
+    assert.equal(parsedEmptyCt.modelId, 'wav2vec2-vi-north-pron-v2');
+
+    const eligibleExRes = await fetch(`${API_BASE}/exercises?ageBand=4-6&limit=5`, {
+      headers: { Authorization: `Bearer ${capturedAuthToken}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(
+      eligibleExRes.status,
+      200,
+      `M-05A: Expected HTTP 200 on GET /v1/exercises?ageBand=4-6&limit=5, got ${eligibleExRes.status}`,
+    );
+    const eligibleExPayload = (await eligibleExRes.json()) as
+      | Array<{ id: string }>
+      | { items?: Array<{ id: string }> };
+    const eligibleExList = Array.isArray(eligibleExPayload)
+      ? eligibleExPayload
+      : (eligibleExPayload.items ?? []);
+    const firstApprovedEx = eligibleExList[0];
+    assert.ok(
+      firstApprovedEx?.id,
+      'Expected child-eligible 4-6 exercise from GET /v1/exercises for M-05A attempt upload test',
+    );
+
+    for (const attemptUploadCase of [
+      { label: 'fMP4 empty Content-Type ""', contentType: '' },
+      { label: 'fMP4 video/mp4', contentType: 'video/mp4' },
+      { label: 'ADTS audio/aac', contentType: 'audio/aac' },
+    ] as const) {
+      const payloadBuf =
+        attemptUploadCase.contentType === 'audio/aac' ? adtsAacBytes : fmp4AacBytes;
+      const sessRes = await fetch(`${API_BASE}/sessions`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${capturedAuthToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ childId: northChildId, exerciseId: firstApprovedEx.id }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.ok(sessRes.ok, `M-05A: Expected session creation 2xx, got ${sessRes.status}`);
+      const sessJson = (await sessRes.json()) as { id: string };
+
+      const attRes = await fetch(`${API_BASE}/attempts`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${capturedAuthToken}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': randomUUID(),
+        },
+        body: JSON.stringify({ sessionId: sessJson.id }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.ok(attRes.ok, `M-05A: Expected attempt creation 2xx, got ${attRes.status}`);
+      const attJson = (await attRes.json()) as { attemptId: string };
+
+      const putAudioRes = await sendRawHttpBinaryRequest(
+        `${API_BASE}/attempts/${attJson.attemptId}/audio`,
+        'PUT',
+        {
+          Authorization: `Bearer ${capturedAuthToken}`,
+          'Content-Type': attemptUploadCase.contentType,
+        },
+        payloadBuf,
+      );
+      assert.ok(
+        putAudioRes.status >= 200 && putAudioRes.status < 300,
+        `M-05A: Expected 2xx on PUT /v1/attempts/:id/audio for ${attemptUploadCase.label}, got ${putAudioRes.status}: ${putAudioRes.bodyText}`,
+      );
+
+      let terminalStatus = '';
+      const pollDeadline = Date.now() + 20_000;
+      while (Date.now() < pollDeadline) {
+        const pollRes = await fetch(`${API_BASE}/attempts/${attJson.attemptId}`, {
+          headers: { Authorization: `Bearer ${capturedAuthToken}` },
+          signal: AbortSignal.timeout(10_000),
+        });
+        assert.equal(pollRes.status, 200);
+        const pollJson = (await pollRes.json()) as { jobStatus?: string };
+        if (pollJson.jobStatus && ['COMPLETED', 'REJECTED', 'FAILED', 'TIMED_OUT'].includes(pollJson.jobStatus)) {
+          terminalStatus = pollJson.jobStatus;
+          break;
+        }
+        await sleep(150);
+      }
+      assert.ok(
+        terminalStatus === 'COMPLETED' || terminalStatus === 'REJECTED',
+        `M-05A: Expected attempt worker decoding to finish cleanly (COMPLETED/REJECTED, not FAILED) for ${attemptUploadCase.label}, got "${terminalStatus}"`,
+      );
+
+      const closeSessRes = await fetch(`${API_BASE}/sessions/${sessJson.id}/completion`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${capturedAuthToken}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.ok(
+        closeSessRes.ok,
+        `M-05A: Expected 2xx closing session ${sessJson.id}, got ${closeSessRes.status}`,
+      );
+    }
+
+    // Guest POST /voice-lab/transcribe with ADTS audio/aac + stale Bearer token downgrade check
+    const guestVoiceLabAac = await fetch(`${apiOriginForVoiceLab}/voice-lab/transcribe`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'audio/aac',
+        'X-Adult-Voice-Consent': 'confirmed',
+        Authorization: 'Bearer stale.expired.ios.guest.token',
+      },
+      body: new Uint8Array(adtsAacBytes),
+      signal: AbortSignal.timeout(15_000),
+    });
+    assert.equal(
+      guestVoiceLabAac.status,
+      200,
+      `M-05A: Expected Guest POST /voice-lab/transcribe with audio/aac + stale Bearer token to downgrade gracefully to HTTP 200, got ${guestVoiceLabAac.status}`,
+    );
+
+    // fMP4 on /pronunciation-quick & 48 kHz stereo WAV on /game-voice-turn
+    const stereoQuickRes = await fetch(
+      `${API_BASE}/children/${northChildId}/pronunciation-quick?candidates=${encodeURIComponent(JSON.stringify(['lá', 'nón']))}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${capturedAuthToken}`,
+          'Content-Type': 'audio/mp4',
+        },
+        body: new Uint8Array(fmp4AacBytes),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    assert.ok(
+      stereoQuickRes.status === 200 || stereoQuickRes.status === 201,
+      `M-05A: Expected 200/201 on POST /pronunciation-quick with fMP4 audio/mp4, got ${stereoQuickRes.status}`,
+    );
+
+    const stereoGameTurnRes = await fetch(
+      `${API_BASE}/children/${northChildId}/game-voice-turn?game=G1&targetText=${encodeURIComponent('lá')}&foilText=${encodeURIComponent('ná')}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${capturedAuthToken}`,
+          'Content-Type': 'audio/wav',
+        },
+        body: new Uint8Array(stereo48kWavBytes),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    assert.ok(
+      stereoGameTurnRes.status === 200 || stereoGameTurnRes.status === 201,
+      `M-05A: Expected 200/201 on POST /game-voice-turn with 48 kHz stereo WAV, got ${stereoGameTurnRes.status}`,
+    );
+  }
+  console.log(
+    '[e2e:flow6:api] PASS — fMP4 AAC (audio/mp4, video/mp4, empty Content-Type ""), ADTS audio/aac, and 48 kHz Stereo WAV decoded & scored HTTP 200.',
+  );
+
+  // M-05B.1: iPhone Safari Emulation (390x844, isMobile: true, hasTouch: true, audio/mp4-only) — GUEST flows
+  const iphoneGuestCtx = await createCleanContext(browser, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+    locale: 'vi-VN',
+    userAgent: IPHONE_15_SAFARI_UA,
+  });
+  await installIphoneSafariMediaEmulation(iphoneGuestCtx, 'safari-mp4-only', fmp4Base64);
+  const iphoneGuestPage = await iphoneGuestCtx.newPage();
+  attachErrorCollectors(iphoneGuestPage, 'iphone-safari-guest', collectors);
+
+  // 1) Guest /: home.voice-deck.try-ln-mic must react visibly or navigate cleanly (never dead/silent)
+  await iphoneGuestPage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
+  const iosCapsCheck = await iphoneGuestPage.evaluate(() => ({
+    webmSupported: window.MediaRecorder.isTypeSupported('audio/webm'),
+    webmOpusSupported: window.MediaRecorder.isTypeSupported('audio/webm;codecs=opus'),
+    mp4Supported: window.MediaRecorder.isTypeSupported('audio/mp4'),
+  }));
+  assert.deepEqual(
+    iosCapsCheck,
+    { webmSupported: false, webmOpusSupported: false, mp4Supported: true },
+    `M-05B: Expected iPhone Safari MediaRecorder to reject audio/webm* and support audio/mp4, got ${JSON.stringify(iosCapsCheck)}`,
+  );
+
+  const tryLnMicLoc = iphoneGuestPage.getByTestId('home.voice-deck.try-ln-mic');
+  await tryLnMicLoc.waitFor({ state: 'visible', timeout: 10_000 });
+  await tryLnMicLoc.scrollIntoViewIfNeeded();
+  const beforeTryUrl = iphoneGuestPage.url();
+  await tryLnMicLoc.tap();
+  await sleep(500);
+  const afterTryUrl = iphoneGuestPage.url();
+  if (afterTryUrl === beforeTryUrl) {
+    const inlineFeedbackCount = await iphoneGuestPage
+      .locator(
+        '[data-testid="home.voice-deck.mic-status"], [data-testid*="quick-try"][role="status"], [data-testid*="voice-deck"] [role="status"], [data-testid="voice-lab.record-btn"], .guest-voice-pill-card.playing',
+      )
+      .count();
+    assert.ok(
+      inlineFeedbackCount > 0,
+      'M-05B: Tapping home.voice-deck.try-ln-mic on Guest / must navigate to /voice-lab or display visible quick-try feedback',
+    );
+  }
+
+  // 2) Guest /voice-lab: tapping voice-lab.record-btn while adult-consent is unchecked shows reminder/focus,
+  //    then checking adult-consent records & scores HTTP 200 on iPhone Safari (0 audio/webm)
+  await iphoneGuestPage.goto(`${WEB_BASE}/voice-lab`, { waitUntil: 'networkidle' });
+  const vlConsent = iphoneGuestPage.getByTestId('voice-lab.adult-consent');
+  const vlRecordBtn = iphoneGuestPage.getByTestId('voice-lab.record-btn');
+  await vlConsent.waitFor({ state: 'visible', timeout: 15_000 });
+  await vlRecordBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  assert.equal(await vlConsent.isChecked(), false, 'M-05B: voice-lab.adult-consent must default to unchecked');
+  const vlHtmlDisabled = await vlRecordBtn.evaluate(el => (el as HTMLButtonElement).disabled);
+  assert.equal(
+    vlHtmlDisabled,
+    false,
+    'M-05B: voice-lab.record-btn must not have HTML disabled=true on iPhone Safari when adult-consent is unchecked',
+  );
+
+  await vlRecordBtn.scrollIntoViewIfNeeded();
+  // Playwright treats aria-disabled="true" as disabled in actionability checks, whereas iOS Safari fires touch/click
+  // on aria-disabled buttons that lack HTML disabled; force:true delivers the real touchscreen tap to verify reminder UX.
+  await vlRecordBtn.tap({ force: true });
+  await sleep(300);
+  const reminderAfterUncheckedTap = await iphoneGuestPage.evaluate(() => {
+    const activeTestId = document.activeElement?.getAttribute('data-testid') ?? '';
+    const hintEl =
+      document.querySelector('[data-testid="voice-lab.consent-hint"]') ??
+      document.querySelector('[data-testid="voice-lab.error"]') ??
+      document.querySelector('.voice-lab-recorder-bar [role="alert"], .voice-lab-recorder-bar [role="status"]');
+    const hintText = (hintEl?.textContent ?? '').trim();
+    return { activeTestId, hintText };
+  });
+  assert.ok(
+    reminderAfterUncheckedTap.activeTestId === 'voice-lab.adult-consent' ||
+      reminderAfterUncheckedTap.hintText.length >= 8,
+    `M-05B: Expected tapping voice-lab.record-btn without consent to focus consent checkbox or surface clear Vietnamese reminder, got ${JSON.stringify(reminderAfterUncheckedTap)}`,
+  );
+
+  await vlConsent.scrollIntoViewIfNeeded();
+  await vlConsent.check();
+  const vlTranscribePromise = iphoneGuestPage.waitForResponse(
+    res => res.url().includes('/voice-lab/transcribe') && res.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  await vlRecordBtn.tap();
+  await iphoneGuestPage.getByTestId('voice-lab.stop-btn').waitFor({ state: 'visible', timeout: 8_000 });
+  await sleep(900);
+  const [vlTranscribeRes] = await Promise.all([
+    vlTranscribePromise,
+    iphoneGuestPage.getByTestId('voice-lab.stop-btn').tap(),
+  ]);
+  assert.equal(
+    vlTranscribeRes.status(),
+    200,
+    `M-05B: Expected HTTP 200 from Guest POST /voice-lab/transcribe on iPhone Safari, got ${vlTranscribeRes.status()}`,
+  );
+  await iphoneGuestPage.getByTestId('voice-lab.result').waitFor({ state: 'visible', timeout: 15_000 });
+
+  // 3) Guest /hoc on iPhone Safari: confirm adult guest mic & score speaking turn via POST /voice-lab/transcribe
+  await iphoneGuestPage.goto(`${WEB_BASE}/hoc`, { waitUntil: 'networkidle' });
+  await iphoneGuestPage.getByTestId('hoc.start-today-lesson').waitFor({ state: 'visible', timeout: 15_000 });
+  await iphoneGuestPage.getByTestId('hoc.start-today-lesson').tap();
+  await iphoneGuestPage.getByTestId('hoc.lesson.player').waitFor({ state: 'visible', timeout: 15_000 });
+  await advanceHocPlayerToSpeakingTurn(iphoneGuestPage);
+  await confirmGuestMicConsentIfVisible(iphoneGuestPage);
+
+  const guestHocScorePromise = iphoneGuestPage.waitForResponse(
+    res => res.url().includes('/voice-lab/transcribe') && res.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  const guestHocRecBtn = iphoneGuestPage.getByTestId('hoc.speak.record-btn');
+  await guestHocRecBtn.scrollIntoViewIfNeeded();
+  await guestHocRecBtn.tap();
+  if (!(await iphoneGuestPage.locator('[data-testid="hoc.speak.record-btn"].hoc-recording').count())) {
+    await sleep(200);
+    if (!(await iphoneGuestPage.locator('[data-testid="hoc.speak.record-btn"].hoc-recording').count())) {
+      await confirmGuestMicConsentIfVisible(iphoneGuestPage);
+      await guestHocRecBtn.tap();
+    }
+  }
+  await iphoneGuestPage
+    .locator('[data-testid="hoc.speak.record-btn"].hoc-recording')
+    .waitFor({ state: 'visible', timeout: 8_000 });
+  await sleep(950);
+  if ((await iphoneGuestPage.locator('[data-testid="hoc.speak.record-btn"].hoc-recording').count()) > 0) {
+    await iphoneGuestPage.getByTestId('hoc.speak.record-btn').tap();
+  }
+  const guestHocScoreRes = await guestHocScorePromise;
+  assert.equal(
+    guestHocScoreRes.status(),
+    200,
+    `M-05B: Expected Guest /hoc speaking turn on iPhone Safari to score via POST /voice-lab/transcribe (HTTP 200), got ${guestHocScoreRes.status()}`,
+  );
+  await iphoneGuestPage.getByTestId('hoc.syllable-feedback').waitFor({ state: 'visible', timeout: 12_000 });
+
+  // 4) Guest /mua-chu on iPhone Safari: word-rain.guest-mic-consent-btn -> start round -> live /voice-lab/transcribe
+  await iphoneGuestPage.goto(`${WEB_BASE}/mua-chu`, { waitUntil: 'networkidle' });
+  const wrGuestConsentBtn = iphoneGuestPage.getByTestId('word-rain.guest-mic-consent-btn');
+  await wrGuestConsentBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  await wrGuestConsentBtn.scrollIntoViewIfNeeded();
+  await wrGuestConsentBtn.tap();
+
+  const gumBeforeGuestWr = await iphoneGuestPage.evaluate(
+    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
+  );
+  await iphoneGuestPage.getByTestId('word-rain.start-btn').scrollIntoViewIfNeeded();
+  await iphoneGuestPage.getByTestId('word-rain.start-btn').tap();
+  await sleep(1100);
+  const gumAfterGuestWr = await iphoneGuestPage.evaluate(
+    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
+  );
+  assert.ok(
+    gumAfterGuestWr > gumBeforeGuestWr,
+    `M-05B: Expected Guest /mua-chu after word-rain.guest-mic-consent-btn to open microphone (before=${gumBeforeGuestWr}, after=${gumAfterGuestWr})`,
+  );
+  const guestWrCardsDeadline = Date.now() + 5_000;
+  while (Date.now() < guestWrCardsDeadline) {
+    const hasCard = await iphoneGuestPage.evaluate(() => {
+      const st = window.__SPEAKUP_TEST_WORD_RAIN__?.getState?.();
+      return Boolean(st && st.phase === 'Falling' && st.cards.length > 0);
+    });
+    if (hasCard) break;
+    await sleep(80);
+  }
+  const guestWrTranscribePromise = iphoneGuestPage.waitForResponse(
+    res => res.url().includes('/voice-lab/transcribe') && res.request().method() === 'POST',
+    { timeout: 15_000 },
+  );
+  await iphoneGuestPage.evaluate(async (b64: string) => {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    await window.__SPEAKUP_TEST_WORD_RAIN__?.injectWavBlob?.(new Blob([bytes], { type: 'audio/mp4' }));
+  }, fmp4Base64);
+  const guestWrTranscribeRes = await guestWrTranscribePromise;
+  assert.equal(
+    guestWrTranscribeRes.status(),
+    200,
+    `M-05B: Expected Guest /mua-chu speech turn to score via POST /voice-lab/transcribe (HTTP 200), got ${guestWrTranscribeRes.status()}`,
+  );
+
+  // 5) Guest /non-la-jump on iPhone Safari: nonla-runner.guest-mic-consent-btn -> start -> opens mic
+  await iphoneGuestPage.goto(`${WEB_BASE}/non-la-jump`, { waitUntil: 'networkidle' });
+  const nlrGuestConsentBtn = iphoneGuestPage.getByTestId('nonla-runner.guest-mic-consent-btn');
+  await nlrGuestConsentBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  await nlrGuestConsentBtn.scrollIntoViewIfNeeded();
+  await nlrGuestConsentBtn.tap();
+  const gumBeforeGuestNlr = await iphoneGuestPage.evaluate(
+    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
+  );
+  await iphoneGuestPage.getByTestId('nonla-runner.start-btn').scrollIntoViewIfNeeded();
+  await iphoneGuestPage.getByTestId('nonla-runner.start-btn').tap();
+  await sleep(700);
+  const gumAfterGuestNlr = await iphoneGuestPage.evaluate(
+    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
+  );
+  assert.ok(
+    gumAfterGuestNlr > gumBeforeGuestNlr,
+    `M-05B: Expected Guest /non-la-jump after nonla-runner.guest-mic-consent-btn to open microphone (before=${gumBeforeGuestNlr}, after=${gumAfterGuestNlr})`,
+  );
+
+  const guestIosAudit = await iphoneGuestPage.evaluate(() => window.__SPEAKUP_IOS_MIC_AUDIT__);
+  assert.equal(
+    guestIosAudit?.forced16kAudioCtxCount ?? 0,
+    0,
+    `M-05B: Expected 0 forced { sampleRate: 16000 } AudioContext constructors on Guest iPhone Safari, got ${guestIosAudit?.forced16kAudioCtxCount}`,
+  );
+  await iphoneGuestCtx.close();
+
+  // M-05B.2: iPhone Safari Emulation (390x844, audio/mp4-only) — AUTHENTICATED PARENT (incl. 7-8yo assentGrantedAt=null)
+  await db.childProfile.update({
+    where: { id: child78Id },
+    data: { assentGrantedAt: null, consentActive: true },
+  });
+
+  const iphoneParentCtx = await createCleanContext(browser, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+    locale: 'vi-VN',
+    userAgent: IPHONE_15_SAFARI_UA,
+    storageState: currentGuardianStorageState,
+  });
+  await installIphoneSafariMediaEmulation(iphoneParentCtx, 'safari-mp4-only', fmp4Base64);
+  const iphoneParentPage = await iphoneParentCtx.newPage();
+  attachErrorCollectors(iphoneParentPage, 'iphone-safari-parent', collectors);
+
+  // 1) Authenticated /hoc with 7-8yo child (assentGrantedAt initially null) -> 1-tap or auto-synced assent -> record & score 200
+  await withExpectedAuthFailure(collectors, async () => {
+    await iphoneParentPage.goto(`${WEB_BASE}/hoc`, { waitUntil: 'networkidle' });
+    await iphoneParentPage.getByTestId('hoc.child.select').waitFor({ state: 'visible', timeout: 15_000 });
+    await iphoneParentPage.getByTestId('hoc.child.select').selectOption(child78Id);
+    await sleep(350);
+    await grant78ChildAssentIfVisible(iphoneParentPage);
+  });
+  await iphoneParentPage.getByTestId('hoc.start-today-lesson').waitFor({ state: 'visible', timeout: 15_000 });
+  await iphoneParentPage.getByTestId('hoc.start-today-lesson').tap();
+  await iphoneParentPage.getByTestId('hoc.lesson.player').waitFor({ state: 'visible', timeout: 15_000 });
+  await advanceHocPlayerToSpeakingTurn(iphoneParentPage);
+  await grant78ChildAssentIfVisible(iphoneParentPage);
+
+  const hoc78ScorePromise = iphoneParentPage.waitForResponse(
+    res =>
+      res.url().includes(`/v1/children/${child78Id}/pronunciation-score`) &&
+      res.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  await iphoneParentPage.getByTestId('hoc.speak.record-btn').scrollIntoViewIfNeeded();
+  await iphoneParentPage.getByTestId('hoc.speak.record-btn').tap();
+  await iphoneParentPage
+    .locator('[data-testid="hoc.speak.record-btn"].hoc-recording')
+    .waitFor({ state: 'visible', timeout: 8_000 });
+  await sleep(950);
+  if ((await iphoneParentPage.locator('[data-testid="hoc.speak.record-btn"].hoc-recording').count()) > 0) {
+    await iphoneParentPage.getByTestId('hoc.speak.record-btn').tap();
+  }
+  const hoc78ScoreRes = await hoc78ScorePromise;
+  assert.ok(
+    hoc78ScoreRes.status() === 200 || hoc78ScoreRes.status() === 201,
+    `M-05B: Expected 200/201 on 7-8yo /hoc POST /pronunciation-score on iPhone Safari, got ${hoc78ScoreRes.status()}`,
+  );
+  await iphoneParentPage.getByTestId('hoc.syllable-feedback').waitFor({ state: 'visible', timeout: 12_000 });
+  const child78AfterHoc = await db.childProfile.findUnique({ where: { id: child78Id } });
+  assert.ok(
+    child78AfterHoc?.assentGrantedAt,
+    'M-05B: Expected 7-8yo child assentGrantedAt to be persisted in PostgreSQL after /hoc iPhone flow',
+  );
+
+  // 2) Authenticated / (ChildPracticeView) on iPhone Safari (audio/mp4-only)
+  await iphoneParentPage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
+  await grant78ChildAssentIfVisible(iphoneParentPage);
+  const iosHomeRecBtn = iphoneParentPage.locator('[data-testid="child.practice.record-btn"]:not([disabled])');
+  await iosHomeRecBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  await iosHomeRecBtn.scrollIntoViewIfNeeded();
+  const iosAttemptPutPromise = iphoneParentPage.waitForResponse(
+    res => /\/v1\/attempts\/[^/]+\/audio/.test(res.url()) && res.request().method() === 'PUT',
+    { timeout: 20_000 },
+  );
+  await iosHomeRecBtn.tap();
+  await iphoneParentPage
+    .locator('[data-testid="child.practice.record-btn"][aria-pressed="true"]')
+    .waitFor({ state: 'visible', timeout: 6_000 });
+  await sleep(900);
+  if (
+    (await iphoneParentPage
+      .locator('[data-testid="child.practice.record-btn"][aria-pressed="true"]')
+      .count()) > 0
+  ) {
+    await iphoneParentPage.getByTestId('child.practice.record-btn').tap();
+  }
+  const iosAttemptPutRes = await iosAttemptPutPromise;
+  assert.ok(
+    iosAttemptPutRes.status() >= 200 && iosAttemptPutRes.status() < 300,
+    `M-05B: Expected 2xx from PUT /v1/attempts/:id/audio on iPhone Safari /, got ${iosAttemptPutRes.status()}`,
+  );
+  await iphoneParentPage.getByTestId('child.practice.evidence').waitFor({ state: 'visible', timeout: 20_000 });
+
+  // 3) Authenticated SpeechGamesHub G2 on / (synchronous gesture unlock before fetch)
+  await iphoneParentPage.getByTestId('child.dock.games').scrollIntoViewIfNeeded();
+  await iphoneParentPage.getByTestId('child.dock.games').tap();
+  await iphoneParentPage.getByTestId('child.games.view').waitFor({ state: 'visible', timeout: 15_000 });
+  await grant78ChildAssentIfVisible(iphoneParentPage);
+  await iphoneParentPage.getByTestId('start-game-G2').waitFor({ state: 'visible', timeout: 15_000 });
+  await iphoneParentPage.getByTestId('start-game-G2').scrollIntoViewIfNeeded();
+  await iphoneParentPage.getByTestId('start-game-G2').tap();
+  await iphoneParentPage.getByTestId('game-stage-G2').waitFor({ state: 'visible', timeout: 15_000 });
+  await iphoneParentPage.getByTestId('game-exit-btn').tap();
+
+  // 4) Authenticated /mua-chu on iPhone Safari (7-8yo & northChild)
+  await db.childProfile.update({
+    where: { id: child78Id },
+    data: { assentGrantedAt: null },
+  });
+  await withExpectedAuthFailure(collectors, async () => {
+    await iphoneParentPage.goto(`${WEB_BASE}/mua-chu`, { waitUntil: 'networkidle' });
+    await iphoneParentPage.getByTestId('mua-chu.child-select').waitFor({ state: 'visible', timeout: 15_000 });
+    await iphoneParentPage.getByTestId('mua-chu.child-select').selectOption(child78Id);
+    await sleep(250);
+    await grant78ChildAssentIfVisible(iphoneParentPage);
+  });
+  const gumBeforeAuthWr = await iphoneParentPage.evaluate(
+    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
+  );
+  await iphoneParentPage.getByTestId('word-rain.start-btn').scrollIntoViewIfNeeded();
+  await iphoneParentPage.getByTestId('word-rain.start-btn').tap();
+  await sleep(1000);
+  const gumAfterAuthWr = await iphoneParentPage.evaluate(
+    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
+  );
+  assert.ok(
+    gumAfterAuthWr > gumBeforeAuthWr,
+    `M-05B: Expected authenticated 7-8yo /mua-chu on iPhone Safari to open microphone (before=${gumBeforeAuthWr}, after=${gumAfterAuthWr})`,
+  );
+  const authWrCardsDeadline = Date.now() + 5_000;
+  while (Date.now() < authWrCardsDeadline) {
+    const hasCard = await iphoneParentPage.evaluate(() => {
+      const st = window.__SPEAKUP_TEST_WORD_RAIN__?.getState?.();
+      return Boolean(st && st.phase === 'Falling' && st.cards.length > 0);
+    });
+    if (hasCard) break;
+    await sleep(80);
+  }
+  const authWrQuickPromise = iphoneParentPage.waitForResponse(
+    res => res.url().includes('/pronunciation-quick') && res.request().method() === 'POST',
+    { timeout: 15_000 },
+  );
+  await iphoneParentPage.evaluate(async (b64: string) => {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    await window.__SPEAKUP_TEST_WORD_RAIN__?.injectWavBlob?.(new Blob([bytes], { type: 'audio/mp4' }));
+  }, fmp4Base64);
+  const authWrQuickRes = await authWrQuickPromise;
+  assert.ok(
+    authWrQuickRes.status() === 200 || authWrQuickRes.status() === 201,
+    `M-05B: Expected 200/201 from authenticated /mua-chu /pronunciation-quick with audio/mp4 on iPhone Safari, got ${authWrQuickRes.status()}`,
+  );
+
+  // 5) Authenticated /non-la-jump on iPhone Safari
+  await iphoneParentPage.goto(`${WEB_BASE}/non-la-jump`, { waitUntil: 'networkidle' });
+  await iphoneParentPage.getByTestId('non-la-jump.child-select').waitFor({ state: 'visible', timeout: 15_000 });
+  await iphoneParentPage.getByTestId('non-la-jump.child-select').selectOption(northChildId);
+  const gumBeforeAuthNlr = await iphoneParentPage.evaluate(
+    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
+  );
+  await iphoneParentPage.getByTestId('nonla-runner.start-btn').scrollIntoViewIfNeeded();
+  await iphoneParentPage.getByTestId('nonla-runner.start-btn').tap();
+  await sleep(700);
+  const gumAfterAuthNlr = await iphoneParentPage.evaluate(
+    () => window.__SPEAKUP_IOS_MIC_AUDIT__?.gumCalls ?? 0,
+  );
+  assert.ok(
+    gumAfterAuthNlr > gumBeforeAuthNlr,
+    `M-05B: Expected authenticated /non-la-jump on iPhone Safari to open microphone (before=${gumBeforeAuthNlr}, after=${gumAfterAuthNlr})`,
+  );
+
+  const parentIosAudit = await iphoneParentPage.evaluate(() => window.__SPEAKUP_IOS_MIC_AUDIT__);
+  assert.equal(
+    parentIosAudit?.forced16kAudioCtxCount ?? 0,
+    0,
+    `M-05B: Expected 0 forced { sampleRate: 16000 } AudioContext constructors on Parent iPhone Safari, got ${parentIosAudit?.forced16kAudioCtxCount}`,
+  );
+  currentGuardianStorageState = await iphoneParentCtx.storageState();
+  await iphoneParentCtx.close();
+
+  // M-05B.3: iPhone Safari Emulation (390x844, audio/mp4-only) — ADMIN /quan-tri/thu-mau real WebAudio 16 kHz WAV capture
+  const iphoneAdminCtx = await createCleanContext(browser, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+    locale: 'vi-VN',
+    userAgent: IPHONE_15_SAFARI_UA,
+    storageState: currentAdminStorageState,
+  });
+  await installIphoneSafariMediaEmulation(iphoneAdminCtx, 'safari-mp4-only', fmp4Base64);
+  const iphoneAdminPage = await iphoneAdminCtx.newPage();
+  attachErrorCollectors(iphoneAdminPage, 'iphone-safari-admin', collectors);
+
+  await iphoneAdminPage.goto(`${WEB_BASE}/quan-tri/thu-mau`, { waitUntil: 'networkidle' });
+  await iphoneAdminPage.getByTestId('thu-mau.consent-checkbox').waitFor({ state: 'visible', timeout: 15_000 });
+  await iphoneAdminPage.getByTestId('thu-mau.consent-checkbox').check();
+  createdVoiceSampleSpeakers.add('nguoimau_ios_01');
+  await iphoneAdminPage.getByTestId('thu-mau.speaker-id-input').fill('nguoimau_ios_01');
+  await iphoneAdminPage.getByTestId('thu-mau.record-btn').scrollIntoViewIfNeeded();
+  await iphoneAdminPage.getByTestId('thu-mau.record-btn').tap();
+  await iphoneAdminPage.getByTestId('thu-mau.stop-btn').waitFor({ state: 'visible', timeout: 5_000 });
+  await sleep(800);
+  await iphoneAdminPage.getByTestId('thu-mau.stop-btn').tap();
+  await iphoneAdminPage.getByTestId('thu-mau.wav-meta').waitFor({ state: 'visible', timeout: 8_000 });
+  const iosSaveSamplePromise = iphoneAdminPage.waitForResponse(
+    res => res.url().endsWith('/v1/admin/voice-samples') && res.request().method() === 'POST',
+    { timeout: 15_000 },
+  );
+  await iphoneAdminPage.getByTestId('thu-mau.save-sample-btn').scrollIntoViewIfNeeded();
+  const [iosSaveSampleRes] = await Promise.all([
+    iosSaveSamplePromise,
+    iphoneAdminPage.getByTestId('thu-mau.save-sample-btn').tap(),
+  ]);
+  assert.ok(
+    iosSaveSampleRes.status() === 200 || iosSaveSampleRes.status() === 201,
+    `M-05B: Expected 200/201 saving 16 kHz WAV on /quan-tri/thu-mau on iPhone Safari, got ${iosSaveSampleRes.status()}`,
+  );
+  const iosSavedSampleJson = (await iosSaveSampleRes.json().catch(() => ({}))) as { id?: string };
+  if (iosSavedSampleJson.id) createdVoiceSampleIds.push(iosSavedSampleJson.id);
+  currentAdminStorageState = await iphoneAdminCtx.storageState();
+  await iphoneAdminCtx.close();
+
+  // M-05C: WKWebView iOS Emulation (390x844, typeof MediaRecorder === 'undefined')
+  //        Verify Tier-1 WebAudio PCM16 16 kHz WAV capture works without MediaRecorder on /, /hoc, /voice-lab, /quan-tri/thu-mau
+  const wkParentCtx = await createCleanContext(browser, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+    locale: 'vi-VN',
+    userAgent: IPHONE_15_SAFARI_UA,
+    storageState: currentGuardianStorageState,
+  });
+  await installIphoneSafariMediaEmulation(wkParentCtx, 'wkwebview-no-mediarecorder', fmp4Base64);
+  const wkParentPage = await wkParentCtx.newPage();
+  attachErrorCollectors(wkParentPage, 'wkwebview-parent', collectors);
+
+  // 1) WKWebView / (typeof MediaRecorder === 'undefined')
+  await wkParentPage.goto(`${WEB_BASE}/`, { waitUntil: 'networkidle' });
+  assert.equal(
+    await wkParentPage.evaluate(() => typeof window.MediaRecorder === 'undefined'),
+    true,
+    'M-05C: Expected typeof window.MediaRecorder === "undefined" in WKWebView context',
+  );
+  await grant78ChildAssentIfVisible(wkParentPage);
+  const wkHomeRecBtn = wkParentPage.locator('[data-testid="child.practice.record-btn"]:not([disabled])');
+  await wkHomeRecBtn.waitFor({ state: 'visible', timeout: 15_000 });
+  await wkHomeRecBtn.scrollIntoViewIfNeeded();
+  const wkAttemptPutPromise = wkParentPage.waitForResponse(
+    res => /\/v1\/attempts\/[^/]+\/audio/.test(res.url()) && res.request().method() === 'PUT',
+    { timeout: 20_000 },
+  );
+  await wkHomeRecBtn.tap();
+  await wkParentPage
+    .locator('[data-testid="child.practice.record-btn"][aria-pressed="true"]')
+    .waitFor({ state: 'visible', timeout: 6_000 });
+  await sleep(900);
+  if (
+    (await wkParentPage
+      .locator('[data-testid="child.practice.record-btn"][aria-pressed="true"]')
+      .count()) > 0
+  ) {
+    await wkParentPage.getByTestId('child.practice.record-btn').tap();
+  }
+  const wkAttemptPutRes = await wkAttemptPutPromise;
+  assert.ok(
+    wkAttemptPutRes.status() >= 200 && wkAttemptPutRes.status() < 300,
+    `M-05C: Expected 2xx from PUT /v1/attempts/:id/audio in WKWebView (MediaRecorder=undefined), got ${wkAttemptPutRes.status()}`,
+  );
+  await wkParentPage.getByTestId('child.practice.evidence').waitFor({ state: 'visible', timeout: 20_000 });
+
+  // 2) WKWebView /hoc (typeof MediaRecorder === 'undefined')
+  await wkParentPage.goto(`${WEB_BASE}/hoc`, { waitUntil: 'networkidle' });
+  await wkParentPage.getByTestId('hoc.child.select').waitFor({ state: 'visible', timeout: 15_000 });
+  await wkParentPage.getByTestId('hoc.child.select').selectOption(northChildId);
+  await wkParentPage.getByTestId('hoc.start-today-lesson').waitFor({ state: 'visible', timeout: 15_000 });
+  await wkParentPage.getByTestId('hoc.start-today-lesson').tap();
+  await wkParentPage.getByTestId('hoc.lesson.player').waitFor({ state: 'visible', timeout: 15_000 });
+  await advanceHocPlayerToSpeakingTurn(wkParentPage);
+
+  const wkHocScorePromise = wkParentPage.waitForResponse(
+    res => res.url().includes('/pronunciation-score') && res.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  await wkParentPage.getByTestId('hoc.speak.record-btn').scrollIntoViewIfNeeded();
+  await wkParentPage.getByTestId('hoc.speak.record-btn').tap();
+  await wkParentPage
+    .locator('[data-testid="hoc.speak.record-btn"].hoc-recording')
+    .waitFor({ state: 'visible', timeout: 8_000 });
+  await sleep(950);
+  if ((await wkParentPage.locator('[data-testid="hoc.speak.record-btn"].hoc-recording').count()) > 0) {
+    await wkParentPage.getByTestId('hoc.speak.record-btn').tap();
+  }
+  const wkHocScoreRes = await wkHocScorePromise;
+  assert.ok(
+    wkHocScoreRes.status() === 200 || wkHocScoreRes.status() === 201,
+    `M-05C: Expected 200/201 from /hoc POST /pronunciation-score in WKWebView (MediaRecorder=undefined), got ${wkHocScoreRes.status()}`,
+  );
+  await wkParentPage.getByTestId('hoc.syllable-feedback').waitFor({ state: 'visible', timeout: 12_000 });
+
+  // 3) WKWebView /voice-lab (typeof MediaRecorder === 'undefined')
+  await wkParentPage.goto(`${WEB_BASE}/voice-lab`, { waitUntil: 'networkidle' });
+  await wkParentPage.getByTestId('voice-lab.adult-consent').waitFor({ state: 'visible', timeout: 15_000 });
+  await wkParentPage.getByTestId('voice-lab.adult-consent').check();
+  const wkVlPromise = wkParentPage.waitForResponse(
+    res => res.url().includes('/voice-lab/transcribe') && res.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  await wkParentPage.getByTestId('voice-lab.record-btn').scrollIntoViewIfNeeded();
+  await wkParentPage.getByTestId('voice-lab.record-btn').tap();
+  await wkParentPage.getByTestId('voice-lab.stop-btn').waitFor({ state: 'visible', timeout: 8_000 });
+  await sleep(900);
+  const [wkVlRes] = await Promise.all([
+    wkVlPromise,
+    wkParentPage.getByTestId('voice-lab.stop-btn').tap(),
+  ]);
+  assert.equal(
+    wkVlRes.status(),
+    200,
+    `M-05C: Expected HTTP 200 from /voice-lab POST /voice-lab/transcribe in WKWebView (MediaRecorder=undefined), got ${wkVlRes.status()}`,
+  );
+  await wkParentPage.getByTestId('voice-lab.result').waitFor({ state: 'visible', timeout: 15_000 });
+  await wkParentCtx.close();
+
+  // 4) WKWebView /quan-tri/thu-mau (typeof MediaRecorder === 'undefined')
+  const wkAdminCtx = await createCleanContext(browser, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+    locale: 'vi-VN',
+    userAgent: IPHONE_15_SAFARI_UA,
+    storageState: currentAdminStorageState,
+  });
+  await installIphoneSafariMediaEmulation(wkAdminCtx, 'wkwebview-no-mediarecorder', fmp4Base64);
+  const wkAdminPage = await wkAdminCtx.newPage();
+  attachErrorCollectors(wkAdminPage, 'wkwebview-admin', collectors);
+  await wkAdminPage.goto(`${WEB_BASE}/quan-tri/thu-mau`, { waitUntil: 'networkidle' });
+  assert.equal(
+    await wkAdminPage.evaluate(() => typeof window.MediaRecorder === 'undefined'),
+    true,
+  );
+  await wkAdminPage.getByTestId('thu-mau.consent-checkbox').waitFor({ state: 'visible', timeout: 15_000 });
+  await wkAdminPage.getByTestId('thu-mau.consent-checkbox').check();
+  await wkAdminPage.getByTestId('thu-mau.speaker-id-input').fill('nguoimau_ios_01');
+  await wkAdminPage.getByTestId('thu-mau.record-btn').scrollIntoViewIfNeeded();
+  await wkAdminPage.getByTestId('thu-mau.record-btn').tap();
+  await wkAdminPage.getByTestId('thu-mau.stop-btn').waitFor({ state: 'visible', timeout: 5_000 });
+  await sleep(800);
+  await wkAdminPage.getByTestId('thu-mau.stop-btn').tap();
+  await wkAdminPage.getByTestId('thu-mau.wav-meta').waitFor({ state: 'visible', timeout: 8_000 });
+  await wkAdminCtx.close();
+
+  console.log(
+    '[e2e:flow6] PASS — Verified M-05 iOS multi-container binary uploads (fMP4 audio/mp4, video/mp4, empty Content-Type "", ADTS audio/aac, 48 kHz Stereo WAV), iPhone Safari (390x844, audio/mp4-only) across Guest & Parent (incl. 7-8yo assent) & Admin, and WKWebView (MediaRecorder=undefined) WebAudio 16 kHz WAV capture.',
+  );
 }
 
 async function main(): Promise<void> {
@@ -3671,6 +4881,7 @@ async function main(): Promise<void> {
       await page.getByTestId('voice-lab.replay-slow').click();
       assert.equal(await page.getByTestId('voice-lab.replay-slow').getAttribute('aria-pressed'), 'true');
 
+      let currentGuardianStorageState = await guardianCtx.storageState();
       await guardianCtx.close();
       console.log('[e2e:flow4] PASS — /phu-huynh Daily Goal ring, Streak, 7-day chart, 4 mastery levels (0 "%"), adult-dark contrast, 7-8yo consent re-grant, /library->/hoc bridge, and /voice-lab ONNX 3-part breakdown verified.');
 
@@ -4345,10 +5556,25 @@ async function main(): Promise<void> {
         tmDarkContrast >= 4.5,
         `Expected >= 4.5:1 WCAG AA contrast on /quan-tri/thu-mau export button in adult-dark, got ${tmDarkContrast.toFixed(2)}`,
       );
+      let currentAdminStorageState = await adminCtx.storageState();
       await adminCtx.close();
       console.log(
         `[e2e:flow5] PASS — Recorded & uploaded 5 16kHz WAV samples across 3 anonymized speakers; 60/20/20 export verified (train=${exportManifest.countsBySplit.train}, val=${exportManifest.countsBySplit.val}, test=${exportManifest.countsBySplit.test}, speakerDisjointVerified=true).`,
       );
+
+      await runFlow6IosMicrophoneAndMultiContainerGate({
+        browser,
+        db,
+        collectors,
+        laWavBytes,
+        capturedAuthToken,
+        northChildId: northChild.id,
+        child78Id: child78Row.id,
+        initialGuardianStorageState: currentGuardianStorageState,
+        initialAdminStorageState: currentAdminStorageState,
+        createdVoiceSampleIds,
+        createdVoiceSampleSpeakers,
+      });
 
       // v2.8.0: Re-verify :8001/ready pronTelemetry after all browser ONNX pronunciation flows complete
       const finalReadyRes = await fetch(`${SPEECH_BASE}/ready`, {
@@ -4415,6 +5641,7 @@ async function main(): Promise<void> {
           flow4_phuHuynhProgressAndC4Guardrails: 'PASS',
           flow4b_plan10GroupsAndSpeechGamesHub: 'PASS',
           flow5_adminContentModerationAndThuMauExport: 'PASS',
+          flow6_iphoneSafariWkWebViewAndMultiContainerAudio: 'PASS',
         },
         lcpMeasurements,
         tapTargetHeightsPx: tapTargetHeights,
