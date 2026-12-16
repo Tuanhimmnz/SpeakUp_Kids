@@ -28,6 +28,12 @@ export const MOBILE_TONIGHT_REFERENCE_PAIR_GAP_MS = 320;
 
 export type MobileTonightPlaybackRate = 0.8 | 1.0;
 
+export type MobileTonightDialectMode =
+  | 'STANDARD_SCHOOL'
+  | 'NORTH_HOME'
+  | 'CENTRAL_HOME'
+  | 'SOUTH_HOME';
+
 export interface MobileTonightReferenceAudioClip {
   readonly focusSyllable: string;
   readonly spokenLabelVi: string;
@@ -55,6 +61,7 @@ export interface MobileTonightPlan {
   ];
   readonly totalMinutes: 5;
   readonly steps: readonly [MobileTonightStep, MobileTonightStep, MobileTonightStep];
+  readonly dialectNoteVi?: string;
 }
 
 export interface MobileTonightMasteryRowInput {
@@ -390,10 +397,43 @@ export function selectMobileTonightFocusGroup(params: {
 export interface BuildMobileTonightPlanParams {
   readonly ageBand?: '4-6' | '7-8' | string | null;
   readonly learnerProfile?: LearnerProfileType | string | null;
+  readonly dialectMode?: MobileTonightDialectMode | string | null;
   readonly pinnedPairs?: readonly string[] | null;
   readonly phonemeGroupMastery?: readonly MobileTonightMasteryRowInput[] | null;
   readonly phonemeRows?: readonly MobileTonightMasteryRowInput[] | null;
   readonly focusGroupOverride?: string | null;
+}
+
+export function resolveMobileTonightDialectNoteVi(
+  dialectMode?: MobileTonightDialectMode | string | null,
+  focusGroup?: CanonicalTonightPhonemeGroupKey,
+): string | undefined {
+  const cleanMode = typeof dialectMode === 'string' ? dialectMode.trim().toUpperCase() : '';
+  if (!cleanMode) {
+    return undefined;
+  }
+  if (cleanMode === 'SOUTH_HOME') {
+    if (focusGroup === 'hỏi/ngã') {
+      return 'Gợi ý phương ngữ miền Nam: Trong lời nói thân thương ở nhà, thanh hỏi và thanh ngã thường hòa âm tự nhiên; buổi tối bố mẹ cùng con gắn với mặt chữ và nghĩa từ khi đọc sách.';
+    }
+    if (focusGroup === 'n/ng' || focusGroup === 't/c') {
+      return 'Gợi ý phương ngữ miền Nam: Giọng gia đình miền Nam rất ấm áp; khi đọc bài ở trường, bố mẹ cùng con lắng nghe nhẹ độ mở miệng cuối vần để nhận biết mặt chữ âm cuối.';
+    }
+    return 'Gợi ý phương ngữ miền Nam: Bố mẹ luôn trân trọng giọng nói tự nhiên của gia đình và dùng âm mẫu học đường như trò chơi nhận biết mặt chữ vui vẻ cùng con.';
+  }
+  if (cleanMode === 'CENTRAL_HOME') {
+    if (focusGroup === 'hỏi/ngã') {
+      return 'Gợi ý phương ngữ miền Trung: Thanh hỏi và thanh ngã trong giọng quê nhà giàu nhạc tính; bố mẹ trò chuyện giúp con liên hệ nghĩa từ để nhớ dấu thanh khi đọc sách.';
+    }
+    return 'Gợi ý phương ngữ miền Trung: Bố mẹ gìn giữ nét ấm áp của tiếng nói gia đình và đồng hành nhẹ nhàng để con làm quen thêm mặt chữ tiếng Việt học đường.';
+  }
+  if (cleanMode === 'NORTH_HOME') {
+    return 'Gợi ý phương ngữ miền Bắc: Trong giao tiếp hằng ngày ở nhà, một số cặp chữ phát âm gần nhau tự nhiên; bố mẹ gợi nghĩa từ gần gũi để con nhớ chính tả nhẹ nhàng.';
+  }
+  if (cleanMode === 'STANDARD_SCHOOL') {
+    return 'Gợi ý tiếng Việt học đường: Bố mẹ cùng con lắng nghe chậm rãi từng tiếng trong không khí trò chuyện thoải mái trước giờ nghỉ tối.';
+  }
+  return undefined;
 }
 
 export function buildMobileTonightPlan(
@@ -442,6 +482,8 @@ export function buildMobileTonightPlan(
       : `Cùng ghép câu ngắn ${spec.cozySentence} trong lúc trò chuyện buổi tối và đập tay khích lệ nỗ lực tự nhiên của con.`,
   };
 
+  const dialectNoteVi = resolveMobileTonightDialectNoteVi(params.dialectMode, focusGroup);
+
   return {
     focusGroup,
     labelVi: spec.labelVi,
@@ -455,5 +497,6 @@ export function buildMobileTonightPlan(
     referenceAudioPair: spec.referenceAudioPair,
     totalMinutes: 5,
     steps: [step1, step2, step3],
+    ...(dialectNoteVi ? { dialectNoteVi } : {}),
   };
 }

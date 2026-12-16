@@ -1,9 +1,15 @@
 import { fetch } from 'expo/fetch';
 import { Directory, File, Paths } from 'expo-file-system';
-import { ErrorResponse, MAX_AUDIO_BYTES } from '@speakup/contracts';
+import { MAX_AUDIO_BYTES } from '@speakup/contracts';
 import type { Gateway } from './practice';
 import { normalizeMobileCatalogRequestPath, resolveApiBase } from './api-base';
+import {
+  classifyMobileHttpStatusErrorCode,
+  parseMobileGatewayResponsePayload,
+} from './messages';
 import { RECORDING_SUBDIRS, isSafeRecordingUri } from './recording-uri';
+
+export { classifyMobileHttpStatusErrorCode, parseMobileGatewayResponsePayload };
 
 export const API_BASE = resolveApiBase(process.env.EXPO_PUBLIC_API_BASE_URL);
 
@@ -49,14 +55,22 @@ export function gateway(token: string): Gateway {
       } else if (body !== undefined) payload = JSON.stringify(body);
       const effectivePath = normalizeMobileCatalogRequestPath(path, method);
       const response = await fetch(API_BASE + effectivePath, { method, headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), 'Content-Type': contentType, ...extra }, body: payload, signal: control.signal, redirect: 'error' });
-      const result: unknown = await response.json();
-      if (!response.ok) {
-        const safe = ErrorResponse.safeParse(result);
-        throw new Error(safe.success ? safe.data.code : 'SERVER_UNAVAILABLE');
+      let rawBodyText = '';
+      try {
+        rawBodyText = await response.text();
+      } catch {
+        if (!response.ok) {
+          throw new Error(classifyMobileHttpStatusErrorCode(response.status));
+        }
+        throw new Error('NETWORK_UNAVAILABLE');
       }
-      return result;
+      return parseMobileGatewayResponsePayload({
+        ok: response.ok,
+        status: response.status,
+        rawBodyText,
+      });
     } catch (error) {
-      if (error instanceof Error && /^[A-Z_]+$/.test(error.message)) throw error;
+      if (error instanceof Error && /^[A-Z0-9_]+$/.test(error.message)) throw error;
       throw new Error('NETWORK_UNAVAILABLE');
     } finally {
       clearTimeout(timeout);
