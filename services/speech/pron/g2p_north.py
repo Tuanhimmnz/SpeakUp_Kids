@@ -559,17 +559,35 @@ g2p_phrase.cache_info = _g2p_phrase_cached.cache_info  # type: ignore[attr-defin
 g2p_phrase.cache_clear = _g2p_phrase_cached.cache_clear  # type: ignore[attr-defined]
 
 
-def phrase_to_ctc_tokens(text: str) -> list[str]:
-    """Convert a Vietnamese word/phrase into its flat sequence of CTC phoneme tokens."""
+@functools.lru_cache(maxsize=2048)
+def _phrase_to_ctc_tokens_cached(text: str) -> tuple[str, ...]:
     tokens: list[str] = []
     for syl in _g2p_phrase_cached(text):
         tokens.extend(syl.ctc_tokens)
-    return tokens
+    return tuple(tokens)
+
+
+def phrase_to_ctc_tokens(text: str) -> list[str]:
+    """Convert a Vietnamese word/phrase into its flat sequence of CTC phoneme tokens."""
+    return list(_phrase_to_ctc_tokens_cached(text))
+
+
+phrase_to_ctc_tokens.cache_info = _phrase_to_ctc_tokens_cached.cache_info  # type: ignore[attr-defined]
+phrase_to_ctc_tokens.cache_clear = _phrase_to_ctc_tokens_cached.cache_clear  # type: ignore[attr-defined]
+
+
+@functools.lru_cache(maxsize=2048)
+def _phrase_to_ctc_ids_cached(text: str) -> tuple[int, ...]:
+    return tuple(PHONEME_TO_ID[t] for t in _phrase_to_ctc_tokens_cached(text))
 
 
 def phrase_to_ctc_Ids(text: str) -> list[int]:
     """Convert a Vietnamese word/phrase into integer IDs in ``PHONEME_VOCAB``."""
-    return [PHONEME_TO_ID[t] for t in phrase_to_ctc_tokens(text)]
+    return list(_phrase_to_ctc_ids_cached(text))
+
+
+phrase_to_ctc_Ids.cache_info = _phrase_to_ctc_ids_cached.cache_info  # type: ignore[attr-defined]
+phrase_to_ctc_Ids.cache_clear = _phrase_to_ctc_ids_cached.cache_clear  # type: ignore[attr-defined]
 
 
 def _apply_tone_char(base_vowel: str, tone: int) -> str:
@@ -1187,3 +1205,266 @@ def get_confusion_competitors(
 
 get_confusion_competitors.cache_info = _get_confusion_competitors_cached.cache_info  # type: ignore[attr-defined]
 get_confusion_competitors.cache_clear = _get_confusion_competitors_cached.cache_clear  # type: ignore[attr-defined]
+
+
+# ============================================================================
+# School-Orthography Vietnamese G2P Unit Formatter (1:1 Mirror of @speakup/contracts)
+# ============================================================================
+
+VietnameseG2pUnitKind = Literal["initial", "rime", "tone"]
+
+_G2P_OFFGLIDE_RIME_MAP: dict[str, str] = {
+    "aj": "ai",
+    "ăj": "ay",
+    "âj": "ây",
+    "aw": "ao",
+    "ăw": "au",
+    "âw": "âu",
+    "ew": "eo",
+    "êw": "êu",
+    "oj": "oi",
+    "ôj": "ôi",
+    "ơj": "ơi",
+    "uj": "ui",
+    "ưj": "ưi",
+    "iw": "iu",
+    "ưw": "ưu",
+    "iêw": "iêu",
+    "ươw": "ươu",
+    "uôj": "uôi",
+    "ươj": "ươi",
+}
+
+_G2P_MEDIAL_W_EXACT_RIME_MAP: dict[str, str] = {
+    "waj": "oai",
+    "wăj": "oay",
+    "waw": "oao",
+    "wăw": "oau",
+    "wew": "oeo",
+    "wâj": "uây",
+    "wiw": "uyu",
+    "wiê": "uya",
+    "wuôc": "uôc",
+}
+
+_ALPHA_SYL_TOKEN_RE = re.compile(r"[^\W\d_]+", flags=re.UNICODE)
+
+
+def _strip_invisible_and_control(raw: str) -> str:
+    return "".join(
+        ch
+        for ch in raw
+        if unicodedata.category(ch) not in ("Cf", "Cc", "Cs")
+        and ch != "\u00AD"
+        and not ("\uFE00" <= ch <= "\uFE0F")
+    )
+
+
+def _strip_tone_marks_keep_vowel_quality(raw: str) -> str:
+    nfc = unicodedata.normalize("NFC", raw)
+    out: list[str] = []
+    for ch in nfc:
+        if ch in _CHAR_TO_BASE_TONE:
+            out.append(_CHAR_TO_BASE_TONE[ch][0])
+        elif ch in _COMBINING_TONE_MAP:
+            continue
+        else:
+            nfd = unicodedata.normalize("NFD", ch)
+            if any(sub in _COMBINING_TONE_MAP for sub in nfd):
+                stripped = "".join(sub for sub in nfd if sub not in _COMBINING_TONE_MAP)
+                recomp = unicodedata.normalize("NFC", stripped)
+                out.append(_CHAR_TO_BASE_TONE.get(recomp, (recomp, 1))[0])
+            else:
+                out.append(ch)
+    return "".join(out)
+
+
+@functools.lru_cache(maxsize=2048)
+def _analyze_ortho_syllable_context(first_syl_token: str) -> tuple[bool, str, str]:
+    if not first_syl_token:
+        return (False, "", "")
+    try:
+        toneless, _tone = _strip_tone(first_syl_token)
+    except ValueError:
+        return (False, "", "")
+    if not toneless or not all(ch.isalpha() for ch in toneless):
+        return (False, "", "")
+    try:
+        g2p_syllable(first_syl_token)
+    except ValueError:
+        return (False, "", "")
+
+    if toneless.startswith("qu") and len(toneless) > 2 and toneless[2] in _VOWEL_BASES:
+        return (True, "qu", toneless[2:])
+    if toneless.startswith("gi"):
+        rest = toneless[2:]
+        if len(rest) > 0 and rest[0] in _VOWEL_BASES:
+            rhyme = (
+                f"i{rest}"
+                if (rest.startswith("ê") and len(rest) > 1 and not rest.endswith("ch") and not rest.endswith("nh"))
+                else rest
+            )
+        else:
+            rhyme = toneless[1:]
+        return (True, "gi", rhyme)
+
+    for cand, _phon in _ONSET_RULES:
+        if toneless.startswith(cand) and len(toneless) > len(cand) and toneless[len(cand)] in _VOWEL_BASES:
+            return (True, cand, toneless[len(cand) :])
+    return (True, "", toneless)
+
+
+def _format_toneless_non_medial_g2p_rime(
+    code: str,
+    syl_valid: bool,
+    syl_rhyme: str,
+) -> str:
+    if not code or code == "∅":
+        return ""
+    if code == "iêw" and syl_valid and syl_rhyme == "yêu":
+        return "yêu"
+    offglide = _G2P_OFFGLIDE_RIME_MAP.get(code)
+    if offglide is not None:
+        return offglide
+    if code == "iê":
+        return "ya" if (syl_valid and syl_rhyme == "ya") else "ia"
+    if code == "ươ":
+        return "ưa"
+    if code == "uô":
+        return "ua"
+    if code == "i" and syl_valid and syl_rhyme == "y":
+        return "y"
+    if code.startswith("iê") and len(code) > 2 and syl_valid and syl_rhyme == f"y{code[1:]}":
+        return f"y{code[1:]}"
+    return code
+
+
+def format_vietnamese_g2p_unit_display(
+    unit_kind: str,
+    raw_code: str,
+    syllable_text: str | None = None,
+) -> str:
+    """Format internal Northern G2P / CTC phoneme or rime codes (``"∅"``, ``"d_"``, ``"f"``,
+    ``"z"``, ``"k"``, ``"ng"``, ``"g"``, ``"aj"``, ``"ăw"``, ``"wa"``, ``"wiêt"``) into
+    Vietnamese school orthography mirroring ``formatVietnameseG2pUnitDisplay`` in ``@speakup/contracts``.
+    """
+    kind = unit_kind.strip().lower() if isinstance(unit_kind, str) else ""
+    if kind not in ("initial", "rime", "tone"):
+        raise ValueError(f"Unsupported unit_kind {unit_kind!r}; expected 'initial', 'rime', or 'tone'")
+
+    raw_norm = (
+        unicodedata.normalize("NFC", _strip_invisible_and_control(raw_code))
+        .strip()
+        .lower()
+        .lstrip("-")
+        if isinstance(raw_code, str)
+        else ""
+    )
+
+    if kind == "tone":
+        if raw_norm.isdigit() and int(raw_norm) in TONE_NAMES:
+            return TONE_NAMES[int(raw_norm)]
+        return raw_norm
+
+    cleaned_code = _strip_tone_marks_keep_vowel_quality(raw_norm) if raw_norm else ""
+
+    first_syl_token = ""
+    if isinstance(syllable_text, str) and syllable_text:
+        clean_syl_src = unicodedata.normalize("NFC", _strip_invisible_and_control(syllable_text)).lower()
+        m = _ALPHA_SYL_TOKEN_RE.search(clean_syl_src)
+        if m is not None:
+            first_syl_token = m.group(0)
+
+    toneless_syl = _strip_tone_marks_keep_vowel_quality(first_syl_token) if first_syl_token else ""
+    syl_valid, syl_initial, syl_rhyme = _analyze_ortho_syllable_context(first_syl_token)
+
+    if kind == "initial":
+        if not raw_norm or raw_norm == "∅" or raw_norm == "âm mở" or cleaned_code == "âm mơ":
+            return "âm mở"
+        if cleaned_code in ("d_", "đ"):
+            return "đ"
+        if cleaned_code in ("f", "ph"):
+            return "ph"
+        if cleaned_code == "z":
+            if toneless_syl.startswith("gi") or syl_initial == "gi":
+                return "gi"
+            return "d"
+        if cleaned_code in ("q", "qu"):
+            return "qu"
+        if cleaned_code == "k":
+            if toneless_syl.startswith("qu") or syl_initial == "qu":
+                return "qu"
+            if toneless_syl.startswith("k") and not toneless_syl.startswith("kh"):
+                return "k"
+            if toneless_syl.startswith("c") and not toneless_syl.startswith("ch"):
+                return "c"
+            if syl_valid and syl_rhyme[:1] in ("i", "e", "ê", "y"):
+                return "k"
+            return "c"
+        if cleaned_code == "ng":
+            if toneless_syl.startswith("ngh") or syl_initial == "ngh":
+                return "ngh"
+            if toneless_syl.startswith("ng"):
+                return "ng"
+            if syl_valid and syl_rhyme[:1] in ("i", "e", "ê"):
+                return "ngh"
+            return "ng"
+        if cleaned_code == "g":
+            if toneless_syl.startswith("gh") or syl_initial == "gh":
+                return "gh"
+            if toneless_syl.startswith("g") and not toneless_syl.startswith("gi"):
+                return "g"
+            if syl_valid and syl_rhyme[:1] in ("i", "e", "ê"):
+                return "gh"
+            return "g"
+        return cleaned_code
+
+    # kind == "rime"
+    if not cleaned_code or cleaned_code == "∅":
+        return ""
+
+    syl_starts_with_qu = (toneless_syl.startswith("qu") and len(toneless_syl) > 2) or syl_initial == "qu"
+    if cleaned_code.startswith("w") and len(cleaned_code) > 1:
+        after_w = cleaned_code[1:]
+        if syl_starts_with_qu:
+            if cleaned_code == "wuôc":
+                return "ôc"
+            if after_w == "i":
+                return "i" if (syl_valid and syl_rhyme == "i") else "y"
+            if (
+                after_w.startswith("i")
+                and not after_w.startswith("iê")
+                and syl_valid
+                and syl_rhyme == f"y{after_w[1:]}"
+            ):
+                return f"y{after_w[1:]}"
+            if after_w == "iê":
+                return "ya"
+            if after_w == "iêw":
+                return "yêu"
+            if after_w.startswith("iê") and len(after_w) > 2:
+                return f"yê{after_w[2:]}"
+            return _format_toneless_non_medial_g2p_rime(after_w, syl_valid, syl_rhyme)
+
+        exact_medial = _G2P_MEDIAL_W_EXACT_RIME_MAP.get(cleaned_code)
+        if exact_medial is not None:
+            return exact_medial
+        if after_w.startswith("a"):
+            return f"oa{after_w[1:]}"
+        if after_w.startswith("ă"):
+            prefix = "uă" if (syl_valid and syl_rhyme.startswith("uă")) else "oă"
+            return f"{prefix}{after_w[1:]}"
+        if after_w.startswith("e"):
+            return f"oe{after_w[1:]}"
+        if after_w.startswith("ê"):
+            return f"uê{after_w[1:]}"
+        if after_w.startswith("â"):
+            return f"uâ{after_w[1:]}"
+        if after_w.startswith("ơ"):
+            return f"uơ{after_w[1:]}"
+        if after_w.startswith("iê"):
+            return f"uyê{after_w[2:]}"
+        if after_w.startswith("i"):
+            return f"uy{after_w[1:]}"
+
+    return _format_toneless_non_medial_g2p_rime(cleaned_code, syl_valid, syl_rhyme)

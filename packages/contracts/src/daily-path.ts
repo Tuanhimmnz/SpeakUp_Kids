@@ -59,6 +59,46 @@ export const PronunciationScoreResponse = z
   .strict();
 export type PronunciationScoreResponseType = z.infer<typeof PronunciationScoreResponse>;
 
+export const PronunciationPaceBand = z.enum(['SLOW', 'NATURAL', 'FAST']);
+export type PronunciationPaceBandType = z.infer<typeof PronunciationPaceBand>;
+
+export const PronunciationContourShape = z.enum([
+  'LEVEL',
+  'FALLING',
+  'RISING',
+  'DIPPING_HOI',
+  'BROKEN_NGA',
+  'LOW_GLOTTAL_NANG',
+  'UNVOICED_SHORT',
+]);
+export type PronunciationContourShapeType = z.infer<typeof PronunciationContourShape>;
+
+export const PronunciationProsodySummarySchema = z
+  .object({
+    syllablesPerSecond: z.number().nonnegative(),
+    paceBand: PronunciationPaceBand,
+    interSyllablePauseMsMax: z.number().nonnegative(),
+    voicedRatio: z.number().min(0).max(1),
+    pitchSpanSemitones: z.number().nonnegative(),
+    rhythmCoachHintVi: z.string().min(1).max(320),
+    syllableContourShapes: z.array(PronunciationContourShape).max(32).optional(),
+  })
+  .strict();
+export type PronunciationProsodySummaryType = z.infer<typeof PronunciationProsodySummarySchema>;
+
+export const PronunciationScoreWithProsodyResponse = PronunciationScoreResponse.extend({
+  prosody: PronunciationProsodySummarySchema.optional(),
+}).strict();
+export type PronunciationScoreWithProsodyResponseType = z.infer<
+  typeof PronunciationScoreWithProsodyResponse
+>;
+
+export function parsePronunciationScoreWithProsody(
+  input: unknown,
+): PronunciationScoreWithProsodyResponseType {
+  return PronunciationScoreWithProsodyResponse.parse(input);
+}
+
 export const DailyTurnKind = z.enum([
   'LISTEN_SELECT',
   'LISTEN_REPEAT',
