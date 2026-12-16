@@ -540,7 +540,7 @@ export function AdultAuthPanel({
             </h2>
             <p className="muted">
               {otpStep
-                ? 'Mở hộp thư (kể cả mục Spam/Quảng cáo) và nhập mã 6 số vừa gửi.'
+                ? 'Mở hộp thư (kể cả mục Thư rác hoặc Quảng cáo) và nhập mã 6 số vừa gửi.'
                 : mode === 'FORGOT'
                   ? 'Nhập địa chỉ email đã đăng ký để nhận mã OTP 6 số đặt lại mật khẩu.'
                   : 'Dành cho bố mẹ. Bảo mật bằng mã gửi qua email.'}
@@ -615,6 +615,7 @@ export function AdultAuthPanel({
               type="submit"
               className="auth-submit"
               disabled={busy || confirmMismatch}
+              title={confirmMismatch ? 'Hai mật khẩu nhập vào chưa khớp nhau' : undefined}
               data-testid="home.auth.submit"
             >
               {busy

@@ -185,6 +185,21 @@ export function isDeleteAccountConfirmationValid(input: string): boolean {
   return normalized === 'XÓA TÀI KHOẢN' || normalized === 'XOA TAI KHOAN';
 }
 
+export function isWorkspaceSessionAuthInvalidError(cause: unknown): boolean {
+  if (!cause || typeof cause !== 'object') return false;
+  const status = (cause as { status?: unknown }).status;
+  if (status === 401) return true;
+  const code = cause instanceof Error ? cause.message : '';
+  return (
+    code === 'UNAUTHENTICATED' ||
+    code === 'TOKEN_REVOKED' ||
+    code === 'TOKEN_EXPIRED' ||
+    code === 'SESSION_REVOKED' ||
+    code === 'INVALID_TOKEN' ||
+    code === 'ACCOUNT_LOCKED'
+  );
+}
+
 export function AdultWorkspaceView({
   routeScope = 'all',
 }: {
@@ -469,9 +484,9 @@ export function AdultWorkspaceView({
         isPromptInjection: Boolean(res.isPromptInjection),
         citations: Array.isArray(res.citations) ? res.citations : [],
         metaLabel: (res.provenance?.validatorResult ?? 'PASS').startsWith('PASS')
-          ? 'Trợ lý AI · đã qua kiểm tra nội dung'
-          : 'Trợ lý AI · chưa qua kiểm tra nội dung',
-        aiBadge: res.aiBadge ?? 'Do AI tạo',
+          ? 'Trợ lý đồng hành · đã qua kiểm tra nội dung'
+          : 'Trợ lý đồng hành · chưa qua kiểm tra nội dung',
+        aiBadge: 'Gợi ý tham khảo',
         disclaimer: res.disclaimer ?? 'Có thể chưa chính xác',
       });
     } catch (err) {
@@ -485,7 +500,7 @@ export function AdultWorkspaceView({
           isPromptInjection: true,
           citations: [],
           metaLabel: 'Bộ lọc an toàn',
-          aiBadge: 'Do AI tạo',
+          aiBadge: 'Gợi ý tham khảo',
           disclaimer: 'Có thể chưa chính xác',
         });
       } else {
@@ -566,15 +581,19 @@ export function AdultWorkspaceView({
         tokenRef.current = snap.token;
         setToken(snap.token);
         const current = ++generation.current;
-        void completeSessionWithToken(snap.token, current, gateOk).catch(() => {
+        void completeSessionWithToken(snap.token, current, gateOk).catch(cause => {
           if (generation.current === current) {
-            clearAudioUrl();
-            clearAdminAttemptAudioUrls();
-            tokenRef.current = '';
-            clearAppSession();
-            setToken('');
-            setPerson(null);
-            personRoleRef.current = undefined;
+            if (isWorkspaceSessionAuthInvalidError(cause)) {
+              clearAudioUrl();
+              clearAdminAttemptAudioUrls();
+              tokenRef.current = '';
+              clearAppSession();
+              setToken('');
+              setPerson(null);
+              personRoleRef.current = undefined;
+            } else {
+              setError(failure(cause));
+            }
             setBusy(false);
           }
         });
@@ -638,7 +657,17 @@ export function AdultWorkspaceView({
       clearTimeout(timeoutId);
     }
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(typeof data.code === 'string' ? data.code : 'NETWORK_ERROR');
+    if (!response.ok) {
+      const err = new Error(
+        typeof data.code === 'string'
+          ? data.code
+          : response.status === 401
+            ? 'UNAUTHENTICATED'
+            : 'NETWORK_ERROR',
+      ) as Error & { status?: number };
+      err.status = response.status;
+      throw err;
+    }
     return data;
   }
 
@@ -1229,15 +1258,19 @@ export function AdultWorkspaceView({
               requestAnimationFrame(() => scrollToTabSection(safeInitial));
             }
           })
-          .catch(() => {
+          .catch(cause => {
             if (generation.current === current) {
-              clearAudioUrl();
-              clearAdminAttemptAudioUrls();
-              tokenRef.current = '';
-              clearAppSession();
-              setToken('');
-              setPerson(null);
-              personRoleRef.current = undefined;
+              if (isWorkspaceSessionAuthInvalidError(cause)) {
+                clearAudioUrl();
+                clearAdminAttemptAudioUrls();
+                tokenRef.current = '';
+                clearAppSession();
+                setToken('');
+                setPerson(null);
+                personRoleRef.current = undefined;
+              } else {
+                setError(failure(cause));
+              }
               setBusy(false);
             }
           });
@@ -1735,7 +1768,7 @@ export function AdultWorkspaceView({
   async function handleDecideContentSample(
     exerciseId: string,
     decisionVal: 'APPROVE' | 'REJECT',
-    note = 'Kiểm duyệt mẫu qua Content Studio',
+    note = 'Kiểm duyệt mẫu qua Bàn kiểm duyệt học liệu',
   ) {
     const current = ++generation.current;
     setBusy(true);
@@ -1743,7 +1776,7 @@ export function AdultWorkspaceView({
     try {
       await call('/admin/content-review/items/' + exerciseId, 'PUT', {
         decision: decisionVal,
-        note: note.trim() || 'Kiểm duyệt mẫu qua Content Studio',
+        note: note.trim() || 'Kiểm duyệt mẫu qua Bàn kiểm duyệt học liệu',
       });
       if (generation.current === current) {
         setAuthNotice(
@@ -1767,7 +1800,7 @@ export function AdultWorkspaceView({
   async function handleBulkDecideContentItems(
     exerciseIds: string[],
     decisionVal: 'APPROVE' | 'REJECT',
-    note = 'Kiểm duyệt theo lô qua Content Studio',
+    note = 'Kiểm duyệt theo lô qua Bàn kiểm duyệt học liệu',
   ) {
     if (!exerciseIds.length) return;
     const current = ++generation.current;
@@ -1781,7 +1814,7 @@ export function AdultWorkspaceView({
         try {
           await call('/admin/content-review/items/' + id, 'PUT', {
             decision: decisionVal,
-            note: note.trim() || 'Kiểm duyệt theo lô qua Content Studio',
+            note: note.trim() || 'Kiểm duyệt theo lô qua Bàn kiểm duyệt học liệu',
           });
           succeeded += 1;
         } catch (cause) {
@@ -2392,17 +2425,12 @@ export function AdultWorkspaceView({
       if (person?.role === 'ADMIN' || person?.role === 'CONTENT_EDITOR') {
         items.push(
           { id: 'catalog', icon: 'book', label: 'Học liệu 5 Bậc' },
-          { id: 'editor', icon: 'sparkles', label: 'Soạn bài mới' },
           { id: 'queue', icon: 'clipboard', label: 'Kiểm duyệt' },
           { id: 'voice-lab', icon: 'mic', label: 'Thử nhận dạng giọng' },
         );
       }
       if (person?.role === 'ADMIN' || person?.role === 'AUDITOR') {
-        items.push(
-          { id: 'ops', icon: 'sliders', label: 'Vận hành' },
-          { id: 'email-logs', icon: 'send', label: 'Nhật ký email OTP' },
-          { id: 'audit', icon: 'shield', label: 'Nhật ký hệ thống' },
-        );
+        items.push({ id: 'ops', icon: 'sliders', label: 'Vận hành' });
       }
     }
     items.push({ id: 'security', icon: 'lock', label: 'Bảo mật & Mật khẩu' });
@@ -2470,21 +2498,21 @@ export function AdultWorkspaceView({
       {
         id: 'route:home',
         icon: 'mic',
-        title: 'Về Phòng Luyện Nói & Trò chơi giọng nói (/)',
+        title: 'Về Phòng Luyện Nói & Trò chơi giọng nói',
         subtitle: 'Màn hình Gia đình & Bé',
         href: '/',
       },
       {
         id: 'route:library',
         icon: 'volume-wave',
-        title: 'Mở Kho Giọng Mẫu Tiếng Việt (/library)',
+        title: 'Mở Kho Giọng Mẫu Tiếng Việt',
         subtitle: '30 chủ đề học liệu & giọng đọc người thật',
         href: '/library',
       },
       {
         id: 'route:voice-lab',
         icon: 'sparkles',
-        title: 'Mở Phòng Thử Giọng Nón Lá (/voice-lab)',
+        title: 'Mở Phòng Thử Giọng Nón Lá',
         subtitle: 'Đối chiếu cặp âm L / N & khẩu hình tiếng Việt',
         href: '/voice-lab',
       },
@@ -2989,8 +3017,9 @@ export function AdultWorkspaceView({
                   data-testid="workspace.guardian-overview-phu-huynh-note"
                 >
                   <span>
-                    Mở Góc Phụ Huynh (/phu-huynh) để xem bảng tiến độ 4 mức hằng ngày và in phiếu
-                    tuần A4
+                    {person.role === 'SPECIALIST' || person.role === 'SUPERVISOR'
+                      ? 'Mở Bảng Tiến Độ Hằng Ngày để xem lộ trình 4 mức thành thạo và xuất phiếu tổng hợp tuần A4 cho gia đình.'
+                      : 'Mở Góc Phụ Huynh để xem bảng tiến độ 4 mức hằng ngày và in phiếu theo dõi tuần A4.'}
                   </span>
                   <Link
                     href="/phu-huynh"
@@ -2998,7 +3027,11 @@ export function AdultWorkspaceView({
                     data-testid="workspace.overview.open-phu-huynh"
                   >
                     <PopIcon name="chart" size={15} />
-                    <span>Mở Góc Phụ Huynh</span>
+                    <span>
+                      {person.role === 'SPECIALIST' || person.role === 'SUPERVISOR'
+                        ? 'Mở Bảng Tiến Độ'
+                        : 'Mở Góc Phụ Huynh'}
+                    </span>
                   </Link>
                 </div>
               )}
@@ -3139,7 +3172,8 @@ export function AdultWorkspaceView({
               />
             )}
 
-            {(workspaceViewMode === 'overview' || workspaceViewMode === 'security') && (
+            {(workspaceViewMode === 'security' ||
+              (workspaceViewMode === 'overview' && !isAdminConsoleRole(person?.role))) && (
               <details
                 className={
                   workspaceViewMode === 'overview'
@@ -3330,6 +3364,11 @@ export function AdultWorkspaceView({
                             disabled={
                               busy || !isDeleteAccountConfirmationValid(deleteAccountConfirmText)
                             }
+                            title={
+                              !isDeleteAccountConfirmationValid(deleteAccountConfirmText)
+                                ? 'Nhập đúng cụm chữ XÓA TÀI KHOẢN để mở khóa nút xác nhận'
+                                : undefined
+                            }
                             data-testid="workspace.delete-account-btn"
                           >
                             Xác nhận xóa vĩnh viễn tài khoản
@@ -3405,6 +3444,11 @@ export function AdultWorkspaceView({
                 type="button"
                 className="secondary"
                 disabled={cmdkAiBusy || cmdkQuery.trim().length < 3}
+                title={
+                  cmdkQuery.trim().length < 3
+                    ? 'Nhập tối thiểu 3 ký tự vào ô tìm kiếm để tra cứu hướng dẫn'
+                    : undefined
+                }
                 aria-busy={cmdkAiBusy}
                 onClick={() => void handleAskCmdkAi()}
                 data-testid="workspace.cmdk.ask-ai"
@@ -3412,8 +3456,8 @@ export function AdultWorkspaceView({
                 <PopIcon name="sparkles" size={15} />
                 <span>
                   {cmdkAiBusy
-                    ? 'Đang hỏi Trợ lý AI cục bộ…'
-                    : 'Hỏi Trợ lý đồng hành cục bộ'}
+                    ? 'Đang tra cứu hướng dẫn…'
+                    : 'Tra cứu hướng dẫn đồng hành'}
                 </span>
               </button>
               <span className="muted">
@@ -3437,8 +3481,8 @@ export function AdultWorkspaceView({
                   <span className="badge badge-info">{cmdkAiResult.aiBadge}</span>{' '}
                   <strong>
                     {cmdkAiResult.isMedicalRefusal || cmdkAiResult.isPromptInjection
-                      ? 'Từ chối theo rào an toàn AI'
-                      : 'Trả lời từ Trợ lý AI cục bộ'}
+                      ? 'Từ chối theo bộ lọc an toàn nội dung'
+                      : 'Trả lời từ bộ hướng dẫn đồng hành'}
                   </strong>{' '}
                   <small className="muted">
                     ({cmdkAiResult.metaLabel} · {cmdkAiResult.disclaimer})

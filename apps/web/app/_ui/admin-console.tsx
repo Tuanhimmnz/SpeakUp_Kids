@@ -276,10 +276,78 @@ function formatGameTitleVi(gameType: string): { title: string; asset: string } {
 }
 
 function formatGameModeVi(mode: string): string {
-  if (mode === 'VOICE_AI_LIVE') return 'AI Giọng nói Thật';
+  if (mode === 'VOICE_AI_LIVE') return 'Nhận diện giọng nói trực tiếp';
   if (mode === 'ADULT_CONFIRM') return 'Chơi cùng bố mẹ';
   if (mode === 'SOLO_EFFORT') return 'Cảm biến hơi nói';
   return mode;
+}
+
+export function formatContentTopicVi(topic?: string | null): string {
+  const trimmed = (topic ?? '').trim();
+  if (!trimmed || trimmed.toLowerCase() === 'general') return 'chung';
+  if (trimmed.toLowerCase() === 'other') return 'khác';
+  if (trimmed.toLowerCase() === 'multi-topic-stratified') return 'đa chủ đề phân tầng';
+  return trimmed;
+}
+
+export function formatMediaSourceVi(source?: string | null): string {
+  if (!source) return 'Chưa khai báo';
+  if (source === 'HUMAN_RECORDED') return 'Thu âm người thật';
+  if (source === 'STUDIO_RECORDED') return 'Phòng thu chuẩn';
+  if (source === 'CURATED_CC0') return 'Kho giọng đọc mở';
+  if (source === 'INTERNAL_SVG_FIXTURE') return 'Tranh minh họa nội bộ';
+  if (source === 'SYNTHETIC_TTS') return 'Giọng đọc tổng hợp (chưa duyệt)';
+  return source;
+}
+
+export function sanitizeMediaBlockReasonVi(reason?: string | null): string | null {
+  if (!reason) return null;
+  if (/SYNTHETIC_TTS/i.test(reason)) {
+    return 'Nguồn tư liệu chưa được kiểm chứng (cần giọng đọc người thật hoặc kho học liệu dự án, không nhận nguồn tổng hợp hoặc để trống).';
+  }
+  return reason.replace(/\bmedia\b/gi, 'tư liệu');
+}
+
+const AUDIT_ACTION_VI_LABELS: Readonly<Record<string, string>> = {
+  CONTENT_HUMAN_APPROVED: 'Phê duyệt học liệu',
+  CONTENT_SAMPLE_APPROVED: 'Phê duyệt mẫu học liệu',
+  CONTENT_SAMPLE_REJECTED: 'Trả về mẫu học liệu',
+  CONTENT_BATCH_REVIEWED: 'Đối soát lô mẫu học liệu',
+  ADMIN_CHILD_CREATE: 'Tạo hồ sơ bé',
+  ADMIN_CHILD_UPDATE: 'Cập nhật hồ sơ bé',
+  ADMIN_CHILD_DELETE: 'Xóa hồ sơ bé',
+  ADMIN_CHILD_PLAN: 'Giao lộ trình cá nhân',
+  ADMIN_CHILD_AUDIO_PLAY: 'Nghe lại bản thu của bé',
+  ADMIN_USER_CREATE: 'Cấp tài khoản mới',
+  ADMIN_USER_UPDATE: 'Cập nhật tài khoản',
+  USER_ROLE_CHANGED: 'Thay đổi vai trò tài khoản',
+  EXERCISE_CREATE: 'Tạo bài học mới',
+  EXERCISE_UPDATE: 'Cập nhật bài học',
+  EXERCISE_STATUS_CHANGED: 'Đổi trạng thái bài học',
+  EXERCISE_BULK_STATUS: 'Đổi trạng thái hàng loạt',
+};
+
+const AUDIT_TARGET_VI_LABELS: Readonly<Record<string, string>> = {
+  Exercise: 'Bài học',
+  exercise: 'Bài học',
+  ChildProfile: 'Hồ sơ bé',
+  child: 'Hồ sơ bé',
+  User: 'Tài khoản',
+  user: 'Tài khoản',
+  Attempt: 'Bản thu',
+  ContentSampleBatch: 'Lô học liệu',
+};
+
+export function formatAuditActionVi(action?: string | null): string {
+  const raw = (action ?? '').trim();
+  if (!raw) return 'Thao tác hệ thống';
+  return AUDIT_ACTION_VI_LABELS[raw] ?? raw.replace(/_/g, ' ').toLocaleLowerCase('vi-VN');
+}
+
+export function formatAuditTargetVi(targetType?: string | null): string {
+  const raw = (targetType ?? '').trim();
+  if (!raw) return 'Hệ thống';
+  return AUDIT_TARGET_VI_LABELS[raw] ?? raw;
 }
 
 function formatRoleFriendlyLabel(role: string): string {
@@ -394,7 +462,7 @@ export function hasRealReviewableMedia(item: ContentQueueItem): {
       canApprove: item.approvable,
       missingReason: item.approvable
         ? null
-        : (item.approvalBlockReason ?? assessment.reasonMessage),
+        : sanitizeMediaBlockReasonVi(item.approvalBlockReason ?? assessment.reasonMessage),
     };
   }
 
@@ -402,7 +470,7 @@ export function hasRealReviewableMedia(item: ContentQueueItem): {
     hasValidImage: assessment.hasValidImage,
     hasValidAudio: assessment.hasValidAudio,
     canApprove: assessment.canApprove,
-    missingReason: assessment.reasonMessage,
+    missingReason: sanitizeMediaBlockReasonVi(assessment.reasonMessage),
   };
 }
 
@@ -934,7 +1002,7 @@ export function AdminConsole({
     }
   }, [parentUsers, createChildGuardianId]);
 
-  const [dossierTab, setDossierTab] = useState<ChildDossierTab>('all');
+  const [dossierTab, setDossierTab] = useState<ChildDossierTab>('profile');
   const [editChildNickname, setEditChildNickname] = useState('');
   const [editChildAgeBand, setEditChildAgeBand] = useState<'4-6' | '7-8'>('4-6');
   const [editChildStage, setEditChildStage] = useState<CurriculumStageType>(
@@ -972,6 +1040,7 @@ export function AdminConsole({
     setEditChildConsent(c.consentActive);
     setEditChildAssent(Boolean(c.assentGrantedAt));
     setConfirmDeleteChildId(null);
+    setDossierTab('profile');
 
     if (selectedChild360.activePlan) {
       setPlanExerciseIds([...selectedChild360.activePlan.exerciseIds]);
@@ -1242,7 +1311,7 @@ export function AdminConsole({
           'Từ gợi ý không phù hợp với chính sách an toàn trẻ em, vui lòng chọn từ gần gũi khác.',
         );
       } else {
-        setAiDraftError('Chưa thể gọi dịch vụ gợi ý nháp AI cục bộ lúc này.');
+        setAiDraftError('Chưa thể tạo gợi ý soạn nháp lúc này, vui lòng thử lại.');
       }
     } finally {
       if (aiDraftGenRef.current === reqGen) {
@@ -1932,7 +2001,7 @@ export function AdminConsole({
       tabs.push({
         id: 'voice-lab',
         icon: 'mic',
-        label: 'Thử giọng AI',
+        label: 'Thử nhận dạng giọng',
       });
     }
     if (canViewAuditAndEmailLogs) {
@@ -2064,7 +2133,6 @@ export function AdminConsole({
                     ? 'cms-service-pill cms-service-online'
                     : 'cms-service-pill cms-service-standby'
                 }
-                title={adminOverview?.services.speechModel ?? undefined}
               >
                 <span
                   className={
@@ -2079,22 +2147,25 @@ export function AdminConsole({
               </div>
               <div
                 className={
-                  adminOverview?.services.aiReady
+                  adminOverview?.services.aiReady || onGenerateAiContentDraft
                     ? 'cms-service-pill cms-service-online'
                     : 'cms-service-pill cms-service-standby'
                 }
-                title={adminOverview?.services.aiModel ?? undefined}
               >
                 <span
                   className={
-                    adminOverview?.services.aiReady
+                    adminOverview?.services.aiReady || onGenerateAiContentDraft
                       ? 'cms-status-dot cms-dot-online'
                       : 'cms-status-dot cms-dot-standby'
                   }
                   aria-hidden="true"
                 />
-                <span>Trợ lý AI:</span>
-                <strong>{adminOverview?.services.aiReady ? 'Sẵn sàng' : 'Đang chờ'}</strong>
+                <span>Trợ lý biên tập:</span>
+                <strong>
+                  {adminOverview?.services.aiReady || onGenerateAiContentDraft
+                    ? 'Sẵn sàng'
+                    : 'Đang chờ'}
+                </strong>
               </div>
             </div>
           </div>
@@ -2132,51 +2203,6 @@ export function AdminConsole({
         </section>
       )}
 
-      {activeSection !== 'overview' && handleSectionChange && (
-        <div className="guardian-focus-banner" data-testid="admin.focused-section-banner">
-          <span>
-            Phân hệ đang làm việc:{' '}
-            <strong>
-              {activeSection === 'children'
-                ? 'Chi tiết Hồ sơ Bé'
-                : activeSection === 'accounts'
-                  ? 'Quản lý Toàn bộ Tài khoản Hệ thống'
-                  : activeSection === 'catalog' || activeSection === 'editor'
-                    ? 'Học liệu 5 Bậc, Kho Minh họa & Trợ lý Soạn Nháp'
-                    : activeSection === 'content' || activeSection === 'queue'
-                      ? 'Hàng đợi Kiểm duyệt & Đánh giá Lô mẫu'
-                      : activeSection === 'voice-lab'
-                        ? 'Phòng Kiểm định Nhận diện Giọng nói'
-                        : activeSection === 'email-logs'
-                          ? 'Nhật ký gửi Email OTP'
-                          : 'Giám sát Vận hành & Nhật ký Hệ thống'}
-            </strong>
-          </span>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => handleSectionChange('overview')}
-            data-testid="admin.return-overview-btn"
-          >
-            Về Bảng điều khiển Tổng
-          </button>
-        </div>
-      )}
-
-      {activeSection === 'overview' && showAll && (
-        <div className="guardian-focus-banner">
-          <span>Đang mở rộng toàn bộ 6 phân hệ quản trị trên cùng một trang.</span>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setShowFullFlow(false)}
-            data-testid="admin.overview.toggle-all"
-          >
-            Thu gọn về Bảng điều khiển Tổng
-          </button>
-        </div>
-      )}
-
       {/* =====================================================================
           PHÂN HỆ 1 — OVERVIEW (BẢNG ĐIỀU KHIỂN TỔNG HỆ THỐNG)
          ===================================================================== */}
@@ -2189,16 +2215,6 @@ export function AdminConsole({
         >
           <div className="adult-toolbar">
             <h2>Số liệu vận hành &amp; Học liệu trực tuyến</h2>
-            <div className="actions no-margin">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setShowFullFlow(true)}
-                data-testid="admin.overview.toggle-all"
-              >
-                Mở rộng tất cả phân hệ
-              </button>
-            </div>
           </div>
 
           {/* 4 Thẻ KPI Thời Gian Thực (Phân tách chặt theo RBAC: ADMIN thấy toàn hệ thống, CONTENT_EDITOR chỉ thấy học liệu 5 Bậc — 0 lộ số lượng tài khoản / hồ sơ trẻ) */}
@@ -2281,7 +2297,7 @@ export function AdminConsole({
 
                 <div className="adult-metric-card admin-ops-card cms-kpi-card">
                   <div className="cms-kpi-head">
-                    <span className="cms-kpi-label">Lượt luyện &amp; Sao Game (7 ngày)</span>
+                    <span className="cms-kpi-label">Lượt luyện &amp; Sao thưởng (7 ngày)</span>
                     <PopIcon name="star" size={18} />
                   </div>
                   <strong>
@@ -2339,7 +2355,7 @@ export function AdminConsole({
                       .replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
                   </strong>
                   <span>
-                    {`${prioritizedQueue.length.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} mục ưu tiên kiểm duyệt · Chuẩn 9 quy tắc NFC`}
+                    {`${prioritizedQueue.length.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} mục ưu tiên kiểm duyệt · Chuẩn chính tả tiếng Việt`}
                   </span>
                 </div>
 
@@ -2465,10 +2481,10 @@ export function AdminConsole({
                   <div className="adult-metric-card admin-ops-card">
                     <strong>
                       {opsMetrics?.speechFunnel?.e2eLatencyMsP50 != null
-                        ? `${Math.round(opsMetrics.speechFunnel.e2eLatencyMsP50)} ms`
+                        ? `${(opsMetrics.speechFunnel.e2eLatencyMsP50 / 1000).toFixed(1).replace('.', ',')} giây`
                         : '—'}
                     </strong>
-                    <span>Độ trễ trung vị P50 đầu-cuối</span>
+                    <span>Thời gian phản hồi nhận dạng trung bình</span>
                   </div>
                   <div className="adult-metric-card admin-ops-card">
                     <strong>{approvedBatchesCount}</strong>
@@ -2584,7 +2600,7 @@ export function AdminConsole({
                             </strong>
                             <p>
                               Mục tiêu: <strong>{item.targetText}</strong> · Chủ đề:{' '}
-                              <code data-tech-code="true">{item.topic ?? 'chung'}</code> ·{' '}
+                              <strong>{formatContentTopicVi(item.topic)}</strong> ·{' '}
                               {formatApprovalTierVi(item.approvalTier)}
                             </p>
                           </div>
@@ -2609,8 +2625,8 @@ export function AdminConsole({
                       <article className="adult-history-row" key={ev.id}>
                         <div>
                           <strong>
-                            <code data-tech-code="true">{ev.action}</code> ·{' '}
-                            <code data-tech-code="true">{ev.targetType}</code>
+                            <span>{formatAuditActionVi(ev.action)}</span> ·{' '}
+                            <span>{formatAuditTargetVi(ev.targetType)}</span>
                           </strong>
                           <p>
                             {new Date(ev.createdAt).toLocaleString('vi-VN')} · {ev.reason ?? '—'}
@@ -2807,7 +2823,7 @@ export function AdminConsole({
                     value={createChildNotes}
                     disabled={busy}
                     onChange={e => setCreateChildNotes(e.target.value)}
-                    placeholder="Ví dụ: Bé hào hứng với chủ đề con vật, cần nghe mẫu chậm 0.8x ở âm L/N…"
+                    placeholder="Ví dụ: Bé hào hứng với chủ đề con vật, cần nghe mẫu chậm 0,8× ở âm L/N…"
                   />
                 </label>
                 <label className="plan-choice">
@@ -2817,7 +2833,7 @@ export function AdminConsole({
                     disabled={busy}
                     onChange={e => setCreateChildConsent(e.target.checked)}
                   />
-                  <span>Bật đồng ý thu âm luyện nói ngay khi tạo hồ sơ (phiên bản đồng thuận v1)</span>
+                  <span>Bật đồng ý thu âm luyện nói ngay khi tạo hồ sơ (đồng thuận của phụ huynh)</span>
                 </label>
               </div>
 
@@ -2825,6 +2841,13 @@ export function AdminConsole({
                 <button
                   type="submit"
                   disabled={busy || !createChildGuardianId || !createChildNickname.trim()}
+                  title={
+                    !createChildGuardianId
+                      ? 'Vui lòng chọn tài khoản phụ huynh chủ quản'
+                      : !createChildNickname.trim()
+                        ? 'Vui lòng nhập biệt danh của bé'
+                        : undefined
+                  }
                   data-testid="admin.children.create-submit"
                 >
                   <PopIcon name="check" size={16} />
@@ -3125,11 +3148,11 @@ export function AdminConsole({
               <div className="workspace-subtabs" role="tablist" aria-label="Phân mục chi tiết hồ sơ bé">
                 {(
                   [
-                    ['all', 'Toàn cảnh hồ sơ'],
                     ['profile', 'Chỉnh sửa & Chuyển Bậc'],
-                    ['attempts', `Bản thu & Đánh giá AI (${selectedChild360.recentAttempts.length})`],
+                    ['attempts', `Bản thu & Phản hồi (${selectedChild360.recentAttempts.length})`],
                     ['games', `Lịch sử Trò chơi (${selectedChild360.recentGames.length})`],
                     ['plan', 'Lộ trình Cá nhân hóa'],
+                    ['all', 'Toàn cảnh hồ sơ'],
                   ] as const
                 ).map(([tabKey, tabLabel]) => (
                   <button
@@ -3248,7 +3271,7 @@ export function AdminConsole({
                   </div>
 
                   <label>
-                    Ghi chú theo dõi của Admin &amp; Gia đình
+                    Ghi chú theo dõi của Quản trị &amp; Gia đình
                     <textarea
                       rows={2}
                       maxLength={1000}
@@ -3289,6 +3312,11 @@ export function AdminConsole({
                     <button
                       type="submit"
                       disabled={busy || !editChildNickname.trim()}
+                      title={
+                        !editChildNickname.trim()
+                          ? 'Vui lòng nhập biệt danh của bé trước khi lưu'
+                          : undefined
+                      }
                       data-testid="admin.child360.save-profile"
                     >
                       <PopIcon name="check" size={16} />
@@ -3392,13 +3420,13 @@ export function AdminConsole({
                 </div>
               )}
 
-              {/* 3. Nhật ký Bản Thu Âm & Điểm Khích lệ AI + Nghe Giọng Bé */}
+              {/* 3. Nhật ký Bản Thu Âm & Phản hồi Khích lệ + Nghe Giọng Bé */}
               {(dossierTab === 'all' || dossierTab === 'attempts') && (
                 <div className="cms-dossier-block" data-testid="admin.child360.attempts-section">
                   <div className="adult-toolbar">
                     <div>
                       <strong>
-                        3. Nhật ký Bản Thu Âm &amp; Đánh giá Khích lệ AI (
+                        3. Nhật ký Bản Thu Âm &amp; Phản hồi Khích lệ (
                         {selectedChild360.recentAttempts.length} lượt gần nhất)
                       </strong>
                       <p className="muted">
@@ -3418,7 +3446,7 @@ export function AdminConsole({
                             <th>Bài học &amp; Câu mục tiêu</th>
                             <th>Bậc học</th>
                             <th>Lời nói ghi nhận</th>
-                            <th>Huy hiệu Khích lệ AI</th>
+                            <th>Mức khích lệ</th>
                             <th>Nghe giọng bé</th>
                           </tr>
                         </thead>
@@ -3530,7 +3558,7 @@ export function AdminConsole({
                             <th>Trò chơi</th>
                             <th>Chế độ điều khiển</th>
                             <th>Mục tiêu vượt qua</th>
-                            <th>Phản hồi Giọng AI</th>
+                            <th>Mức độ khớp âm</th>
                             <th>Sao đạt được</th>
                             <th>Thời lượng</th>
                           </tr>
@@ -3732,11 +3760,23 @@ export function AdminConsole({
                     <span className="muted">
                       Đã chọn <strong>{planExerciseIds.length}/12</strong> bài học
                       {planPinnedId ? ' · Có 1 bài ghim ưu tiên lên đầu màn hình của bé' : ''}
+                      {planExerciseIds.length === 0
+                        ? ' · Hãy chọn ít nhất 1 bài để mở khóa nút lưu'
+                        : planReason.trim().length < 5
+                          ? ' · Cần nhập ghi chú tối thiểu 5 ký tự'
+                          : ''}
                     </span>
                     <button
                       type="submit"
                       disabled={
                         busy || planExerciseIds.length === 0 || planReason.trim().length < 5
+                      }
+                      title={
+                        planExerciseIds.length === 0
+                          ? 'Vui lòng chọn ít nhất 1 bài học (tối đa 12 bài)'
+                          : planReason.trim().length < 5
+                            ? 'Vui lòng nhập ghi chú mục tiêu tối thiểu 5 ký tự'
+                            : undefined
                       }
                       data-testid="admin.child360.save-plan"
                     >
@@ -3899,7 +3939,7 @@ export function AdminConsole({
             <div
               className="workspace-subtabs"
               role="tablist"
-              aria-label="Chọn quy trình trong Content Studio"
+              aria-label="Chọn quy trình trong Bàn kiểm duyệt học liệu"
               onKeyDown={event => {
                 const subtabKeys: readonly StudioSubtab[] = ['all', 'queue', 'batches', 'catalog'];
                 const currentIndex = subtabKeys.indexOf(studioSubtab);
@@ -4043,11 +4083,11 @@ export function AdminConsole({
                       data-testid="studio.filter.pack"
                     >
                       <option value="">Tất cả gói học liệu</option>
-                      <option value="core-priority-1000">Gói ưu tiên 1.000 bài (core-v1)</option>
+                      <option value="core-priority-1000">Gói ưu tiên 1.000 bài cốt lõi</option>
                       {availableBatches.map(batch => (
                         <option key={batch.batchKey} value={batch.batchKey}>
                           Lô {batch.batchKey}
-                          {batch.topic ? ` · ${batch.topic}` : ''} (
+                          {batch.topic ? ` · ${formatContentTopicVi(batch.topic)}` : ''} (
                           {batch.totalCount ?? batch.sampleSize} bài)
                         </option>
                       ))}
@@ -4216,13 +4256,16 @@ export function AdminConsole({
                       />
                       <button
                         type="button"
+                        className={approvableSelectedIds.length > 0 ? '' : 'secondary'}
                         disabled={
                           queueBusy || !canApproveContent || approvableSelectedIds.length === 0
                         }
                         title={
-                          selectedIds.length > 0 && approvableSelectedIds.length === 0
-                            ? 'Các bài đang đánh dấu chưa đủ tranh minh họa, âm thanh mẫu hoặc bản quyền để phê duyệt'
-                            : 'Phê duyệt các bài đã chọn đủ điều kiện tư liệu'
+                          selectedIds.length === 0
+                            ? 'Đánh dấu chọn ít nhất 1 bài đủ tranh và âm thanh mẫu bên dưới để duyệt theo lô'
+                            : approvableSelectedIds.length === 0
+                              ? 'Các bài đang đánh dấu chưa đủ tranh minh họa, âm thanh mẫu hoặc bản quyền để phê duyệt'
+                              : 'Phê duyệt các bài đã chọn đủ điều kiện tư liệu'
                         }
                         onClick={() => {
                           if (approvableSelectedIds.length === 0) return;
@@ -4239,6 +4282,11 @@ export function AdminConsole({
                         type="button"
                         className="secondary"
                         disabled={queueBusy || !canApproveContent || selectedIds.length === 0}
+                        title={
+                          selectedIds.length === 0
+                            ? 'Đánh dấu chọn ít nhất 1 bài bên dưới để trả về theo lô'
+                            : 'Trả về các bài đang đánh dấu trong hàng đợi'
+                        }
                         onClick={() => {
                           onBulkDecideContentItems(selectedIds, 'REJECT', reviewNote);
                           setSelectedIds([]);
@@ -4322,11 +4370,9 @@ export function AdminConsole({
                               </div>
                               <p>
                                 Mục tiêu: <strong>{item.targetText}</strong> · Chủ đề:{' '}
-                                <code data-tech-code="true">{item.topic ?? 'chung'}</code>
+                                <strong>{formatContentTopicVi(item.topic)}</strong>
                                 {item.sampleBatchKey ? ` · Gói: ${item.sampleBatchKey}` : ''}
-                                {item.reviewedById
-                                  ? ` · Người duyệt: ${item.reviewedById.slice(0, 8)}…`
-                                  : ''}
+                                {item.reviewedById ? ' · Đã qua người duyệt' : ''}
                               </p>
                               {mediaCheck.missingReason && (
                                 <small
@@ -4368,6 +4414,13 @@ export function AdminConsole({
                               <>
                                 <button
                                   type="button"
+                                  className={
+                                    isTriageActive &&
+                                    mediaCheck.canApprove &&
+                                    approvableSelectedIds.length === 0
+                                      ? ''
+                                      : 'secondary'
+                                  }
                                   disabled={queueBusy || !mediaCheck.canApprove}
                                   title={
                                     mediaCheck.missingReason ?? 'Duyệt mở khóa bài học này'
@@ -4403,7 +4456,7 @@ export function AdminConsole({
                       onClick={() => handleSectionChange?.('content')}
                       data-testid="admin.overview.open-content-btn"
                     >
-                      Mở toàn bộ Content Studio →
+                      Mở toàn bộ Bàn kiểm duyệt học liệu →
                     </button>
                   </div>
                 )}
@@ -4480,7 +4533,7 @@ export function AdminConsole({
                         {availableBatches.map(b => (
                           <option key={b.batchKey} value={b.batchKey}>
                             {b.batchKey}
-                            {b.topic ? ` · ${b.topic}` : ''} ({b.sampleSize} bài mẫu ·{' '}
+                            {b.topic ? ` · ${formatContentTopicVi(b.topic)}` : ''} ({b.sampleSize} bài mẫu ·{' '}
                             {formatContentStatusVi(b.status)})
                           </option>
                         ))}
@@ -4530,7 +4583,7 @@ export function AdminConsole({
                           <code data-tech-code="true">{activeSelectedBatch.batchKey}</code>: mở khóa{' '}
                           <strong>{activeSelectedBatch.approvedItemsCount ?? 0}</strong> bài hợp lệ
                           · bỏ qua <strong>{activeSelectedBatch.skippedInvalidCount ?? 0}</strong>{' '}
-                          bài thiếu media hoặc nguồn gốc bản quyền.
+                          bài thiếu tư liệu hoặc nguồn gốc bản quyền.
                         </p>
                       )}
                     <label className="full-span">
@@ -4547,6 +4600,11 @@ export function AdminConsole({
                           type="submit"
                           className="secondary"
                           disabled={busy || !activeSelectedBatch}
+                          title={
+                            !activeSelectedBatch
+                              ? 'Vui lòng chọn một lô mẫu từ danh sách để lưu kết quả'
+                              : undefined
+                          }
                           data-testid="admin.content-review.batch-submit"
                         >
                           Lưu kết quả chấm lô {activeSelectedBatch?.batchKey ?? ''}
@@ -4682,7 +4740,13 @@ export function AdminConsole({
                 {userRole === 'ADMIN' && (
                   <button
                     type="button"
+                    className={selectedCatalogIds.length > 0 ? '' : 'secondary'}
                     disabled={busy || selectedCatalogIds.length === 0}
+                    title={
+                      selectedCatalogIds.length === 0
+                        ? 'Đánh dấu chọn ít nhất 1 bài trong danh mục bên dưới để duyệt hàng loạt'
+                        : undefined
+                    }
                     onClick={() => {
                       void onBulkChangeExerciseStatus(selectedCatalogIds, 'APPROVED');
                       setSelectedCatalogIds([]);
@@ -4697,6 +4761,11 @@ export function AdminConsole({
                   type="button"
                   className="secondary"
                   disabled={busy || selectedCatalogIds.length === 0}
+                  title={
+                    selectedCatalogIds.length === 0
+                      ? 'Đánh dấu chọn ít nhất 1 bài trong danh mục bên dưới để chuyển về Nháp'
+                      : undefined
+                  }
                   onClick={() => {
                     void onBulkChangeExerciseStatus(selectedCatalogIds, 'DRAFT');
                     setSelectedCatalogIds([]);
@@ -4710,6 +4779,11 @@ export function AdminConsole({
                     type="button"
                     className="secondary"
                     disabled={busy || selectedCatalogIds.length === 0}
+                    title={
+                      selectedCatalogIds.length === 0
+                        ? 'Đánh dấu chọn ít nhất 1 bài trong danh mục bên dưới để tắt hiển thị'
+                        : undefined
+                    }
                     onClick={() => {
                       void onBulkChangeExerciseStatus(selectedCatalogIds, 'DISABLED');
                       setSelectedCatalogIds([]);
@@ -4774,12 +4848,12 @@ export function AdminConsole({
                   <div>
                     <div className="studio-item-title-row">
                       <strong>
-                        {item.title} · v{item.version} ({formatInteractionModeVi(item.interactionMode)})
+                        {item.title} ({formatInteractionModeVi(item.interactionMode)})
                       </strong>
                       <span className="badge badge-info">
                         {CURRICULUM_STAGE_META[stage].shortLabel}
                       </span>
-                      <span className="cms-pair-tag">{pair}</span>
+                      <span className="cms-pair-tag">{pair === 'other' ? 'mở rộng' : pair}</span>
                       <span
                         className={
                           item.status === 'APPROVED'
@@ -4800,7 +4874,7 @@ export function AdminConsole({
                     </p>
                     <small>
                       Đáp án chấp nhận: {item.acceptedAnswers.join(', ')} · Nguồn:{' '}
-                      <code data-tech-code="true">{item.mediaSource ?? 'Chưa khai báo'}</code> · Bản
+                      <strong>{formatMediaSourceVi(item.mediaSource)}</strong> · Bản
                       quyền: {item.mediaLicense ?? 'Chưa khai báo'}
                     </small>
                     {resolvedCatalogAudio && (
@@ -4816,7 +4890,8 @@ export function AdminConsole({
                     )}
                     {mediaState.reasonMessage && (
                       <small className="error studio-missing-reason">
-                        <PopIcon name="alert" size={14} /> {mediaState.reasonMessage}
+                        <PopIcon name="alert" size={14} />{' '}
+                        {sanitizeMediaBlockReasonVi(mediaState.reasonMessage)}
                       </small>
                     )}
                   </div>
@@ -4845,7 +4920,7 @@ export function AdminConsole({
                     }}
                   >
                     <PopIcon name="mic" size={15} />
-                    <span>Thử AI</span>
+                    <span>Đọc thử</span>
                   </button>
                   {userRole === 'ADMIN' && (
                     <>
@@ -4853,7 +4928,10 @@ export function AdminConsole({
                         type="button"
                         className="secondary"
                         disabled={busy || !mediaState.canApprove}
-                        title={mediaState.reasonMessage ?? 'Duyệt & bật bài luyện'}
+                        title={
+                          sanitizeMediaBlockReasonVi(mediaState.reasonMessage) ??
+                          'Duyệt & bật bài luyện'
+                        }
                         onClick={() => onChangeExerciseStatus(item.id, 'APPROVED')}
                       >
                         Duyệt &amp; Bật
@@ -4955,7 +5033,7 @@ export function AdminConsole({
               {editingExerciseId && (
                 <div className="full-span guardian-focus-banner">
                   <span>
-                    Chế độ cập nhật phiên bản học liệu (<code data-tech-code="true">{editingExerciseId.slice(0, 8)}…</code>). Khi lưu, bài sẽ chuyển sang trạng thái Nháp để kiểm định lại.
+                    Chế độ cập nhật bài học đang chọn. Khi lưu, bài sẽ chuyển sang trạng thái Nháp để kiểm định lại.
                   </span>
                   <button
                     type="button"
@@ -5086,8 +5164,11 @@ export function AdminConsole({
                     Trò chơi tương ứng: {formatGameTitleVi(selectedStageMeta.recommendedGame).title}
                   </span>
                   <p className="muted">
-                    {selectedStageMeta.scientificBasis} · Mẹo khẩu hình ({selectedPairCue.pairKey}):{' '}
-                    {selectedPairCue.tonguePlacement}
+                    {selectedStageMeta.scientificBasis} · Mẹo khẩu hình (
+                    {selectedPairCue.pairKey === 'other'
+                      ? 'nhóm âm mở rộng'
+                      : selectedPairCue.pairKey}
+                    ): {selectedPairCue.tonguePlacement}
                   </p>
                 </div>
               </div>
@@ -5252,7 +5333,7 @@ export function AdminConsole({
               </div>
 
               <label>
-                Giấy phép bản quyền media
+                Giấy phép bản quyền tư liệu
                 <input
                   name="newLicense"
                   required
@@ -5263,7 +5344,7 @@ export function AdminConsole({
               </label>
 
               <label>
-                Nguồn gốc media
+                Nguồn gốc tư liệu
                 <select
                   name="newSource"
                   value={newSource}
@@ -5312,6 +5393,18 @@ export function AdminConsole({
                     ((newMode === 'PICTURE_NAMING' || newMode === 'CHOICE_SPEAK') &&
                       !newImage.trim())
                   }
+                  title={
+                    !newTitle.trim()
+                      ? 'Vui lòng nhập tiêu đề bài luyện'
+                      : !newTargetText.trim()
+                        ? 'Vui lòng nhập từ hoặc câu mục tiêu'
+                        : newMode === 'LISTEN_REPEAT' && !newAudio.trim()
+                          ? 'Chế độ Nghe và nhắc lại bắt buộc có đường dẫn âm thanh mẫu'
+                          : (newMode === 'PICTURE_NAMING' || newMode === 'CHOICE_SPEAK') &&
+                              !newImage.trim()
+                            ? 'Chế độ này bắt buộc có đường dẫn tranh minh họa'
+                            : undefined
+                  }
                   data-testid="admin.catalog.create-submit"
                 >
                   <PopIcon name="check" size={16} />
@@ -5323,9 +5416,9 @@ export function AdminConsole({
             {onGenerateAiContentDraft && (
               <div className="studio-ai-draft-box" data-testid="admin.catalog.ai-draft-box">
                 <div>
-                  <p className="eyebrow">TRỢ LÝ AI SOẠN NHÁP HỌC LIỆU CỤC BỘ</p>
+                  <p className="eyebrow">CÔNG CỤ GỢI Ý SOẠN NHÁP HỌC LIỆU</p>
                   <p className="muted">
-                    Sinh nhanh khung bài học nháp theo chủ đề và nhóm tuổi để Biên tập viên kiểm tra và điền 1 chạm vào biểu mẫu 5 Bậc ở trên.
+                    Tạo nhanh khung bài học nháp theo chủ đề và nhóm tuổi để Biên tập viên kiểm tra và điền 1 chạm vào biểu mẫu 5 Bậc ở trên.
                   </p>
                 </div>
                 <div className="studio-ai-draft-grid">
@@ -5390,7 +5483,7 @@ export function AdminConsole({
                     data-testid="admin.catalog.ai-draft-btn"
                   >
                     <PopIcon name="sparkles" size={15} />
-                    <span>{aiDraftBusy ? 'Đang tạo gợi ý…' : 'Gợi ý nháp AI cục bộ'}</span>
+                    <span>{aiDraftBusy ? 'Đang tạo gợi ý…' : 'Tạo gợi ý bài nháp'}</span>
                   </button>
                 </div>
 
@@ -5409,7 +5502,7 @@ export function AdminConsole({
                 {aiDraftResult && aiDraftResult.items.length > 0 && (
                   <div className="studio-ai-draft-list" data-testid="admin.catalog.ai-draft-results">
                     <div>
-                      <span className="badge badge-info">{aiDraftResult.aiBadge}</span>{' '}
+                      <span className="badge badge-info">Bản nháp gợi ý</span>{' '}
                       <small className="muted">
                         {aiDraftResult.disclaimer} · Đã qua bước kiểm tra nội dung · Hiển thị{' '}
                         {Math.min(5, aiDraftResult.items.length)}/{aiDraftResult.totalItems} gợi ý
@@ -5446,12 +5539,12 @@ export function AdminConsole({
       )}
 
       {/* =====================================================================
-          PHÂN HỆ 5 — VOICE-LAB (PHÒNG KIỂM ĐỊNH NHẬN DIỆN GIỌNG NÓI AI TRONG CMS)
+          PHÂN HỆ 5 — VOICE-LAB (PHÒNG KIỂM ĐỊNH NHẬN DIỆN GIỌNG NÓI)
          ===================================================================== */}
       {showVoiceLab && (
         <section
           className="panel cms-voice-lab-section"
-          aria-label="Phòng kiểm định nhận diện giọng nói AI trong CMS"
+          aria-label="Phòng kiểm định nhận diện giọng nói"
           data-testid="admin.voice-lab.section"
           id="admin-voice-lab-section"
         >
@@ -5464,7 +5557,6 @@ export function AdminConsole({
               className={
                 adminOverview?.services.speechReady ? 'badge badge-done' : 'badge badge-info'
               }
-              title={adminOverview?.services.speechModel ?? undefined}
             >
               {adminOverview?.services.speechReady ? 'Nhận dạng giọng: Sẵn sàng' : 'Nhận dạng giọng: Đang chờ'}
             </span>
@@ -5593,8 +5685,10 @@ export function AdminConsole({
                   </span>
                 </div>
                 <span className="muted">
-                  Phản hồi: <strong>{Math.round(labResult.latencyMs)} ms</strong> · Thời lượng:{' '}
-                  <strong>{labResult.durationSeconds.toFixed(1)}s</strong>
+                  Phản hồi:{' '}
+                  <strong>{(labResult.latencyMs / 1000).toFixed(2).replace('.', ',')} giây</strong> · Thời
+                  lượng:{' '}
+                  <strong>{labResult.durationSeconds.toFixed(1).replace('.', ',')} giây</strong>
                 </span>
               </div>
 
@@ -5632,7 +5726,7 @@ export function AdminConsole({
                       busy || (selectedLabMediaCheck !== null && !selectedLabMediaCheck.canApprove)
                     }
                     title={
-                      selectedLabMediaCheck?.reasonMessage ??
+                      sanitizeMediaBlockReasonVi(selectedLabMediaCheck?.reasonMessage) ??
                       'Phê duyệt và xuất bản bài học đang kiểm định này'
                     }
                     onClick={() => onChangeExerciseStatus(labExerciseId, 'APPROVED')}
@@ -5644,7 +5738,9 @@ export function AdminConsole({
                   {selectedLabMediaCheck &&
                     !selectedLabMediaCheck.canApprove &&
                     selectedLabMediaCheck.reasonMessage && (
-                      <small className="error">{selectedLabMediaCheck.reasonMessage}</small>
+                      <small className="error">
+                        {sanitizeMediaBlockReasonVi(selectedLabMediaCheck.reasonMessage)}
+                      </small>
                     )}
                 </div>
               )}
@@ -5786,6 +5882,13 @@ export function AdminConsole({
                 <button
                   type="submit"
                   disabled={busy || !newUserEmail.trim() || newUserPassword.length < 12}
+                  title={
+                    !newUserEmail.trim()
+                      ? 'Vui lòng nhập địa chỉ email đăng nhập'
+                      : newUserPassword.length < 12
+                        ? 'Mật khẩu khởi tạo cần tối thiểu 12 ký tự'
+                        : undefined
+                  }
                   data-testid="admin.users.create-submit"
                 >
                   <PopIcon name="check" size={16} />
@@ -5820,9 +5923,9 @@ export function AdminConsole({
                 data-testid="admin.users.filter-role"
               >
                 <option value="ALL">Tất cả tài khoản ({adminUsers.length})</option>
-                <option value="PARENT">Gia đình &amp; Bé (PARENT)</option>
-                <option value="CONTENT_EDITOR">Biên tập Học liệu (CONTENT_EDITOR)</option>
-                <option value="ADMIN">Quản trị Hệ thống &amp; Học liệu (ADMIN)</option>
+                <option value="PARENT">Gia đình &amp; Bé</option>
+                <option value="CONTENT_EDITOR">Biên tập Học liệu</option>
+                <option value="ADMIN">Quản trị Hệ thống &amp; Học liệu</option>
                 <option value="LOCKED">Tài khoản đang khóa</option>
               </select>
             </label>
@@ -5856,7 +5959,7 @@ export function AdminConsole({
                             ...CANONICAL_3_ROLES,
                             {
                               value: u.role as 'PARENT',
-                              label: `${formatRoleFriendlyLabel(u.role)} (${u.role})`,
+                              label: formatRoleFriendlyLabel(u.role),
                             },
                           ];
                       return (
@@ -5868,8 +5971,7 @@ export function AdminConsole({
                                 <div>
                                   <code className="account-code" data-tech-code="true">
                                     {u.maskedEmail}
-                                  </code>{' '}
-                                  <small className="muted">({u.id.slice(0, 8)}…)</small>
+                                  </code>
                                 </div>
                               </div>
                             </td>
@@ -6021,6 +6123,12 @@ export function AdminConsole({
                                         (!editUserDisplayName.trim() &&
                                           editUserResetPassword.trim().length < 12)
                                       }
+                                      title={
+                                        !editUserDisplayName.trim() &&
+                                        editUserResetPassword.trim().length < 12
+                                          ? 'Nhập họ tên hiển thị hoặc mật khẩu mới từ 12 ký tự để lưu'
+                                          : undefined
+                                      }
                                     >
                                       Lưu cập nhật tài khoản
                                     </button>
@@ -6094,6 +6202,11 @@ export function AdminConsole({
                 type="button"
                 className="secondary"
                 disabled={busy || filteredEmailLogs.length === 0}
+                title={
+                  filteredEmailLogs.length === 0
+                    ? 'Chưa có bản ghi email nào khớp bộ lọc để xuất CSV'
+                    : undefined
+                }
                 onClick={() =>
                   triggerUtf8CsvDownload(
                     'speakup-nhat-ky-email-da-che.csv',
@@ -6107,8 +6220,7 @@ export function AdminConsole({
             </div>
           </div>
           <p className="muted">
-            Chỉ hiển thị địa chỉ email đã che (<code data-tech-code="true">recipientMasked</code>), không bao giờ lưu mã
-            OTP hay nội dung thư vào nhật ký.
+            Chỉ hiển thị địa chỉ email đã che một phần, không bao giờ lưu mã OTP hay nội dung thư vào nhật ký.
           </p>
           {filteredEmailLogs.length === 0 ? (
             <p className="muted">Chưa có bản ghi gửi email nào khớp bộ lọc.</p>
@@ -6208,13 +6320,18 @@ export function AdminConsole({
                   setAuditFilterQuery(e.target.value);
                   setAuditPage(0);
                 }}
-                placeholder="Lọc nhanh hành động (ví dụ: ADMIN_CHILD, USER_ROLE, EXERCISE_BULK)…"
+                placeholder="Lọc nhanh hành động hoặc ghi chú kiểm toán…"
               />
             )}
             <button
               type="button"
               className="secondary"
               disabled={busy || filteredAuditEvents.length === 0}
+              title={
+                filteredAuditEvents.length === 0
+                  ? 'Chưa có sự kiện kiểm toán nào để xuất bảng CSV'
+                  : undefined
+              }
               onClick={() =>
                 triggerUtf8CsvDownload(
                   'speakup-nhat-ky-kiem-toan-da-che.csv',
@@ -6248,12 +6365,9 @@ export function AdminConsole({
                       <tr key={ev.id}>
                         <td>{new Date(ev.createdAt).toLocaleString('vi-VN')}</td>
                         <td>
-                          <code data-tech-code="true">{ev.action}</code>
+                          <strong>{formatAuditActionVi(ev.action)}</strong>
                         </td>
-                        <td>
-                          <code data-tech-code="true">{ev.targetType}</code> ·{' '}
-                          <code data-tech-code="true">{ev.targetId.slice(0, 8)}…</code>
-                        </td>
+                        <td>{formatAuditTargetVi(ev.targetType)}</td>
                         <td>{ev.reason ?? '—'}</td>
                       </tr>
                     ))}

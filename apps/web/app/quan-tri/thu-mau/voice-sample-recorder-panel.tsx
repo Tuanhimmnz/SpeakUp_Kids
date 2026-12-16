@@ -225,6 +225,7 @@ export function VoiceSampleRecorderPanel({
             type="button"
             className={isPlayingReference ? 'tm-btn tm-btn-primary' : 'tm-btn tm-btn-secondary'}
             disabled={!hasMatchingPairs || !referenceAudio || isRecording}
+            title={!referenceAudio ? 'Cặp từ này chưa gắn tệp giọng mẫu đối chiếu' : isRecording ? 'Đang thu âm, vui lòng dừng thu trước khi nghe mẫu' : undefined}
             aria-pressed={Boolean(referenceAudio && isPlayingReference)}
             onClick={onToggleReferenceAudio}
             data-testid="thu-mau.play-reference-btn"
@@ -238,6 +239,7 @@ export function VoiceSampleRecorderPanel({
               type="button"
               className="tm-btn tm-btn-record"
               disabled={!canRecord || !hasMatchingPairs || saveBusy}
+              title={!canRecord ? 'Vui lòng nhập mã ẩn danh hợp lệ và tích đồng ý ghi âm ở Bước 1 trước khi thu' : !hasMatchingPairs ? 'Chưa có cặp từ nào khớp bộ lọc hiện tại' : undefined}
               onClick={onStartRecord}
               data-testid="thu-mau.record-btn"
             >
@@ -268,8 +270,9 @@ export function VoiceSampleRecorderPanel({
 
           <button
             type="button"
-            className="tm-btn tm-btn-primary"
+            className={recordedClip ? 'tm-btn tm-btn-primary' : 'tm-btn tm-btn-secondary'}
             disabled={!canRecord || !hasMatchingPairs || !recordedClip || saveBusy}
+            title={!canRecord ? 'Vui lòng tích đồng ý ghi âm ở Bước 1' : !recordedClip ? 'Hãy thu âm một mẫu trước khi bấm lưu' : undefined}
             onClick={onSaveSample}
             data-testid="thu-mau.save-sample-btn"
           >
@@ -277,6 +280,13 @@ export function VoiceSampleRecorderPanel({
             <span>{saveBusy ? 'Đang tải lên…' : 'Lưu mẫu vào kho dữ liệu'}</span>
           </button>
         </div>
+        {(!canRecord || !recordedClip) && !isRecording && (
+          <p className="tm-hint" data-testid="thu-mau.disabled-reason">
+            {!canRecord
+              ? 'Cần nhập mã ẩn danh hợp lệ và tích xác nhận đồng ý ở Bước 1 để mở nút thu âm.'
+              : 'Thu âm một lượt giọng đọc ở trên để mở khóa nút lưu mẫu vào kho dữ liệu.'}
+          </p>
+        )}
 
         {(qualityResult || recordedClip) && (
           <div className="tm-qc-row">

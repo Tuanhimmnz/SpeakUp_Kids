@@ -183,6 +183,7 @@ export function VoiceSampleDatasetPanel({
           <button
             type="button" className="tm-btn tm-btn-secondary"
             disabled={batchVerifyBusy || sessionTakeCount === 0}
+            title={sessionTakeCount === 0 ? 'Cần thu hoặc lưu ít nhất 1 mẫu trong phiên hiện tại để hậu kiểm' : undefined}
             onClick={onBatchVerifyOnnx} data-testid="thu-mau.batch-verify-btn"
           >
             <PopIcon name="sparkles" size={16} />
@@ -195,8 +196,10 @@ export function VoiceSampleDatasetPanel({
             <PopIcon name="refresh" size={16} /><span>Làm mới thống kê</span>
           </button>
           <button
-            type="button" className="tm-btn tm-btn-primary"
-            disabled={exportBusy} onClick={onExportManifest} data-testid="thu-mau.export-btn"
+            type="button" className="tm-btn tm-btn-secondary"
+            disabled={exportBusy}
+            title={exportBusy ? 'Đang kết xuất tệp dữ liệu' : undefined}
+            onClick={onExportManifest} data-testid="thu-mau.export-btn"
           >
             <PopIcon name="send" size={16} />
             <span>{exportBusy ? 'Đang kết xuất…' : 'Xuất bộ dữ liệu (JSON 60/20/20)'}</span>
@@ -235,6 +238,7 @@ export function VoiceSampleDatasetPanel({
         </div>
         <button
           type="button" className="tm-btn tm-btn-secondary" disabled={!coverage.nextUnrecordedPair}
+          title={!coverage.nextUnrecordedPair ? 'Đã thu đủ toàn bộ 100 cặp từ tối thiểu' : undefined}
           onClick={() => coverage.nextUnrecordedPair && onJumpToPair?.(coverage.nextUnrecordedPair.id)}
           data-testid="thu-mau.next-unrecorded-btn"
         >

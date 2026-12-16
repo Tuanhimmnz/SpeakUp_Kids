@@ -5,7 +5,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { scanTextForForbiddenUiTerms } from '@speakup/contracts';
+import {
+  AdminChildDetail360Response,
+  scanTextForForbiddenUiTerms,
+} from '@speakup/contracts';
 import {
   ADULT_AUTH_RESEND_COOLDOWN_SEC,
   AdultAuthPanel,
@@ -18,11 +21,19 @@ import {
   clampQueueLocalPageIndex,
   computeQueueEffectivePageIndex,
   filterApprovableQueueIds,
+  formatAuditActionVi,
+  formatAuditTargetVi,
+  formatContentTopicVi,
+  formatMediaSourceVi,
   formatQueueBadgeLabelVi,
+  sanitizeMediaBlockReasonVi,
   type ContentQueueItem,
 } from '../app/_ui/admin-console';
-import { AdultWorkspaceView } from '../app/_ui/adult-workspace-view';
-import { clearAppSession } from '../app/_ui/session-store';
+import {
+  AdultWorkspaceView,
+  isWorkspaceSessionAuthInvalidError,
+} from '../app/_ui/adult-workspace-view';
+import { clearAppSession, setAppSession } from '../app/_ui/session-store';
 import {
   VoiceSampleStudio,
   isVoiceSampleStudioAuthorizedRole,
@@ -392,4 +403,226 @@ test('V30-WA-04 (B-12 / WA-06 & U-04): VoiceSampleStudio guards /admin/voice-sam
   assert.equal(/\[\s*autoFetch\s*,\s*token\s*,\s*user\s*,/.test(studioSrc), false);
   assert.equal(studioSrc.includes('isSameStudioUser'), true);
   assert.equal(studioSrc.includes('autoFetchedTokenRef'), true);
+});
+
+test('V30-WA-05 (B-20 / U-22 & WA-09 & U-18): AdultWorkspaceView preserves session on 429/network errors, streamlines Admin sidebar to 8 items, and uses role-aware Specialist copy', () => {
+  // 1. U-22: Only HTTP 401 / auth-revoked errors clear session; 429/503/network errors keep session intact
+  const err401 = Object.assign(new Error('UNAUTHENTICATED'), { status: 401 });
+  const errRevoked = new Error('TOKEN_REVOKED');
+  const err429 = Object.assign(new Error('RATE_LIMITED'), { status: 429 });
+  const err503 = Object.assign(new Error('QUEUE_BUSY'), { status: 503 });
+  const errNet = new Error('NETWORK_ERROR');
+
+  assert.equal(isWorkspaceSessionAuthInvalidError(err401), true);
+  assert.equal(isWorkspaceSessionAuthInvalidError(errRevoked), true);
+  assert.equal(isWorkspaceSessionAuthInvalidError(err429), false);
+  assert.equal(isWorkspaceSessionAuthInvalidError(err503), false);
+  assert.equal(isWorkspaceSessionAuthInvalidError(errNet), false);
+  assert.equal(isWorkspaceSessionAuthInvalidError(null), false);
+
+  try {
+    // 2. WA-09 & U-18: Authenticated ADMIN sidebar renders 8 clean items (omits duplicate editor, email-logs, audit) and hides security panel on overview
+    setAppSession(
+      'admin-lo2-jwt',
+      {
+        userId: '10000000-0000-4000-8000-000000000010',
+        maskedEmail: 'ad***@speakup.local',
+        role: 'ADMIN',
+      },
+      true,
+    );
+    const adminWsHtml = renderToStaticMarkup(
+      React.createElement(AdultWorkspaceView, { routeScope: 'admin' }),
+    );
+    for (const keptNav of [
+      'overview',
+      'children',
+      'accounts',
+      'catalog',
+      'queue',
+      'voice-lab',
+      'ops',
+      'security',
+    ]) {
+      assert.equal(
+        adminWsHtml.includes(`data-testid="workspace.sidebar.item.${keptNav}"`),
+        true,
+        `Expected workspace.sidebar.item.${keptNav} in ADMIN sidebar`,
+      );
+    }
+    for (const removedDuplicateNav of ['editor', 'email-logs', 'audit']) {
+      assert.equal(
+        adminWsHtml.includes(`data-testid="workspace.sidebar.item.${removedDuplicateNav}"`),
+        false,
+        `Duplicate sidebar item workspace.sidebar.item.${removedDuplicateNav} must be omitted`,
+      );
+    }
+    assert.equal(adminWsHtml.includes('data-testid="adult.security.panel"'), false);
+
+    // 3. U-13: Specialist route removes raw (/phu-huynh) path and renders specialist-appropriate banner copy
+    setAppSession(
+      'spec-lo2-jwt',
+      {
+        userId: '10000000-0000-4000-8000-000000000011',
+        maskedEmail: 'ch***@speakup.local',
+        role: 'SPECIALIST',
+      },
+      true,
+    );
+    const specWsHtml = renderToStaticMarkup(
+      React.createElement(AdultWorkspaceView, { routeScope: 'specialist' }),
+    );
+    const specPlain = stripHtmlTags(specWsHtml);
+    assert.equal(specPlain.includes('(/phu-huynh)'), false);
+    assert.equal(specPlain.includes('Mở Bảng Tiến Độ Hằng Ngày'), true);
+    assert.equal(specPlain.includes('%'), false);
+    assert.equal(EMOJI_RX.test(specPlain), false);
+  } finally {
+    clearAppSession();
+  }
+});
+
+test('V30-WA-06 (B-20 / WA-07..09 & U-13): AdminConsole & VoiceSampleStudio provide disabled reasons, translate raw enums/topics/reasons to Vietnamese, and default child dossier to profile tab', () => {
+  // 1. WA-08 / U-13: Pure Vietnamese formatters eliminate raw English topics, sources, and block reasons
+  assert.equal(formatContentTopicVi('general'), 'chung');
+  assert.equal(formatContentTopicVi('other'), 'khác');
+  assert.equal(formatContentTopicVi('multi-topic-stratified'), 'đa chủ đề phân tầng');
+  assert.equal(formatContentTopicVi('con vật'), 'con vật');
+
+  assert.equal(formatMediaSourceVi('HUMAN_RECORDED'), 'Thu âm người thật');
+  assert.equal(formatMediaSourceVi('CURATED_CC0'), 'Kho giọng đọc mở');
+  assert.equal(formatMediaSourceVi('SYNTHETIC_TTS'), 'Giọng đọc tổng hợp (chưa duyệt)');
+
+  const sanitized = sanitizeMediaBlockReasonVi(
+    'Nguồn media chưa được kiểm chứng (không duyệt SYNTHETIC_TTS hoặc nguồn rỗng).',
+  );
+  assert.ok(sanitized);
+  assert.equal(sanitized.includes('SYNTHETIC_TTS'), false);
+  assert.equal(/\bmedia\b/i.test(sanitized), false);
+
+  assert.equal(formatAuditActionVi('CONTENT_HUMAN_APPROVED'), 'Phê duyệt học liệu');
+  assert.equal(formatAuditTargetVi('ChildProfile'), 'Hồ sơ bé');
+
+  // 2. Queue view: zero raw SYNTHETIC_TTS, zero raw 'general', zero focused-section-banner, and disabled bulk buttons carry descriptive titles
+  const queueItems: ContentQueueItem[] = [
+    {
+      id: '10000000-0000-4000-8000-000000000099',
+      slug: 'con-meo-draft',
+      title: 'Nghe và nhắc lại: con mèo',
+      targetText: 'con mèo',
+      topic: 'general',
+      interactionMode: 'LISTEN_REPEAT',
+      status: 'DRAFT',
+      approvalTier: 'DRAFT',
+      promptImage: '/assets/4d/island-stage3-words-4d.png',
+      modelAudio: null,
+      mediaSource: 'SYNTHETIC_TTS',
+      mediaLicense: null,
+      approvable: false,
+      approvalBlockReason:
+        'Nguồn media chưa được kiểm chứng (không duyệt SYNTHETIC_TTS hoặc nguồn rỗng).',
+      reviewedById: '99999999-8888-4777-8666-555555555555',
+    },
+  ];
+
+  const queueHtml = renderToStaticMarkup(
+    React.createElement(AdminConsole, {
+      userRole: 'ADMIN',
+      busy: false,
+      activeSection: 'queue',
+      onSelectSection: () => {},
+      contentQueue: queueItems,
+      contentTotalCount: 1,
+      sampleBatches: [],
+      adminExercises: [],
+      emailLogs: [],
+      adminUsers: [],
+      opsMetrics: null,
+      auditEvents: [],
+      onFilterQueue: () => {},
+      onDecideContentItem: () => {},
+      onBulkDecideContentItems: () => {},
+      onSubmitSampleBatch: () => {},
+      onChangeExerciseStatus: () => {},
+      onCreateAdminExercise: async () => false,
+    }),
+  );
+  const queuePlain = stripHtmlTags(queueHtml);
+  assert.equal(queueHtml.includes('data-testid="admin.focused-section-banner"'), false);
+  assert.equal(queuePlain.includes('SYNTHETIC_TTS'), false);
+  assert.equal(queuePlain.includes('general'), false);
+  assert.equal(queuePlain.includes('99999999'), false);
+  assert.equal(queueHtml.includes('Đánh dấu chọn ít nhất 1 bài'), true);
+
+  // 3. WA-09: Child 360 dossier defaults to 'profile' tab (renders profile-form, omits simultaneous attempts/games/plan dump)
+  const sampleChild360 = AdminChildDetail360Response.parse({
+    child: {
+      id: '22222222-2222-4222-8222-222222222222',
+      nickname: 'Bé Minh An',
+      ageBand: '4-6',
+      guardianId: '11111111-1111-4111-8111-111111111111',
+      guardianMaskedEmail: 'ph***@speakup.local',
+      guardianDisplayName: 'Mẹ Minh An',
+      consentActive: true,
+      assentGrantedAt: null,
+      dataEpoch: 1,
+      currentStage: 'STAGE_2_SYLLABLE_TONE',
+      focusPhonemePairs: ['l/n'],
+      guardianNotes: null,
+      sessionsCount: 4,
+      attemptsCount: 8,
+      matchedCount: 6,
+      gameSessionsCount: 3,
+      totalStars: 9,
+      createdAt: '2026-10-01T00:00:00.000Z',
+      lastActiveAt: '2026-10-15T00:00:00.000Z',
+    },
+    stageProgress: [],
+    pairProgress: [],
+    recentAttempts: [],
+    recentGames: [],
+    activePlan: null,
+  });
+
+  const dossierHtml = renderToStaticMarkup(
+    React.createElement(AdminConsole, {
+      userRole: 'ADMIN',
+      busy: false,
+      activeSection: 'children',
+      onSelectSection: () => {},
+      selectedChild360: sampleChild360,
+      contentQueue: [],
+      contentTotalCount: 0,
+      sampleBatches: [],
+      adminExercises: [],
+      emailLogs: [],
+      adminUsers: [],
+      opsMetrics: null,
+      auditEvents: [],
+      onFilterQueue: () => {},
+      onDecideContentItem: () => {},
+      onBulkDecideContentItems: () => {},
+      onSubmitSampleBatch: () => {},
+      onChangeExerciseStatus: () => {},
+      onCreateAdminExercise: async () => false,
+    }),
+  );
+  assert.equal(dossierHtml.includes('data-testid="admin.child360.profile-form"'), true);
+  assert.equal(dossierHtml.includes('data-testid="admin.child360.attempts-section"'), false);
+  assert.equal(dossierHtml.includes('data-testid="admin.child360.games-section"'), false);
+  assert.equal(dossierHtml.includes('data-testid="admin.child360.plan-builder"'), false);
+
+  // 4. WA-07: VoiceSampleStudio pre-consent SSR renders explicit disabled reason & title attributes
+  const studioHtml = renderToStaticMarkup(
+    React.createElement(VoiceSampleStudio, {
+      initialToken: 'admin-lo2-jwt',
+      initialUser: {
+        userId: '10000000-0000-4000-8000-000000000010',
+        role: 'ADMIN',
+      },
+      autoFetch: false,
+    }),
+  );
+  assert.equal(studioHtml.includes('data-testid="thu-mau.disabled-reason"'), true);
+  assert.equal(studioHtml.includes('tích đồng ý ghi âm ở Bước 1'), true);
 });
