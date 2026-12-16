@@ -1,7 +1,7 @@
 # Hồ Sơ Kiểm Tra Tiến Độ Đồ Án Tốt Nghiệp Đợt `50–60%` (Kỳ `11–15/01/2027`)
 
 - **Tên đề tài đăng ký**: Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ
-- **Hệ thống phần mềm**: **SpeakUp Kids** (`v3.2.0`)
+- **Hệ thống phần mềm**: **SpeakUp Kids** (`v3.3.0`)
 - **Sinh viên thực hiện**: Dương Trọng Tuấn — Mã sinh viên: `1771020715` — Lớp: `CNTT 17-08`
 - **Đơn vị đào tạo**: Khoa Công nghệ thông tin — Trường Đại học Đại Nam
 - **Giảng viên hướng dẫn**: ThS. Lê Tuấn Anh
@@ -35,7 +35,7 @@ Toàn bộ các khẳng định kỹ thuật trong hồ sơ tiến độ đều 
 
 1. **Kiểm tra kiểu tĩnh Monorepo (`npm run typecheck`)**: `0` lỗi trên `packages/contracts`, `apps/api`, `apps/web`.
 2. **Kiểm tra kiểu tĩnh Di động (`npm run typecheck:mobile` & TS `6.0.3`)**: `0` lỗi.
-3. **Kiểm thử đơn vị & tích hợp Monorepo (`npm test`)**: **`444` bài đạt / `0` lỗi** (`73` contracts + `182` API + `189` Web).
+3. **Kiểm thử đơn vị & tích hợp Monorepo (`npm test`)**: **`454` bài đạt / `0` lỗi** (`73` contracts + `185` API + `196` Web).
 4. **Kiểm thử ứng dụng Di động (`npm run test:mobile`)**: **`147` bài đạt / `0` lỗi**.
 5. **Kiểm thử dịch vụ giọng nói & kịch bản Python (`unittest`)**: **`176/176` bài đạt** ở `services/speech` và **`50/51` bài đạt** ở `scripts` (`1` bài bỏ qua có chủ đích do không nạp `torch` lúc chạy).
 6. **Kiểm toán tuân thủ pháp luật Việt Nam (`npm run check:vnlaw`)**: **`10` `GREEN_PASS`, `1` `GRAY_NA`, `0` `RED_FIX_NOW`**.

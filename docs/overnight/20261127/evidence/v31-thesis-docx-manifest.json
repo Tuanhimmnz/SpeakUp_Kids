@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "v3.2.0",
-  "generatedAt": "2026-12-16T09:09:09.262523+00:00",
+  "version": "v3.3.0",
+  "generatedAt": "2026-12-16T15:36:09.774545+00:00",
   "outputDocx": "docs/thesis-report/Do_An_Tot_Nghiep_SpeakUp_Kids_V31_Full_6_Chuong.docx",
-  "docxSha256": "63b201c0b96c0df71deadecb50687d215f0dfe6c33c00e6aeb34ad8d65ae0cd5",
-  "docxSizeBytes": 14039752,
+  "docxSha256": "8bba0492aded782a2164555e731f486dd6df39c1ede60ef8479ce8a52c5b5aec",
+  "docxSizeBytes": 14040382,
   "originalProposalDocxUnchanged": true,
   "originalProposalDocxSha256": "eefb4685fcab28f3f0d6862e01d9c5d03d6d3a0ed3a5fdc1df7adb3449f8d39b",
   "chapters": [
@@ -28,26 +28,26 @@
     },
     {
       "file": "docs/thesis-report/CHUONG-4-HIEN-THUC-HOA-SAN-PHAM-VA-ADMIN-CMS.md",
-      "sha256": "e1a82224421fa3f4c98393c3912609ec0ffea428dcc75d3981d1a67656f91a6c",
-      "bytes": 29569,
+      "sha256": "1d148ac64f9a614164fa3d51a20b2d701b118bcc550335192c5c350b138b801e",
+      "bytes": 30129,
       "blocks": 64
     },
     {
       "file": "docs/thesis-report/CHUONG-5-THUC-NGHIEM-KIEM-THU-VA-DANH-GIA.md",
-      "sha256": "cc812742a846ca7044caf359c3a49d5915bdc9a527dee1e7302fe8fb0021faf6",
-      "bytes": 35453,
+      "sha256": "9d990ca52868d09a44efa48280111bff1544daed637968fa143d90e774672cd9",
+      "bytes": 35568,
       "blocks": 51
     },
     {
       "file": "docs/thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md",
-      "sha256": "226004ee02724d519ffafca3bd384301dea1fb8939d6bf411973b4e72b6ef573",
+      "sha256": "fbf7ce07c7a4388ec8dfd0bbdd00a83d91a5376ffef20a150630678f3e8b4c78",
       "bytes": 19542,
       "blocks": 44
     },
     {
       "file": "docs/thesis-report/00-TIEN-DO-THUC-HIEN-DU-AN.md",
-      "sha256": "ad14941a68a4858f52cc48ad43f96404d80fccc81de48e361631bddf0cc5256e",
-      "bytes": 35676,
+      "sha256": "d1380d4cc7d9a38ca48b77e8e4378d71d5d1111bb96e4594f7d04c6ccfbcdb12",
+      "bytes": 35813,
       "blocks": 74
     }
   ],

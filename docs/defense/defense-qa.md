@@ -1,6 +1,6 @@
-# Bộ 21 Câu Hỏi Phản Biện Chuyên Sâu và Đáp Án Kỹ Thuật — SpeakUp Kids (`v3.2.0`)
+# Bộ 21 Câu Hỏi Phản Biện Chuyên Sâu và Đáp Án Kỹ Thuật — SpeakUp Kids (`v3.3.0`)
 
-- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống phần mềm: **SpeakUp Kids `v3.2.0`**)
+- **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Hệ thống phần mềm: **SpeakUp Kids `v3.3.0`**)
 - **Sinh viên thực hiện**: **Dương Trọng Tuấn** (MSV `1771020715`, Lớp `CNTT 17-08`, Khoa Công nghệ thông tin — Trường Đại học Đại Nam) · Giảng viên hướng dẫn: **ThS. Lê Tuấn Anh**
 
 Tài liệu này tổng hợp câu trả lời súc tích, chính xác về mặt kỹ thuật kèm dẫn chứng tệp mã nguồn và bằng chứng kiểm thử cho **21 câu hỏi chuyên môn trọng tâm** dự kiến từ Hội đồng Chấm Đồ án Tốt nghiệp.
@@ -223,7 +223,7 @@ Hệ thống kết hợp **khóa dòng bi quan (`SELECT ... FOR UPDATE`) trên m
 2. **Thu trực tiếp `16 kHz PCM WAV` qua bộ lọc chống răng cưa `17-tap Hann-Windowed Sinc FIR`**:
    - Tầng thu âm WebAudio trích trực tiếp luồng mẫu PCM từ nút âm thanh, lọc thông thấp chống gập phổ bằng bộ lọc đối xứng `17-tap Sinc` cửa sổ Hann (`fc = 7.600 Hz`) trước khi hạ mẫu xuống `16.000 Hz` và đóng gói `RIFF PCM WAV` không nén (`attachWebAudioLosslessWavTap`).
    - Giải pháp này bảo toàn thêm **`+5,671 dB`** năng lượng dải cao `4,0–7,6 kHz`, đồng thời giúp dịch vụ Python `:8001` đi thẳng vào đường giải mã nhanh `Zero-PyAV` chỉ tốn **`0,341 ms`** thay vì phải giải mã container nén phức tạp.
-   - Trên trình duyệt Safari của iPhone và WKWebView, mô-đun `ios-safe-audio.ts` mở khóa `AudioContext` ở tần số gốc phần cứng (`44,1/48 kHz`) ngay trong nhịp chạm, tự phục hồi trạng thái `'interrupted'` và hỗ trợ giải mã đa container (`fMP4 AAC`, `ADTS AAC`, `CoreAudio CAF`, `WAV`) xuyên suốt 11 bề mặt thu âm.
+   - Trên trình duyệt Safari của iPhone và WKWebView, mô-đun `ios-safe-audio.ts` gọi đồng bộ `navigator.mediaDevices.getUserMedia` ngay ở dòng đầu tiên của sự kiện chạm (`0` lời gọi `fetch` mạng chạy trước `getUserMedia`) cho mọi vai trò, mở khóa `AudioContext` ở tần số gốc phần cứng (`44,1/48 kHz`), tự phục hồi trạng thái `'interrupted'`, nhận diện trình duyệt nhúng (`Zalo`, `Messenger`, `Facebook`) và hỗ trợ giải mã đa container (`fMP4 AAC`, `ADTS AAC`, `CoreAudio CAF`, `WAV`) xuyên suốt 11 bề mặt thu âm.
 - **Dẫn chứng**: `apps/web/app/_ui/ios-safe-audio.ts`, `apps/web/app/components/speech-games/voice-turn-recorder.ts`, `services/speech/audio.py`, [eval-final.md](../ai/eval-final.md).
 
 ---

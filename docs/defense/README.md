@@ -1,4 +1,4 @@
-# Gói Tài Liệu Bảo Vệ Đồ Án Tốt Nghiệp — SpeakUp Kids (`v3.2.0`)
+# Gói Tài Liệu Bảo Vệ Đồ Án Tốt Nghiệp — SpeakUp Kids (`v3.3.0`)
 
 Thư mục `docs/defense/` tập hợp toàn bộ tài liệu điều phối buổi bảo vệ Đồ án Tốt nghiệp cho đề tài **"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"** (hệ thống phần mềm **SpeakUp Kids**, sinh viên thực hiện: **Dương Trọng Tuấn** — MSV `1771020715` — Lớp `CNTT 17-08`, giảng viên hướng dẫn: **ThS. Lê Tuấn Anh**, Khoa Công nghệ thông tin — Trường Đại học Đại Nam).
 

@@ -1,6 +1,6 @@
-# Tài Liệu Bàn Giao Kỹ Thuật & Vận Hành — SpeakUp Kids (`v3.2.0`)
+# Tài Liệu Bàn Giao Kỹ Thuật & Vận Hành — SpeakUp Kids (`v3.3.0`)
 
-Tài liệu này cung cấp hướng dẫn bàn giao ngắn gọn, chính xác để giảng viên phản biện, hội đồng chấm đồ án hoặc kỹ sư tiếp nhận có thể dựng lại toàn bộ hệ thống **SpeakUp Kids `v3.2.0`** từ bản sao kho mã sạch, chạy kiểm chứng 10 cổng tự động và vận hành kịch bản trình diễn bảo vệ.
+Tài liệu này cung cấp hướng dẫn bàn giao ngắn gọn, chính xác để giảng viên phản biện, hội đồng chấm đồ án hoặc kỹ sư tiếp nhận có thể dựng lại toàn bộ hệ thống **SpeakUp Kids `v3.3.0`** từ bản sao kho mã sạch, chạy kiểm chứng 10 cổng tự động và vận hành kịch bản trình diễn bảo vệ.
 
 - **Tên đề tài đăng ký**: *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"*
 - **Sinh viên thực hiện**: **Dương Trọng Tuấn** (`1771020715`, Lớp `CNTT 17-08`, Khoa CNTT — Trường Đại học Đại Nam) · **GVHD**: **ThS. Lê Tuấn Anh**
@@ -66,7 +66,7 @@ node scripts/prepush-check.mjs --all
 Các cổng kiểm chứng mở rộng:
 - **Kiểm thử kịch bản xuất hồ sơ, ngữ liệu chuẩn & thống kê Python**: `.\.venv\Scripts\python.exe -m unittest discover -s scripts -p "test_*.py"` (`50` bài đạt, `1` bài bỏ qua có chủ đích do môi trường chạy không nạp `torch`).
 - **Đóng gói bundle di động Hermes (`ios` & `android`)**: `npx --prefix apps/mobile expo export --output-dir ../../.local/mobile-export --clear`.
-- **Kiểm thử trình duyệt đầu-cuối Playwright (`e2e/run-e2e.ts`)**: `npm run test:e2e` đạt **`85/85` mặt cắt** (`13/13` tuyến × 3 khung hình, **`28/28` phóng chữ `200%`**, **`19/19` `Tab`**, **`6/6` luồng chính**, `0` lỗi), xác nhận dựng máy một lệnh từ bản sao chép sạch (`G4`: `2.606` bài & `3` tài khoản `@speakup.local`) và **`2/2` vòng bắt lỗi ca biên liên tiếp `P0=0, P1=0`**.
+- **Kiểm thử trình duyệt đầu-cuối Playwright (`e2e/run-e2e.ts`)**: `npm run test:e2e` đạt **`85/85` mặt cắt** (`13/13` tuyến × 3 khung hình, **`30` lượt phóng chữ `200%`**, **`19/19` `Tab`**, **`7/7` luồng kiểm thử đầu-cuối** gồm cả Playwright WebKit Retina iPhone `390×844 @ 3x`, `0` lỗi), xác nhận dựng máy một lệnh từ bản sao chép sạch (`G4`: `2.606` bài & `3` tài khoản `@speakup.local`) và **`2/2` vòng bắt lỗi ca biên liên tiếp `P0=0, P1=0`**.
 
 ---
 
