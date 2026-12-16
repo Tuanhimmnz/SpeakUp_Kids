@@ -2,7 +2,7 @@
 
 - **Ngày cập nhật**: `16/12/2026` (`Asia/Ho_Chi_Minh`)
 - **Phiên bản hệ thống**: **SpeakUp Kids `v3.0.0`** — đề tài đăng ký *"Xây dựng nền tảng luyện nói tương tác và theo dõi tiến bộ cho trẻ gặp khó khăn trong phát triển ngôn ngữ"* (Sinh viên: **Dương Trọng Tuấn** — MSV `1771020715` — Lớp `CNTT 17-08`, Giảng viên hướng dẫn: **ThS. Lê Tuấn Anh**, Khoa Công nghệ thông tin — Trường Đại học Đại Nam)
-- **Mục tiêu cốt lõi**: Đảm bảo đồng bộ 100% giữa **(1) Hệ thống phần mềm đa nền tảng Web (`13` tuyến trên `:3100`) + Mobile (`142` kiểm thử) + API (`:4000`, `98` thao tác `OpenAPI 3.0.3`) + Dịch vụ chấm âm vị ONNX (`:8001`)**, **(2) Cuốn Thuyết minh Đồ án 6 Chương & Bộ `15` Trang trình chiếu `16:9`**, **(3) Chuỗi 10 cổng kiểm định tự động + kịch bản dựng máy một lệnh `scripts/local-stack.ts`**, và **(4) Công bố trung thực 4 cấp độ bằng chứng (`E-1..E-4`) trước Hội đồng**.
+- **Mục tiêu cốt lõi**: Đảm bảo đồng bộ 100% giữa **(1) Hệ thống phần mềm đa nền tảng Web (`13` tuyến trên `:3100`) + Mobile (`147` kiểm thử) + API (`:4000`, `98` thao tác `OpenAPI 3.0.3`) + Dịch vụ chấm âm vị ONNX (`:8001`)**, **(2) Cuốn Thuyết minh Đồ án 6 Chương & Bộ `15` Trang trình chiếu `16:9`**, **(3) Chuỗi 10 cổng kiểm định tự động + kịch bản dựng máy một lệnh `scripts/local-stack.ts`**, và **(4) Công bố trung thực 4 cấp độ bằng chứng (`E-1..E-4`) trước Hội đồng**.
 
 ---
 
@@ -51,7 +51,7 @@ flowchart TB
 3. **Kiến trúc bảo vệ dữ liệu trẻ em theo thiết kế tuân thủ 6 văn bản pháp luật Việt Nam**:
    - Khóa dòng `SELECT ... FOR UPDATE` trên mọi đường ghi/thay đổi đồng thuận kết hợp hàng rào `dataEpoch` hủy tức thời kết quả worker trả muộn; khôi phục phiên qua `F5` bằng cookie `HttpOnly` (`0` khóa `localStorage`/`sessionStorage`); lưu trữ âm thanh hạn định 30 ngày kèm hàng rào chặn đọc quá hạn ngay lúc truy vấn; đối chiếu sổ cái xóa JSONL (`reconcileTombstoneLedgerEntries`) sau `pg_restore`; đạt `10/10` tiêu chí áp dụng trên 6 văn bản pháp luật Việt Nam (`91/2025/QH15`..`134/2025/QH15`).
 4. **Hệ thống kiểm chứng 10 cổng tự động, dựng máy một lệnh & triển khai sản xuất HTTPS**:
-   - Dựng trọn cụm cục bộ bằng một lệnh `npx tsx scripts/local-stack.ts` (khởi tạo sẵn 3 tài khoản mẫu `@speakup.local`); vận hành trực tuyến HTTPS tại **https://speakup.160-250-133-168.sslip.io**; đạt **`407/407` bài kiểm thử Monorepo**, **`142/142` bài Mobile**, **`161/161` bài giọng nói Python**, **`46/47` bài kịch bản Python**, **`14/14` cổng `defense-preflight --offline` (`19/19` trực tuyến)** và E2E Playwright `13/13` tuyến × 3 khung hình.
+   - Dựng trọn cụm cục bộ bằng một lệnh `npx tsx scripts/local-stack.ts` (khởi tạo sẵn 3 tài khoản mẫu `@speakup.local`); vận hành trực tuyến HTTPS tại **https://speakup.160-250-133-168.sslip.io**; đạt **`424/424` bài kiểm thử Monorepo**, **`147/147` bài Mobile**, **`165/165` bài giọng nói Python**, **`46/47` bài kịch bản Python**, **`14/14` cổng `defense-preflight --offline` (`19/19` trực tuyến)** và E2E Playwright `13/13` tuyến × 3 khung hình.
 
 ---
 

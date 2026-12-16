@@ -84,7 +84,7 @@ Hệ thống kết hợp **khóa dòng bi quan (`SELECT ... FOR UPDATE`) trên m
 
 **Trả lời kỹ thuật**:
 1. **Tối ưu hóa đồ thị ONNX `int8` và vector hóa lô CTC**:
-   - Mô hình `wav2vec2-vi-north-pron-v2` được lượng tử hóa động các phép nhân ma trận sang `QUInt8` (`121,3 MB`, giữ `fp32` ở bộ trích đặc trưng sóng âm 1D) và chạy thuần trên `onnxruntime` CPU (`0` phụ thuộc `torch` lúc chạy, `161/161` bài kiểm thử giọng nói Python đạt).
+   - Mô hình `wav2vec2-vi-north-pron-v2` được lượng tử hóa động các phép nhân ma trận sang `QUInt8` (`121,3 MB`, giữ `fp32` ở bộ trích đặc trưng sóng âm 1D) và chạy thuần trên `onnxruntime` CPU (`0` phụ thuộc `torch` lúc chạy, `165/165` bài kiểm thử giọng nói Python đạt).
    - Hệ thống kết hợp suy luận phi khóa (`1,59×` thông lượng 2 luồng), bộ đệm `@lru_cache(2048)` cho bộ tách âm vị G2P, hồ vùng đệm nháp FFT/Viterbi theo luồng giảm `78,9%` cấp phát đỉnh NumPy, cùng hàm quy hoạch động tiến CTC theo lô `ctc_forward_log_likelihood_batch` (**tăng tốc `3,4×–3,9×`** cho `/pronunciation/quick`). Nhờ đó `/pronunciation/score` đạt **`P50 = 29,87 ms`** (`P95 = 42,55 ms`) và `/pronunciation/quick` đạt **`P50 = 46,43 ms`** (`P95 = 51,45 ms`).
 2. **Chốt chặn quá tải trực tiếp & Kiểm soát áp lực ngược (`Backpressure`)**:
    - Dịch vụ `:8001` giới hạn số lượt suy luận đồng thời và trả ngay `503 SPEECH_UNAVAILABLE` (`MODEL_BUSY`) kèm vòng đệm đo độ trễ `pronTelemetry` (`maxlen = 128`) trên `GET /ready`.
@@ -122,7 +122,7 @@ Hệ thống kết hợp **khóa dòng bi quan (`SELECT ... FOR UPDATE`) trên m
 **Trả lời kỹ thuật**:
 Đồ án kết hợp kiểm chứng cục bộ toàn diện trên Windows với đường ống biên dịch không ký trên GitHub Actions ([ADR-0007](../adr/0007-github-private-ios-ci.md)):
 1. **Kiểm tra kiểu tĩnh, đơn vị và đóng gói bundle Hermes ngay trên Windows**:
-   - Chạy kiểm kiểu TypeScript đồng thời trên `5.9.3` và `6.0.3` (`npm run typecheck:mobile`), chạy **`142/142` bài kiểm thử đơn vị** (`npm run test:mobile`) và đóng gói thực tế bundle sản xuất Hermes cho cả hai nền tảng `ios` và `android` qua `npx expo export` (`0` lỗi).
+   - Chạy kiểm kiểu TypeScript đồng thời trên `5.9.3` và `6.0.3` (`npm run typecheck:mobile`), chạy **`147/147` bài kiểm thử đơn vị** (`npm run test:mobile`) và đóng gói thực tế bundle sản xuất Hermes cho cả hai nền tảng `ios` và `android` qua `npx expo export` (`0` lỗi).
 2. **Chốt chặn bảo mật và biên dịch `.ipa` không ký**:
    - Trước khi đẩy mã lên nhánh chính thức, `node scripts/prepush-check.mjs --all` quét chặn tuyệt đối tệp `.env`, khóa bí mật và tệp âm thanh/nhị phân cá nhân.
    - Workflow `.github/workflows/ios-unsigned.yml` trên máy chủ macOS của GitHub Actions chạy `expo prebuild --platform ios` và `xcodebuild CODE_SIGNING_ALLOWED=NO` để xuất tạo tác `.ipa`, sau đó ký cục bộ qua Sideloadly bằng tài khoản Apple cá nhân miễn phí khi cần cài lên thiết bị thật.

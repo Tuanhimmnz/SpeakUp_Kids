@@ -25,9 +25,9 @@ Mọi con số kỹ thuật và khẳng định học thuật trên trang chiế
 | **Trang 8** | Thu âm trình duyệt `16 kHz PCM FIR` & 5 trò chơi tương tác giọng nói trên Canvas 2D | 1:05 | Lọc `17-tap Sinc` (`+5,671 dB` dải cao), cao độ `MPM 85–520 Hz`, `/mua-chu` · `/non-la-jump` · `G1..G3`, trần `<= 20` phút/ngày |
 | **Trang 9** | Góc Phụ huynh `/phu-huynh` định tính (`0` `%`), gợi ý `O(E + S)` & phiếu in A4 không PII | 0:55 | Nhịp đồng hành 7 ngày `Asia/Ho_Chi_Minh`, thẻ 5 phút tối nay (`16 kHz` + `0,8×`), duyệt lượt `UNCLEAR`, phiếu tuần A4 |
 | **Trang 10** | Bảng quản trị `/workspace/admin`, bàn biên tập học liệu & phòng thu mẫu `/quan-tri/thu-mau` | 1:00 | Truy vấn gộp `O(1)` theo `dataEpoch`, phát âm thanh `no-store` ghi `AuditEvent`, kiểm chất lượng `VoiceSample` & xuất `60/20/20` |
-| **Trang 11** | Ứng dụng di động đa nền tảng (`apps/mobile` · `142/142` kiểm thử) & quy trình iOS từ Windows | 0:55 | Expo SDK 57, kiểu tĩnh TS 5.9 & 6.0, vùng chạm `>= 48dp` (nút thu `64dp`), trần thu `14s`, xóa tệp tạm `finally`, bundle Hermes |
+| **Trang 11** | Ứng dụng di động đa nền tảng (`apps/mobile` · `147/147` kiểm thử) & quy trình iOS từ Windows | 0:55 | Expo SDK 57, kiểu tĩnh TS 5.9 & 6.0, vùng chạm `>= 48dp` (nút thu `64dp`), trần thu `14s`, xóa tệp tạm `finally`, bundle Hermes |
 | **Trang 12** | Lưu trữ hạn định 30 ngày (`HEAD 404`) & sổ cái xóa JSONL chống hồi sinh sau `pg_restore` | 0:50 | Khóa tư vấn `4902`, hàng rào chặn đọc quá hạn 30 ngày ngay lúc truy vấn, `reconcileTombstoneLedgerEntries` trên tệp JSONL |
-| **Trang 13** | Hệ thống 10 cổng kiểm định tự động, một lệnh dựng máy & triển khai HTTPS VPS | 0:55 | `407` test Monorepo, `142` Mobile, `161` Speech Python, `46/47` Script Python, `14/14` (`19/19`) preflight, E2E `13/13` tuyến |
+| **Trang 13** | Hệ thống 10 cổng kiểm định tự động, một lệnh dựng máy & triển khai HTTPS VPS | 0:55 | `424` test Monorepo, `147` Mobile, `165` Speech Python, `46/47` Script Python, `14/14` (`19/19`) preflight, E2E `13/13` tuyến |
 | **Trang 14** | Trình diễn trực tiếp 5 chặng khép kín (6 phút 45 giây) trên hệ thống thật `:3100` | 6:45 | Thực thi trực tiếp 5 luồng nghiệp vụ với bộ tài khoản mẫu `@speakup.local` và hộp thư OTP Mailpit `:8025` |
 | **Trang 15** | Kết luận đóng góp, ma trận giới hạn trung thực (`NOT_VERIFIED`) & hướng phát triển IRB | 0:55 | Công bố rõ `G5-01`, `G5-03 = NOT_VERIFIED`, `childConsentFieldDataUsed = false` và lộ trình nghiên cứu thực địa có IRB |
 
@@ -146,11 +146,11 @@ Mọi con số kỹ thuật và khẳng định học thuật trên trang chiế
 
 ---
 
-### Trang 11: Ứng Dụng Di Động Đa Nền Tảng (`apps/mobile` · `142/142` Kiểm Thử) & Quy Trình iOS Từ Windows
+### Trang 11: Ứng Dụng Di Động Đa Nền Tảng (`apps/mobile` · `147/147` Kiểm Thử) & Quy Trình iOS Từ Windows
 - **Nội dung trình bày**:
   - **Đồng bộ kiến trúc và bảo vệ quyền riêng tư cấp hệ điều hành**:
     - Xây dựng trên Expo SDK 57 / React Native 0.86 dùng chung `@speakup/contracts`; plugin `withLocalPrivacy.cjs` tắt sao lưu đám mây tự động (`android:allowBackup="false"`), không thu âm nền và chỉ giữ khóa phiên trong RAM.
-    - Đạt kiểm kiểu tĩnh trên cả TypeScript `5.9.3` và `6.0.3`, **`142/142` bài kiểm thử đơn vị đạt**, xuất thành công bundle Hermes cho cả `ios` và `android`; mọi điểm chạm `>= 48dp` (nút thu âm chính `64dp`), phân loại chính xác lỗi HTTP qua proxy ngược, giới hạn thời lượng thu tự động `14s`, khóa chặt `<ParentGatePrompt>` tự đóng khi xuống nền `AppState`, lưu đệm bộ bài công khai không chứa định danh và xóa sạch tệp ghi âm tạm trong khối `finally` (`R-11`).
+    - Đạt kiểm kiểu tĩnh trên cả TypeScript `5.9.3` và `6.0.3`, **`147/147` bài kiểm thử đơn vị đạt**, xuất thành công bundle Hermes cho cả `ios` và `android`; mọi điểm chạm `>= 48dp` (nút thu âm chính `64dp`), phân loại chính xác lỗi HTTP qua proxy ngược, giới hạn thời lượng thu tự động `14s`, khóa chặt `<ParentGatePrompt>` tự đóng khi xuống nền `AppState`, lưu đệm bộ bài công khai không chứa định danh và xóa sạch tệp ghi âm tạm trong khối `finally` (`R-11`).
   - **Quy trình biên dịch iOS không tốn phí từ máy trạm Windows ([ADR-0007](../adr/0007-github-private-ios-ci.md))**: Kiểm tra `prepush-check.mjs` → GitHub Actions macOS biên dịch `xcodebuild CODE_SIGNING_ALLOWED=NO` → đóng gói `.ipa` → ký cục bộ qua Sideloadly.
 - **Minh họa trên trang chiếu**: Sơ đồ quy trình biên dịch di động và giao diện thực hành trên `apps/mobile`.
 
@@ -172,7 +172,7 @@ Mọi con số kỹ thuật và khẳng định học thuật trên trang chiế
   - **Phân tách minh bạch 4 cấp độ bằng chứng**: `E-1` (kiểm thử máy trạng thái với bộ cung cấp giả lập), `E-2` (thực nghiệm mô hình thật trên tập bất giao người đọc), `E-3` (kiểm thử đầu-cuối trình duyệt Playwright & đóng gói di động Hermes), `E-4` (kiểm định giọng trẻ thực địa = `NOT_VERIFIED`).
   - **Kết quả thực thi thực tế toàn bộ các cổng chất lượng**:
     - Kiểm kiểu tĩnh `typecheck` & `typecheck:mobile`: **`0` lỗi**.
-    - Kiểm thử tự động: **`407/407` bài Monorepo** (`73` contracts + `174` API + `160` Web), **`142/142` bài Mobile**, **`161/161` bài giọng nói Python**, **`46/47` bài kịch bản Python** (`1` bài bỏ qua có chủ đích vì môi trường chạy không nạp `torch`).
+    - Kiểm thử tự động: **`424/424` bài Monorepo** (`73` contracts + `178` API + `173` Web), **`147/147` bài Mobile**, **`165/165` bài giọng nói Python**, **`46/47` bài kịch bản Python** (`1` bài bỏ qua có chủ đích vì môi trường chạy không nạp `torch`).
     - Kiểm toán học liệu, tài liệu, pháp lý & bảo mật: **`2.606/2.606` bài hợp lệ**, `validate:docs` (`0` liên kết gãy, `98` thao tác OpenAPI), `check:vnlaw` (`10` `GREEN_PASS`), `defense-preflight` (**`14/14` ngoại tuyến, `19/19` trực tuyến**), `prepush-check.mjs --all` (`0` phát hiện), cùng E2E Playwright phủ đủ **`13/13` tuyến Web × 3 khung hình**.
   - **Triển khai thực tế**: Dựng trọn cụm cục bộ bằng một lệnh `npx tsx scripts/local-stack.ts` và vận hành trực tuyến HTTPS 8 container `healthy` tại **https://speakup.160-250-133-168.sslip.io**.
 - **Minh họa trên trang chiếu**: Bảng tổng hợp kết quả 10 cổng kiểm định tự động và trạng thái VPS HTTPS.
@@ -192,10 +192,10 @@ Mọi con số kỹ thuật và khẳng định học thuật trên trang chiế
 
 ### Trang 15: Kết Luận Đóng Góp, Ma Trận Giới Hạn Trung Thực (`NOT_VERIFIED`) & Hướng Phát Triển IRB
 - **Nội dung trình bày**:
-  - **Bốn đóng góp kỹ thuật đã kiểm chứng**: (1) Bộ chấm âm vị & 6 thanh Bắc Bộ `wav2vec2-vi-north-pron-v2` ONNX `int8` (`F1 = 89,86%`, `falsePraiseRate = 1,59%`, `P50 = 29,87 ms`); (2) Giáo trình Ngữ âm 5 Bậc `2.606` bài `APPROVED` kết hợp lộ trình `/hoc` Leitner 5 hộp và 5 trò chơi tương tác giọng nói; (3) Kiến trúc bảo vệ dữ liệu trẻ em `FOR UPDATE` + `dataEpoch` + hàng rào đọc 30 ngày + sổ cái xóa JSONL tuân thủ 6 đạo luật Việt Nam; (4) Hệ sinh thái đa nền tảng Web `:3100` (`13` tuyến) + Mobile (`142` kiểm thử) + dựng máy một lệnh & VPS HTTPS.
+  - **Bốn đóng góp kỹ thuật đã kiểm chứng**: (1) Bộ chấm âm vị & 6 thanh Bắc Bộ `wav2vec2-vi-north-pron-v2` ONNX `int8` (`F1 = 89,86%`, `falsePraiseRate = 1,59%`, `P50 = 29,87 ms`); (2) Giáo trình Ngữ âm 5 Bậc `2.606` bài `APPROVED` kết hợp lộ trình `/hoc` Leitner 5 hộp và 5 trò chơi tương tác giọng nói; (3) Kiến trúc bảo vệ dữ liệu trẻ em `FOR UPDATE` + `dataEpoch` + hàng rào đọc 30 ngày + sổ cái xóa JSONL tuân thủ 6 đạo luật Việt Nam; (4) Hệ sinh thái đa nền tảng Web `:3100` (`13` tuyến) + Mobile (`147` kiểm thử) + dựng máy một lệnh & VPS HTTPS.
   - **Công bố trung thực 4 giới hạn hiện tại ([limitations-matrix.md](limitations-matrix.md))**:
     1. Kiểm định thực địa trên giọng nói trẻ em 4–8 tuổi giữ **`G5-01`, `G5-03 = NOT_VERIFIED`** (`childConsentFieldDataUsed = false`).
     2. Docker Desktop/WSL2 trên máy phát triển (`BLOCKED`) đã được thay bằng cụm Windows Portable thật và Docker Compose trên VPS Linux.
-    3. Kiểm thử phần cứng điện thoại vật lý/iPhone thực địa ở mức `PARTIAL` (đã xác nhận qua `142` test và xuất bundle Hermes `ios`/`android`).
+    3. Kiểm thử phần cứng điện thoại vật lý/iPhone thực địa ở mức `PARTIAL` (đã xác nhận qua `147` test và xuất bundle Hermes `ios`/`android`).
     4. Xóa đối tượng S3 `HEAD 404` là xóa ở tầng giao diện lưu trữ và CSDL, không tuyên bố quá mức là xóa từ tính phần cứng SSD.
   - **Hướng phát triển**: Phối hợp cơ sở giáo dục và chuyên gia âm ngữ xin phê duyệt Hội đồng Đạo đức (IRB) để thu thập ngữ liệu trẻ em qua `/quan-tri/thu-mau`, tái hiệu chuẩn `calibration.json` theo nhóm tuổi và mở rộng bộ âm vị phương ngữ Trung – Nam.

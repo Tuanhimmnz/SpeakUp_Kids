@@ -10,8 +10,8 @@
   "chapters": [
     {
       "file": "docs/thesis-report/CHUONG-1-TONG-QUAN-DE-TAI.md",
-      "sha256": "6483c602534bad96b1f10a4fefb0c8022e56c561bbfabcac78aaf06cf20036da",
-      "bytes": 30288,
+      "sha256": "586d0e5e97c92cbafd4e4fe089f27c8ee7850c6536c1fbd5229d910c9859e97f",
+      "bytes": 30285,
       "blocks": 76
     },
     {
@@ -34,20 +34,20 @@
     },
     {
       "file": "docs/thesis-report/CHUONG-5-THUC-NGHIEM-KIEM-THU-VA-DANH-GIA.md",
-      "sha256": "4c85cd9b33c5550c23beb3563c47573bb9635627174e8a2caf1f05799e68ce37",
+      "sha256": "a8bf34448e63e02389d6001ef416229201774fbfa3f65e931b9c2f0b86d9a79a",
       "bytes": 26107,
       "blocks": 70
     },
     {
       "file": "docs/thesis-report/CHUONG-6-KET-LUAN-KICH-BAN-BAO-VE-VA-QA.md",
-      "sha256": "120afd709166d8d128848211cedbbdc1f3b695e1a39439bf8f293e72ae6eebd6",
+      "sha256": "3912494e84d9bb6107ec1a0630a7edfec1a5c60f1862f2f1b9e3e059240206a5",
       "bytes": 18867,
       "blocks": 58
     },
     {
       "file": "docs/thesis-report/00-TIEN-DO-THUC-HIEN-DU-AN.md",
-      "sha256": "c87616214024085864543fedaff414d87632d3c2546dca76e395c1ab2804690b",
-      "bytes": 34952,
+      "sha256": "65a2cd88801363aad51728aaaeae9d870fce989b2216ee05f79ebd2527f3ad69",
+      "bytes": 34949,
       "blocks": 81
     }
   ],
