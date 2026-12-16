@@ -150,6 +150,8 @@ DEFAULT_PRON_MODEL_ID = "wav2vec2-vi-north-pron-v2"
 CHILD_VTLN_F0_THRESHOLD_HZ = 255.0
 CHILD_VTLN_TARGET_F0_HZ = 232.0
 CHILD_VTLN_MAX_STRETCH = 1.35
+CHILD_FORMANT_CENTROID_THRESHOLD_HZ = 2415.0
+CHILD_FORMANT_UPPER_RATIO_MIN = 0.16
 
 # Broad phoneme position classes
 _ONSET_IDS: np.ndarray = np.array([idx for idx in range(1, 23)], dtype=np.int32)
@@ -294,6 +296,125 @@ def normalize_child_vtln_16k(
     y = np.clip((y_full[:valid_out] * scale).astype(np.float32), -0.98, 0.98)
     time_scale = float(n_in) / float(max(1, valid_out))
     return y, time_scale
+
+
+_HANN_512_F64 = np.hanning(512).astype(np.float64)
+_HANN_512_SQ_F64 = _HANN_512_F64 * _HANN_512_F64
+_CEP_LIFTER_512: np.ndarray = np.zeros(512, dtype=np.float64)
+_CEP_LIFTER_512[0] = 1.0
+_CEP_TAPER_14 = 0.5 * (1.0 + np.cos(np.pi * np.arange(1, 15, dtype=np.float64) / 15.0))
+_CEP_LIFTER_512[1:15] = _CEP_TAPER_14
+_CEP_LIFTER_512[-14:] = _CEP_TAPER_14[::-1]
+_NORM_BINS_257 = np.linspace(0.0, 1.0, 257, dtype=np.float64)
+
+
+def _measure_voiced_upper_formant_metrics_16k(
+    samples: np.ndarray,
+    f0_track: UtteranceF0Track,
+    sr: int = SAMPLE_RATE,
+) -> tuple[float, float, int]:
+    """Measure pre-emphasized voiced spectral centroid (Hz), ``[3.4..5.6 kHz] / [0.5..3.2 kHz]`` energy ratio, and voiced frames."""
+    arr = np.asarray(samples, dtype=np.float32).reshape(-1)
+    n_voiced = int(np.count_nonzero(f0_track.voiced))
+    if arr.size < 512 or sr <= 0:
+        return 1900.0, 0.08, n_voiced
+
+    pre = np.empty(arr.size, dtype=np.float64)
+    pre[0] = float(arr[0])
+    pre[1:] = arr[1:].astype(np.float64) - 0.97 * arr[:-1].astype(np.float64)
+    wins = np.lib.stride_tricks.sliding_window_view(pre, 512)[::WAV2VEC2_HOP_SAMPLES]
+    nf = min(int(wins.shape[0]), int(f0_track.voiced.size))
+    if nf <= 0:
+        return 1900.0, 0.08, n_voiced
+
+    pk_rms = float(np.max(f0_track.rms[:nf])) if nf > 0 else 0.0
+    vm = f0_track.voiced[:nf] & (f0_track.rms[:nf] >= 0.35 * (pk_rms + 1e-6))
+    if int(np.count_nonzero(vm)) < 2:
+        vm = f0_track.voiced[:nf]
+    vw = wins[:nf][vm] if np.any(vm) else wins[:nf]
+
+    sp = np.mean(np.abs(np.fft.rfft(vw * _HANN_512_F64, n=512, axis=1)) ** 2, axis=0)
+    freqs = _FREQS_512 if sr == SAMPLE_RATE else np.fft.rfftfreq(512, 1.0 / float(sr))
+    m_band = (freqs >= 300.0) & (freqs <= 5400.0)
+    cent = float(np.sum(freqs[m_band] * sp[m_band]) / (float(np.sum(sp[m_band])) + 1e-12))
+    e_hi = float(np.sum(sp[(freqs >= 3400.0) & (freqs <= 5600.0)]))
+    e_lo = float(np.sum(sp[(freqs >= 500.0) & (freqs < 3200.0)])) + 1e-12
+    return cent, float(e_hi / e_lo), n_voiced
+
+
+def warp_cepstral_formant_envelope_16k(
+    samples: np.ndarray,
+    factor: float,
+    sr: int = SAMPLE_RATE,
+) -> np.ndarray:
+    """Piecewise-linear STFT cepstral-liftered formant envelope warp preserving F0, phase, and duration."""
+    arr = np.asarray(samples, dtype=np.float32).reshape(-1)
+    n_samples = int(arr.size)
+    if sr <= 0 or n_samples < 1024 or not math.isfinite(factor) or abs(float(factor) - 1.0) < 0.015:
+        return arr
+
+    vtln_alpha = 1.0 / float(np.clip(factor, 0.75, 1.38))
+    n_fft = 512
+    hop = 128
+    pad_x = np.pad(arr.astype(np.float64), (n_fft // 2, n_fft // 2))
+    n_frames = 1 + (pad_x.size - n_fft) // hop
+    frames = np.lib.stride_tricks.sliding_window_view(pad_x, n_fft)[::hop][:n_frames] * _HANN_512_F64
+    stft_x = np.fft.rfft(frames, axis=1)
+    mag = np.abs(stft_x) + 1e-10
+
+    cep = np.fft.irfft(np.log(mag), n=n_fft, axis=1)
+    env_orig = np.fft.rfft(cep * _CEP_LIFTER_512, n=n_fft, axis=1).real
+
+    w0 = 0.85
+    src_f = np.where(
+        _NORM_BINS_257 <= w0,
+        vtln_alpha * _NORM_BINS_257,
+        vtln_alpha * w0 + (1.0 - vtln_alpha * w0) * (_NORM_BINS_257 - w0) / (1.0 - w0),
+    )
+    env_warped = np.vstack([np.interp(src_f, _NORM_BINS_257, row) for row in env_orig])
+    stft_out = stft_x * np.exp(np.clip(env_warped - env_orig, -1.5, 1.5))
+
+    ir_out = np.fft.irfft(stft_out, n=n_fft, axis=1) * _HANN_512_F64
+    len_out = (n_frames - 1) * hop + n_fft
+    y_acc = np.zeros(len_out, dtype=np.float64)
+    w_acc = np.zeros(len_out, dtype=np.float64)
+    for mi in range(n_frames):
+        s = mi * hop
+        y_acc[s : s + n_fft] += ir_out[mi]
+        w_acc[s : s + n_fft] += _HANN_512_SQ_F64
+    y_final = (y_acc / np.maximum(w_acc, 1e-8))[n_fft // 2 : n_fft // 2 + n_samples]
+    return np.clip(y_final, -0.98, 0.98).astype(np.float32)
+
+
+def normalize_child_acoustic_2d_16k(
+    samples: np.ndarray,
+    f0_track: UtteranceF0Track,
+    sr: int = SAMPLE_RATE,
+) -> tuple[np.ndarray, float]:
+    """Two-dimensional target-blind child F0 & formant normalization for Wav2Vec2 inference.
+
+    1. High F0 (``ref_f0_hz >= 255 Hz``): applies phase-coherent ``normalize_child_vtln_16k``
+       scaling both harmonics and upward-shifted child formants jointly toward ``232 Hz``.
+    2. Upward-shifted child formants at low/moderate pitch (``ref_f0_hz < 255 Hz``, e.g. ``hỏi/huyền/nặng``,
+       with voiced spectral centroid ``>= 2415 Hz`` or upper-formant ratio ``>= 0.40``): normalizes
+       the cepstral formant envelope toward the adult vocal-tract locus without altering F0 or duration.
+    """
+    arr = np.asarray(samples, dtype=np.float32).reshape(-1)
+    ref_f0 = float(f0_track.ref_f0_hz)
+    warped, time_scale = normalize_child_vtln_16k(arr, ref_f0, sr)
+    if sr <= 0 or arr.size < 1024 or time_scale != 1.0 or not math.isfinite(ref_f0) or _is_pure_single_tone(arr, sr):
+        return warped, time_scale
+
+    cent_in, hr_in, n_voiced = _measure_voiced_upper_formant_metrics_16k(arr, f0_track, sr)
+    if (
+        n_voiced >= 5
+        and cent_in >= CHILD_FORMANT_CENTROID_THRESHOLD_HZ
+        and hr_in >= CHILD_FORMANT_UPPER_RATIO_MIN
+    ):
+        est_scale = max(cent_in / 2060.0, 1.0 + 0.40 * max(0.0, hr_in - 0.28))
+        inv_factor = float(np.clip(1.0 / est_scale, 0.82, 0.95))
+        return warp_cepstral_formant_envelope_16k(arr, inv_factor, sr), 1.0
+    return warped, time_scale
 
 
 @dataclass
@@ -1764,6 +1885,11 @@ def _estimate_vocal_tract_f_scale(
                 f_scale = max(f_scale, 1.00)
     if p85_f0 >= 218.0 and float(f0_track.ref_f0_hz) >= 175.0:
         f_scale = max(f_scale, 1.00)
+    if trimmed is not None and trimmed.size >= 1024 and np.any(f0_track.voiced):
+        cent_hz, hr_val, _ = _measure_voiced_upper_formant_metrics_16k(trimmed, f0_track, SAMPLE_RATE)
+        if cent_hz >= CHILD_FORMANT_CENTROID_THRESHOLD_HZ and hr_val >= CHILD_FORMANT_UPPER_RATIO_MIN:
+            fmt_scale = float(np.clip(max(cent_hz / 2050.0, 1.0 + 0.35 * (hr_val - 0.25)), 1.0, 1.22))
+            f_scale = max(f_scale, fmt_scale)
     return f_scale
 
 
@@ -2711,8 +2837,8 @@ class PronunciationScorer:
         trimmed, trim_offset, reverb_rt60_ms = _condition_and_trim_16k_with_reverb(samples, SAMPLE_RATE)
         # 1. Track unwarped F0 contour BEFORE Wav2Vec2 so true speaker F0 & tones are preserved
         raw_f0_track = track_utterance_f0(trimmed, num_frames=None, sr=SAMPLE_RATE)
-        # 2. Target-blind Child-VTLN normalization when ref_f0_hz >= 255 Hz
-        acoustic_wav, time_scale = normalize_child_vtln_16k(trimmed, raw_f0_track.ref_f0_hz, SAMPLE_RATE)
+        # 2. Target-blind 2D Child-VTLN & cepstral formant normalization
+        acoustic_wav, time_scale = normalize_child_acoustic_2d_16k(trimmed, raw_f0_track, SAMPLE_RATE)
         ctc_log_probs, tone_hidden = self._acoustic_fn(acoustic_wav)
         T = int(ctc_log_probs.shape[0])
         f0_track = resample_f0_track(raw_f0_track, T)

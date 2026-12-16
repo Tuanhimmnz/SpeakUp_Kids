@@ -26,7 +26,7 @@ WAV2VEC2_HOP_SAMPLES = 320   # 20.0 ms exact Wav2Vec2 frame stride at 16 kHz
 F0_WINDOW_SAMPLES = 512      # 32.0 ms autocorrelation analysis window
 F0_NFFT = 1024               # 2^10 fast radix-2 FFT
 MIN_F0_HZ = 85.0
-MAX_F0_HZ = 540.0
+MAX_F0_HZ = 620.0
 TOP_K_PITCH_CANDS = 5
 VITERBI_OCTAVE_COST = 1.8
 
